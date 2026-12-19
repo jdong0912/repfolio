@@ -1,0 +1,70 @@
+name: Pages release smoke test
+
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pages-release-smoke.yml']
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: 'Deliberately fail the smoke test'
+        type: boolean
+        default: false
+      publish:
+        description: 'Publish the synthetic placeholder to Repfolio Pages'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: repfolio-pages-release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Build and test synthetic release artifact
+        env:
+          SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          printf '%s\n' '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Repfolio</title><h1>Repfolio deployment check</h1><p>Synthetic release check. No workout data.</p></html>' > dist/index.html
+          if [[ "$SIMULATE_FAILURE" == true || "$COMMIT_MESSAGE" == *'[repfolio-test-fail]'* ]]; then
+            echo 'Intentional gate test: the deployment job must be skipped.'
+            exit 1
+          fi
+          grep -Fxq '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Repfolio</title><h1>Repfolio deployment check</h1><p>Synthetic release check. No workout data.</p></html>' dist/index.html
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: repfolio-page
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: repfolio-page
+          path: dist/
+      - name: Verify the deploy job received the tested artifact
+        run: test -s dist/index.html
+      - name: Publish to Repfolio only
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare deployment secret}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID variable}"
+          npx --yes wrangler@4.176.0 pages deploy dist --project-name=repfolio --branch=main
