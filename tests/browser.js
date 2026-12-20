@@ -1068,11 +1068,14 @@ async function lifecycle() {
   await saved(clean);
   assert.deepEqual((await exportBackup(clean)).snapshot.data, snapshot.data);
 
-  // A second tab in the same browser context models an ordinary user window.
-  // Keep the independent restore profile alive until the original profile
-  // finishes: closing it earlier can sever WebKit's IndexedDB test transport.
-  await disconnect(context);
+  // Open the peer while connected, just as for concurrent editing. Then
+  // disconnect, close the peer, and verify the original can still save offline.
+  // The independent gym and association tests exercise full cold-start offline
+  // navigation; this separately guards writes after a same-profile tab closes.
+  // Keep the restored profile alive until writes finish so WebKit does not
+  // terminate the shared test transport while a different profile is active.
   const peer = await open(context);
+  await disconnect(context);
   await peer.close();
   await observedBrowserStep(p, 'save additional machine after closing same-profile tab', async () => {
     await p.locator('#library-view:not([hidden]) #add').click();
