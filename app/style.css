@@ -831,8 +831,15 @@ fieldset {
 .equipment-meta-summary::-webkit-details-marker {
   display: none;
 }
-.equipment-meta:not(:first-child) {
+.equipment-meta:not(:first-child),
+.equipment-management {
   border-block-start: 1px solid var(--line);
+}
+.equipment-management {
+  padding-block-start: 4px;
+}
+.equipment-management .danger {
+  margin-inline-start: auto;
 }
 .equipment-detail .tools {
   justify-content: start;
@@ -856,4 +863,11 @@ fieldset {
 .inline-equipment-footer .primary {
   margin: 0;
   flex: 1;
+}
+.equipment-delete-review .inline-equipment-footer {
+  justify-content: space-between;
+}
+.equipment-delete-review .inline-equipment-footer .primary {
+  inline-size: auto;
+  flex: none;
 }
