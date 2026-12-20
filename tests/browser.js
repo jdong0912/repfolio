@@ -10,6 +10,7 @@ import { chromium, webkit } from 'playwright';
 import { fixture } from './fixture.js';
 import { mobileViewportFlow } from './viewport-flow.js';
 import { gymLinkFlow } from './link-flow.js';
+import { storageRecoveryFlow } from './storage-recovery-flow.js';
 import { cableFlow } from './cable-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
@@ -39,6 +40,9 @@ const mime = {
   png: 'image/png',
   webmanifest: 'application/manifest+json',
 };
+// Enforce the production page's CSP during recovery and normal flows.
+const csp = (await readFile('dist/_headers', 'utf8')).match(/^  Content-Security-Policy: (.+)$/m)?.[1];
+assert(csp, 'production CSP missing from build');
 let networkDown = false;
 async function disconnect(context) {
   networkDown = true;
@@ -57,6 +61,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': mime[path.split('.').pop()] || 'text/plain',
       'Cache-Control': 'no-cache',
+      'Content-Security-Policy': csp,
     });
     res.end(body);
   } catch {
@@ -1745,6 +1750,13 @@ try {
     await conflictsAndSeed();
   }
   if (!shard || shard === 'offline') {
+    await storageRecoveryFlow({
+      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
     await lifecycle();
     await mobileViewportFlow(browser, options, open);
     await gymLinkFlow({
