@@ -11,6 +11,14 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
   const panel = (page) => dialogs(page).last();
   const control = (scope, name) => scope.getByRole('button', { name, exact: true });
   const box = (page, id) => panel(page).locator(inputSelector + '[value="' + id + '"]');
+  const toggle = async (page, id, expected) => {
+    const checkbox = box(page, id);
+    assert.notEqual(await checkbox.isChecked(), expected);
+    // Touch the wrapping label, as on a phone, rather than issuing a mouse
+    // check across a keyboard/focus-driven sheet position change.
+    await checkbox.locator('xpath=..').tap();
+    assert.equal(await checkbox.isChecked(), expected);
+  };
   const row = (scope, id) => scope.locator('[data-equipment-id="' + id + '"]');
   const heading = (page, name) => panel(page).getByRole('heading', { name, exact: true });
   const showGym = async (page, id) => {
@@ -75,9 +83,9 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await page.evaluate(() => window.sampleLinkKeyboard(255));
     await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--visible-bottom') === '255px');
     await search.fill('Ａ 测试器械2');
-    await box(page, 'e2').check();
+    await toggle(page, 'e2', true);
     await search.fill('测试器械21');
-    await box(page, 'e21').check();
+    await toggle(page, 'e21', true);
     await search.fill('徒手合成动作');
     await panel(page).getByText('没有匹配的结果。').waitFor();
     await panel(page).getByText('已选 3 项').waitFor();
@@ -92,6 +100,9 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
       const dialog = document.querySelector('dialog[open]');
       return Math.abs(dialog.getBoundingClientRect().bottom - innerHeight) <= 1;
     });
+    // The deliberate stale sample above modeled delayed recovery, not a
+    // permanently shrunken OS viewport in every later search in this flow.
+    await page.evaluate(() => window.sampleLinkKeyboard(0));
 
     const rev = await revisions(page);
     await control(panel(page), '管理器械').tap();
@@ -99,11 +110,11 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await heading(page, '测试馆').waitFor();
     assert.equal(await revisions(page), rev, 'Cancel and unchanged Done must not write');
     await control(panel(page), '管理器械').tap();
-    await box(page, 'e0').uncheck();
+    await toggle(page, 'e0', false);
     await panel(page).getByRole('searchbox').fill('测试器械2');
-    await box(page, 'e2').check();
+    await toggle(page, 'e2', true);
     await panel(page).getByRole('searchbox').fill('测试器械21');
-    await box(page, 'e21').check();
+    await toggle(page, 'e21', true);
     await control(panel(page), '完成').tap();
     await heading(page, '测试馆').waitFor();
     assert.deepEqual((await ids(panel(page))).sort(), ['e2', 'e21']);
@@ -123,9 +134,9 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     assert.equal(await dialogs(page).count(), 1);
     assert.equal(await box(page, 'g').isChecked(), true);
     assert.equal(await box(page, 'g2').isChecked(), true);
-    await box(page, 'g').uncheck();
+    await toggle(page, 'g', false);
     await panel(page).getByRole('searchbox').fill('分区');
-    await box(page, 'g3').check();
+    await toggle(page, 'g3', true);
     await control(panel(page), '完成').tap();
     await heading(page, 'A 测试器械2').waitFor();
     await panel(page).getByText('第二测试馆 · 市区、第三测试馆 · 分区', { exact: true }).waitFor();
@@ -143,10 +154,10 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     const stale = await open(context);
     await showGym(stale, 'g3');
     await control(panel(stale), '管理器械').tap();
-    await box(stale, 'e0').check();
+    await toggle(stale, 'e0', true);
     await showGym(page, 'g3');
     await control(panel(page), '管理器械').tap();
-    await box(page, 'e1').check();
+    await toggle(page, 'e1', true);
     await control(panel(page), '完成').tap();
     await heading(page, '第三测试馆').waitFor();
     await close(page);
@@ -166,7 +177,7 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await showGym(offline, 'g3');
     assert.deepEqual((await ids(panel(offline))).sort(), ['e1', 'e2']);
     await control(panel(offline), '管理器械').tap();
-    await box(offline, 'e1').uncheck();
+    await toggle(offline, 'e1', false);
     await control(panel(offline), '完成').tap();
     await heading(offline, '第三测试馆').waitFor();
     await close(offline);
