@@ -69,11 +69,46 @@ svg {
   height: 20px;
   flex: none;
 }
-main {
+/* Only the content track scrolls. The dock sits in its own layout row. */
+html,
+body {
+  height: 100%;
+  overflow: clip;
+}
+#app {
+  position: relative;
+  top: var(--visible-top, 0px);
+  height: 100vh;
+  height: var(--visible-height, 100dvh);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+#content {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.page {
   max-width: 620px;
   margin: auto;
-  padding: 0 max(18px, env(safe-area-inset-right)) calc(102px + env(safe-area-inset-bottom))
-    max(18px, env(safe-area-inset-left));
+  padding: 0 max(18px, env(safe-area-inset-right)) 18px max(18px, env(safe-area-inset-left));
+}
+.more-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.dock {
+  padding: 6px max(17px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(17px, env(safe-area-inset-left));
+}
+/* Native modal inertness suppresses background interaction. Freeze the outer scrollports too. */
+body:has(dialog[open]) #content,
+dialog:modal:has(~ dialog[open]) {
+  overflow: hidden;
+}
+body:has(dialog[open]) .dock {
+  visibility: hidden;
 }
 header {
   position: sticky;
@@ -328,21 +363,17 @@ h1 {
   color: var(--gray);
 }
 nav {
-  position: fixed;
-  bottom: max(12px, calc(env(safe-area-inset-bottom) - 7px));
-  left: 50%;
-  transform: translateX(-50%);
+  margin-inline: auto;
   background: #fafbfde8;
   -webkit-backdrop-filter: blur(22px);
   backdrop-filter: blur(22px);
   border: 1px solid white;
   border-radius: 40px;
   padding: 4px;
-  width: min(340px, calc(100% - 34px));
+  width: min(340px, 100%);
   box-shadow:
     0 5px 22px #25334e24,
     0 1px 4px #25334e13;
-  z-index: 2;
 }
 nav > * {
   display: grid;
@@ -359,6 +390,7 @@ nav svg {
   height: 24px;
 }
 nav [aria-current] {
+  font-weight: 550;
   color: var(--blue);
   background: #e4ecff;
 }
@@ -366,8 +398,8 @@ nav button:disabled {
   color: var(--gray);
 }
 #message:not(:empty) {
-  position: fixed;
-  bottom: calc(env(safe-area-inset-bottom) + 86px);
+  position: absolute;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 70px);
   left: 50%;
   transform: translateX(-50%);
   border-radius: 22px;
@@ -383,14 +415,18 @@ nav button:disabled {
   margin: 12vh auto 0;
   max-width: 310px;
 }
-dialog {
+dialog:modal {
+  position: fixed;
+  inset-inline: 0;
+  inset-block: 0 var(--visible-bottom, 0px);
   scroll-padding-block: 82px 18px;
   width: min(100%, 520px);
   max-width: none;
   max-height: 90vh;
-  max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top)));
+  max-height: min(90dvh, calc(var(--visible-height, 100dvh) - env(safe-area-inset-top)));
   margin: auto auto 0;
-  padding: 0 20px calc(20px + env(safe-area-inset-bottom));
+  padding: 0 max(20px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
   color: inherit;
   border: 0;
   border-radius: 24px 24px 0 0;
@@ -407,8 +443,10 @@ dialog[aria-busy='true'] {
   cursor: progress;
 }
 .bar h2 {
-  max-height: 20vh;
-  overflow: auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 .bar {
   gap: 10px;
@@ -484,9 +522,19 @@ h4 {
   border-radius: 14px;
   padding: 12px;
 }
-.action {
-  margin-top: 15px;
+.detail-controls .menu,
+.detail-footer .menu {
+  border-bottom: 0;
+}
+.detail-controls + .detail-actions,
+.detail-actions .action + .action,
+.detail-footer {
+  margin-top: 12px;
   border-top: 1px solid var(--line);
+}
+.detail-actions .action + .action,
+.detail-footer {
+  padding-top: 4px;
 }
 .tools {
   gap: 6px;
@@ -580,17 +628,9 @@ fieldset {
   header {
     position: static;
   }
-  nav {
-    position: static;
-    transform: none;
-    margin: 12px auto;
-  }
-  main {
-    padding-bottom: 10px;
-  }
 }
 @media (min-width: 700px) {
-  dialog {
+  dialog:modal {
     margin: auto;
     border-radius: 24px;
   }

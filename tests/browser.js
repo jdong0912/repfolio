@@ -71,8 +71,19 @@ async function pick(p, buffer) {
     buffer,
   });
 }
-async function exportBackup(p) {
+async function toMore(p) {
+  if (await p.locator('#open-more').isVisible()) await click(p, '更多');
+}
+async function toLibrary(p) {
+  if (await p.locator('#open-library').isVisible()) await click(p, '动作库');
+}
+async function openBackup(p) {
+  await toMore(p);
   await click(p, '备份与恢复');
+}
+async function exportBackup(p) {
+  const fromLibrary = await p.locator('#library-view').isVisible();
+  await openBackup(p);
   await click(p, '生成完整备份');
   const link = p.locator('a[download]');
   await link.waitFor();
@@ -81,6 +92,7 @@ async function exportBackup(p) {
   const bytes = await readFile(await (await download).path());
   const snapshot = await unpack(new Blob([bytes]), async () => {});
   await click(p, '关闭');
+  if (fromLibrary) await toLibrary(p);
   return { bytes, snapshot };
 }
 async function saved(p) {
@@ -174,29 +186,30 @@ async function historicalRestore() {
   const manifest = json(unsupported, 'manifest.json');
   // A valid STORE ZIP with valid checksums but an unsupported bundle version.
   unsupported['manifest.json'] = encode({...manifest, bundleVersion:999});
-  await click(p, '备份与恢复');
+  await openBackup(p);
   await pick(p, Buffer.from(zipSync(unsupported,{level:0})));
   await p.locator('.error:not(:empty)').waitFor();
   assert.equal(await button(p,'确认导入').count(),0);
   assert.equal(await input(p,'导入 ZIP').isEnabled(),true);
   await click(p,'关闭');
   assert.deepEqual((await exportBackup(p)).snapshot.data,initial);
-  await click(p,'备份与恢复');
+  await openBackup(p);
   await pick(p, bytes.subarray(0,125));
   await p.locator('.error:not(:empty)').waitFor();
   assert.equal(await button(p,'确认导入').count(),0);
   await click(p,'关闭');
   assert.deepEqual((await exportBackup(p)).snapshot.data,initial);
 
-  await click(p,'备份与恢复');
+  await openBackup(p);
   await pick(p,bytes);
   await click(p,'确认导入');
   await saved(p);
   assert.equal(await p.locator('.row').count(),5);
   await assertSnapshot(p,expected.data);
-  await click(p, '备份与恢复');
+  await openBackup(p);
   assert.equal(await input(p,'导入 ZIP').isEnabled(), false);
   await click(p,'关闭');
+  await toLibrary(p);
 
   await p.locator('[data-equipment-id="e0"]').click();
   assert.deepEqual(await p.locator('.copy').allTextContents(),
@@ -233,7 +246,7 @@ async function historicalRestore() {
   v1['manifest.json']=encode(olderManifest);
   const v1Context=await browser.newContext(options);
   const v1Page=await open(v1Context);
-  await click(v1Page,'备份与恢复');
+  await openBackup(v1Page);
   await pick(v1Page,Buffer.from(zipSync(v1,{level:0})));
   await click(v1Page,'确认导入');
   await saved(v1Page);
@@ -242,21 +255,399 @@ async function historicalRestore() {
   await assertSnapshot(v1Page,migrated);
   await v1Context.close();
 }
+async function currentLibraryTab() {
+  const context = await browser.newContext(options);
+  const p = await open(context);
+  await openBackup(p);
+  await pick(p, Buffer.from(await (await pack(fixture(40))).arrayBuffer()));
+  await click(p, '确认导入');
+  await saved(p);
+
+  await p.locator('#filters').getByRole('button', { name: '品牌', exact: true }).click();
+  await click(p, 'A');
+  const search = p.locator('#search');
+  await search.tap();
+  await search.fill('测试器械');
+  await search.evaluate((node) => node.blur());
+  const current = p.locator('#library-current');
+  assert.equal(await current.innerText(), '动作库');
+  const snapshot = () => p.evaluate(() => ({
+    url: location.href,
+    historyLength: history.length,
+    scroll: document.querySelector('#content').scrollTop,
+    search: document.querySelector('#search').value,
+    activeBrand: document.querySelector('#filters .selected .clip').textContent,
+    rows: Array.from(document.querySelectorAll('.row'), (row) => row.dataset.equipmentId),
+    focus: document.activeElement?.tagName,
+  }));
+
+  await p.evaluate(() => (document.querySelector('#content').scrollTop = 420));
+  await p.waitForFunction(() => document.querySelector('#content').scrollTop > 0);
+  const before = await snapshot();
+  assert.equal(new URL(before.url).hash, '');
+  assert.equal(before.activeBrand, 'A');
+  assert.equal(before.search, '测试器械');
+  assert.equal(before.rows.length, 20);
+  assert.equal(before.focus, 'BODY');
+  let navigations = 0;
+  p.on('framenavigated', (frame) => {
+    if (frame === p.mainFrame()) navigations++;
+  });
+  await current.tap();
+  await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  assert.deepEqual(await snapshot(), before);
+  assert.equal(navigations, 0);
+  await toMore(p);
+  assert.equal(await p.locator('#more-view h1').innerText(), '更多');
+  assert.equal(await p.locator('#more-view button').count(), 2);
+  await toLibrary(p);
+  assert.deepEqual(await snapshot(), { ...before, focus: 'H1' });
+
+  // Search and the independent backup control remain explicitly operable.
+  await search.tap();
+  assert.equal(await search.evaluate((node) => document.activeElement === node), true);
+  await search.fill('测试器械0');
+  assert.equal(await p.locator('.row').count(), 1);
+  await openBackup(p);
+  await p.getByRole('dialog', { name: '备份与恢复' }).waitFor();
+  await click(p, '关闭');
+  await context.close();
+}
+
+async function dialogInitialFocus() {
+  const context = await browser.newContext(options);
+  const p = await open(context);
+  await openBackup(p);
+  await pick(p, Buffer.from(await (await pack(fixture())).arrayBuffer()));
+  await click(p, '确认导入');
+  await saved(p);
+
+  const top = () => p.locator('dialog[open]').last();
+  async function headingHasFocus(title) {
+    const heading = top().getByRole('heading', { name: title, exact: true });
+    await heading.waitFor();
+    assert.equal(await heading.evaluate((node) => document.activeElement === node), true);
+    assert.equal(await top().locator('button:focus').count(), 0);
+    assert.equal(await top().locator('button:focus-visible').count(), 0);
+  }
+  async function checkSheet(trigger, title, dismiss) {
+    await trigger.tap();
+    await headingHasFocus(title);
+    await p.keyboard.press('Escape');
+    await top().getByRole('heading', { name: title, exact: true }).waitFor({ state: 'hidden' });
+
+    await trigger.focus();
+    await p.keyboard.press('Enter');
+    await headingHasFocus(title);
+    const close = top().getByRole('button', { name: dismiss, exact: true });
+    await p.keyboard.press('Tab');
+    assert.equal(await close.evaluate((node) => node === document.activeElement), true);
+    assert.equal(await close.evaluate((node) =>
+      node.matches(':focus-visible') && getComputedStyle(node).outlineStyle === 'solid'), true);
+    await p.keyboard.press('Tab');
+    assert.equal(await top().evaluate((node) =>
+      node.contains(document.activeElement) &&
+      document.activeElement !== node.querySelector('.bar button')), true);
+    await p.keyboard.press('Shift+Tab');
+    assert.equal(await close.evaluate((node) => node === document.activeElement), true);
+    await p.locator('#search').evaluate((node) => node.focus());
+    assert.equal(await close.evaluate((node) => node === document.activeElement), true);
+    await p.keyboard.press('Escape');
+    await top().getByRole('heading', { name: title, exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(await trigger.evaluate((node) => node === document.activeElement), true);
+  }
+
+  const row = p.locator('[data-equipment-id="e0"]');
+  await checkSheet(row, 'A 测试器械0', '关闭');
+  await checkSheet(p.locator('#filters').getByRole('button', { name: '品牌', exact: true }), '选择品牌', '取消');
+  await toMore(p);
+  await checkSheet(p.locator('#backup'), '备份与恢复', '关闭');
+  await toLibrary(p);
+  await checkSheet(p.locator('#add'), '新建动作', '取消');
+  await row.tap();
+  // Confirmation's submit and its invoker share a name. Scope the trigger to the parent sheet.
+  const detail = p.getByRole('dialog', { name: 'A 测试器械0', exact: true });
+  await checkSheet(detail.getByRole('button', { name: '删除器械', exact: true }), '确认删除器械', '取消');
+  await p.keyboard.press('Escape');
+  await saved(p);
+  assert.equal(await p.locator('.row').count(), 4);
+  await context.close();
+}
+
+async function scrollIsolation() {
+  const context = await browser.newContext(options);
+  const p = await open(context);
+  const source = fixture(56);
+  source.data.equipment[0].name = '超长器械标题'.repeat(40);
+  source.data.actions[0].variant = '— Chest Fly / — Reverse Fly';
+  source.data.actions[1].variant = ' \t—  ';
+  for (const action of source.data.actions) action.notes = '长备注\n'.repeat(80);
+  await openBackup(p);
+  await pick(p, Buffer.from(await (await pack(source)).arrayBuffer()));
+  await click(p, '确认导入');
+  await saved(p);
+  const content = p.locator('#content');
+  const dock = p.locator('.dock');
+  const top = () => p.locator('dialog[open]').last();
+  const offset = () => content.evaluate((node) => node.scrollTop);
+  const assertShell = async () => {
+    const r = await p.evaluate(() => ({
+      dock: document.querySelector('.dock').getBoundingClientRect().toJSON(),
+      content: document.querySelector('#content').getBoundingClientRect().toJSON(),
+      viewportBottom: visualViewport.offsetTop + visualViewport.height,
+      width: visualViewport.width,
+      documentScroll: window.scrollY,
+    }));
+    assert.equal(r.documentScroll, 0);
+    assert(Math.abs(r.dock.bottom - r.viewportBottom) <= 2);
+    assert(Math.abs(r.content.bottom - r.dock.top) <= 2);
+    assert(r.dock.left >= 0 && r.dock.right <= r.width + 1);
+  };
+  const assertSheet = async () => {
+    const r = await top().evaluate((node) => ({
+      sheet: node.getBoundingClientRect().toJSON(),
+      bottom: visualViewport.offsetTop + visualViewport.height,
+      width: visualViewport.width,
+    }));
+    assert(r.sheet.top >= -1 && r.sheet.bottom <= r.bottom + 2);
+    assert(r.sheet.left >= 0 && r.sheet.right <= r.width + 1);
+    assert.equal(await dock.isVisible(), false);
+    assert.equal(await content.evaluate((node) => getComputedStyle(node).overflowY), 'hidden');
+  };
+  const settle = () => p.evaluate(() => new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  for (const [width, height] of [[320,568],[844,390],[1024,768],[390,844]]) {
+    await p.setViewportSize({ width, height });
+    await settle();
+    await assertShell();
+    await p.locator('#filters').getByRole('button', { name: '品牌', exact: true }).tap();
+    await assertSheet();
+    // The backdrop at the top cannot hit the library or dismiss the sheet.
+    await p.touchscreen.tap(2, 2);
+    assert.equal(await top().getByRole('heading', {name:'选择品牌'}).isVisible(), true);
+    await p.keyboard.press('Escape');
+    await saved(p);
+    await toMore(p);
+    await assertShell();
+    await toLibrary(p);
+  }
+
+  await p.locator('#filters').getByRole('button', { name: '品牌', exact: true }).tap();
+  await click(p, 'A');
+  await p.locator('#search').fill('测试');
+  await p.locator('#search').evaluate((node) => node.blur());
+  const startDock = await dock.boundingBox();
+  if (engine === chromium) {
+    const cdp = await context.newCDPSession(p);
+    await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x:190,y:680}] });
+    for (const y of [620, 555, 475, 395, 315, 235]) {
+      await cdp.send('Input.dispatchTouchEvent', { type:'touchMove', touchPoints:[{x:190,y}] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+    await p.waitForFunction(() => document.querySelector('#content').scrollTop > 0);
+    await cdp.detach();
+  } else {
+    // Playwright's mobile WebKit exposes taps but neither synthetic wheel nor swipe.
+    await content.evaluate((node) => { node.scrollTop = 850; });
+    await p.waitForFunction(() => document.querySelector('#content').scrollTop > 0);
+  }
+  assert.deepEqual(await dock.boundingBox(), startDock);
+  const row = p.locator('.row').nth(12);
+  await row.scrollIntoViewIfNeeded();
+  const before = await offset();
+  assert(before > 200);
+  await row.tap();
+  await assertSheet();
+  const parent = top();
+  const parentElement = await parent.elementHandle();
+  const action = parent.getByRole('button', {name:'添加动作变式',exact:true});
+  await action.tap();
+  await assertSheet();
+  assert.equal(await top().getByText('所属健身房', { exact:true }).count(), 0);
+  assert.equal(await parentElement.evaluate((node) => getComputedStyle(node).overflowY), 'hidden');
+  const parentScroll = await parentElement.evaluate((node) => node.scrollTop);
+  await p.setViewportSize({ width:390, height:360 });
+  await settle();
+  await assertSheet();
+  await top().getByLabel('动作备注', { exact:true }).tap();
+  await assertSheet();
+  await p.setViewportSize({ width:390, height:844 });
+  await settle();
+  await p.keyboard.press('Escape');
+  assert.equal(await parentElement.evaluate((node) => node.scrollTop), parentScroll);
+  for (const edge of [0, 'bottom']) {
+    await top().evaluate((node, edge) => { node.scrollTop = edge === 'bottom' ? node.scrollHeight : 0; }, edge);
+    const rect = await top().boundingBox();
+    await p.mouse.move(rect.x + 12, rect.y + rect.height / 2);
+    if (engine === chromium) await p.mouse.wheel(0, edge === 'bottom' ? 1200 : -1200);
+    else await p.keyboard.press(edge === 'bottom' ? 'PageDown' : 'PageUp');
+    await settle();
+    assert.equal(await offset(), before);
+    await p.touchscreen.tap(2, Math.floor(rect.y + rect.height - 3));
+    assert.equal(await top().isVisible(), true);
+  }
+  await click(p, '关闭');
+  await saved(p);
+  assert.equal(await offset(), before);
+  assert.equal(await p.locator('#search').inputValue(), '测试');
+  assert.equal(await p.locator('#filters .selected .clip').innerText(), 'A');
+  assert.deepEqual(await dock.boundingBox(), startDock);
+
+  await click(p, '全部清除');
+  const special = p.locator('[data-equipment-id="e0"]');
+  assert.equal(await special.locator('.sub').innerText(), 'Chest Fly / Reverse Fly / 对握');
+  await special.tap();
+  await assertSheet();
+  assert.equal(await top().getByRole('heading', { name:'Chest Fly / Reverse Fly · 胸' }).count(), 1);
+  assert.equal(await top().locator('.detail-actions > .action').count(), 2);
+  assert.equal(await top().locator('.detail-controls button').last().evaluate(
+    (node) => getComputedStyle(node).borderBottomWidth), '0px');
+  assert.equal(await top().locator('.detail-actions').evaluate(
+    (node) => getComputedStyle(node).borderTopWidth), '1px');
+  await top().getByRole('button',{ name:'编辑动作', exact:true }).first().tap();
+  assert.equal(await input(p,'动作变式（可选）').inputValue(),'— Chest Fly / — Reverse Fly');
+  assert.equal(await top().getByText('所属健身房', { exact:true }).count(), 0);
+  await click(p, '保存');
+  await saved(p);
+  const ornamental = p.locator('[data-equipment-id="e1"]');
+  assert.equal(await ornamental.locator('.sub').count(), 0);
+  await ornamental.tap();
+  assert.equal(await top().getByRole('heading', { name: '动作 · 肩', exact: true }).count(), 1);
+  await top().getByRole('button', { name: '编辑动作', exact: true }).tap();
+  assert.equal(await input(p, '动作变式（可选）').inputValue(), source.data.actions[1].variant);
+  await click(p, '取消');
+  await click(p, '关闭');
+  const { snapshot: { data: after }, bytes } = await exportBackup(p);
+  const rawActions = JSON.parse(Buffer.from(unzipSync(bytes)['data/actions.json']).toString('utf8'));
+  assert.equal(rawActions[0].variant, source.data.actions[0].variant);
+  assert.equal(rawActions[1].variant, source.data.actions[1].variant);
+  assert.deepEqual(after.gym_equipment, source.data.gym_equipment);
+  await context.close();
+}
+
+async function eraseLibrary() {
+  const context = await browser.newContext(options);
+  let p = await open(context);
+  const old = Buffer.from(await readFile(new URL('production-6365c80.zip.b64', historicalDir),'utf8'),'base64');
+  const expected = JSON.parse(await readFile(new URL('production-6365c80.expected.json', historicalDir),'utf8'));
+  await openBackup(p);
+  await pick(p, old);
+  await click(p, '确认导入');
+  await saved(p);
+  const stale = await open(context);
+  const begin = async (page) => {
+    await toMore(page);
+    await click(page, '抹掉全部数据');
+    await click(page, '继续');
+    const dialog = page.getByRole('dialog', {name:'确认抹掉全部数据'});
+    assert.equal(await dialog.locator('h2').evaluate((node) => node === document.activeElement), true);
+    return dialog;
+  };
+  const raw = (page, addOrphans = false) => page.evaluate(async (inject) => {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('repfolio');
+      req.onerror = reject;
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction(['state','media'], inject ? 'readwrite' : 'readonly');
+        const state = tx.objectStore('state');
+        const media = tx.objectStore('media');
+        if (inject) {
+          state.put({hidden:true}, 'unused-metadata');
+          media.put({bytes:new Uint8Array([1,2,3]).buffer,type:'image/png'}, 'media/orphan.png');
+        }
+        const record = state.get('current');
+        const stateKeys = state.getAllKeys();
+        const mediaKeys = media.getAllKeys();
+        tx.oncomplete = () => {
+          db.close();
+          resolve({ record:record.result, stateKeys:stateKeys.result, mediaKeys:mediaKeys.result });
+        };
+        tx.onabort = reject;
+      };
+    });
+  }, addOrphans);
+
+  const before = await raw(p);
+  await begin(p);
+  await click(p, '取消');
+  await click(p, '取消');
+  assert.deepEqual(await raw(p), before);
+
+  await begin(p);
+  await stale.locator('[data-equipment-id="e0"]').tap();
+  await stale.getByRole('button',{name:'编辑备注',exact:true}).first().click();
+  await input(stale,'动作备注').fill('另一窗口的新资料');
+  await click(stale,'保存');
+  await saved(stale);
+  const newer = await raw(stale);
+  await click(p, '抹掉全部数据');
+  await p.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
+  assert.deepEqual(await raw(p), newer);
+  await p.close();
+  p = await open(context);
+  await stale.locator('[data-equipment-id="e0"]').tap();
+  await stale.getByRole('button',{name:'编辑备注',exact:true}).first().click();
+  await input(stale,'动作备注').fill('抹掉后不能复活资料');
+  const populated = await raw(p, true);
+  assert(populated.mediaKeys.includes('media/orphan.png'));
+  const confirm = await begin(p);
+  // Two input events in the same task cannot produce two commits.
+  await confirm.getByRole('button',{name:'抹掉全部数据',exact:true}).evaluate((node) => {
+    node.click();
+    node.click();
+  });
+  await saved(p);
+  const cleared = {
+    record: {revision:newer.record.revision + 1, data:{version:2,equipment:[],actions:[],gyms:[],gym_equipment:[]}},
+    stateKeys:['current'],mediaKeys:[],
+  };
+  assert.deepEqual(await raw(p), cleared);
+  await click(stale, '保存');
+  await stale.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
+  await stale.keyboard.press('Escape');
+  await stale.keyboard.press('Escape');
+  await begin(stale);
+  await click(stale, '抹掉全部数据');
+  await stale.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
+  assert.deepEqual(await raw(stale), cleared);
+  await stale.close();
+
+  await p.close();
+  await disconnect(context);
+  p = await open(context);
+  assert.deepEqual(await raw(p), cleared);
+  await openBackup(p);
+  assert.equal(await input(p, '导入 ZIP').isEnabled(), true);
+  await pick(p, old);
+  await click(p, '确认导入');
+  await saved(p);
+  const restored = await exportBackup(p);
+  assert.deepEqual(restored.snapshot.data, expected.data);
+  const zipped = unzipSync(restored.bytes);
+  for (const [path, digest] of Object.entries(expected.media)) assert.equal(sha256(zipped[path]), digest);
+  await context.close();
+  networkDown = false;
+}
+
 async function gymOnlyShortcut() {
   const context = await browser.newContext(options);
   const p = await open(context);
   const source = { data: { version: 2, equipment: [], actions: [],
     gyms: [{ id: 'g-only', name: '合成场馆' }], gym_equipment: [] }, media: new Map() };
-  assert.equal(await p.getByRole('button', { name: '备份与恢复', exact: true }).count(), 1);
-  await click(p, '备份与恢复');
+  assert.equal(await p.locator('#backup').count(), 1);
+  assert.equal(await p.locator('#backup').isVisible(), false);
+  await openBackup(p);
   await pick(p, Buffer.from(await (await pack(source)).arrayBuffer()));
   await click(p, '确认导入');
   await saved(p);
-  assert.equal(await p.getByRole('button', { name: '备份与恢复', exact: true }).count(), 1);
-  await click(p, '备份与恢复');
+  assert.equal(await p.locator('#backup').count(), 1);
+  assert.equal(await p.locator('#backup').isVisible(), false);
+  await openBackup(p);
   assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
   assert.equal(await button(p, '生成完整备份').isEnabled(), true);
   await click(p, '关闭');
+  await toLibrary(p);
   await p.locator('#filters').getByRole('button', { name: '健身房', exact: true }).click();
   assert.equal(await button(p, '合成场馆').isVisible(), true);
   assert.equal(await button(p, '管理健身房').count(), 0);
@@ -277,7 +668,7 @@ async function createFlow() {
     assert.equal(await dialogs.getByRole('heading', {name:'新建动作', exact:true}).count(), 1);
     assert.equal(await toggle.isChecked(), false);
     assert.equal(await toggle.evaluate(node => node === node.form.elements[0]), true);
-    assert.equal(await p.evaluate(() => document.activeElement?.type), 'checkbox');
+    assert.equal(await dialogs.locator('.bar h2').evaluate((node) => node === document.activeElement), true);
     assert.equal(await equipmentName.isVisible(), true);
     assert.equal(await freeName.isVisible(), false);
     assert.equal(await freeName.isEnabled(), false);
@@ -285,7 +676,8 @@ async function createFlow() {
     assert.equal(await dialogs.getByText('所属健身房',{exact:true}).count(),0);
     assert.equal(await dialogs.getByText('新健身房名称',{exact:true}).count(),0);
   }
-  assert.equal(await p.getByRole('button',{name:'备份与恢复',exact:true}).count(),1);
+  assert.equal(await p.locator('#backup').count(), 1);
+  assert.equal(await p.locator('#backup').isVisible(), false);
   await click(p,'新建动作');
   await verifyForm();
   if (process.env.REPFOLIO_SCREENSHOTS) {
@@ -378,10 +770,10 @@ async function conflictsAndSeed() {
   source.manifest.kind = 'seed';
   const bytes = Buffer.from(await (await pack(source)).arrayBuffer());
   const otherEmpty = await open(context);
-  await click(otherEmpty, '备份与恢复');
+  await openBackup(otherEmpty);
   await pick(otherEmpty, bytes);
   await button(otherEmpty, '确认导入').waitFor();
-  await click(p, '备份与恢复');
+  await openBackup(p);
   await pick(p, bytes);
   await click(p, '确认导入');
   await saved(p);
@@ -399,7 +791,7 @@ async function conflictsAndSeed() {
   await input(stale, '动作备注').fill('旧窗口');
   await click(stale, '保存');
   await stale.getByText('资料已在其他窗口更新', { exact: false }).waitFor();
-  await click(p, '备份与恢复');
+  await openBackup(p);
   assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
   await p.getByText('本机已有资料，只能在空白库导入。', { exact: false }).waitFor();
   await p.reload();
@@ -422,7 +814,7 @@ async function lifecycle() {
     assert.equal(body.readUInt32BE(16), size);
     assert.equal(body.readUInt32BE(20), size);
   }
-  await click(p, '备份与恢复');
+  await openBackup(p);
   await pick(p, Buffer.from(await (await pack(fixture())).arrayBuffer()));
   await click(p, '确认导入');
   await saved(p);
@@ -450,7 +842,8 @@ async function lifecycle() {
   }
   assert.equal(await rows().count(), 1);
   assert.equal(await rows().first().getAttribute('data-action-ids'), 'b');
-  assert.equal(await p.getByRole('button',{name:'备份与恢复',exact:true}).count(),1);
+  assert.equal(await p.locator('#backup').count(), 1);
+  assert.equal(await p.locator('#backup').isVisible(), false);
   const filteredExport=(await exportBackup(p)).snapshot;
   assert.deepEqual(filteredExport.data,fixture().data);
   assert.equal(filteredExport.media.size,1);
@@ -498,15 +891,16 @@ async function lifecycle() {
   await p.waitForSelector('#search:enabled');
   const cleared = await exportBackup(p);
   assert.equal(cleared.snapshot.data.actions[0].notes, '');
-  await click(p, '备份与恢复');
+  await openBackup(p);
   assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
   await click(p, '关闭');
   assert.deepEqual((await exportBackup(p)).snapshot.data, cleared.snapshot.data);
+  await toLibrary(p);
 
   networkDown = false;
   const fresh = await browser.newContext(options);
   const clean = await open(fresh);
-  await click(clean, '备份与恢复');
+  await openBackup(clean);
   assert.equal(await input(clean, '导入 ZIP').isEnabled(), true);
   await pick(clean, bytes.subarray(0, 125));
   await clean.locator('.error:not(:empty)').waitFor();
@@ -526,6 +920,7 @@ async function lifecycle() {
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
   assert.equal(await p.locator('dialog[open]').getByRole('button',{name:'备份与恢复',exact:true}).count(),0);
   await click(p, '添加动作变式');
+  assert.equal(await p.getByText('所属健身房', { exact: true }).count(), 0);
   await input(p, '动作变式（可选）').fill('单侧');
   await click(p, '保存');
   await saved(p);
@@ -548,6 +943,10 @@ try {
   await migration();
   networkDown = false;
   await historicalRestore();
+  await currentLibraryTab();
+  await dialogInitialFocus();
+  await scrollIsolation();
+  await eraseLibrary();
   await gymOnlyShortcut();
   await createFlow();
   await conflictsAndSeed();
@@ -556,7 +955,7 @@ try {
   console.log(
     'PASS',
     engine.name(),
-    'install, direct create modes, global backup, historical and v1 ZIP recovery, offline upgrade, filters, CRUD, notes and ZIP recovery'
+    'install, viewport and dialog isolation, creation, filtering, atomic erase, historical and v1 recovery'
   );
 } finally {
   await browser.close();

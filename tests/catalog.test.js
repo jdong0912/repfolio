@@ -5,7 +5,7 @@ import { unzipSync, zipSync } from 'fflate';
 import { fixture } from './fixture.js';
 import { pack, unpack } from '../app/archive.js';
 import { query } from '../app/query.js';
-import { validate, migrate, remove, upsert, linkGyms, collections, canImport, empty } from '../app/model.js';
+import { validate, migrate, remove, upsert, linkGyms, collections, canImport, empty, displayVariant } from '../app/model.js';
 
 test('combine filters per action and group by equipment, recalculating boundaries', () => {
   const { data } = fixture();
@@ -157,4 +157,33 @@ test('ZIP entry cap: exactly 4096 entries round trip; 4097 cannot be exported', 
     muscle_tags:['core'], thumbnail:'media/overflow.png'});
   source.media.set('media/overflow.png',sample);
   await assert.rejects(pack(source), /图片数量过多/);
+});
+
+test('matched primary part stays first, then normalized brand with stable ties', () => {
+  const { data } = fixture(6);
+  for (const [i, brand] of [' Z', 'beta', 'Ａlpha', 'alpha ', '', 'Beta'].entries()) {
+    data.equipment[i].brand = brand;
+    data.actions[i].muscle_tags = [i === 5 ? 'back' : 'chest'];
+    data.actions[i].variant = 'shared';
+  }
+  data.actions.push({
+    id: 'standalone', equipment_id: null, name: 'shared',
+    muscle_tags: ['chest'],
+  });
+  const rowKeys = (rows) => rows.map((row) => row.equipment?.id ?? 'standalone');
+  assert.deepEqual(rowKeys(query(data)), ['standalone', 'e2', 'e3', 'e1', 'e0', 'e4', 'e5']);
+  const matched = query(data, { text: 'shared', part: 'chest' });
+  assert.deepEqual(rowKeys(matched), ['standalone', 'e2', 'e3', 'e1', 'e0', 'e4']);
+  assert(matched.every((row) => !row.boundary));
+  assert.deepEqual(rowKeys(query(data, { part: 'back' })), ['e5', 'e0']);
+  assert.deepEqual(query(data).filter((row) => row.boundary).map((row) => row.equipment.id), ['e5']);
+});
+
+test('display strips leading decorative dashes per segment, preserving meaningful hyphens', () => {
+  assert.equal(displayVariant('— Chest Fly / — Reverse Fly'), 'Chest Fly / Reverse Fly');
+  assert.equal(displayVariant('– Single-arm / - Over-hand / Cable-to-Cable'), 'Single-arm / Over-hand / Cable-to-Cable');
+  assert.equal(displayVariant('-5° / Wide-Grip'), '-5° / Wide-Grip');
+  for (const value of [null, '', '   ', '—', '  –  ', '\t-\n', '— – -']) {
+    assert.equal(displayVariant(value), '');
+  }
 });

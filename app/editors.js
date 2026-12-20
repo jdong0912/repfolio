@@ -1,5 +1,5 @@
 import { el, sheet, button, input, field, hint, submit, confirmChange, image } from './ui.js';
-import { title, gymTitle, remove, parts, newId, upsert, linkGyms } from './model.js';
+import { title, gymTitle, displayVariant, remove, parts, newId, upsert, linkGyms } from './model.js';
 import { photoSelection, photoURLs } from './photos.js';
 
 function photoField(panel, current, existingFile, label = '图片（可选）', pickerLabel = '选择图片') {
@@ -186,7 +186,6 @@ export function editors({ current, commit }) {
       if (!control.name) control.name = control.getAttribute('aria-label');
     }
     syncMode();
-    toggle.focus({preventScroll: true});
   }
 
   function equipmentForm(eq) {
@@ -206,13 +205,10 @@ export function editors({ current, commit }) {
     const p = sheet(existing ? '编辑动作' : eq ? '添加动作变式' : '添加无器械动作');
     if (eq) p.body.append(hint(title(eq)));
     const form = actionFields(p, action, !eq, current().media.get(action.thumbnail));
-    const gyms = eq && assignGyms(current().data, eq.id);
-    if (gyms) form.fields.push(gyms.list);
     submit(p, form.fields, () =>
       commit((data, media) => {
         const next = form.value(media);
         upsert(data.actions, next);
-        gyms?.save(data);
       }, !existing)
     );
   }
@@ -226,7 +222,7 @@ export function editors({ current, commit }) {
       '清空备注',
       () => {
         notes.value = '';
-        notes.focus();
+        notes.focus({ preventScroll: true });
       },
       'danger'
     );
@@ -235,7 +231,7 @@ export function editors({ current, commit }) {
         upsert(data.actions, { id: action.id, notes: notes.value });
       })
     );
-    notes.focus();
+    notes.focus({ preventScroll: true });
   }
 
   function detail({ equipment: eq, actions, label }) {
@@ -252,12 +248,16 @@ export function editors({ current, commit }) {
       );
       p.body.append(
         hint(gyms.length ? gyms.map(gymTitle).join('、') : '尚未关联健身房'),
-        button('编辑器械', () => equipmentForm(eq), 'menu accent'),
-        button('添加动作变式', () => actionForm(eq), 'menu accent')
+        el('div', 'detail-controls',
+          button('编辑器械', () => equipmentForm(eq), 'menu accent'),
+          button('添加动作变式', () => actionForm(eq), 'menu accent')
+        )
       );
     }
+    const actionGroups = el('div', 'detail-actions');
+    p.body.append(actionGroups);
     for (const a of siblings) {
-      const variant = a.variant || (eq && siblings.length > 1 ? '默认动作' : '动作');
+      const variant = displayVariant(a.variant) || (eq && siblings.length > 1 ? '默认动作' : '动作');
       const section = el(
         'section',
         'action',
@@ -274,7 +274,7 @@ export function editors({ current, commit }) {
         'tools',
         button(
           a.notes ? '编辑备注' : '添加备注',
-          () => noteForm(a, [label, a.variant].filter(Boolean).join(' · ')),
+          () => noteForm(a, [label, displayVariant(a.variant)].filter(Boolean).join(' · ')),
           'accent'
         ),
         button('编辑动作', () => actionForm(eq, a))
@@ -285,7 +285,7 @@ export function editors({ current, commit }) {
             '删除动作',
             () =>
               confirmChange(
-                '删除「' + (a.variant || label) + '」及该动作的备注和专属图片？',
+                '删除「' + (displayVariant(a.variant) || label) + '」及该动作的备注和专属图片？',
                 '删除动作',
                 () => commit((d) => remove(d, 'actions', a.id))
               ),
@@ -294,11 +294,13 @@ export function editors({ current, commit }) {
         );
       }
       section.append(buttons);
-      p.body.append(section);
+      actionGroups.append(section);
     }
     if (eq) {
-      if (siblings.length === 1) p.body.append(hint('仅剩一个动作。删除它会一并删除这台器械。'));
-      p.body.append(
+      const footer = el('div', 'detail-footer');
+      if (siblings.length === 1) footer.append(hint('仅剩一个动作。删除它会一并删除这台器械。'));
+      p.body.append(footer);
+      footer.append(
         button(
           '删除器械',
           () =>

@@ -59,25 +59,39 @@ export async function save(previous, next) {
       updates.push([key, { bytes: await file.arrayBuffer(), type: file.type }]);
     }
   }
+  const { media, ...record } = next;
+  return write(previous.revision, record, media, (state, assets) => {
+    for (const key of previous.media.keys()) if (!media.has(key)) assets.delete(key);
+    for (const [key, value] of updates) assets.put(value, key);
+  });
+}
+
+export function erase(previous) {
+  return write(previous.revision, { data: empty() }, new Map(), (state, assets) => {
+    state.clear();
+    assets.clear();
+  });
+}
+
+async function write(revision, record, media, writeStores) {
+  check(Number.isSafeInteger(revision + 1));
+  const next = { ...record, revision: revision + 1 };
   const db = await connect();
   return new Promise((resolve, reject) => {
-    const { media, ...record } = next;
-    record.revision = previous.revision + 1;
     const tx = db.transaction(['state', 'media'], 'readwrite');
-    const state = tx.objectStore('state'),
-      assets = tx.objectStore('media');
+    const state = tx.objectStore('state');
+    const assets = tx.objectStore('media');
     let reason = failed;
     tx.onabort = () => reject(new Error(reason));
-    tx.oncomplete = () => resolve({ ...record, media });
+    tx.oncomplete = () => resolve({ ...next, media });
     state.get('current').onsuccess = ({ target }) => {
-      if ((target.result === undefined ? 0 : target.result.revision) !== previous.revision) {
+      if ((target.result === undefined ? 0 : target.result.revision) !== revision) {
         reason = conflict;
         tx.abort();
         return;
       }
-      state.put(record, 'current');
-      for (const key of previous.media.keys()) if (!media.has(key)) assets.delete(key);
-      for (const [key, value] of updates) assets.put(value, key);
+      writeStores(state, assets);
+      state.put(next, 'current');
     };
     db.close();
   });
