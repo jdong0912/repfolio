@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
+import { zipSync, unzipSync } from 'fflate';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
@@ -146,6 +148,103 @@ async function migration() {
   assert.equal(snapshot.data.extension.value, 42);
   assert.equal(snapshot.data.equipment[0].name, '更名后');
   await context.close();
+}
+const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const historicalDir = new URL('./historical/', import.meta.url);
+async function historicalRestore() {
+  // Read immutable output of the previous published exporter, never current pack().
+  const bytes = Buffer.from(await readFile(new URL('production-6365c80.zip.b64', historicalDir), 'utf8'), 'base64');
+  const expected = JSON.parse(await readFile(new URL('production-6365c80.expected.json', historicalDir), 'utf8'));
+  assert.equal(sha256(bytes), expected.zipSha256);
+  const original = unzipSync(bytes);
+  const json = (files, name) => JSON.parse(Buffer.from(files[name]).toString('utf8'));
+  const encode = value => Buffer.from(JSON.stringify(value));
+  async function assertSnapshot(p, data) {
+    // Verify independent recorded entity values and original media bytes from the real UI export.
+    const { snapshot, bytes } = await exportBackup(p);
+    assert.deepEqual(snapshot.data, data);
+    const exported = unzipSync(bytes);
+    const paths = Object.keys(exported).filter(name => name.startsWith('media/')).sort();
+    assert.deepEqual(paths, Object.keys(expected.media).sort());
+    for (const path of paths) assert.equal(sha256(exported[path]), expected.media[path]);
+  }
+  const context = await browser.newContext(options);
+  let p = await open(context);
+  const initial = (await exportBackup(p)).snapshot.data;
+  assert.deepEqual(initial, {version:2, equipment:[], actions:[], gyms:[], gym_equipment:[]});
+  const unsupported = structuredClone(original);
+  const manifest = json(unsupported, 'manifest.json');
+  // A valid STORE ZIP with valid checksums but an unsupported bundle version.
+  unsupported['manifest.json'] = encode({...manifest, bundleVersion:999});
+  await click(p, '导入私人资料');
+  await pick(p, Buffer.from(zipSync(unsupported,{level:0})));
+  await p.locator('.error:not(:empty)').waitFor();
+  assert.equal(await button(p,'确认导入').count(),0);
+  assert.equal(await input(p,'导入 ZIP').isEnabled(),true);
+  await click(p,'关闭');
+  assert.deepEqual((await exportBackup(p)).snapshot.data,initial);
+  await click(p,'导入私人资料');
+  await pick(p, bytes.subarray(0,125));
+  await p.locator('.error:not(:empty)').waitFor();
+  assert.equal(await button(p,'确认导入').count(),0);
+  await click(p,'关闭');
+  assert.deepEqual((await exportBackup(p)).snapshot.data,initial);
+
+  await click(p,'导入私人资料');
+  await pick(p,bytes);
+  await click(p,'确认导入');
+  await saved(p);
+  assert.equal(await p.locator('.row').count(),5);
+  await assertSnapshot(p,expected.data);
+  await click(p,'添加与管理');
+  await click(p,'备份与恢复');
+  assert.equal(await input(p,'导入 ZIP').isEnabled(), false);
+  await click(p,'关闭');
+  await click(p,'取消');
+
+  await p.locator('[data-equipment-id="e0"]').click();
+  assert.deepEqual(await p.locator('.copy').allTextContents(),
+    [expected.data.actions[0].notes, expected.data.actions.find(a=>a.id==='b').notes]);
+  await p.getByRole('button',{name:'编辑备注',exact:true}).first().click();
+  const edited = '历史恢复后编辑\n继续训练 🏋️ ';
+  await input(p,'动作备注').fill(edited);
+  await click(p,'保存');
+  await saved(p);
+  await p.close();
+  await disconnect(context);
+  p=await open(context);
+  const updated=structuredClone(expected.data);
+  updated.actions[0].notes=edited;
+  await assertSnapshot(p,updated);
+  await context.close();
+  networkDown=false;
+
+  // V1 contract fixture, not a previously shipped backup. Preserve historical
+  // images/IDs and simulate a v1 omission of notes with correct file hashes.
+  const v1=structuredClone(original);
+  const older=json(v1,'data/catalog.json');
+  older.version=1;
+  v1['data/catalog.json']=encode(older);
+  const actions=json(v1,'data/actions.json');
+  delete actions[0].notes;
+  v1['data/actions.json']=encode(actions);
+  const schema=json(v1,'schema.json');
+  schema.properties.version.const=1;
+  v1['schema.json']=encode(schema);
+  const olderManifest=json(v1,'manifest.json');
+  olderManifest.dataVersion=1;
+  for (const name of Object.keys(olderManifest.files)) olderManifest.files[name]=sha256(v1[name]);
+  v1['manifest.json']=encode(olderManifest);
+  const v1Context=await browser.newContext(options);
+  const v1Page=await open(v1Context);
+  await click(v1Page,'导入私人资料');
+  await pick(v1Page,Buffer.from(zipSync(v1,{level:0})));
+  await click(v1Page,'确认导入');
+  await saved(v1Page);
+  const migrated=structuredClone(expected.data);
+  migrated.actions[0].notes='';
+  await assertSnapshot(v1Page,migrated);
+  await v1Context.close();
 }
 async function conflictsAndSeed() {
   const context = await browser.newContext(options);
@@ -310,13 +409,14 @@ async function lifecycle() {
 try {
   await migration();
   networkDown = false;
+  await historicalRestore();
   await conflictsAndSeed();
   await lifecycle();
   assert.deepEqual(failures, []);
   console.log(
     'PASS',
     engine.name(),
-    'install, offline upgrade, filters, CRUD, notes and ZIP recovery'
+    'install, historical and v1 ZIP recovery, offline upgrade, filters, CRUD, notes and ZIP recovery'
   );
 } finally {
   await browser.close();

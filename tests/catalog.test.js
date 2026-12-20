@@ -135,3 +135,26 @@ test('import is permitted by empty content, not revision or old seed marker', ()
   assert.equal(canImport({ ...state, data: { ...state.data, unknown: [{ id: 'new' }] } }), false);
   assert.equal(canImport({ ...state, media: new Map([['a', new Blob(['asset'])]]) }), false);
 });
+
+test('ZIP entry cap: exactly 4096 entries round trip; 4097 cannot be exported', async () => {
+  const source = { data: empty(), media: new Map() };
+  const sample = fixture().media.get('media/sample.png');
+  for (let i = 0; i < 4088; i++) {
+    const thumbnail = 'media/m' + i + '.png';
+    source.data.actions.push({
+      id: 'action' + i, name: 'Synthetic ' + i, equipment_id: null,
+      muscle_tags: ['core'], thumbnail
+    });
+    source.media.set(thumbnail, sample);
+  }
+  const blob = await pack(source);
+  const zip = new Uint8Array(await blob.arrayBuffer());
+  assert.equal(new DataView(zip.buffer).getUint16(zip.length - 12, true), 4096);
+  const restored = await unpack(blob, async () => {});
+  assert.deepEqual(restored.data, source.data);
+  assert.equal(restored.media.size, 4088);
+  source.data.actions.push({id:'overflow', name:'Synthetic overflow', equipment_id:null,
+    muscle_tags:['core'], thumbnail:'media/overflow.png'});
+  source.media.set('media/overflow.png',sample);
+  await assert.rejects(pack(source), /图片数量过多/);
+});
