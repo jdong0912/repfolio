@@ -1,6 +1,8 @@
 import { el, button, hint, image } from './ui.js';
 import { check, displayVariant, equipmentUses, newId, parts, pinDefaultUse, remove, title, upsert } from './model.js';
 import { photoURLs } from './photos.js';
+import { isCableStation } from './cable-catalog.js';
+import { cableDetail } from './cable-detail.js';
 
 const label = (action) => displayVariant(action.variant);
 const submitButton = (caption) => Object.assign(el('button', 'primary', caption), { type: 'submit' });
@@ -85,70 +87,74 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     const formPanel = { ...panel, photoLifetime: lifetime.signal };
     const content = [];
     if (eq.image) content.push(el('div', 'hero equipment-hero', image(urls.get(media.get(eq.image)))));
-    const uses = equipmentUses(data, eq);
-    const multiple = uses.length > 1;
-    const actions = el('div', 'detail-actions equipment-uses');
-    if (multiple) actions.append(el('h3', 'uses-title', '用法'));
-    uses.forEach((action, i) => {
-      const isDefault = i === 0;
-      const named = label(action);
-      const part = parts[action.muscle_tags[0]];
-      const name = named || (multiple && isDefault ? '基础用法' : '主练 · ' + part);
-      const heading = el(multiple ? 'h4' : 'h3', 'use-title', name);
-      const labels = [];
-      if (named && part && !named.includes(part)) labels.push(part);
-      else if (!named && multiple && part) labels.push(part);
-      if (multiple && isDefault) labels.push('默认');
-      if (labels.length) heading.append(' ', el('span', 'use-context', labels.join(' · ')));
-      const header = el('div', 'use-line', heading);
-      const row = el('section', 'action equipment-use', header);
-      const editing = mode?.type === 'edit' && mode.id === action.id;
-      if (action.notes?.trim() && !editing) row.append(el('p', 'copy use-note', action.notes));
-      if (editing) {
-        const edit = actionFields(action, { requireUseName: !isDefault, withClear: true });
-        const form = inlineForm('编辑用法', edit.fields, () => save((draft) => {
-          pinDefaultUse(draft, id);
-          const next = edit.value();
-          check(isDefault || label(next), '请填写用法名称');
-          upsert(draft.actions, next);
-        }));
-        row.append(form);
-        if (!isDefault) {
-          const retire = button('删除用法', () => {
-            form.hidden = true;
-            const confirmation = confirm('删除用法',
-              '「' + name + '」将从可选用法移除，原备注和记录仍会保留。',
-              () => save((draft) => remove(draft, 'actions', action.id)),
-              { cancel: () => {
-                confirmation.remove();
-                form.hidden = false;
-                retire.focus({ preventScroll: true });
-              } }
-            );
-            row.append(confirmation);
-            confirmation.querySelector('button').focus({ preventScroll: true });
-            confirmation.scrollIntoView({ block: 'nearest' });
-          }, 'quiet-retire danger');
-          form.append(retire);
+    if (isCableStation(eq)) {
+      content.push(cableDetail(formPanel, { equipment: eq, current, commit, editable: editable && !mode }));
+    } else {
+      const uses = equipmentUses(data, eq);
+      const multiple = uses.length > 1;
+      const actions = el('div', 'detail-actions equipment-uses');
+      if (multiple) actions.append(el('h3', 'uses-title', '用法'));
+      uses.forEach((action, i) => {
+        const isDefault = i === 0;
+        const named = label(action);
+        const part = parts[action.muscle_tags[0]];
+        const name = named || (multiple && isDefault ? '基础用法' : '主练 · ' + part);
+        const heading = el(multiple ? 'h4' : 'h3', 'use-title', name);
+        const labels = [];
+        if (named && part && !named.includes(part)) labels.push(part);
+        else if (!named && multiple && part) labels.push(part);
+        if (multiple && isDefault) labels.push('默认');
+        if (labels.length) heading.append(' ', el('span', 'use-context', labels.join(' · ')));
+        const header = el('div', 'use-line', heading);
+        const row = el('section', 'action equipment-use', header);
+        const editing = mode?.type === 'edit' && mode.id === action.id;
+        if (action.notes?.trim() && !editing) row.append(el('p', 'copy use-note', action.notes));
+        if (editing) {
+          const edit = actionFields(action, { requireUseName: !isDefault, withClear: true });
+          const form = inlineForm('编辑用法', edit.fields, () => save((draft) => {
+            pinDefaultUse(draft, id);
+            const next = edit.value();
+            check(isDefault || label(next), '请填写用法名称');
+            upsert(draft.actions, next);
+          }));
+          row.append(form);
+          if (!isDefault) {
+            const retire = button('删除用法', () => {
+              form.hidden = true;
+              const confirmation = confirm('删除用法',
+                '「' + name + '」将从可选用法移除，原备注和记录仍会保留。',
+                () => save((draft) => remove(draft, 'actions', action.id)),
+                { cancel: () => {
+                  confirmation.remove();
+                  form.hidden = false;
+                  retire.focus({ preventScroll: true });
+                } }
+              );
+              row.append(confirmation);
+              confirmation.querySelector('button').focus({ preventScroll: true });
+              confirmation.scrollIntoView({ block: 'nearest' });
+            }, 'quiet-retire danger');
+            form.append(retire);
+          }
+        } else if (editable && !mode) {
+          header.append(trigger('编辑用法', 'edit-' + action.id,
+            () => change({ type: 'edit', id: action.id }, 'edit-' + action.id), 'quiet-detail-action'));
         }
+        actions.append(row);
+      });
+      if (mode?.type === 'add') {
+        const form = actionFields({ id: newId(), equipment_id: id, muscle_tags: uses[0].muscle_tags }, { requireUseName: true });
+        actions.append(inlineForm('添加用法', form.fields, () => save((draft) => {
+          pinDefaultUse(draft, id);
+          const next = form.value();
+          check(label(next), '请填写用法名称');
+          draft.actions.push(next);
+        })));
       } else if (editable && !mode) {
-        header.append(trigger('编辑用法', 'edit-' + action.id,
-          () => change({ type: 'edit', id: action.id }, 'edit-' + action.id), 'quiet-detail-action'));
+        actions.append(trigger('＋ 添加用法', 'add', () => change({ type: 'add' }, 'add'), 'add-use accent'));
       }
-      actions.append(row);
-    });
-    if (mode?.type === 'add') {
-      const form = actionFields({ id: newId(), equipment_id: id, muscle_tags: uses[0].muscle_tags }, { requireUseName: true });
-      actions.append(inlineForm('添加用法', form.fields, () => save((draft) => {
-        pinDefaultUse(draft, id);
-        const next = form.value();
-        check(label(next), '请填写用法名称');
-        draft.actions.push(next);
-      })));
-    } else if (editable && !mode) {
-      actions.append(trigger('＋ 添加用法', 'add', () => change({ type: 'add' }, 'add'), 'add-use accent'));
+      content.push(actions);
     }
-    content.push(actions);
     const secondary = el('div', 'equipment-secondary');
     if (!mode) {
       if (renderGyms) secondary.append(renderGyms({ equipment: eq, data }));

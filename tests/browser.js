@@ -10,6 +10,8 @@ import { chromium, webkit } from 'playwright';
 import { fixture } from './fixture.js';
 import { mobileViewportFlow } from './viewport-flow.js';
 import { gymLinkFlow } from './link-flow.js';
+import { storageRecoveryFlow } from './storage-recovery-flow.js';
+import { cableFlow } from './cable-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
@@ -19,7 +21,7 @@ if (engine === webkit && !shard) {
   // Independent browser processes/origins prevent a disposed WebKit network
   // process or storage session from influencing a later cold-start check.
   // Every scenario still runs, including real disconnected cold navigations.
-  for (const name of ['library', 'gyms', 'offline']) {
+  for (const name of ['library', 'gyms', 'offline', 'cable']) {
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
       stdio: 'inherit',
       env: { ...process.env, REPFOLIO_WEBKIT_SHARD: name },
@@ -29,7 +31,7 @@ if (engine === webkit && !shard) {
   }
   process.exit(0);
 }
-if (shard) assert(['library', 'gyms', 'offline'].includes(shard), 'Unknown synthetic browser test group');
+if (shard) assert(['library', 'gyms', 'offline', 'cable'].includes(shard), 'Unknown synthetic browser test group');
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
 const mime = {
   js: 'text/javascript',
@@ -38,6 +40,9 @@ const mime = {
   png: 'image/png',
   webmanifest: 'application/manifest+json',
 };
+// Enforce the production page's CSP during recovery and normal flows.
+const csp = (await readFile('dist/_headers', 'utf8')).match(/^  Content-Security-Policy: (.+)$/m)?.[1];
+assert(csp, 'production CSP missing from build');
 let networkDown = false;
 async function disconnect(context) {
   networkDown = true;
@@ -56,6 +61,7 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type': mime[path.split('.').pop()] || 'text/plain',
       'Cache-Control': 'no-cache',
+      'Content-Security-Policy': csp,
     });
     res.end(body);
   } catch {
@@ -897,14 +903,16 @@ async function createFlow() {
   const context = await browser.newContext(options);
   const p = await open(context);
   const dialogs = p.locator('dialog[open]');
-  const toggle = p.getByRole('checkbox', {name:'无器械', exact:true});
+  const toggle = p.getByRole('radio', {name:'无器械', exact:true});
+  const chooseType = (label) => dialogs.locator('.create-type').filter({ hasText: label }).tap();
   const equipmentName = input(p, '器械名称');
   const freeName = input(p, '动作名称');
   async function verifyForm() {
     assert.equal(await dialogs.count(), 1);
     assert.equal(await dialogs.getByRole('heading', {name:'新建器械', exact:true}).count(), 1);
     assert.equal(await toggle.isChecked(), false);
-    assert.equal(await toggle.evaluate(node => node === node.form.elements[0]), true);
+    assert.equal(await dialogs.locator('fieldset.create-types').evaluate((node) => node === node.form.elements[0]), true);
+    assert.equal(await p.getByRole('radio', { name: '器械', exact: true }).isChecked(), true);
     assert.equal(await dialogs.locator('.bar h2').evaluate((node) => node === document.activeElement), true);
     assert.equal(await equipmentName.isVisible(), true);
     assert.equal(await freeName.isVisible(), false);
@@ -923,9 +931,9 @@ async function createFlow() {
   await verifyForm();
   if (process.env.REPFOLIO_SCREENSHOTS) {
     await p.screenshot({path:process.env.REPFOLIO_SCREENSHOTS+'/create-equipment.png'});
-    await toggle.check();
+    await chooseType('无器械');
     await p.screenshot({path:process.env.REPFOLIO_SCREENSHOTS+'/create-free.png'});
-    await toggle.uncheck();
+    await chooseType(/^器械$/);
   }
   await click(p,'取消');
   await click(p,'手动添加');
@@ -933,7 +941,7 @@ async function createFlow() {
   await click(p,'保存');
   assert.equal(await equipmentName.evaluate(n=>n.validity.valueMissing),true);
   const createDialogId = await dialogs.getAttribute('aria-labelledby');
-  await toggle.check();
+  await chooseType('无器械');
   assert.equal(await dialogs.count(), 1);
   assert.equal(await dialogs.getAttribute('aria-labelledby'), createDialogId);
   assert.equal(await p.getByRole('dialog', { name: '新建无器械动作', exact: true }).count(), 1);
@@ -947,7 +955,7 @@ async function createFlow() {
   await input(p,'主力部位').selectOption('core');
   await input(p,'动作备注').fill('共用备注\n第二行');
   assert.equal(await dialogs.locator('.create-group:not([hidden]) input[type=file]').count(), 0);
-  await toggle.uncheck();
+  await chooseType(/^器械$/);
   assert.equal(await p.getByRole('dialog', { name: '新建器械', exact: true }).count(), 1);
   assert.equal(await freeName.isEnabled(),false);
   await equipmentName.fill('Cable Station');
@@ -955,13 +963,13 @@ async function createFlow() {
   await input(p,'型号').fill('X-1');
   await input(p,'选择图片').setInputFiles('dist/icon-192.png');
   await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
-  await toggle.check();
+  await chooseType('无器械');
   assert.equal(await freeName.inputValue(),'合成徒手草稿');
   assert.equal(await input(p,'主力部位').inputValue(),'core');
   assert.equal(await input(p,'动作备注').inputValue(),'共用备注\n第二行');
   assert.equal(await dialogs.locator('.create-group:not([hidden]) input[type=file]').count(), 0);
   assert.equal(await dialogs.locator('.equipment-photo-input').isEnabled(), false);
-  await toggle.uncheck();
+  await chooseType(/^器械$/);
   assert.equal(await equipmentName.inputValue(),'Cable Station');
   assert.equal(await input(p,'品牌').inputValue(),'品牌草稿');
   await input(p,'品牌').fill('');
@@ -988,7 +996,7 @@ async function createFlow() {
   await input(p,'品牌').fill('不应入库');
   await input(p,'选择图片').setInputFiles('dist/icon-192.png');
   await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
-  await toggle.check();
+  await chooseType('无器械');
   await freeName.fill('合成徒手');
   await input(p,'动作备注').fill('独立备注');
   await input(p,'主力部位').selectOption('back');
@@ -1742,10 +1750,26 @@ try {
     await conflictsAndSeed();
   }
   if (!shard || shard === 'offline') {
+    await storageRecoveryFlow({
+      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
     await lifecycle();
     await mobileViewportFlow(browser, options, open);
     await gymLinkFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
+  }
+  if (!shard || shard === 'cable') {
+    await cableFlow({
+      browser, options, base, open, openBackup, exportBackup, pick, saved, persistedCatalogVersion, disconnect,
       async connect(context) {
         networkDown = false;
         if (engine === chromium) await context.setOffline(false);

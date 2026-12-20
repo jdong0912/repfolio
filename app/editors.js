@@ -64,6 +64,7 @@ function equipmentFields(panel, eq, existingFile, creating = false) {
   if (creating) name.required = true;
   const photo = photoField(panel, eq.image, existingFile, '器械图片（可选）', '选择图片', { equipment: true });
   return {
+    name,
     fields: [
       field('器械名称', name),
       field('品牌（可选）', brand),
@@ -86,12 +87,18 @@ export function editors({ current, commit, commitLinks }) {
   function createForm() {
     const p = sheet('新建器械');
     p.dialog.classList.add('create-sheet');
-    const toggle = el('input');
-    toggle.type = 'checkbox';
-    toggle.name = 'withoutEquipment';
-    toggle.id = 'create-without-equipment';
-    const toggleLabel = el('label', 'check create-toggle', toggle, '无器械');
-    toggleLabel.htmlFor = toggle.id;
+    const typeGroup = el('fieldset', 'create-types', el('legend', 'create-type-title', '类型'));
+    const typeRow = el('div', 'create-type-row');
+    typeGroup.append(typeRow);
+    for (const [value, caption] of [['equipment', '器械'], ['cable', 'Cable Station'], ['free', '无器械']]) {
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = 'equipmentType';
+      radio.value = value;
+      radio.checked = value === 'equipment';
+      radio.onchange = () => syncMode(value);
+      typeRow.append(el('label', 'create-type', radio, el('span', '', caption)));
+    }
 
     const eq = { id: newId() };
     const actionId = newId();
@@ -107,20 +114,32 @@ export function editors({ current, commit, commitLinks }) {
       field('动作名称', freeName)
     );
     const core = actionCoreFields({}, { requireSelection: true });
-    function syncMode() {
-      const free = toggle.checked;
-      p.heading.textContent = free ? '新建无器械动作' : '新建器械';
+    const usualAction = el('fieldset', 'create-core', ...core.fields);
+    const prompt = hint('名称和主力部位为必填项。');
+    const nameDrafts = { equipment: '', cable: 'Cable Station' };
+    let active = 'equipment';
+
+    function syncMode(next) {
+      if (active !== 'free') nameDrafts[active] = equipment.name.value;
+      active = next;
+      if (active !== 'free') equipment.name.value = nameDrafts[active];
+      const free = active === 'free', cable = active === 'cable';
+      p.heading.textContent = free ? '新建无器械动作' : cable ? '新建 Cable Station' : '新建器械';
+      prompt.textContent = cable ? '名称为必填项。' : '名称和主力部位为必填项。';
       equipmentGroup.hidden = equipmentGroup.disabled = free;
       freeGroup.hidden = freeGroup.disabled = !free;
-      // Common controls never move or reset. Both mode-specific drafts stay in the DOM.
+      usualAction.hidden = usualAction.disabled = cable;
       p.dialog.querySelector('.error').textContent = '';
     }
-    toggle.onchange = syncMode;
     const form = submit(p, [
-      toggleLabel, hint('名称和主力部位为必填项。'), equipmentGroup, freeGroup, ...core.fields,
+      typeGroup, prompt, equipmentGroup, freeGroup, usualAction,
     ], () => commit((data, media) => {
+      if (active === 'cable') {
+        data.equipment.push({ ...equipment.value(media), cable_station: true });
+        return;
+      }
       const common = { id: actionId, ...core.value() };
-      if (toggle.checked) {
+      if (active === 'free') {
         data.actions.push({
           ...common, equipment_id: null, name: freeName.value.trim(),
         });
@@ -132,11 +151,10 @@ export function editors({ current, commit, commitLinks }) {
       }
     }, true));
     form.setAttribute('aria-labelledby', p.dialog.getAttribute('aria-labelledby'));
-    // Use field names for semantics; persistence still uses the existing explicit model validator.
     for (const control of form.querySelectorAll('input, textarea, select')) {
       if (!control.name) control.name = control.getAttribute('aria-label');
     }
-    syncMode();
+    syncMode('equipment');
   }
 
   function actionForm(action) {

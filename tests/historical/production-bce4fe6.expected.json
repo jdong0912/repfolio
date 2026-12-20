@@ -1,0 +1,140 @@
+{
+  "version": 3,
+  "equipment": [
+    {
+      "id": "e0",
+      "brand": "A",
+      "name": "Cable Station",
+      "model": "X",
+      "image": "media/sample.png",
+      "future": 42,
+      "default_action_id": "a0"
+    },
+    {
+      "id": "e1",
+      "brand": "B",
+      "name": "测试器械1",
+      "model": "X",
+      "image": "media/sample.png",
+      "future": 42
+    },
+    {
+      "id": "e2",
+      "brand": "A",
+      "name": "测试器械2",
+      "model": "X",
+      "image": "media/sample.png",
+      "future": 42
+    },
+    {
+      "id": "e3",
+      "brand": "B",
+      "name": "测试器械3",
+      "model": "X",
+      "image": "media/sample.png",
+      "future": 42
+    }
+  ],
+  "actions": [
+    {
+      "id": "a0",
+      "equipment_id": "e0",
+      "variant": "正握",
+      "notes": "旧版默认备注",
+      "future": [
+        1,
+        2
+      ],
+      "muscle_tags": [
+        "chest"
+      ]
+    },
+    {
+      "id": "a1",
+      "equipment_id": "e1",
+      "variant": "正握",
+      "notes": "",
+      "future": [
+        1,
+        2
+      ],
+      "muscle_tags": [
+        "shoulders"
+      ]
+    },
+    {
+      "id": "a2",
+      "equipment_id": "e2",
+      "variant": "正握",
+      "notes": "",
+      "future": [
+        1,
+        2
+      ],
+      "muscle_tags": [
+        "back"
+      ]
+    },
+    {
+      "id": "a3",
+      "equipment_id": "e3",
+      "variant": "正握",
+      "notes": "",
+      "future": [
+        1,
+        2
+      ],
+      "muscle_tags": [
+        "lower_body"
+      ]
+    },
+    {
+      "id": "b",
+      "equipment_id": "e0",
+      "variant": "对握",
+      "notes": "另一个动作",
+      "muscle_tags": [
+        "back"
+      ]
+    },
+    {
+      "id": "archived-v3",
+      "equipment_id": "e0",
+      "variant": "旧用法",
+      "archived": true,
+      "notes": "旧版归档备注",
+      "muscle_tags": [
+        "back"
+      ],
+      "thumbnail": "media/sample.png"
+    }
+  ],
+  "gyms": [
+    {
+      "id": "g",
+      "name": "测试馆",
+      "city": "北区",
+      "cover_image": "media/sample.png"
+    }
+  ],
+  "gym_equipment": [
+    {
+      "equipment_id": "e0",
+      "gym_id": "g",
+      "extra": true
+    },
+    {
+      "equipment_id": "e1",
+      "gym_id": "g",
+      "extra": true
+    },
+    {
+      "equipment_id": "e3",
+      "gym_id": "g",
+      "extra": true
+    }
+  ],
+  "future": {
+    "value": "保持"
+  }
+}

@@ -51,7 +51,7 @@ test('frozen production V2 ZIP restores identically except version before editin
   const [{ data, media, manifest }, expected] = await historical();
   assert.equal(manifest.bundleVersion, 1);
   assert.equal(manifest.dataVersion, 2);
-  assert.equal(version, 3);
+  assert.equal(version, 4);
   assert.deepEqual(data, { ...expected.data, version });
   for (const [path, file] of media) {
     assert.equal(sha256(await file.arrayBuffer()), expected.media[path]);
@@ -66,7 +66,7 @@ test('frozen production V2 ZIP restores identically except version before editin
   validate(v1, new Map());
 });
 
-test('V3 whole-catalog cover round trip preserves bytes, unknown fields, notes and stable links', async () => {
+test('Current whole-catalog cover round trip preserves bytes, unknown fields, notes and stable links', async () => {
   const [{ data, media }] = await historical();
   const [gym] = data.gyms;
   const legacy = { ...gym, notes: '本地原有备注', vendor: { keep: [1, 2] } };
@@ -80,7 +80,7 @@ test('V3 whole-catalog cover round trip preserves bytes, unknown fields, notes a
   assert.equal(new Ajv().validate(schema, data), true);
   const result = await unpack(await pack({ data, media }), async () => {});
   assert.equal(result.manifest.bundleVersion, 1);
-  assert.equal(result.manifest.dataVersion, 3);
+  assert.equal(result.manifest.dataVersion, version);
   assert.equal(result.manifest.counts.media, media.size);
   assert.deepEqual(result.data, data);
   assert.deepEqual(result.data.gym_equipment, originalLinks);
