@@ -106,9 +106,9 @@ async function start() {
   const current = () => state;
   let timer;
   const view = views();
-  function done(next, clear, label) {
+  function done(next, clear, label, close = true) {
     state = next;
-    closeAll();
+    if (close) closeAll();
     if (clear) {
       list.clear();
       view.resetScroll();
@@ -125,6 +125,11 @@ async function start() {
   async function commit(mutate, clear = false) {
     done(await edit(state, mutate), clear, '已保存到本机');
   }
+  async function commitLinks(mutate) {
+    // Use the same CAS transaction and refresh both pages, but keep the
+    // caller's detail sheet open so it can show the result in place.
+    done(await edit(state, mutate), false, '已保存到本机', false);
+  }
   async function importInitial(next) {
     const before = state;
     check(canImport(before), importUnavailable);
@@ -132,9 +137,9 @@ async function start() {
     done(await save(before, { ...before, ...next, manifest, seeded: true }), true, '资料已导入');
     view.showLibrary();
   }
-  const { detail, inspectEquipment, createForm } = editors({ current, commit });
+  const { detail, inspectEquipment, createForm } = editors({ current, commit, commitLinks });
   const list = library({ current, detail, add: createForm });
-  const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, openEquipment: inspectEquipment });
+  const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, commitLinks, openEquipment: inspectEquipment });
 
   const backup = document.getElementById('backup');
   backup.onclick = () => backups({ current, importInitial });

@@ -1,7 +1,8 @@
 import { el, sheet, button, input, field, hint, submit, confirmChange, image } from './ui.js';
-import { title, gymTitle, displayVariant, remove, parts, newId, upsert, linkGyms } from './model.js';
+import { title, displayVariant, remove, parts, newId, upsert } from './model.js';
 import { photoURLs } from './photos.js';
 import { photoField } from './photo-field.js';
+import { equipmentGymAssociation } from './link-picker.js';
 
 function actionCoreFields(action) {
   const part = input('主力部位', '', 'select');
@@ -61,28 +62,7 @@ function equipmentFields(panel, eq, existingFile, creating = false) {
   };
 }
 
-function assignGyms(data, equipmentId) {
-  const list = el('fieldset', '', el('legend', '', '所属健身房'));
-  const selected = new Set(
-    data.gym_equipment.filter((g) => g.equipment_id === equipmentId).map((g) => g.gym_id)
-  );
-  for (const gym of data.gyms) {
-    const box = el('input');
-    box.type = 'checkbox';
-    box.checked = selected.has(gym.id);
-    box.onchange = () => (box.checked ? selected.add(gym.id) : selected.delete(gym.id));
-    list.append(el('label', 'check', box, gymTitle(gym)));
-  }
-  list.append(hint('同一台器械的所有动作共用场馆。健身房将在独立页面管理。'));
-  return {
-    list,
-    save(draft) {
-      linkGyms(draft, equipmentId, selected);
-    },
-  };
-}
-
-export function editors({ current, commit }) {
+export function editors({ current, commit, commitLinks }) {
   function createForm() {
     const p = sheet('新建动作');
     p.dialog.classList.add('create-sheet');
@@ -146,12 +126,8 @@ export function editors({ current, commit }) {
   function equipmentForm(eq) {
     const p = sheet('编辑器械');
     const equipment = equipmentFields(p, eq, current().media.get(eq.image));
-    const gyms = assignGyms(current().data, eq.id);
-    submit(p, [...equipment.fields, gyms.list], () =>
-      commit((data, media) => {
-        upsert(data.equipment, equipment.value(media));
-        gyms.save(data);
-      })
+    submit(p, equipment.fields, () =>
+      commit((data, media) => upsert(data.equipment, equipment.value(media)))
     );
   }
 
@@ -198,10 +174,7 @@ export function editors({ current, commit }) {
     if (eq) {
       if (eq.image) p.body.append(el('div', 'hero', image(urls.get(media.get(eq.image)))));
       if (eq.model) p.body.append(hint('型号 · ' + eq.model));
-      const gyms = data.gyms.filter((g) =>
-        data.gym_equipment.some((l) => l.gym_id === g.id && l.equipment_id === eq.id)
-      );
-      p.body.append(hint(gyms.length ? gyms.map(gymTitle).join('、') : '尚未关联健身房'));
+      p.body.append(equipmentGymAssociation(p, { current, commitLinks, equipmentId: eq.id, editable }));
       if (editable) p.body.append(
         el('div', 'detail-controls',
           button('编辑器械', () => equipmentForm(eq), 'menu accent'),

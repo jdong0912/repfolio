@@ -142,15 +142,30 @@ export function upsert(items, row) {
   else items[i] = { ...items[i], ...row };
 }
 
-export function linkGyms(data, equipmentId, selected) {
-  data.gym_equipment = data.gym_equipment.filter(
-    (x) => x.equipment_id !== equipmentId || selected.has(x.gym_id)
-  );
-  for (const gym_id of selected) {
-    if (!data.gym_equipment.some((x) => x.equipment_id === equipmentId && x.gym_id === gym_id)) {
-      data.gym_equipment.push({ equipment_id: equipmentId, gym_id });
-    }
+function setLinks(data, anchor, id, other, selected) {
+  const primary = anchor === 'gym_id' ? data.gyms : data.equipment;
+  const targets = anchor === 'gym_id' ? data.equipment : data.gyms;
+  const validTargets = new Set(targets.map((row) => row.id));
+  check(primary.some((row) => row.id === id) && [...selected].every((target) => validTargets.has(target)));
+  const kept = new Set();
+  data.gym_equipment = data.gym_equipment.filter((link) => {
+    if (link[anchor] !== id) return true;
+    if (!selected.has(link[other])) return false;
+    // Keep existing row properties and order; future link metadata must survive.
+    kept.add(link[other]);
+    return true;
+  });
+  for (const target of selected) {
+    if (!kept.has(target)) data.gym_equipment.push({ [anchor]: id, [other]: target });
   }
+}
+
+export function linkGyms(data, equipmentId, selectedGymIds) {
+  setLinks(data, 'equipment_id', equipmentId, 'gym_id', selectedGymIds);
+}
+
+export function linkEquipment(data, gymId, selectedEquipmentIds) {
+  setLinks(data, 'gym_id', gymId, 'equipment_id', selectedEquipmentIds);
 }
 
 // Plans and history must install reference guards here before introducing durable references.

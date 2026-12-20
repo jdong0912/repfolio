@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 import { fixture } from './fixture.js';
 import { mobileViewportFlow } from './viewport-flow.js';
+import { gymLinkFlow } from './link-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
@@ -966,8 +967,11 @@ async function lifecycle() {
   assert.equal(await rows().count(),1);
   await click(p, '全部清除');
   await rows().first().click();
-  await click(p,'编辑器械');
-  assert.equal(await p.getByRole('checkbox',{name:'测试馆 · 北区',exact:true}).isChecked(),true);
+  await click(p, '编辑所在健身房');
+  assert.equal(await p.locator('dialog[open] input[value="g"]').isChecked(), true);
+  await click(p, '取消');
+  await click(p, '编辑器械');
+  assert.equal(await p.getByRole('dialog', { name: '编辑器械' }).getByRole('checkbox').count(), 0);
   assert.equal(await p.locator('dialog[open]').getByText('新健身房名称',{exact:true}).count(),0);
   await click(p,'保存');
   await saved(p);
@@ -1144,7 +1148,7 @@ async function gymTabFlow() {
     const detail = p.locator('dialog[open]').last();
     const ids = await detail.locator('[data-equipment-id]').evaluateAll((rows) => rows.map((row) => row.dataset.equipmentId));
     assert.deepEqual([...ids].sort(), original.gym_equipment.filter((l) => l.gym_id === 'g').map((l) => l.equipment_id).sort());
-    assert.equal(await detail.getByRole('button', { name: /关联器械|取消关联/ }).count(), 0);
+    assert.equal(await detail.getByRole('button', { name: '管理器械', exact: true }).isVisible(), true);
     assert(ids.length > 0);
     for (const id of ids) {
       await detail.locator(`[data-equipment-id="${id}"]`).click();
@@ -1369,11 +1373,18 @@ try {
   await conflictsAndSeed();
   await lifecycle();
   await mobileViewportFlow(browser, options, open);
+  await gymLinkFlow({
+    browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
+    async connect(context) {
+      networkDown = false;
+      if (engine === chromium) await context.setOffline(false);
+    },
+  });
   assert.deepEqual(failures, []);
   console.log(
     'PASS',
     engine.name(),
-    'install, viewport and dialog isolation, creation, filtering, atomic erase, historical and v1 recovery'
+    'install, viewport and dialog isolation, creation, filtering, gym equipment links, atomic erase, historical and v1 recovery'
   );
 } finally {
   await browser.close();

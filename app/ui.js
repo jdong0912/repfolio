@@ -31,11 +31,21 @@ export function sheet(title, close = '取消') {
   h.tabIndex = -1;
   h.autofocus = true;
   dialog.setAttribute('aria-labelledby', h.id);
-  const cancel = button(close, () => dialog.close());
+  let restore = null;
+  function dismiss() {
+    if (restore) restore();
+    else dialog.close();
+  }
+  const cancel = button(close, dismiss);
+  const controls = el('div', 'bar-tools', cancel);
+  dialog.addEventListener('cancel', (event) => {
+    if (dialog.ariaBusy === 'true' || restore) event.preventDefault();
+    if (dialog.ariaBusy !== 'true' && restore) restore();
+  });
   const error = el('p', 'error');
   error.role = 'alert';
   const body = el('div', 'body');
-  dialog.append(el('div', 'bar', h, cancel), error, body);
+  dialog.append(el('div', 'bar', h, controls), error, body);
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove());
   dialog.showModal();
@@ -46,7 +56,6 @@ export function sheet(title, close = '取消') {
     dialog.ariaBusy = 'true';
     body.inert = true;
     cancel.disabled = true;
-    dialog.oncancel = (e) => e.preventDefault();
     error.textContent = '';
     try {
       await fn();
@@ -57,10 +66,35 @@ export function sheet(title, close = '取消') {
       dialog.ariaBusy = 'false';
       body.inert = false;
       cancel.disabled = false;
-      dialog.oncancel = null;
     }
   }
-  return { dialog, body, run };
+  // Replace the sheet's content, not its top-layer node. The parent detail's
+  // controls and scroll position survive both cancel and a successful save.
+  function replace(nextTitle, content, action, invoker) {
+    const previous = [...body.childNodes];
+    const scroll = dialog.scrollTop;
+    const previousError = error.textContent;
+    function back() {
+      restore = null;
+      action.remove();
+      h.textContent = title;
+      cancel.textContent = close;
+      body.replaceChildren(...previous);
+      error.textContent = previousError;
+      if (invoker?.isConnected) invoker.focus({ preventScroll: true });
+      dialog.scrollTop = scroll;
+    }
+    restore = back;
+    h.textContent = nextTitle;
+    cancel.textContent = '取消';
+    error.textContent = '';
+    controls.append(action);
+    body.replaceChildren(content);
+    h.focus({ preventScroll: true });
+    dialog.scrollTop = 0;
+    return back;
+  }
+  return { dialog, body, run, replace };
 }
 
 export function closeAll() {

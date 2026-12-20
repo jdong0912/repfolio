@@ -463,11 +463,56 @@ dialog[aria-busy='true'] {
   border-bottom: 1px solid var(--line);
   margin-bottom: 10px;
 }
+.bar-tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
 .bar button {
   min-height: 44px;
   min-width: 44px;
   color: var(--blue);
   flex: none;
+}
+.bar .link-picker-done {
+  color: white;
+  background: var(--blue);
+  border-radius: 10px;
+  padding-inline: 12px;
+}
+.bar .link-picker-done:disabled {
+  opacity: .6;
+}
+.association-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.association-line h3,
+.detail-association .hint {
+  margin: 0;
+}
+.association-line button {
+  flex: none;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+.link-picker .field input,
+.link-choice {
+  min-block-size: 48px;
+}
+.link-choice {
+  padding-block: 6px;
+  cursor: pointer;
+}
+.link-choice + .link-choice {
+  border-block-start: 1px solid var(--line);
+}
+.link-choice-detail {
+  display: block;
+  color: var(--gray);
+  margin-block-start: 2px;
 }
 h2 {
   font-size: 1.2rem;

@@ -18,6 +18,7 @@ const app = [
   'gyms.js',
   'gyms.css',
   'editors.js',
+  'link-picker.js',
   'backup.js',
   'ui.js',
   'manifest.webmanifest',
