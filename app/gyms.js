@@ -1,5 +1,6 @@
 import { button, el, hint, image, sheet, confirmChange, field, input, submit } from './ui.js';
-import { newId, remove, upsert } from './model.js';
+import { displayVariant, linkEquipment, newId, remove, upsert } from './model.js';
+import { linkPicker } from './link-picker.js';
 import { photoField } from './photo-field.js';
 import { photoURLs } from './photos.js';
 import { query } from './query.js';
@@ -83,7 +84,8 @@ function editGym(gym, snapshot, commit) {
   }));
 }
 
-function gymDetail(id, snapshot, commit, openEquipment) {
+function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
+  const snapshot = current();
   const { data, media } = snapshot;
   const gym = data.gyms.find((row) => row.id === id);
   if (!gym) return;
@@ -95,17 +97,42 @@ function gymDetail(id, snapshot, commit, openEquipment) {
   p.body.append(el('div', 'gym-cover', gymCover(src)));
   if (gym.city?.trim()) p.body.append(hint(gym.city));
   const edit = button('编辑健身房', () => editGym(gym, snapshot, commit), 'menu accent');
-  p.body.append(edit, el('h3', 'gym-detail-heading', '场馆器械'));
-  const equipment = linkedEquipment(data, id);
-  if (equipment.length) {
-    const list = gymList('gym-list gym-equipment');
-    for (const row of equipment) {
-      list.append(el('li', '', catalogRow(row, media, urls, openEquipment)));
+  const equipmentHeading = el('h3');
+  const equipmentBody = el('div');
+  const manage = button('管理器械', () => {
+    const catalog = current().data;
+    const byGym = new Set(catalog.gym_equipment.filter((link) => link.gym_id === id)
+      .map((link) => link.equipment_id));
+    const options = query(catalog).filter((row) => row.equipment).map((row) => ({
+      id: row.equipment.id,
+      label: row.label,
+      detail: row.equipment.model,
+      extra: row.actions.map((action) => displayVariant(action.variant)).join(' '),
+    }));
+    linkPicker(p, {
+      title: '选择器械', searchLabel: '搜索品牌、器械或型号', options,
+      selected: byGym, empty: '动作库还没有器械。可先到「动作库」添加。',
+      save: (selected) => commitLinks((draft) => linkEquipment(draft, id, selected)),
+      refresh: renderEquipment, invoker: manage,
+    });
+  }, 'accent');
+  function renderEquipment() {
+    const next = current();
+    const equipment = linkedEquipment(next.data, id);
+    equipmentHeading.textContent = '场馆器械 · ' + equipment.length;
+    manage.textContent = equipment.length ? '管理器械' : '添加器械';
+    if (equipment.length) {
+      const list = gymList('gym-list gym-equipment');
+      for (const row of equipment) {
+        list.append(el('li', '', catalogRow(row, next.media, urls, openEquipment)));
+      }
+      equipmentBody.replaceChildren(list);
+    } else {
+      equipmentBody.replaceChildren(hint('还没有关联器械。'));
     }
-    p.body.append(list);
-  } else {
-    p.body.append(hint('还没有关联器械。'));
   }
+  renderEquipment();
+  p.body.append(edit, el('div', 'association-line gym-detail-heading', equipmentHeading, manage), equipmentBody);
   const deleteGym = button('删除健身房', () => confirmChange(
     '将删除「' + gym.name + '」的资料和场馆关联，关联的器械和动作会保留。此操作无法撤销。',
     '删除健身房',
@@ -116,7 +143,7 @@ function gymDetail(id, snapshot, commit, openEquipment) {
 
 // The shell owns navigation, visibility and scroll. Mount once and pass the
 // normal app snapshot/update callbacks so all edits use the same transaction.
-export function mountGyms(container, { current, commit, openEquipment }) {
+export function mountGyms(container, { current, commit, commitLinks, openEquipment }) {
   const heading = el('h1', '', '健身房');
   heading.id = 'gyms-heading';
   heading.tabIndex = -1;
@@ -137,7 +164,7 @@ export function mountGyms(container, { current, commit, openEquipment }) {
     list.hidden = gyms.length === 0;
     empty.hidden = gyms.length > 0;
     list.replaceChildren(...gyms.map((gym) => {
-      const row = button('', () => gymDetail(gym.id, current(), commit, openEquipment), 'row gym-row');
+      const row = button('', () => gymDetail(gym.id, { current, commit, commitLinks, openEquipment }), 'row gym-row');
       row.dataset.gymId = gym.id;
       const src = urls.get(media.get(gym.cover_image));
       const caption = el('span', 'caption', el('span', 'title', gym.name));

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { zipSync, unzipSync } from 'fflate';
 import { createServer } from 'node:http';
@@ -7,10 +9,27 @@ import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 import { fixture } from './fixture.js';
 import { mobileViewportFlow } from './viewport-flow.js';
+import { gymLinkFlow } from './link-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
 const engine = process.env.ENGINE === 'webkit' ? webkit : chromium;
+const shard = process.env.REPFOLIO_WEBKIT_SHARD;
+if (engine === webkit && !shard) {
+  // Independent browser processes/origins prevent a disposed WebKit network
+  // process or storage session from influencing a later cold-start check.
+  // Every scenario still runs, including real disconnected cold navigations.
+  for (const name of ['library', 'gyms', 'offline']) {
+    const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+      stdio: 'inherit',
+      env: { ...process.env, REPFOLIO_WEBKIT_SHARD: name },
+    });
+    if (child.error) throw child.error;
+    if (child.status !== 0) process.exit(child.status || 1);
+  }
+  process.exit(0);
+}
+if (shard) assert(['library', 'gyms', 'offline'].includes(shard), 'Unknown synthetic browser test group');
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
 const mime = {
   js: 'text/javascript',
@@ -99,6 +118,16 @@ async function exportBackup(p) {
 }
 async function saved(p) {
   await p.locator('dialog[open]').first().waitFor({ state: 'detached' });
+}
+async function savedInline(p) {
+  await p.locator('.inline-equipment-editor').waitFor({ state: 'detached' });
+  assert.equal(await p.locator('dialog[open]').count(), 1);
+  await click(p, '关闭');
+  await saved(p);
+}
+async function showMetadata(p) {
+  const summary = p.locator('dialog[open] .equipment-meta summary');
+  if (!(await summary.evaluate((node) => node.parentElement.open))) await summary.click();
 }
 // These scenarios intentionally switch real tabs/contexts without reloading the
 // stale snapshot. Bring the target to the foreground before interacting with it.
@@ -198,10 +227,11 @@ async function migration() {
   assert.equal(await persistedCatalogVersion(p), 1);
   await p.locator('#rows .row').click();
   assert.equal(await p.locator('.copy').innerText(), '离线旧备注\n保留');
+  await showMetadata(p);
   await click(p, '编辑器械');
   await input(p, '器械名称').fill('更名后');
   await click(p, '保存');
-  await saved(p);
+  await savedInline(p);
   assert.deepEqual(
     await p.evaluate(() =>
       caches.keys().then((keys) => keys.filter((k) => !k.startsWith('repfolio-library-')))
@@ -280,12 +310,13 @@ async function historicalRestore() {
   const edited = '历史恢复后编辑\n继续训练 🏋️ ';
   await input(p,'动作备注').fill(edited);
   await click(p,'保存');
-  await saved(p);
+  await savedInline(p);
   await p.close();
   await disconnect(context);
   p=await open(context);
   const updated=structuredClone({ ...expected.data, version });
   updated.actions[0].notes=edited;
+  updated.equipment.find((e) => e.id === 'e0').default_action_id = updated.actions[0].id;
   await assertSnapshot(p,updated);
   await context.close();
   networkDown=false;
@@ -466,9 +497,21 @@ async function dialogInitialFocus() {
     node === document.activeElement && getComputedStyle(node.parentElement).boxShadow !== 'none'), true);
   await search.evaluate((node) => node.blur());
   await row.tap();
-  // Confirmation's submit and its invoker share a name. Scope the trigger to the parent sheet.
   const detail = p.getByRole('dialog', { name: machineTitle, exact: true });
-  await checkSheet(detail.getByRole('button', { name: '删除器械', exact: true }), '确认删除器械', '取消');
+  await showMetadata(p);
+  const remove = detail.getByRole('button', { name: '删除器械', exact: true });
+  await remove.focus();
+  await assertNoFocusRing(remove);
+  await p.keyboard.press('Enter');
+  const confirmation = detail.locator('.inline-equipment-editor');
+  await confirmation.getByRole('button', { name: '确认删除器械', exact: true }).waitFor();
+  assert.equal(await p.locator('dialog[open]').count(), 1);
+  const cancel = confirmation.getByRole('button', { name: '取消', exact: true });
+  await cancel.focus();
+  await assertNoFocusRing(cancel);
+  await p.keyboard.press('Enter');
+  await confirmation.waitFor({ state: 'detached' });
+  await assertNoFocusRing(remove);
   await p.keyboard.press('Escape');
   await saved(p);
   assert.equal(await p.locator('#rows .row').count(), 4);
@@ -561,12 +604,11 @@ async function scrollIsolation() {
   await assertSheet();
   const parent = top();
   const parentElement = await parent.elementHandle();
-  const action = parent.getByRole('button', {name:'添加动作变式',exact:true});
+  const action = parent.getByRole('button', {name:'＋ 添加用法',exact:true});
   await action.tap();
   await assertSheet();
   assert.equal(await top().getByText('所属健身房', { exact:true }).count(), 0);
-  assert.equal(await parentElement.evaluate((node) => getComputedStyle(node).overflowY), 'hidden');
-  const parentScroll = await parentElement.evaluate((node) => node.scrollTop);
+  assert.equal(await p.locator('dialog[open]').count(), 1);
   await p.setViewportSize({ width:390, height:360 });
   await settle();
   await assertSheet();
@@ -574,8 +616,9 @@ async function scrollIsolation() {
   await assertSheet();
   await p.setViewportSize({ width:390, height:844 });
   await settle();
-  await p.keyboard.press('Escape');
-  assert.equal(await parentElement.evaluate((node) => node.scrollTop), parentScroll);
+  await click(p, '取消');
+  assert.equal(await p.locator('dialog[open]').count(), 1);
+  assert.equal(await parentElement.evaluate((node) => node.isConnected), true);
   for (const edge of [0, 'bottom']) {
     await top().evaluate((node, edge) => { node.scrollTop = edge === 'bottom' ? node.scrollHeight : 0; }, edge);
     const rect = await top().boundingBox();
@@ -599,21 +642,18 @@ async function scrollIsolation() {
   assert.equal(await special.locator('.sub').innerText(), 'Chest Fly / Reverse Fly / 对握');
   await special.tap();
   await assertSheet();
-  assert.equal(await top().getByRole('heading', { name:'Chest Fly / Reverse Fly · 胸' }).count(), 1);
+  assert.equal(await top().getByRole('heading', { name:'Chest Fly / Reverse Fly 胸 默认' }).count(), 1);
   assert.equal(await top().locator('.detail-actions > .action').count(), 2);
-  assert.equal(await top().locator('.detail-controls button').last().evaluate(
-    (node) => getComputedStyle(node).borderBottomWidth), '0px');
-  assert.equal(await top().locator('.detail-actions').evaluate(
-    (node) => getComputedStyle(node).borderTopWidth), '1px');
+  assert.equal(await top().locator('.equipment-meta').evaluate((node) => node.open), false);
   await top().getByRole('button',{ name:'编辑动作', exact:true }).first().tap();
   assert.equal(await input(p,'动作变式（可选）').inputValue(),'— Chest Fly / — Reverse Fly');
   assert.equal(await top().getByText('所属健身房', { exact:true }).count(), 0);
   await click(p, '保存');
-  await saved(p);
+  await savedInline(p);
   const ornamental = p.locator('[data-equipment-id="e1"]');
   assert.equal(await ornamental.locator('.sub').count(), 0);
   await ornamental.tap();
-  assert.equal(await top().getByRole('heading', { name: '动作 · 肩', exact: true }).count(), 1);
+  assert.equal(await top().getByRole('heading', { name: '默认用法 肩', exact: true }).count(), 1);
   await top().getByRole('button', { name: '编辑动作', exact: true }).tap();
   assert.equal(await input(p, '动作变式（可选）').inputValue(), source.data.actions[1].variant);
   await click(p, '取消');
@@ -684,7 +724,7 @@ async function eraseLibrary() {
   await stale.getByRole('button',{name:'编辑备注',exact:true}).first().click();
   await input(stale,'动作备注').fill('另一窗口的新资料');
   await click(stale,'保存');
-  await saved(stale);
+  await savedInline(stale);
   const newer = await raw(stale);
   await p.bringToFront();
   await click(p, '抹掉全部数据');
@@ -710,15 +750,10 @@ async function eraseLibrary() {
     stateKeys:['current'],mediaKeys:[],
   };
   assert.deepEqual(await raw(p), cleared);
-  await observedBrowserStep(stale, 'reject stale save and dismiss both sheets', async () => {
+  await observedBrowserStep(stale, 'reject stale save and dismiss the inline editor sheet', async () => {
     await click(stale, '保存');
     await stale.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
     const dialogs = stale.locator('dialog[open]');
-    assert.equal(await dialogs.count(), 2);
-    await stale.keyboard.press('Escape');
-    // WebKit may return from the key event before the modal close is visible.
-    // A second Escape must target the remaining parent, not the same child.
-    await dialogs.nth(1).waitFor({ state: 'detached' });
     assert.equal(await dialogs.count(), 1);
     await stale.keyboard.press('Escape');
     await saved(stale);
@@ -901,7 +936,7 @@ async function conflictsAndSeed() {
   await click(p, '添加备注');
   await input(p, '动作备注').fill('已确认备注');
   await click(p, '保存');
-  await saved(p);
+  await savedInline(p);
   await stale.locator('#rows .row').first().click();
   await click(stale, '添加备注');
   await input(stale, '动作备注').fill('旧窗口');
@@ -966,11 +1001,15 @@ async function lifecycle() {
   assert.equal(await rows().count(),1);
   await click(p, '全部清除');
   await rows().first().click();
-  await click(p,'编辑器械');
-  assert.equal(await p.getByRole('checkbox',{name:'测试馆 · 北区',exact:true}).isChecked(),true);
+  await click(p, '编辑所在健身房');
+  assert.equal(await p.locator('dialog[open] input[value="g"]').isChecked(), true);
+  await click(p, '取消');
+  await showMetadata(p);
+  await click(p, '编辑器械');
+  assert.equal(await p.locator('dialog[open]').getByRole('checkbox').count(), 0);
   assert.equal(await p.locator('dialog[open]').getByText('新健身房名称',{exact:true}).count(),0);
   await click(p,'保存');
-  await saved(p);
+  await savedInline(p);
   assert.deepEqual((await exportBackup(p)).snapshot.data.gym_equipment,fixture().data.gym_equipment);
   await rows().first().click();
   await p.getByText('暂无备注').waitFor();
@@ -978,7 +1017,7 @@ async function lifecycle() {
   await click(p, '添加备注');
   await input(p, '动作备注').fill(long);
   await click(p, '保存');
-  await saved(p);
+  await savedInline(p);
   await p.close();
   await disconnect(context);
   p = await open(context);
@@ -993,7 +1032,7 @@ async function lifecycle() {
   assert.equal(await input(p, '动作备注').inputValue(), long);
   await input(p, '动作备注').fill('更新\n值');
   await click(p, '保存');
-  await saved(p);
+  await savedInline(p);
   const { bytes, snapshot } = await exportBackup(p);
   assert.equal(snapshot.data.actions[0].notes, '更新\n值');
   assert.deepEqual(snapshot.data.actions[0].future, [1, 2]);
@@ -1002,7 +1041,7 @@ async function lifecycle() {
   await p.getByRole('button', { name: '编辑备注' }).first().click();
   await click(p, '清空备注');
   await click(p, '保存');
-  await saved(p);
+  await savedInline(p);
   await p.reload();
   await p.waitForSelector('#search:enabled');
   const cleared = await exportBackup(p);
@@ -1047,19 +1086,20 @@ async function lifecycle() {
   });
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
   assert.equal(await p.locator('dialog[open]').getByRole('button',{name:'备份与恢复',exact:true}).count(),0);
-  await click(p, '添加动作变式');
+  await click(p, '＋ 添加用法');
   assert.equal(await p.getByText('所属健身房', { exact: true }).count(), 0);
-  await input(p, '动作变式（可选）').fill('单侧');
+  await input(p, '用法名称').fill('单侧');
   await click(p, '保存');
-  await saved(p);
+  await savedInline(p);
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
   await p.getByRole('button', { name: '删除动作' }).last().click();
   await click(p, '取消');
   await click(p, '关闭');
   assert.equal(await rows().count(), 5);
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
+  await showMetadata(p);
   await click(p, '删除器械');
-  await click(p, '删除器械');
+  await click(p, '确认删除器械');
   await saved(p);
   assert.equal(await rows().count(), 4);
   const remaining=(await exportBackup(p)).snapshot;
@@ -1144,7 +1184,7 @@ async function gymTabFlow() {
     const detail = p.locator('dialog[open]').last();
     const ids = await detail.locator('[data-equipment-id]').evaluateAll((rows) => rows.map((row) => row.dataset.equipmentId));
     assert.deepEqual([...ids].sort(), original.gym_equipment.filter((l) => l.gym_id === 'g').map((l) => l.equipment_id).sort());
-    assert.equal(await detail.getByRole('button', { name: /关联器械|取消关联/ }).count(), 0);
+    assert.equal(await detail.getByRole('button', { name: '管理器械', exact: true }).isVisible(), true);
     assert(ids.length > 0);
     for (const id of ids) {
       await detail.locator(`[data-equipment-id="${id}"]`).click();
@@ -1165,6 +1205,7 @@ async function gymTabFlow() {
     // The existing Action Library entry retains ordinary equipment editing.
     await toLibrary(p);
     await p.locator('#rows [data-equipment-id="e0"]').click();
+    await showMetadata(p);
     assert.equal(await topGym().getByRole('button', { name: '编辑器械', exact: true }).isVisible(), true);
     await click(p, '关闭');
 
@@ -1353,27 +1394,91 @@ async function photoDecodeFallback() {
   }
 }
 
+async function equipmentUsesFlow() {
+  const context = await browser.newContext(options);
+  try {
+    const p = await open(context);
+    await click(p, '新建动作');
+    await input(p, '器械名称').fill('Default Flow');
+    await click(p, '保存');
+    await saved(p);
+    const detail = p.locator('.equipment-detail');
+    const row = p.locator('#rows').getByText('Default Flow', { exact: true });
+    await row.click();
+    assert.equal(await detail.locator('.action').count(), 1);
+    assert.equal(await detail.getByRole('button', { name: '删除动作', exact: true }).count(), 0);
+    assert.equal(await detail.getByText('默认用法').count(), 1);
+    await click(p, '关闭');
+    const first = (await exportBackup(p)).snapshot.data;
+    const original = first.equipment[0].default_action_id;
+    assert.equal(original, first.actions[0].id);
+    await row.click();
+
+    await click(p, '＋ 添加用法');
+    assert.equal(await p.locator('dialog[open]').count(), 1);
+    await input(p, '用法名称').fill('单侧');
+    await click(p, '取消');
+    assert.equal(await detail.locator('.action').count(), 1);
+    await click(p, '＋ 添加用法');
+    await input(p, '用法名称').fill('单侧');
+    await input(p, '动作备注').fill('备用用法的历史备注');
+    await click(p, '保存');
+    await detail.getByRole('heading', { name: /^单侧 / }).waitFor();
+    assert.equal(await p.locator('dialog[open]').count(), 1);
+    assert.equal(await detail.locator('.action').count(), 2);
+    await click(p, '删除动作');
+    assert.equal(await p.locator('dialog[open]').count(), 1);
+    await click(p, '取消');
+    assert.equal(await detail.locator('.action').count(), 2);
+    await click(p, '删除动作');
+    await click(p, '确认删除动作');
+    await detail.getByRole('heading', { name: /^单侧 / }).waitFor({ state: 'detached' });
+    assert.equal(await detail.locator('.action').count(), 1);
+    await click(p, '关闭');
+    const last = (await exportBackup(p)).snapshot.data;
+    assert.equal(last.equipment[0].default_action_id, original);
+    assert.deepEqual(last.actions[0], first.actions[0]);
+    assert.equal(last.actions[1].archived, true);
+    assert.equal(last.actions[1].notes, '备用用法的历史备注');
+  } finally {
+    await context.close();
+  }
+}
+
 try {
-  await photoDecodeFallback();
-  await migration();
-  networkDown = false;
-  await historicalRestore();
-  await currentLibraryTab();
-  await dialogInitialFocus();
-  await scrollIsolation();
-  await eraseLibrary();
-  await gymOnlyShortcut();
-  await v2GymDatabaseUpgrade();
-  await gymTabFlow();
-  await createFlow();
-  await conflictsAndSeed();
-  await lifecycle();
-  await mobileViewportFlow(browser, options, open);
+  if (!shard || shard === 'library') {
+    await photoDecodeFallback();
+    await migration();
+    networkDown = false;
+    await historicalRestore();
+    await currentLibraryTab();
+    await dialogInitialFocus();
+    await scrollIsolation();
+    await eraseLibrary();
+  }
+  if (!shard || shard === 'gyms') {
+    await gymOnlyShortcut();
+    await v2GymDatabaseUpgrade();
+    await gymTabFlow();
+    await createFlow();
+    await equipmentUsesFlow();
+    await conflictsAndSeed();
+  }
+  if (!shard || shard === 'offline') {
+    await lifecycle();
+    await mobileViewportFlow(browser, options, open);
+    await gymLinkFlow({
+      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
+  }
   assert.deepEqual(failures, []);
   console.log(
     'PASS',
-    engine.name(),
-    'install, viewport and dialog isolation, creation, filtering, atomic erase, historical and v1 recovery'
+    engine.name(), shard || 'full suite'
   );
 } finally {
   await browser.close();

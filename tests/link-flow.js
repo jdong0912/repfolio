@@ -1,0 +1,224 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { pack } from '../app/archive.js';
+import { fixture } from './fixture.js';
+
+export async function gymLinkFlow({ browser, options, open, openBackup, exportBackup, pick, saved, disconnect, connect }) {
+  const context = await browser.newContext(options);
+  let restoreContext;
+  const inputSelector = 'input[name=selection]';
+  const dialogs = (page) => page.locator('dialog[open]');
+  const panel = (page) => dialogs(page).last();
+  const control = (scope, name) => scope.getByRole('button', { name, exact: true });
+  const box = (page, id) => panel(page).locator(inputSelector + '[value="' + id + '"]');
+  const toggle = async (page, id, expected) => {
+    const checkbox = box(page, id);
+    assert.notEqual(await checkbox.isChecked(), expected);
+    // Touch the wrapping label, as on a phone, rather than issuing a mouse
+    // check across a keyboard/focus-driven sheet position change.
+    await checkbox.locator('xpath=..').tap();
+    assert.equal(await checkbox.isChecked(), expected);
+  };
+  const row = (scope, id) => scope.locator('[data-equipment-id="' + id + '"]');
+  const heading = (page, name) => panel(page).getByRole('heading', { name, exact: true });
+  const showGym = async (page, id) => {
+    if (await page.locator('#open-gyms').isVisible()) await page.locator('#open-gyms').tap();
+    await page.locator('[data-gym-id="' + id + '"]').tap();
+  };
+  const toLibrary = async (page) => {
+    if (await page.locator('#open-library').isVisible()) await page.locator('#open-library').tap();
+  };
+  const close = (page) => control(panel(page), '关闭').tap();
+  const chooseGym = async (page, title) => {
+    await control(page.locator('#filters'), '健身房').tap();
+    await control(panel(page), title).tap();
+  };
+  const ids = (scope) => scope.locator('[data-equipment-id]').evaluateAll((rows) =>
+    rows.map((item) => item.dataset.equipmentId));
+  const revisions = (page) => page.evaluate(async () => (await (await import('/storage.js')).load()).revision);
+  async function restore(page, buffer) {
+    await openBackup(page);
+    await pick(page, buffer);
+    await control(panel(page), '确认导入').tap();
+    await saved(page);
+  }
+  try {
+    await context.addInitScript(() => {
+      const viewport = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 });
+      Object.defineProperty(window, 'visualViewport', { value: viewport });
+      window.sampleLinkKeyboard = (loss) => {
+        viewport.height = window.innerHeight - loss;
+        viewport.dispatchEvent(new Event('resize'));
+      };
+    });
+    const page = await open(context);
+    const seed = fixture(28);
+    seed.data.gyms.push(
+      { id: 'g2', name: '第二测试馆', city: '市区', extension: 42 },
+      { id: 'g3', name: '第三测试馆', city: '分区' }
+    );
+    seed.data.actions.push({ id: 'free', name: '徒手合成动作', equipment_id: null, muscle_tags: ['core'] });
+    seed.data.gym_equipment = [
+      { gym_id: 'g', equipment_id: 'e0', extra: { note: 'keep with link' } },
+      { gym_id: 'g2', equipment_id: 'e0' },
+      { gym_id: 'g2', equipment_id: 'e2', extra: 88 },
+    ];
+    await restore(page, Buffer.from(await (await pack(seed)).arrayBuffer()));
+    await showGym(page, 'g');
+    assert.deepEqual(await ids(panel(page)), ['e0']);
+    assert.equal(await row(panel(page), 'e0').locator('.sub').textContent(), '正握 / 对握');
+    await panel(page).evaluate((dialog) => { dialog.dataset.linkFixture = 'same-sheet'; });
+    await control(panel(page), '管理器械').tap();
+    await heading(page, '选择器械').waitFor();
+    assert.equal(await dialogs(page).count(), 1);
+    assert.equal(await panel(page).getAttribute('data-link-fixture'), 'same-sheet');
+    assert.equal(await page.locator('.dock').isVisible(), false);
+    assert.equal(await panel(page).locator(inputSelector).count(), 28);
+    assert.equal(await box(page, 'e0').isChecked(), true);
+    assert.equal(await box(page, 'free').count(), 0);
+
+    const search = panel(page).getByRole('searchbox');
+    await search.tap();
+    assert.equal(await search.evaluate((el) => parseInt(getComputedStyle(el).fontSize, 10)), 16);
+    await page.evaluate(() => window.sampleLinkKeyboard(255));
+    await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--visible-bottom') === '255px');
+    await search.fill('Ａ 测试器械2');
+    await toggle(page, 'e2', true);
+    await search.fill('测试器械21');
+    await toggle(page, 'e21', true);
+    await search.fill('徒手合成动作');
+    await panel(page).getByText('没有匹配的结果。').waitFor();
+    await panel(page).getByText('已选 3 项').waitFor();
+    await search.press('Enter');
+    await page.waitForFunction(() => !document.documentElement.style.getPropertyValue('--visible-bottom'));
+    await heading(page, '选择器械').waitFor(); // Enter dismisses the keyboard, not the picker.
+    await control(panel(page), '取消').tap();
+    await heading(page, '测试馆').waitFor();
+    assert.deepEqual(await ids(panel(page)), ['e0']);
+    assert.equal(await panel(page).getAttribute('data-link-fixture'), 'same-sheet');
+    await page.waitForFunction(() => {
+      const dialog = document.querySelector('dialog[open]');
+      return Math.abs(dialog.getBoundingClientRect().bottom - innerHeight) <= 1;
+    });
+    // The deliberate stale sample above modeled delayed recovery, not a
+    // permanently shrunken OS viewport in every later search in this flow.
+    await page.evaluate(() => window.sampleLinkKeyboard(0));
+
+    const rev = await revisions(page);
+    await control(panel(page), '管理器械').tap();
+    await control(panel(page), '完成').tap();
+    await heading(page, '测试馆').waitFor();
+    assert.equal(await revisions(page), rev, 'Cancel and unchanged Done must not write');
+    await control(panel(page), '管理器械').tap();
+    await toggle(page, 'e0', false);
+    await panel(page).getByRole('searchbox').fill('测试器械2');
+    await toggle(page, 'e2', true);
+    await panel(page).getByRole('searchbox').fill('测试器械21');
+    await toggle(page, 'e21', true);
+    await control(panel(page), '完成').tap();
+    await heading(page, '测试馆').waitFor();
+    assert.deepEqual((await ids(panel(page))).sort(), ['e2', 'e21']);
+    assert.equal(await revisions(page), rev + 1, 'One Done writes both adds and unlink as a single edit');
+    await close(page);
+    await page.waitForFunction(() => {
+      const dock = document.querySelector('.dock');
+      return getComputedStyle(dock).visibility === 'visible' &&
+        Math.abs(dock.getBoundingClientRect().bottom - innerHeight) <= 1;
+    });
+    await toLibrary(page);
+    await chooseGym(page, '测试馆 · 北区');
+    assert.deepEqual((await ids(page.locator('#rows'))).sort(), ['e2', 'e21']);
+    await row(page.locator('#rows'), 'e2').tap();
+    await control(panel(page), '编辑所在健身房').tap();
+    await heading(page, '所在健身房').waitFor();
+    assert.equal(await dialogs(page).count(), 1);
+    assert.equal(await box(page, 'g').isChecked(), true);
+    assert.equal(await box(page, 'g2').isChecked(), true);
+    await toggle(page, 'g', false);
+    await panel(page).getByRole('searchbox').fill('分区');
+    await toggle(page, 'g3', true);
+    await control(panel(page), '完成').tap();
+    await heading(page, 'A 测试器械2').waitFor();
+    await panel(page).getByText('第二测试馆 · 市区、第三测试馆 · 分区', { exact: true }).waitFor();
+    await close(page);
+    assert.deepEqual(await ids(page.locator('#rows')), ['e21']);
+    await showGym(page, 'g3');
+    assert.deepEqual(await ids(panel(page)), ['e2']);
+    await close(page);
+    await showGym(page, 'g2');
+    assert.deepEqual((await ids(panel(page))).sort(), ['e0', 'e2']);
+    assert.equal(await row(panel(page), 'e0').locator('.sub').textContent(), '正握 / 对握');
+    await close(page);
+
+    // Independent in-memory snapshot in the same browser storage; stale links must lose the CAS.
+    const stale = await open(context);
+    await showGym(stale, 'g3');
+    await control(panel(stale), '管理器械').tap();
+    await toggle(stale, 'e0', true);
+    await showGym(page, 'g3');
+    await control(panel(page), '管理器械').tap();
+    await toggle(page, 'e1', true);
+    await control(panel(page), '完成').tap();
+    await heading(page, '第三测试馆').waitFor();
+    await close(page);
+    await stale.bringToFront();
+    await control(panel(stale), '完成').tap();
+    await panel(stale).getByText('资料已在其他窗口更新，请重新打开后再试', { exact: true }).waitFor();
+    await control(panel(stale), '取消').tap();
+    await heading(stale, '第三测试馆').waitFor();
+    assert.deepEqual(await ids(panel(stale)), ['e2']);
+    await stale.close();
+    await page.bringToFront();
+
+    // Warm offline close/reopen, a real write, and export from the same device.
+    await page.close();
+    await disconnect(context);
+    const offline = await open(context);
+    await showGym(offline, 'g3');
+    assert.deepEqual((await ids(panel(offline))).sort(), ['e1', 'e2']);
+    await control(panel(offline), '管理器械').tap();
+    await toggle(offline, 'e1', false);
+    await control(panel(offline), '完成').tap();
+    await heading(offline, '第三测试馆').waitFor();
+    await close(offline);
+    const exported = await exportBackup(offline);
+    assert.deepEqual(exported.snapshot.data.gym_equipment, [
+      seed.data.gym_equipment[1], seed.data.gym_equipment[2],
+      { gym_id: 'g', equipment_id: 'e21' },
+      { equipment_id: 'e2', gym_id: 'g3' },
+    ]);
+    for (const key of ['equipment', 'actions', 'gyms', 'future']) {
+      assert.deepEqual(exported.snapshot.data[key], seed.data[key]);
+    }
+    await connect(context);
+    await offline.close();
+
+    // Archive restores into a separate empty library with saved pairs and image bytes.
+    restoreContext = await browser.newContext(options);
+    const restored = await open(restoreContext);
+    await restore(restored, exported.bytes);
+    const restoredBackup = (await exportBackup(restored)).snapshot;
+    assert.deepEqual(restoredBackup.data, exported.snapshot.data);
+    const hash = async (blob) => createHash('sha256').update(Buffer.from(await blob.arrayBuffer())).digest('hex');
+    assert.equal(await hash(restoredBackup.media.get('media/sample.png')), await hash(seed.media.get('media/sample.png')));
+    await showGym(restored, 'g3');
+    assert.deepEqual(await ids(panel(restored)), ['e2']);
+    await control(panel(restored), '删除健身房').tap();
+    await control(panel(restored), '删除健身房').tap();
+    await saved(restored);
+    await toLibrary(restored);
+    await row(restored.locator('#rows'), 'e21').tap();
+    await panel(restored).locator('summary').filter({ hasText: '器械资料' }).tap();
+    await control(panel(restored), '删除器械').tap();
+    await control(panel(restored), '确认删除器械').tap();
+    await saved(restored);
+    const afterDeletes = (await exportBackup(restored)).snapshot.data;
+    assert.deepEqual(afterDeletes.gym_equipment, [seed.data.gym_equipment[1], seed.data.gym_equipment[2]]);
+    assert.equal(afterDeletes.actions.find((action) => action.id === 'b').notes, '另一个动作');
+    assert.equal(afterDeletes.actions.some((action) => action.id === 'free'), true);
+  } finally {
+    await connect(context);
+    if (restoreContext) await restoreContext.close();
+    await context.close();
+  }
+}

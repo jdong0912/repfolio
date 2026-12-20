@@ -138,7 +138,7 @@ export async function mobileViewportFlow(browser, options, open) {
     await screen(52);
     await geometry();
 
-    // Detail → nested note editor; closing one sheet doesn't expose the dock
+    // Detail → inline note editor; dismissing it doesn't expose the dock
     // or change the underlying list's scroll position.
     const content = page.locator('#content');
     const row = page.locator('#library-view [data-equipment-id="e17"]');
@@ -148,7 +148,7 @@ export async function mobileViewportFlow(browser, options, open) {
     await row.tap();
     const detail = page.getByRole('dialog', { name: 'B 测试器械17', exact: true });
     await button('添加备注', detail).first().tap();
-    panel = page.getByRole('dialog', { name: '添加备注', exact: true });
+    panel = detail.locator('.inline-equipment-editor');
     const note = panel.getByLabel('动作备注', { exact: true });
     await formFont(note);
     await note.tap();

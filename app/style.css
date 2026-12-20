@@ -463,11 +463,56 @@ dialog[aria-busy='true'] {
   border-bottom: 1px solid var(--line);
   margin-bottom: 10px;
 }
+.bar-tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
 .bar button {
   min-height: 44px;
   min-width: 44px;
   color: var(--blue);
   flex: none;
+}
+.bar .link-picker-done {
+  color: white;
+  background: var(--blue);
+  border-radius: 10px;
+  padding-inline: 12px;
+}
+.bar .link-picker-done:disabled {
+  opacity: .6;
+}
+.association-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.association-line h3,
+.detail-association .hint {
+  margin: 0;
+}
+.association-line button {
+  flex: none;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+.link-picker .field input,
+.link-choice {
+  min-block-size: 48px;
+}
+.link-choice {
+  padding-block: 6px;
+  cursor: pointer;
+}
+.link-choice + .link-choice {
+  border-block-start: 1px solid var(--line);
+}
+.link-choice-detail {
+  display: block;
+  color: var(--gray);
+  margin-block-start: 2px;
 }
 h2 {
   font-size: 1.2rem;
@@ -653,4 +698,71 @@ fieldset {
 .create-sheet input:not([type='checkbox']),
 .create-sheet select {
   min-height: 48px;
+}
+
+/* Editable use rows stay inside the existing sheet instead of stacking sheets. */
+.equipment-detail .uses-title {
+  margin-block: 12px 5px;
+}
+.equipment-detail .use-title {
+  font-size: 1rem;
+  color: inherit;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+.use-part,
+.default-use-marker {
+  color: var(--gray);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.default-use-marker {
+  color: var(--blue);
+  background: #e4ecff;
+  border-radius: 8px;
+  padding: 0 6px;
+}
+.use-note-label {
+  margin-top: 4px;
+}
+.equipment-detail .tools {
+  justify-content: start;
+  gap: 4px 16px;
+}
+.add-use {
+  width: 100%;
+  text-align: start;
+  min-height: 44px;
+  margin-block: 8px;
+}
+.inline-equipment-editor {
+  scroll-margin-block: 16px;
+  background: var(--soft);
+  padding: 12px;
+  border-radius: 12px;
+  margin-block: 8px;
+}
+.inline-equipment-editor :is(input, textarea, select):not([type='file']) {
+  background: white;
+}
+.inline-equipment-editor .inline-equipment-footer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.inline-equipment-footer .primary {
+  margin: 0;
+  flex: 1;
+}
+.equipment-meta {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+}
+.equipment-meta > summary {
+  color: var(--gray);
+  padding-block: 10px;
+  min-height: 44px;
+  cursor: pointer;
 }

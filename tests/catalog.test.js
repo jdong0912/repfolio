@@ -5,7 +5,7 @@ import { unzipSync, zipSync } from 'fflate';
 import { fixture } from './fixture.js';
 import { pack, unpack } from '../app/archive.js';
 import { query } from '../app/query.js';
-import { validate, migrate, remove, upsert, linkGyms, collections, canImport, empty, displayVariant } from '../app/model.js';
+import { validate, migrate, remove, upsert, linkGyms, linkEquipment, collections, canImport, empty, displayVariant } from '../app/model.js';
 
 test('combine filters per action and group by equipment, recalculating boundaries', () => {
   const { data } = fixture();
@@ -186,4 +186,30 @@ test('display strips leading decorative dashes per segment, preserving meaningfu
   for (const value of [null, '', '   ', '—', '  –  ', '\t-\n', '— – -']) {
     assert.equal(displayVariant(value), '');
   }
+});
+
+test('both link editors share equipment pairs and retain untouched records and extensions', () => {
+  const { data, media } = fixture();
+  const second = { id: 'second', name: '模拟场馆' };
+  data.gyms.push(second);
+  data.actions.push({ id: 'free', equipment_id: null, name: '无器械动作', muscle_tags: ['core'] });
+  const actions = structuredClone(data.actions);
+  const equipment = structuredClone(data.equipment);
+  const original = data.gym_equipment.find((link) => link.equipment_id === 'e0');
+  linkEquipment(data, second.id, new Set(['e0', 'e2', 'e2']));
+  linkGyms(data, 'e2', new Set([second.id, 'g']));
+  assert.equal(data.gym_equipment.find((link) => link.gym_id === 'g' && link.equipment_id === 'e0'), original);
+  assert.deepEqual(query(data, { gym: second.id }).map((row) => [row.equipment.id, row.actions.length]),
+    [['e0', 2], ['e2', 1]]);
+  linkEquipment(data, second.id, new Set(['e2']));
+  assert.equal(query(data, { gym: second.id }).length, 1);
+  assert.equal(data.gym_equipment.find((link) => link.gym_id === 'g' && link.equipment_id === 'e0'), original);
+  const valid = structuredClone(data);
+  assert.throws(() => linkEquipment(data, second.id, new Set(['free'])), /关联不正确/);
+  assert.throws(() => linkEquipment(data, 'unknown', new Set()), /关联不正确/);
+  assert.throws(() => linkGyms(data, 'e0', new Set(['unknown'])), /关联不正确/);
+  assert.deepEqual(data, valid);
+  assert.deepEqual(data.actions, actions);
+  assert.deepEqual(data.equipment, equipment);
+  validate(data, media);
 });

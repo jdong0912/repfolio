@@ -23,6 +23,7 @@ export const schema = {
       name: text,
       brand: optional,
       model: optional,
+      default_action_id: id,
       image: photo,
     }),
     actions: table(['id', 'muscle_tags'], {
@@ -30,6 +31,7 @@ export const schema = {
       equipment_id: { anyOf: [id, { type: 'null' }] },
       name: optional,
       variant: optional,
+      archived: { type: 'boolean' },
       notes: optional,
       thumbnail: photo,
       muscle_tags: { type: 'array', minItems: 1, maxItems: 1, items: { enum: Object.keys(parts) } },
@@ -51,6 +53,8 @@ manifest.json 指定容器版本、UTC 导出时间、数量、完整性、数�
 将 data/catalog.json 和 data/ 下四个文件按文件名合并成对象，对照 schema.json 校验。
 equipment 为器械，name 必填，brand 和 model 可空。actions 为动作，equipment_id 关联器械，
 无器械时用独立的 name。variant 是具体用法，notes 是这个动作自己的原文备注。
+default_action_id 是该器械默认用法的动作 ID。旧备份可没有此字段。
+archived 标记不再使用的器械用法，仍保留其 ID、备注和图片。
 muscle_tags 仅一个主力部位。gyms 为健身房，gym_equipment 为健身房与器械的关联。
 记录 ID 稳定且在对应表内唯一。image、thumbnail、cover_image 为 media/ 下原图的相对路径。
 无缩略图时沿用器械图。缺省或 null 表示未设置。其余字段可包含来源资料或附加属性。

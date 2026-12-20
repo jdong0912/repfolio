@@ -22,6 +22,7 @@ export function query(data, { text = '', part = '', gym = '', brand = '' } = {})
   const byMachine = new Map();
   const rows = [];
   for (const action of data.actions) {
+    if (action.archived) continue;
     if (part && part !== action.muscle_tags[0]) continue;
     if (gym && !inGym.has(action.equipment_id)) continue;
     if (action.equipment_id == null) {

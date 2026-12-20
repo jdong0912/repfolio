@@ -106,9 +106,9 @@ async function start() {
   const current = () => state;
   let timer;
   const view = views();
-  function done(next, clear, label) {
+  function done(next, clear, label, keepOpen = false) {
     state = next;
-    closeAll();
+    if (!keepOpen) closeAll();
     if (clear) {
       list.clear();
       view.resetScroll();
@@ -122,9 +122,10 @@ async function start() {
     }, 1800);
     navigator.storage?.persist?.().catch(() => {});
   }
-  async function commit(mutate, clear = false) {
-    done(await edit(state, mutate), clear, '已保存到本机');
+  async function commit(mutate, clear = false, keepOpen = false) {
+    done(await edit(state, mutate), clear, '已保存到本机', keepOpen);
   }
+  const commitLinks = (mutate) => commit(mutate, false, true);
   async function importInitial(next) {
     const before = state;
     check(canImport(before), importUnavailable);
@@ -132,9 +133,9 @@ async function start() {
     done(await save(before, { ...before, ...next, manifest, seeded: true }), true, '资料已导入');
     view.showLibrary();
   }
-  const { detail, inspectEquipment, createForm } = editors({ current, commit });
+  const { detail, inspectEquipment, createForm } = editors({ current, commit, commitLinks });
   const list = library({ current, detail, add: createForm });
-  const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, openEquipment: inspectEquipment });
+  const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, commitLinks, openEquipment: inspectEquipment });
 
   const backup = document.getElementById('backup');
   backup.onclick = () => backups({ current, importInitial });
