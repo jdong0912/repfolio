@@ -66,6 +66,17 @@ async function installFaults(page) {
     };
   }, lost);
 }
+async function breakPrimaryOnReload(page) {
+  await page.addInitScript((lostMessage) => {
+    if (window !== window.top) return;
+    IDBFactory.prototype.open = () => {
+      const req = { error: new DOMException(lostMessage, 'UnknownError') };
+      queueMicrotask(() => req.onerror?.());
+      return req;
+    };
+  }, lost);
+  await page.reload();
+}
 async function mode(page, modeName) {
   await page.evaluate((value) => Object.assign(window.__repfolioRecoveryTest,
     { mode: value, opens: 0, transactions: 0, frames: [] }), modeName);
@@ -163,21 +174,32 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await expectAttempts(page, 1, 1, 1);
     await click(editor(), '取消');
     await saved(page);
-    await page.addInitScript((lostMessage) => {
-      if (window !== window.top) return;
-      IDBFactory.prototype.open = () => {
-        const req = { error: new DOMException(lostMessage, 'UnknownError') };
-        queueMicrotask(() => req.onerror?.());
-        return req;
-      };
-    }, lost);
-    await page.reload();
+    await breakPrimaryOnReload(page);
     await page.waitForSelector('#search:enabled');
     assert.equal(await page.locator('iframe').count(), 0);
     assert.equal(await rows().getByText('未知确认不重复', { exact: true }).count(), 1);
     assert.equal(await rows().getByText('恢复控制器械', { exact: true }).count(), 1);
     assert.equal(await rows().getByText('失败不写入', { exact: true }).count(), 0);
     assert.deepEqual(await digestMedia((await exportBackup(page)).snapshot), await digestMedia(afterRecovery));
+
+    // A real in-app wipe creates a durable empty current record. Unlike a
+    // blank schema following storage loss, it must recover and allow restore.
+    await click(page,'更多');
+    await click(page,'抹掉全部数据');
+    await click(page.getByRole('dialog',{name:'抹掉全部数据',exact:true}),'继续');
+    await click(page.getByRole('dialog',{name:'确认抹掉全部数据',exact:true}),'抹掉全部数据');
+    await saved(page);
+    await page.reload();
+    await page.waitForSelector('#search:enabled');
+    assert.equal(await rows().count(),0);
+    await openBackup(page);
+    assert.equal(await page.getByLabel('导入 ZIP',{exact:true}).isEnabled(),true);
+    await pick(page, Buffer.from(await (await pack(fixture())).arrayBuffer()));
+    await click(page,'确认导入');
+    await saved(page);
+    const restored=(await exportBackup(page)).snapshot;
+    assert.deepEqual(restored.data,prior.data);
+    assert.deepEqual(await digestMedia(restored),await digestMedia(prior));
   } finally {
     await connect(context);
     await context.close();
@@ -186,13 +208,32 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
   const cleanContext=await browser.newContext(options);
   try {
     const clean=await open(cleanContext);
+    // A freshly opened schema has no current marker. Ordinary first-run still
+    // exposes import; recovery alone cannot decide it was genuinely empty.
+    await openBackup(clean);
+    assert.equal(await clean.getByLabel('导入 ZIP',{exact:true}).isEnabled(),true);
+    await click(clean,'关闭');
+    await click(clean,'动作库');
+    await installFaults(clean);
+    await mode(clean,'recover');
+    await clean.locator('#add').click();
+    const blank=clean.getByRole('dialog',{name:'新建器械',exact:true});
+    await blank.getByLabel('器械名称',{exact:true}).fill('空壳没有持久记录');
+    await blank.getByLabel('主力部位',{exact:true}).selectOption('chest');
+    await click(blank,'保存');
+    await blank.getByText(noOpen).waitFor();
+    assert.equal(await blank.getByLabel('器械名称',{exact:true}).inputValue(),'空壳没有持久记录');
+    await expectAttempts(clean,1,1,1);
+    assert.equal(await clean.locator('#rows .row').count(),0);
+    await click(blank,'取消');
+    await saved(clean);
+    await mode(clean,'none');
     await clean.evaluate(() => new Promise((resolve,reject) => {
       const req=indexedDB.deleteDatabase('repfolio');
       req.onsuccess=resolve;
       req.onerror=() => reject(req.error);
       req.onblocked=() => reject(new Error('Synthetic empty DB is unexpectedly blocked'));
     }));
-    await installFaults(clean);
     await mode(clean,'no-upgrade');
     await clean.locator('#library-view:not([hidden]) #add').click();
     const form=clean.getByRole('dialog',{name:'新建器械',exact:true});
@@ -212,6 +253,18 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
       req.onsuccess=() => { req.result.close(); resolve(-1); };
       req.onerror=() => reject(req.error);
     })),0,'the fallback must never create a second or replacement DB');
+    await click(form,'取消');
+    await saved(clean);
+    // Create only the normal versioned schema once more, then force loss on
+    // page startup. A recovered blank schema must not expose UI as first run.
+    await clean.reload();
+    await clean.waitForSelector('#search:enabled');
+    await breakPrimaryOnReload(clean);
+    await clean.getByText(/无法读取资料。/).waitFor();
+    assert.equal(await clean.locator('#search').isEnabled(),false);
+    assert.equal(await clean.locator('#open-more').isEnabled(),false);
+    assert.equal(await clean.getByLabel('导入 ZIP',{exact:true}).count(),0);
+    assert.equal(await clean.locator('iframe').count(),0);
   } finally {
     await cleanContext.close();
   }

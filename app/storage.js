@@ -77,14 +77,14 @@ async function usingDatabase(operation) {
   // Recovery is only around open(), never around validation, mutation,
   // revision checks, or a possibly committed transaction.
   try {
-    return await operation(db);
+    return await operation(db, Boolean(release));
   } finally {
     try { db.close(); } finally { release?.(); }
   }
 }
 
 export function load() {
-  return usingDatabase((db) => new Promise((resolve, reject) => {
+  return usingDatabase((db, recovering) => new Promise((resolve, reject) => {
     const tx = db.transaction(['state', 'media']);
     const current = tx.objectStore('state').get('current');
     const media = new Map();
@@ -97,6 +97,7 @@ export function load() {
     tx.onabort = () => reject(new Error('无法读取本机资料，请重新打开'));
     tx.oncomplete = () => {
       try {
+        if (recovering && current.result === undefined) throw new Error(unavailable);
         const record =
           current.result === undefined ? { revision: 0, data: empty() } : current.result;
         const data = migrate(record.data);
@@ -136,7 +137,7 @@ export function erase(previous) {
 async function write(revision, record, media, writeStores) {
   check(Number.isSafeInteger(revision + 1));
   const next = { ...record, revision: revision + 1 };
-  return usingDatabase((db) => new Promise((resolve, reject) => {
+  return usingDatabase((db, recovering) => new Promise((resolve, reject) => {
     const tx = db.transaction(['state', 'media'], 'readwrite');
     const state = tx.objectStore('state');
     const assets = tx.objectStore('media');
@@ -144,6 +145,13 @@ async function write(revision, record, media, writeStores) {
     tx.onabort = () => reject(new Error(reason));
     tx.oncomplete = () => resolve({ ...next, media });
     state.get('current').onsuccess = ({ target }) => {
+      // A reopened schema without its current record is not a recovered library.
+      // An intentional wipe leaves its own revisioned empty current record.
+      if (recovering && target.result === undefined) {
+        reason = unavailable;
+        tx.abort();
+        return;
+      }
       if ((target.result === undefined ? 0 : target.result.revision) !== revision) {
         reason = conflict;
         tx.abort();
