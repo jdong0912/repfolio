@@ -1405,7 +1405,7 @@ async function equipmentUsesFlow() {
     await input(p, '用法名称').fill('单侧');
     await input(p, '动作备注').fill('备用用法的历史备注');
     await click(p, '保存');
-    await detail.getByText('单侧').waitFor();
+    await detail.getByRole('heading', { name: /^单侧 / }).waitFor();
     assert.equal(await p.locator('dialog[open]').count(), 1);
     assert.equal(await detail.locator('.action').count(), 2);
     await click(p, '删除动作');
@@ -1414,7 +1414,7 @@ async function equipmentUsesFlow() {
     assert.equal(await detail.locator('.action').count(), 2);
     await click(p, '删除动作');
     await click(p, '确认删除动作');
-    await detail.getByText('单侧').waitFor({ state: 'detached' });
+    await detail.getByRole('heading', { name: /^单侧 / }).waitFor({ state: 'detached' });
     assert.equal(await detail.locator('.action').count(), 1);
     await click(p, '关闭');
     const last = (await exportBackup(p)).snapshot.data;
