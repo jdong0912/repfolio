@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 import { fixture } from './fixture.js';
+import { mobileViewportFlow } from './viewport-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
@@ -1367,6 +1368,7 @@ try {
   await createFlow();
   await conflictsAndSeed();
   await lifecycle();
+  await mobileViewportFlow(browser, options, open);
   assert.deepEqual(failures, []);
   console.log(
     'PASS',
