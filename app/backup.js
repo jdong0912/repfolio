@@ -1,8 +1,8 @@
 import { pack, unpack } from './archive.js';
 import { el, field, button, hint, sheet, confirmChange } from './ui.js';
-import { check } from './model.js';
+import { canImport, check, importUnavailable } from './model.js';
 
-export function backups({ current, replace }) {
+export function backups({ current, importInitial }) {
   const p = sheet('备份与恢复', '关闭');
   const state = current();
   const status = el('p', 'hint');
@@ -11,6 +11,7 @@ export function backups({ current, replace }) {
   const picker = el('input');
   picker.type = 'file';
   picker.accept = '.zip,application/zip,application/x-zip-compressed';
+  picker.disabled = !canImport(state);
   const summary = ({ data, media }) =>
     data.equipment.length +
     ' 台器械 · ' +
@@ -53,6 +54,7 @@ export function backups({ current, replace }) {
       const file = picker.files[0];
       if (!file) return;
       picker.value = '';
+      check(canImport(current()), importUnavailable);
       status.textContent = '正在逐项验证资料和图片…';
       let next;
       try {
@@ -62,20 +64,8 @@ export function backups({ current, replace }) {
       } finally {
         status.textContent = '';
       }
-      const used = Boolean(
-        state.seeded ||
-          data.equipment.length ||
-          data.actions.length ||
-          data.gyms.length ||
-          state.revision
-      );
-      const seed = next.manifest.kind === 'seed';
-      check(!seed || !used, '初始资料仅可导入空白新库。重复导入不会覆盖已保存的内容。');
-      const message =
-        summary(next) +
-        '。' +
-        (used ? '将替换本机全部资料，请先保存当前备份。' : '只保存在此设备。');
-      confirmChange(message, used ? '替换并恢复' : '确认导入', () => replace(next));
+      check(canImport(current()), importUnavailable);
+      confirmChange(summary(next) + '。只保存在此设备。', '确认导入', () => importInitial(next));
     });
   p.body.append(
     hint(summary(state)),
@@ -83,8 +73,8 @@ export function backups({ current, replace }) {
     generate,
     status,
     ready,
-    field('导入或恢复 ZIP', picker),
-    hint('仅选择自己信任的 Repfolio 文件。校验通过后仍需确认。'),
+    field('导入 ZIP', picker),
+    hint(picker.disabled ? importUnavailable : '仅在空白库导入。请使用自己的 Repfolio 初始包或备份 ZIP。'),
     hint(
       document.body.dataset.offline === 'ready'
         ? '离线启动已就绪'

@@ -5,7 +5,7 @@ import { unzipSync, zipSync } from 'fflate';
 import { fixture } from './fixture.js';
 import { pack, unpack } from '../app/archive.js';
 import { query } from '../app/query.js';
-import { validate, migrate, remove, upsert, linkGyms, collections } from '../app/model.js';
+import { validate, migrate, remove, upsert, linkGyms, collections, canImport, empty } from '../app/model.js';
 
 test('combine filters per action and group by equipment, recalculating boundaries', () => {
   const { data } = fixture();
@@ -123,4 +123,15 @@ test('tampered ZIP metadata and invalid media are rejected', async () => {
       throw new Error('decode failed');
     })
   );
+});
+
+
+test('import is permitted by empty content, not revision or old seed marker', () => {
+  const state = { data: empty(), media: new Map(), revision: 5, seeded: true };
+  assert.equal(canImport(state), true);
+  for (const key of collections) {
+    assert.equal(canImport({ ...state, data: { ...state.data, [key]: [{}] } }), false);
+  }
+  assert.equal(canImport({ ...state, data: { ...state.data, unknown: [{ id: 'new' }] } }), false);
+  assert.equal(canImport({ ...state, media: new Map([['a', new Blob(['asset'])]]) }), false);
 });
