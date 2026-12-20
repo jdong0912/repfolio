@@ -1,0 +1,111 @@
+.gym-view {
+  min-inline-size: 0;
+}
+.gym-view-top .heading {
+  margin-inline: 2px;
+}
+.gym-add {
+  inline-size: 44px;
+  min-block-size: 44px;
+  display: grid;
+  place-items: center;
+}
+.gym-add span {
+  inline-size: 38px;
+  block-size: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(165deg, #5278ff, #2354f2);
+  color: white;
+  font-size: 25px;
+  font-weight: 400;
+}
+.gym-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gym-locations .gym-row {
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+}
+.gym-locations .thumb img {
+  object-fit: cover;
+  border-radius: 9px;
+}
+.gym-list li + li .row::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 97px;
+  height: 1px;
+  background: var(--line);
+}
+.gym-equipment li + li .row.boundary::before {
+  inset-inline-start: 0;
+  top: -3px;
+  background: #ccd0d9;
+}
+@media (min-resolution: 2dppx) {
+  .gym-list li + li .row::before {
+    height: .66px;
+  }
+}
+.gym-empty {
+  margin: 48px 0;
+  text-align: center;
+}
+.gym-empty h2 {
+  font-size: 1.18rem;
+  margin-bottom: 8px;
+}
+.gym-cover {
+  margin-bottom: 12px;
+}
+.gym-locations .thumb .gym-avatar {
+  inline-size: 54px;
+  block-size: 54px;
+}
+.gym-avatar .gym-avatar-tile {
+  fill: #ebf0ff;
+  stroke: none;
+}
+.gym-avatar .gym-avatar-door,
+.gym-avatar .gym-avatar-barbell {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gym-avatar .gym-avatar-door {
+  stroke: #526684;
+  stroke-width: 1.65;
+}
+.gym-avatar .gym-avatar-barbell {
+  stroke: #315bdd;
+  stroke-width: 2;
+}
+.gym-cover,
+.gym-editor .preview {
+  display: grid;
+  place-items: center;
+}
+.gym-cover .gym-avatar,
+.gym-editor .preview .gym-avatar {
+  inline-size: 80px;
+  block-size: 80px;
+}
+.gym-editor .preview {
+  margin-block: 10px 4px;
+}
+.gym-cover img {
+  display: block;
+  inline-size: 100%;
+  max-block-size: 245px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.gym-detail-heading {
+  margin-block: 20px 8px;
+}
+.gym-detail-danger {
+  margin-top: 22px;
+}

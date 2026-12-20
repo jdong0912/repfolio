@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 import { fixture } from './fixture.js';
 import { pack, unpack } from '../app/archive.js';
+import { empty, version } from '../app/model.js';
 
 const engine = process.env.ENGINE === 'webkit' ? webkit : chromium;
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
@@ -98,6 +99,19 @@ async function exportBackup(p) {
 async function saved(p) {
   await p.locator('dialog[open]').first().waitFor({ state: 'detached' });
 }
+async function persistedCatalogVersion(p) {
+  return p.evaluate(() => new Promise((resolve, reject) => {
+    const req = indexedDB.open('repfolio');
+    req.onerror = reject;
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction('state');
+      const get = tx.objectStore('state').get('current');
+      tx.oncomplete = () => { db.close(); resolve(get.result?.data.version); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  }));
+}
 async function migration() {
   const context = await browser.newContext(options);
   const legacy = await context.newPage();
@@ -134,7 +148,8 @@ async function migration() {
   });
   await legacy.close();
   const p = await open(context);
-  await p.locator('.row').click();
+  assert.equal(await persistedCatalogVersion(p), 1);
+  await p.locator('#rows .row').click();
   assert.equal(await p.locator('.copy').innerText(), '离线旧备注\n保留');
   await click(p, '编辑器械');
   await input(p, '器械名称').fill('更名后');
@@ -149,12 +164,12 @@ async function migration() {
   await p.close();
   await disconnect(context);
   const reopened = await open(context);
-  await reopened.locator('.row').click();
+  await reopened.locator('#rows .row').click();
   assert.equal(await reopened.locator('.copy').innerText(), '离线旧备注\n保留');
   await click(reopened, '关闭');
   const { snapshot } = await exportBackup(reopened);
   assert.equal(snapshot.data.actions[0].id, 'a');
-  assert.equal(snapshot.data.version, 2);
+  assert.equal(snapshot.data.version, version);
   assert.equal(snapshot.data.extension.value, 42);
   assert.equal(snapshot.data.equipment[0].name, '更名后');
   await context.close();
@@ -181,7 +196,7 @@ async function historicalRestore() {
   const context = await browser.newContext(options);
   let p = await open(context);
   const initial = (await exportBackup(p)).snapshot.data;
-  assert.deepEqual(initial, {version:2, equipment:[], actions:[], gyms:[], gym_equipment:[]});
+  assert.deepEqual(initial, empty());
   const unsupported = structuredClone(original);
   const manifest = json(unsupported, 'manifest.json');
   // A valid STORE ZIP with valid checksums but an unsupported bundle version.
@@ -204,8 +219,8 @@ async function historicalRestore() {
   await pick(p,bytes);
   await click(p,'确认导入');
   await saved(p);
-  assert.equal(await p.locator('.row').count(),5);
-  await assertSnapshot(p,expected.data);
+  assert.equal(await p.locator('#rows .row').count(),5);
+  await assertSnapshot(p,{ ...expected.data, version });
   await openBackup(p);
   assert.equal(await input(p,'导入 ZIP').isEnabled(), false);
   await click(p,'关闭');
@@ -222,7 +237,7 @@ async function historicalRestore() {
   await p.close();
   await disconnect(context);
   p=await open(context);
-  const updated=structuredClone(expected.data);
+  const updated=structuredClone({ ...expected.data, version });
   updated.actions[0].notes=edited;
   await assertSnapshot(p,updated);
   await context.close();
@@ -250,7 +265,7 @@ async function historicalRestore() {
   await pick(v1Page,Buffer.from(zipSync(v1,{level:0})));
   await click(v1Page,'确认导入');
   await saved(v1Page);
-  const migrated=structuredClone(expected.data);
+  const migrated=structuredClone({ ...expected.data, version });
   migrated.actions[0].notes='';
   await assertSnapshot(v1Page,migrated);
   await v1Context.close();
@@ -277,7 +292,7 @@ async function currentLibraryTab() {
     scroll: document.querySelector('#content').scrollTop,
     search: document.querySelector('#search').value,
     activeBrand: document.querySelector('#filters .selected .clip').textContent,
-    rows: Array.from(document.querySelectorAll('.row'), (row) => row.dataset.equipmentId),
+    rows: Array.from(document.querySelectorAll('#rows .row'), (row) => row.dataset.equipmentId),
     focus: document.activeElement?.tagName,
   }));
 
@@ -307,7 +322,7 @@ async function currentLibraryTab() {
   await search.tap();
   assert.equal(await search.evaluate((node) => document.activeElement === node), true);
   await search.fill('测试器械0');
-  assert.equal(await p.locator('.row').count(), 1);
+  assert.equal(await p.locator('#rows .row').count(), 1);
   await openBackup(p);
   await p.getByRole('dialog', { name: '备份与恢复' }).waitFor();
   await click(p, '关闭');
@@ -370,7 +385,7 @@ async function dialogInitialFocus() {
   await checkSheet(detail.getByRole('button', { name: '删除器械', exact: true }), '确认删除器械', '取消');
   await p.keyboard.press('Escape');
   await saved(p);
-  assert.equal(await p.locator('.row').count(), 4);
+  assert.equal(await p.locator('#rows .row').count(), 4);
   await context.close();
 }
 
@@ -452,7 +467,7 @@ async function scrollIsolation() {
     await p.waitForFunction(() => document.querySelector('#content').scrollTop > 0);
   }
   assert.deepEqual(await dock.boundingBox(), startDock);
-  const row = p.locator('.row').nth(12);
+  const row = p.locator('#rows .row').nth(12);
   await row.scrollIntoViewIfNeeded();
   const before = await offset();
   assert(before > 200);
@@ -599,7 +614,7 @@ async function eraseLibrary() {
   });
   await saved(p);
   const cleared = {
-    record: {revision:newer.record.revision + 1, data:{version:2,equipment:[],actions:[],gyms:[],gym_equipment:[]}},
+    record: {revision:newer.record.revision + 1, data:empty()},
     stateKeys:['current'],mediaKeys:[],
   };
   assert.deepEqual(await raw(p), cleared);
@@ -623,7 +638,7 @@ async function eraseLibrary() {
   await click(p, '确认导入');
   await saved(p);
   const restored = await exportBackup(p);
-  assert.deepEqual(restored.snapshot.data, expected.data);
+  assert.deepEqual(restored.snapshot.data, { ...expected.data, version });
   const zipped = unzipSync(restored.bytes);
   for (const [path, digest] of Object.entries(expected.media)) assert.equal(sha256(zipped[path]), digest);
   await context.close();
@@ -633,7 +648,7 @@ async function eraseLibrary() {
 async function gymOnlyShortcut() {
   const context = await browser.newContext(options);
   const p = await open(context);
-  const source = { data: { version: 2, equipment: [], actions: [],
+  const source = { data: { version, equipment: [], actions: [],
     gyms: [{ id: 'g-only', name: '合成场馆' }], gym_equipment: [] }, media: new Map() };
   assert.equal(await p.locator('#backup').count(), 1);
   assert.equal(await p.locator('#backup').isVisible(), false);
@@ -781,12 +796,12 @@ async function conflictsAndSeed() {
   await otherEmpty.getByText('资料已在其他窗口更新', { exact: false }).waitFor();
   await otherEmpty.close();
   const stale = await open(context);
-  await p.locator('.row').first().click();
+  await p.locator('#rows .row').first().click();
   await click(p, '添加备注');
   await input(p, '动作备注').fill('已确认备注');
   await click(p, '保存');
   await saved(p);
-  await stale.locator('.row').first().click();
+  await stale.locator('#rows .row').first().click();
   await click(stale, '添加备注');
   await input(stale, '动作备注').fill('旧窗口');
   await click(stale, '保存');
@@ -795,7 +810,7 @@ async function conflictsAndSeed() {
   assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
   await p.getByText('本机已有资料，只能在空白库导入。', { exact: false }).waitFor();
   await p.reload();
-  await p.locator('.row').first().click();
+  await p.locator('#rows .row').first().click();
   assert.equal(await p.locator('.copy').first().textContent(), '已确认备注');
   await context.close();
 }
@@ -818,7 +833,7 @@ async function lifecycle() {
   await pick(p, Buffer.from(await (await pack(fixture())).arrayBuffer()));
   await click(p, '确认导入');
   await saved(p);
-  const rows = () => p.locator('.row');
+  const rows = () => p.locator('#rows .row');
   assert.equal(await rows().count(), 4);
   await p.locator('#search').evaluate((node) => {
     node.dispatchEvent(new CompositionEvent('compositionstart'));
@@ -939,6 +954,186 @@ async function lifecycle() {
   assert.deepEqual(remaining.data.gym_equipment,fixture().data.gym_equipment);
   await context.close();
 }
+async function v2GymDatabaseUpgrade() {
+  const context = await browser.newContext(options);
+  try {
+    const legacy = await context.newPage();
+    await legacy.goto(base + 'legacy');
+    await legacy.evaluate(() => new Promise((resolve, reject) => {
+      const req = indexedDB.open('repfolio', 2);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore('state');
+        req.result.createObjectStore('media');
+      };
+      req.onerror = reject;
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction('state', 'readwrite');
+        tx.objectStore('state').put({
+          revision: 7,
+          data: {
+            version: 2, equipment: [], actions: [], gym_equipment: [],
+            gyms: [{ id: 'gym-v2', name: 'V2 本地场馆', city: '旧城市', notes: '旧备注', extension: { keep: 7 } }],
+          },
+        }, 'current');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    }));
+    await legacy.close();
+    const p = await open(context);
+    await p.locator('#open-gyms').click();
+    const row = p.locator('[data-gym-id="gym-v2"]');
+    await row.waitFor();
+    assert.equal(await persistedCatalogVersion(p), 2);
+    await row.click();
+    await click(p, '编辑健身房');
+    await input(p, '城市（可选）').fill('新城市');
+    await click(p, '保存');
+    await saved(p);
+    assert.equal(await persistedCatalogVersion(p), version);
+    const { snapshot } = await exportBackup(p);
+    assert.deepEqual(snapshot.data.gyms[0], {
+      id: 'gym-v2', name: 'V2 本地场馆', city: '新城市', notes: '旧备注',
+      extension: { keep: 7 }, cover_image: null,
+    });
+  } finally {
+    await context.close();
+  }
+}
+async function gymTabFlow() {
+  const context = await browser.newContext(options);
+  let p = await open(context);
+  const goGyms = () => p.locator('#open-gyms').click();
+  try {
+    // Restore immutable V2 bytes from the global Backup UI before editing any Gym.
+    const bytes = Buffer.from(await readFile(new URL('production-6365c80.zip.b64', historicalDir), 'utf8'), 'base64');
+    const expected = JSON.parse(await readFile(new URL('production-6365c80.expected.json', historicalDir), 'utf8'));
+    const cover = await readFile('dist/icon-192.png');
+    const original = expected.data;
+    await openBackup(p);
+    await pick(p, bytes);
+    await click(p, '确认导入');
+    await saved(p);
+    await goGyms();
+    await p.getByRole('heading', { name: '健身房', exact: true }).waitFor();
+    assert.equal(await p.locator('#gyms-view').getByRole('searchbox').count(), 0);
+    assert.equal(await p.locator('#gyms-view').getByRole('button', { name: '备份与恢复', exact: true }).count(), 0);
+
+    const linked = () => p.locator('[data-gym-id="g"]');
+    const topGym = () => p.locator('dialog[open]').last();
+    assert.equal(await linked().locator('.gym-avatar[aria-hidden="true"]').count(), 1);
+    assert.equal(await linked().locator('img').count(), 0);
+    await linked().click();
+    assert.equal(await topGym().locator('.gym-cover .gym-avatar').count(), 1);
+    const detail = p.locator('dialog[open]').last();
+    const ids = await detail.locator('[data-equipment-id]').evaluateAll((rows) => rows.map((row) => row.dataset.equipmentId));
+    assert.deepEqual([...ids].sort(), original.gym_equipment.filter((l) => l.gym_id === 'g').map((l) => l.equipment_id).sort());
+    assert.equal(await detail.getByRole('button', { name: /关联器械|取消关联/ }).count(), 0);
+    await detail.locator('[data-equipment-id="e0"]').click();
+    await p.locator('dialog[open]').last().getByRole('button', { name: '添加动作变式', exact: true }).waitFor();
+    await click(p, '关闭');
+    await click(p, '编辑健身房');
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
+    assert.equal(await topGym().locator('input:focus').count(), 0);
+    assert.equal(await topGym().locator('form input').count(), 3);
+    assert.equal(await p.locator('dialog[open]').last().locator('textarea').count(), 0);
+    await input(p, '城市（可选）').fill('上海');
+    await input(p, '健身房名称').fill('V3 合成场馆');
+    await input(p, '封面照片（可选）').setInputFiles({ name: 'synthetic.png', mimeType: 'image/png', buffer: cover });
+    await p.locator('dialog[open]').last().locator('.preview img').waitFor();
+    await click(p, '保存');
+    await saved(p);
+    assert.equal(await linked().getByText('V3 合成场馆', { exact: true }).count(), 1);
+    await click(p, '添加健身房');
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
+    assert.equal(await topGym().locator('input:focus').count(), 0);
+    await click(p, '保存');
+    assert.equal(await input(p, '健身房名称').evaluate((el) => el.validity.valueMissing), true);
+    await input(p, '健身房名称').fill('   ');
+    await click(p, '保存');
+    assert.equal(await input(p, '健身房名称').evaluate((el) => el.validity.patternMismatch), true);
+    await input(p, '封面照片（可选）').setInputFiles({
+      name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('invalid test photo'),
+    });
+    await topGym().getByRole('alert').getByText('请选择 JPEG、PNG 或 WebP 图片').waitFor();
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
+    await input(p, '城市（可选）').fill('北京');
+    await input(p, '健身房名称').fill('新合成馆');
+    await click(p, '保存');
+    await saved(p);
+    const firstGym = p.locator('#gyms-view [data-gym-id]').first();
+    assert.equal(await firstGym.getByText('新合成馆', { exact: true }).count(), 1);
+    assert.equal(await firstGym.locator('.gym-avatar').count(), 1);
+    await firstGym.click();
+    assert.equal(await topGym().locator('.gym-cover .gym-avatar').count(), 1);
+    await p.getByText('还没有关联器械。', { exact: true }).waitFor();
+    await click(p, '关闭');
+
+    // Reopen offline and get the full V3 ZIP through the sole backup entrance.
+    await p.close();
+    await disconnect(context);
+    p = await open(context);
+    await goGyms();
+    await linked().locator('img').waitFor();
+    const { bytes: v3Zip, snapshot } = await exportBackup(p);
+    const gym = snapshot.data.gyms.find((g) => g.id === 'g');
+    assert.equal(snapshot.manifest.dataVersion, version);
+    assert.equal(snapshot.manifest.bundleVersion, 1);
+    assert.equal(gym.notes, original.gyms[0].notes);
+    assert.deepEqual(snapshot.data.gym_equipment, original.gym_equipment);
+    assert.equal(sha256(unzipSync(v3Zip)[gym.cover_image]), sha256(cover));
+
+    // A pending removal can be canceled, or saved atomically without a
+    // filename/cover surviving and without editing the old gym's metadata.
+    await goGyms();
+    await linked().click();
+    await click(p, '编辑健身房');
+    assert.equal(await topGym().locator('.preview img').count(), 1);
+    await click(p, '移除封面');
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
+    await click(p, '取消');
+    assert.equal(await topGym().locator('.gym-cover img').count(), 1);
+    await click(p, '编辑健身房');
+    await click(p, '移除封面');
+    await click(p, '保存');
+    await saved(p);
+    assert.equal(await linked().locator('.gym-avatar').count(), 1);
+    const removed = (await exportBackup(p)).snapshot;
+    assert.deepEqual(removed.data.gyms.find((g) => g.id === 'g'), { ...gym, cover_image: null });
+    assert.deepEqual(removed.data.gym_equipment, original.gym_equipment);
+    assert.equal(removed.media.has(gym.cover_image), false);
+    await goGyms();
+    await linked().click();
+    await click(p, '编辑健身房');
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
+    await input(p, '封面照片（可选）').setInputFiles({ name: 'replacement.png', mimeType: 'image/png', buffer: cover });
+    await topGym().locator('.preview img').waitFor();
+    await click(p, '保存');
+    await saved(p);
+    const restored = await exportBackup(p);
+    const updatedGym = restored.snapshot.data.gyms.find((g) => g.id === 'g');
+    assert.equal(sha256(unzipSync(restored.bytes)[updatedGym.cover_image]), sha256(cover));
+    await goGyms();
+    await linked().click();
+    await click(p, '删除健身房');
+    await click(p, '取消');
+    assert.equal(await p.locator('dialog[open]').count(), 1);
+    await click(p, '删除健身房');
+    await click(p, '删除健身房');
+    await saved(p);
+    assert.equal(await linked().count(), 0);
+    const after = (await exportBackup(p)).snapshot;
+    assert.deepEqual(after.data.equipment, original.equipment);
+    assert.deepEqual(after.data.actions, original.actions);
+    assert.deepEqual(after.data.gym_equipment, original.gym_equipment.filter((l) => l.gym_id !== 'g'));
+    assert.equal(after.media.has(updatedGym.cover_image), false);
+  } finally {
+    await context.close();
+    networkDown = false;
+  }
+}
+
 try {
   await migration();
   networkDown = false;
@@ -948,6 +1143,8 @@ try {
   await scrollIsolation();
   await eraseLibrary();
   await gymOnlyShortcut();
+  await v2GymDatabaseUpgrade();
+  await gymTabFlow();
   await createFlow();
   await conflictsAndSeed();
   await lifecycle();

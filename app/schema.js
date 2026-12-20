@@ -34,7 +34,13 @@ export const schema = {
       thumbnail: photo,
       muscle_tags: { type: 'array', minItems: 1, maxItems: 1, items: { enum: Object.keys(parts) } },
     }),
-    gyms: table(['id', 'name'], { id, name: text, city: optional, notes: optional }),
+    gyms: table(['id', 'name'], {
+      id,
+      name: text,
+      city: optional,
+      cover_image: photo,
+      notes: optional,
+    }),
     gym_equipment: table(['equipment_id', 'gym_id'], { equipment_id: id, gym_id: id }),
   },
 };
@@ -46,6 +52,6 @@ manifest.json 指定容器版本、UTC 导出时间、数量、完整性、数�
 equipment 为器械，name 必填，brand 和 model 可空。actions 为动作，equipment_id 关联器械，
 无器械时用独立的 name。variant 是具体用法，notes 是这个动作自己的原文备注。
 muscle_tags 仅一个主力部位。gyms 为健身房，gym_equipment 为健身房与器械的关联。
-记录 ID 稳定且在对应表内唯一。image、thumbnail 为 media/ 下原图的相对路径。
+记录 ID 稳定且在对应表内唯一。image、thumbnail、cover_image 为 media/ 下原图的相对路径。
 无缩略图时沿用器械图。缺省或 null 表示未设置。其余字段可包含来源资料或附加属性。
 包内没有训练组数、重量、时间单位或账户凭据。校验和用于发现损坏，不能证明发送者身份。`;

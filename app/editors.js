@@ -1,52 +1,7 @@
 import { el, sheet, button, input, field, hint, submit, confirmChange, image } from './ui.js';
 import { title, gymTitle, displayVariant, remove, parts, newId, upsert, linkGyms } from './model.js';
-import { photoSelection, photoURLs } from './photos.js';
-
-function photoField(panel, current, existingFile, label = '图片（可选）', pickerLabel = '选择图片') {
-  const picker = input(pickerLabel);
-  picker.type = 'file';
-  picker.accept = 'image/jpeg,image/png,image/webp';
-  const url = photoURLs();
-  panel.dialog.addEventListener('close', () => url.release());
-  const preview = el('div', 'preview');
-  let key = current,
-    replacement;
-  if (existingFile) preview.append(image(url.get(existingFile)));
-  const discard = button(
-    '移除图片',
-    () => {
-      key = null;
-      replacement = null;
-      picker.value = '';
-      preview.replaceChildren();
-      discard.hidden = true;
-    },
-    'accent'
-  );
-  discard.hidden = !current;
-  picker.onchange = () =>
-    panel.run(async () => {
-      const file = picker.files[0];
-      if (!file) return;
-      try {
-        const selected = await photoSelection(file);
-        key = selected.key;
-        replacement = selected.file;
-        preview.replaceChildren(image(url.get(file)));
-        discard.hidden = false;
-      } catch (e) {
-        picker.value = '';
-        throw e;
-      }
-    });
-  return {
-    control: el('div', '', field(label, picker), preview, discard),
-    save(media) {
-      if (replacement) media.set(key, replacement);
-      return key ?? null;
-    },
-  };
-}
+import { photoURLs } from './photos.js';
+import { photoField } from './photo-field.js';
 
 function actionCoreFields(action) {
   const part = input('主力部位', '', 'select');

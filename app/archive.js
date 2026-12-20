@@ -3,6 +3,7 @@ import {
   collections,
   isRecord,
   version,
+  supportedVersions,
   check,
   validPath,
   validate,
@@ -121,7 +122,7 @@ export async function unpack(file, verify = verifyPhoto) {
     isRecord(manifest) &&
       manifest.format === 'repfolio' &&
       manifest.bundleVersion === 1 &&
-      [1, version].includes(manifest.dataVersion),
+      supportedVersions.includes(manifest.dataVersion),
     '备份版本不受支持，请更新应用'
   );
   check(
