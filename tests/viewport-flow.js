@@ -123,11 +123,12 @@ export async function mobileViewportFlow(browser, options, open) {
     await dismissField(search);
 
     // New action starts normally, and still saves after a landscape resize.
-    await button('新建动作').tap();
-    panel = page.getByRole('dialog', { name: '新建动作', exact: true });
+    await button('新建器械').tap();
+    panel = page.getByRole('dialog', { name: '新建器械', exact: true });
     const machine = panel.getByLabel('器械名称', { exact: true });
     await formFont(machine);
     await machine.fill('Viewport Machine');
+    await panel.getByLabel('主力部位', { exact: true }).selectOption('chest');
     await page.setViewportSize({ width: 844, height: 390 });
     await screen(140, 8);
     await geometry(140, 8);

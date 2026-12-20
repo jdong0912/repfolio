@@ -27,6 +27,38 @@ test('combine filters per action and group by equipment, recalculating boundarie
   );
   assert.equal(query(data, { text: '  ' }).length, 4);
 });
+
+test('Pec Deck matches the selected primary muscle through active uses, not the default', () => {
+  const data = empty();
+  data.equipment.push({ id: 'pec', brand: 'Synthetic', name: 'Pec Deck', default_action_id: 'fly' });
+  data.actions.push(
+    { id: 'fly', equipment_id: 'pec', variant: '夹胸', muscle_tags: ['chest'] },
+    { id: 'rear', equipment_id: 'pec', variant: '反向飞鸟', muscle_tags: ['shoulders'] },
+    { id: 'rear-wide', equipment_id: 'pec', variant: '宽握反向飞鸟', muscle_tags: ['shoulders'] },
+    { id: 'old', equipment_id: 'pec', variant: '旧动作', muscle_tags: ['back'], archived: true },
+    { id: 'free', equipment_id: null, name: '独立肩部动作', muscle_tags: ['shoulders'] },
+  );
+  data.gyms.push({ id: 'gym', name: '测试馆' });
+  data.gym_equipment.push({ gym_id: 'gym', equipment_id: 'pec' });
+  validate(data, new Map());
+
+  const rows = (filters) => query(data, filters).map(({ equipment, actions, part }) =>
+    [equipment?.id ?? null, part, actions.map(({ id }) => id)]);
+  assert.deepEqual(rows(), [
+    ['pec', 'chest', ['fly', 'rear', 'rear-wide']], [null, 'shoulders', ['free']],
+  ]);
+  assert.deepEqual(rows({ part: 'chest' }), [['pec', 'chest', ['fly']]]);
+  assert.deepEqual(rows({ part: 'shoulders' }), [
+    [null, 'shoulders', ['free']], ['pec', 'shoulders', ['rear', 'rear-wide']],
+  ]);
+  const compound = { part: 'shoulders', gym: 'gym', brand: 'Synthetic' };
+  assert.deepEqual(rows({ ...compound, text: 'pec deck' }), [['pec', 'shoulders', ['rear', 'rear-wide']]]);
+  assert.deepEqual(rows({ ...compound, text: '宽握' }), [['pec', 'shoulders', ['rear-wide']]]);
+  assert.deepEqual(rows({ ...compound, text: '夹胸' }), []);
+  assert.deepEqual(rows({ part: 'back' }), []);
+  assert.equal(data.equipment[0].default_action_id, 'fly');
+});
+
 test('identity, associations, cascading delete and unknown fields', () => {
   const { data, media } = fixture();
   upsert(data.equipment, { id: 'e0', name: '测试器械1', brand: 'B' });

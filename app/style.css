@@ -295,7 +295,7 @@ h1 {
 .row {
   display: grid;
   width: 100%;
-  grid-template-columns: 84px minmax(0, 1fr) auto auto;
+  grid-template-columns: 84px minmax(0, 1fr) auto;
   gap: 13px;
   align-items: center;
   text-align: left;
@@ -361,11 +361,6 @@ h1 {
   margin-left: 4px;
   color: var(--blue);
   vertical-align: -1px;
-}
-.part {
-  font-size: 0.83rem;
-  font-weight: 450;
-  color: var(--gray);
 }
 nav {
   margin-inline: auto;

@@ -5,10 +5,16 @@ import { photoField } from './photo-field.js';
 import { equipmentDetail } from './equipment-detail.js';
 import { equipmentGymAssociation } from './link-picker.js';
 
-function actionCoreFields(action, withClear = false) {
+function actionCoreFields(action, { withClear = false, requireSelection = false } = {}) {
   const part = input('主力部位', '', 'select');
+  if (requireSelection) {
+    const placeholder = new Option('选择主力部位', '');
+    placeholder.disabled = true;
+    part.add(placeholder);
+    part.required = true;
+  }
   for (const [id, text] of Object.entries(parts)) part.add(new Option(text, id));
-  part.value = action.muscle_tags?.[0] || 'chest';
+  part.value = action.muscle_tags?.[0] || (requireSelection ? '' : 'chest');
   const notes = input('动作备注', action.notes, 'textarea');
   notes.placeholder = '座椅高度、靠背角度或动作体会';
   const fields = [field('主力部位', part), field('动作备注', notes)];
@@ -29,7 +35,7 @@ function actionFields(panel, action, free = false, existingFile, requireUseName 
   const name = input(label, free ? action.name : action.variant);
   if (!free) name.placeholder = '如正握、对握';
   if (requireUseName) name.required = true;
-  const core = actionCoreFields(action, withClear);
+  const core = actionCoreFields(action, { withClear });
   const photo = photoField(panel, action.thumbnail, existingFile);
   return {
     fields: [field(label, name), ...core.fields, photo.control],
@@ -85,7 +91,7 @@ function equipmentFields(panel, eq, existingFile, creating = false) {
 
 export function editors({ current, commit, commitLinks }) {
   function createForm() {
-    const p = sheet('新建动作');
+    const p = sheet('新建器械');
     p.dialog.classList.add('create-sheet');
     const toggle = el('input');
     toggle.type = 'checkbox';
@@ -97,12 +103,9 @@ export function editors({ current, commit, commitLinks }) {
     const eq = { id: newId() };
     const actionId = newId();
     const equipment = equipmentFields(p, eq, undefined, true);
-    const variant = input('动作变式（可选）');
-    variant.placeholder = '如正握、对握';
     const equipmentGroup = el('fieldset', 'create-group',
       el('legend', '', '器械资料'),
-      ...equipment.fields,
-      field('动作变式（可选）', variant)
+      ...equipment.fields
     );
     const freeName = input('动作名称');
     freeName.required = true;
@@ -112,9 +115,10 @@ export function editors({ current, commit, commitLinks }) {
       field('动作名称', freeName),
       freePhoto.control
     );
-    const core = actionCoreFields({});
+    const core = actionCoreFields({}, { requireSelection: true });
     function syncMode() {
       const free = toggle.checked;
+      p.heading.textContent = free ? '新建无器械动作' : '新建器械';
       equipmentGroup.hidden = equipmentGroup.disabled = free;
       freeGroup.hidden = freeGroup.disabled = !free;
       // Common controls never move or reset. Both mode-specific drafts stay in the DOM.
@@ -122,7 +126,7 @@ export function editors({ current, commit, commitLinks }) {
     }
     toggle.onchange = syncMode;
     const form = submit(p, [
-      toggleLabel, hint('名称为必填项。'), equipmentGroup, freeGroup, ...core.fields,
+      toggleLabel, hint('名称和主力部位为必填项。'), equipmentGroup, freeGroup, ...core.fields,
     ], () => commit((data, media) => {
       const common = { id: actionId, ...core.value() };
       if (toggle.checked) {
@@ -132,7 +136,7 @@ export function editors({ current, commit, commitLinks }) {
       } else {
         data.equipment.push({ ...equipment.value(media), default_action_id: actionId });
         data.actions.push({
-          ...common, equipment_id: eq.id, variant: variant.value.trim() || null, thumbnail: null,
+          ...common, equipment_id: eq.id, variant: null, thumbnail: null,
         });
       }
     }, true));

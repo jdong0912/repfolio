@@ -96,7 +96,7 @@ export function sheet(title, close = '取消') {
     dialog.scrollTop = 0;
     return back;
   }
-  return { dialog, body, run, replace };
+  return { dialog, heading: h, body, run, replace };
 }
 
 export function closeAll() {
