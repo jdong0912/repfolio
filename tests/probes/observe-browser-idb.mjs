@@ -74,4 +74,68 @@ insert("} finally {\n  await browser.close();\n  server.close();", `} catch (err
   console.error('Probe uncaught milestone/events:', JSON.stringify(probeEvents));
   throw error;
 `);
+insert("  await p.locator('#rows').getByText('额外器械', { exact: true }).click();\n  assert.equal(await p.locator('dialog[open]').getByRole('button',{name:'备份与恢复',exact:true}).count(),0);", `  // Once the original checkpoint is already red, gather diagnostics only.
+`);
+const marker = "    await p.locator('#rows').getByText('额外器械', { exact: true }).waitFor();\\n  });\\n";
+const exactMarker = marker.replaceAll('\\n', '\n');
+assert.equal(source.split(exactMarker).length, 2, 'expected one recovery anchor');
+source=source.replace(exactMarker,`    await p.locator('#rows').getByText('额外器械', { exact: true }).waitFor();
+  }).catch(async (original) => {
+    const idb=await p.evaluate(() => window.__rafIdbFailures).catch(() => []);
+    if (!idb?.some((item) => item.category === 'connection-lost')) throw original;
+    const editor=p.getByRole('dialog', {name:'新建器械',exact:true});
+    const sameName=(await editor.getByLabel('器械名称',{exact:true}).inputValue().catch(() => null)) === '额外器械';
+    const sameMuscle=(await editor.getByLabel('主力部位',{exact:true}).inputValue().catch(() => null)) === 'chest';
+    const mode=process.env.PROBE_RECOVERY_MODE || 'reload';
+    let worker='not-tested', restored=false, compare='not-reloaded', duplicates=null;
+    if (mode === 'worker') {
+      worker=await p.evaluate(() => new Promise((resolve) => {
+        // Same durable origin/DB. Do not write, create or upgrade any store.
+        const source=[
+          'try {',
+          ' const req = indexedDB.open("repfolio", 2);',
+          ' req.onupgradeneeded = () => { req.transaction.abort(); postMessage("would-upgrade"); };',
+          ' req.onerror = () => postMessage(/connection.+server.+lost/i.test(req.error?.message||"") ? "connection-lost" : "open-error");',
+          ' req.onblocked = () => postMessage("blocked");',
+          ' req.onsuccess = () => {',
+          '   const db=req.result; const tx=db.transaction("state"); const g=tx.objectStore("state").get("current");',
+          '   tx.oncomplete=()=>{db.close();postMessage(g.result?.data?.equipment?.length ? "same-db-readable" : "no-record");};',
+          '   tx.onabort=()=>{db.close();postMessage("read-abort");};',
+          ' };',
+          '} catch { postMessage("exception"); }',
+        ].join(String.fromCharCode(10));
+        const url=URL.createObjectURL(new Blob([source], {type:'text/javascript'}));
+        let w;
+        function done(message) {
+          clearTimeout(watchdog);
+          w?.terminate();
+          URL.revokeObjectURL(url);
+          resolve(message);
+        }
+        const watchdog=setTimeout(() => done('unavailable'), 5000);
+        try { w=new Worker(url); } catch { done('worker-start-error'); return; }
+        w.onmessage=({data})=>done(data);
+        w.onerror=()=>done('worker-runtime-error');
+      })).catch(() => 'worker-evaluation-error');
+    }
+    try {
+      await p.reload();
+      await p.waitForSelector('#search:enabled');
+      restored=true;
+      duplicates=await p.locator('#rows').getByText('额外器械',{exact:true}).count();
+      const snapshot=(await exportBackup(p)).snapshot;
+      const digests=async (value) => Promise.all([...value.media].sort(([a],[b])=>a.localeCompare(b)).map(
+        async ([key, blob])=>[key,blob.type,createHash('sha256').update(Buffer.from(await blob.arrayBuffer())).digest('hex')]
+      ));
+      assert.deepEqual(snapshot.data,cleared.snapshot.data);
+      assert.deepEqual(await digests(snapshot),await digests(cleared.snapshot));
+      assert.equal(duplicates,0);
+      compare='prior-data-and-asset-bytes-intact';
+    } catch {
+      compare=restored ? 'snapshot-did-not-match' : 'offline-reload-failed';
+    }
+    console.error('Probe no-write recovery:', JSON.stringify({sameName,sameMuscle,mode,worker,restored,compare,duplicates}));
+    throw original;
+  });
+`);
 writeFileSync(path, source);

@@ -11,7 +11,11 @@ jobs:
   probe:
     if: github.head_ref == 'repfolio/webkit-storage-probe'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        recovery-mode: [reload, worker]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -36,8 +40,13 @@ jobs:
           cd baseline
           ./node_modules/.bin/playwright --version
           ./node_modules/.bin/playwright install --with-deps chromium webkit
+          npm install --prefix "$RUNNER_TEMP/repfolio-new-playwright" --ignore-scripts --no-audit --no-fund playwright@1.61.0
+          "$RUNNER_TEMP/repfolio-new-playwright/node_modules/.bin/playwright" --version
+          "$RUNNER_TEMP/repfolio-new-playwright/node_modules/.bin/playwright" install --with-deps webkit
       - name: A/B exact sources and same original test assertions
         shell: bash
+        env:
+          PROBE_RECOVERY_MODE: ${{ matrix.recovery-mode }}
         run: |
           probe="$PWD/tests/probes/observe-browser-idb.mjs"
           failed=0
@@ -65,6 +74,20 @@ jobs:
                 ' "$dbg"
                 exit 1
               fi
+            ) || failed=1
+            echo "::endgroup::"
+          done
+          for repo in baseline candidate; do
+            echo "::group::$repo | maintained WebKit"
+            (
+              set -e
+              cd "$repo"
+              # App builds were already built from locked, untouched checkout.
+              # Keep pinned driver/browser runs above; change only browser tooling here.
+              mv node_modules/playwright node_modules/playwright-pinned || exit $?
+              mkdir -p node_modules || exit $?
+              ln -s "$RUNNER_TEMP/repfolio-new-playwright/node_modules/playwright" node_modules/playwright || exit $?
+              ENGINE=webkit npm run test:browser
             ) || failed=1
             echo "::endgroup::"
           done
