@@ -1,6 +1,5 @@
-import { el, sheet, button, input, field, hint, submit, confirmChange, image } from './ui.js';
+import { el, sheet, button, input, field, hint, submit, confirmChange } from './ui.js';
 import { displayVariant, remove, parts, newId, upsert } from './model.js';
-import { photoURLs } from './photos.js';
 import { photoField } from './photo-field.js';
 import { equipmentDetail } from './equipment-detail.js';
 import { equipmentGymAssociation } from './link-picker.js';
@@ -30,18 +29,16 @@ function actionCoreFields(action, { withClear = false, requireSelection = false 
   };
 }
 
-function actionFields(panel, action, free = false, existingFile, requireUseName = false, withClear = false) {
+function actionFields(action, { free = false, requireUseName = false, withClear = false } = {}) {
   const label = free ? '动作名称' : requireUseName ? '用法名称' : '动作变式（可选）';
   const name = input(label, free ? action.name : action.variant);
   if (!free) name.placeholder = '如正握、对握';
   if (requireUseName) name.required = true;
   const core = actionCoreFields(action, { withClear });
-  const photo = photoField(panel, action.thumbnail, existingFile);
   return {
-    fields: [field(label, name), ...core.fields, photo.control],
-    value(media) {
+    fields: [field(label, name), ...core.fields],
+    value() {
       const fields = core.value();
-      const thumbnail = photo.save(media);
       if (withClear) {
         // A note-only edit must not rewrite a name or materialize absent
         // optional fields in a legacy backup just because the form shows them.
@@ -49,14 +46,12 @@ function actionFields(panel, action, free = false, existingFile, requireUseName 
         if (name.value !== (action.variant ?? '')) next.variant = name.value.trim() || null;
         if (fields.notes !== (action.notes ?? '')) next.notes = fields.notes;
         if (fields.muscle_tags[0] !== action.muscle_tags[0]) next.muscle_tags = fields.muscle_tags;
-        if (thumbnail !== (action.thumbnail ?? null)) next.thumbnail = thumbnail;
         return next;
       }
       return {
         ...action,
         ...(free ? { name: name.value.trim() } : { variant: name.value.trim() || null }),
         ...fields,
-        thumbnail,
       };
     },
   };
@@ -67,9 +62,7 @@ function equipmentFields(panel, eq, existingFile, creating = false) {
     name = input('器械名称', eq.name),
     model = input('型号', eq.model);
   if (creating) name.required = true;
-  const photo = creating
-    ? photoField(panel, eq.image, existingFile, '器械图片（可选）', '选择器械图片')
-    : photoField(panel, eq.image, existingFile);
+  const photo = photoField(panel, eq.image, existingFile, '器械图片（可选）', '选择图片', { equipment: true });
   return {
     fields: [
       field('器械名称', name),
@@ -109,11 +102,9 @@ export function editors({ current, commit, commitLinks }) {
     );
     const freeName = input('动作名称');
     freeName.required = true;
-    const freePhoto = photoField(p, null, undefined, '动作图片（可选）', '选择动作图片');
     const freeGroup = el('fieldset', 'create-group',
       el('legend', '', '动作资料'),
-      field('动作名称', freeName),
-      freePhoto.control
+      field('动作名称', freeName)
     );
     const core = actionCoreFields({}, { requireSelection: true });
     function syncMode() {
@@ -131,12 +122,12 @@ export function editors({ current, commit, commitLinks }) {
       const common = { id: actionId, ...core.value() };
       if (toggle.checked) {
         data.actions.push({
-          ...common, equipment_id: null, name: freeName.value.trim(), thumbnail: freePhoto.save(media),
+          ...common, equipment_id: null, name: freeName.value.trim(),
         });
       } else {
         data.equipment.push({ ...equipment.value(media), default_action_id: actionId });
         data.actions.push({
-          ...common, equipment_id: eq.id, variant: null, thumbnail: null,
+          ...common, equipment_id: eq.id, variant: null,
         });
       }
     }, true));
@@ -150,12 +141,9 @@ export function editors({ current, commit, commitLinks }) {
 
   function actionForm(action) {
     const p = sheet('编辑动作');
-    const form = actionFields(p, action, true, current().media.get(action.thumbnail));
+    const form = actionFields(action, { free: true });
     submit(p, form.fields, () =>
-      commit((data, media) => {
-        const next = form.value(media);
-        upsert(data.actions, next);
-      })
+      commit((data) => upsert(data.actions, form.value()))
     );
   }
 
@@ -191,16 +179,11 @@ export function editors({ current, commit, commitLinks }) {
       });
       return;
     }
-    const { media } = current();
-    const urls = photoURLs();
-    p.dialog.addEventListener('close', () => urls.release(), { once: true });
     const actionGroups = el('div', 'detail-actions');
     p.body.append(actionGroups);
     for (const a of actions) {
       const variant = displayVariant(a.variant) || '动作';
       const section = el('section', 'action', el('h3', '', variant + ' · ' + parts[a.muscle_tags[0]]));
-      if (a.thumbnail)
-        section.append(el('div', 'preview', image(urls.get(media.get(a.thumbnail)))));
       section.append(
         el('h4', '', '动作备注'),
         el('p', a.notes ? 'copy' : 'hint', a.notes || '暂无备注')
@@ -224,7 +207,7 @@ export function editors({ current, commit, commitLinks }) {
             '删除动作',
             () =>
               confirmChange(
-                '删除「' + (displayVariant(a.variant) || label) + '」及该动作的备注和专属图片？',
+                '删除「' + (displayVariant(a.variant) || label) + '」及其备注和附属资料？',
                 '删除动作',
                 () => commit((d) => remove(d, 'actions', a.id))
               ),

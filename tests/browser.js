@@ -946,26 +946,26 @@ async function createFlow() {
   assert.equal(await input(p,'主力部位').evaluate((node) => node.validity.valueMissing), true);
   await input(p,'主力部位').selectOption('core');
   await input(p,'动作备注').fill('共用备注\n第二行');
-  await input(p,'选择动作图片').setInputFiles('dist/icon-512.png');
-  await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
+  assert.equal(await dialogs.locator('.create-group:not([hidden]) input[type=file]').count(), 0);
   await toggle.uncheck();
   assert.equal(await p.getByRole('dialog', { name: '新建器械', exact: true }).count(), 1);
   assert.equal(await freeName.isEnabled(),false);
   await equipmentName.fill('Cable Station');
   await input(p,'品牌').fill('品牌草稿');
   await input(p,'型号').fill('X-1');
-  await input(p,'选择器械图片').setInputFiles('dist/icon-192.png');
+  await input(p,'选择图片').setInputFiles('dist/icon-192.png');
   await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
   await toggle.check();
   assert.equal(await freeName.inputValue(),'合成徒手草稿');
   assert.equal(await input(p,'主力部位').inputValue(),'core');
   assert.equal(await input(p,'动作备注').inputValue(),'共用备注\n第二行');
-  assert.equal(await input(p,'选择动作图片').evaluate(n=>n.files.length),1);
+  assert.equal(await dialogs.locator('.create-group:not([hidden]) input[type=file]').count(), 0);
+  assert.equal(await dialogs.locator('.equipment-photo-input').isEnabled(), false);
   await toggle.uncheck();
   assert.equal(await equipmentName.inputValue(),'Cable Station');
   assert.equal(await input(p,'品牌').inputValue(),'品牌草稿');
   await input(p,'品牌').fill('');
-  assert.equal(await input(p,'选择器械图片').evaluate(n=>n.files.length),1);
+  assert.equal(await input(p,'更换图片').evaluate(n=>n.files.length),1);
   await click(p,'保存');
   await saved(p);
   const first=(await exportBackup(p)).snapshot;
@@ -986,14 +986,13 @@ async function createFlow() {
   // Blank required machine name must not block a free-action submission.
   await equipmentName.fill('');
   await input(p,'品牌').fill('不应入库');
-  await input(p,'选择器械图片').setInputFiles('dist/icon-192.png');
+  await input(p,'选择图片').setInputFiles('dist/icon-192.png');
   await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
   await toggle.check();
   await freeName.fill('合成徒手');
   await input(p,'动作备注').fill('独立备注');
   await input(p,'主力部位').selectOption('back');
-  await input(p,'选择动作图片').setInputFiles('dist/icon-512.png');
-  await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
+  assert.equal(await dialogs.locator('.create-group:not([hidden]) input[type=file]').count(), 0);
   await click(p,'保存');
   await saved(p);
   const final=(await exportBackup(p)).snapshot;
@@ -1003,9 +1002,9 @@ async function createFlow() {
   assert.equal(free.name,'合成徒手');
   assert.deepEqual(free.muscle_tags,['back']);
   assert.equal(free.notes,'独立备注');
-  assert.equal(final.media.size,2);
-  assert.equal(sha256(new Uint8Array(await final.media.get(free.thumbnail).arrayBuffer())),
-    sha256(await readFile('dist/icon-512.png')));
+  assert.equal(Object.hasOwn(free, 'thumbnail'), false);
+  assert.equal(final.media.size,1);
+  assert.deepEqual(final.data.equipment,first.data.equipment);
   assert.deepEqual(final.data.gyms,[]);
   assert.deepEqual(final.data.gym_equipment,[]);
   await p.reload();
@@ -1529,6 +1528,132 @@ async function photoDecodeFallback() {
   }
 }
 
+
+async function equipmentPhotosFlow() {
+  const context = await browser.newContext({ ...options, viewport: { width: 320, height: 568 } });
+  try {
+    const p = await open(context);
+    const data = empty();
+    data.equipment.push(
+      { id: 'machine', name: '测试器械图', image: 'media/machine.png', default_action_id: 'front' },
+      { id: 'without-photo', name: '无图测试器械', default_action_id: 'without-use' },
+    );
+    data.actions.push(
+      { id: 'front', equipment_id: 'machine', variant: '夹胸', muscle_tags: ['chest'], notes: '默认动作备注' },
+      { id: 'rear', equipment_id: 'machine', variant: '反向飞鸟', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
+      { id: 'without-use', equipment_id: 'without-photo', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
+      { id: 'free-photo', equipment_id: null, name: '旧版徒手动作', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
+    );
+    const bytes = await readFile('dist/icon-192.png');
+    const legacy = await readFile('dist/icon-512.png');
+    const media = new Map([
+      ['media/machine.png', new Blob([bytes], { type: 'image/png' })],
+      ['media/legacy.png', new Blob([legacy], { type: 'image/png' })],
+    ]);
+    await openBackup(p);
+    await pick(p, Buffer.from(await (await pack({ data, media })).arrayBuffer()));
+    await click(p, '确认导入');
+    await saved(p);
+    const row = p.locator('#rows [data-equipment-id="machine"]');
+    const without = p.locator('#rows [data-equipment-id="without-photo"]');
+    const free = p.locator('#rows .row').filter({ hasText: '旧版徒手动作' });
+    const width = (img) => img.evaluate(async (image) => {
+      await image.decode();
+      return image.naturalWidth;
+    });
+    const noPhoto = async (target) => {
+      assert.equal(await target.locator('.thumb img').count(), 0);
+      assert.equal(await target.locator('.thumb svg').count(), 1);
+    };
+    assert.equal(await width(row.locator('.thumb img')), 192);
+    await noPhoto(without);
+    await noPhoto(free);
+    await p.locator('#filters').getByRole('button', { name: '部位', exact: true }).tap();
+    await click(p, '肩');
+    assert.equal(await row.locator('.sub').innerText(), '反向飞鸟');
+    assert.equal(await width(row.locator('.thumb img')), 192);
+    await noPhoto(without);
+
+    const detail = p.locator('dialog.equipment-detail[open]');
+    await row.tap();
+    assert.equal(await width(detail.locator('.equipment-hero img')), 192);
+    assert.equal(await detail.locator('.equipment-use img').count(), 0);
+    await detail.locator('.equipment-use').filter({ hasText: '反向飞鸟' })
+      .getByRole('button', { name: '编辑用法', exact: true }).tap();
+    let editor = detail.locator('.inline-equipment-editor');
+    assert.equal(await editor.locator('input[type=file]').count(), 0);
+    await input(p, '动作备注').fill('只更新用法备注');
+    await click(p, '保存');
+    await editor.waitFor({ state: 'detached' });
+    await click(p, '＋ 添加用法');
+    assert.equal(await editor.locator('input[type=file]').count(), 0);
+    await input(p, '用法名称').fill('新用法');
+    await click(p, '保存');
+    await editor.waitFor({ state: 'detached' });
+
+    await click(p, '编辑器械');
+    editor = detail.locator('.equipment-identity-editor');
+    const asset = editor.locator('.equipment-photo-panel');
+    const photo = asset.locator('.preview img');
+    const remove = asset.getByRole('button', { name: '移除图片', exact: true });
+    const footer = editor.locator('.inline-equipment-footer');
+    assert.equal(await width(photo), 192);
+    assert.equal(await asset.locator('label').innerText(), '更换图片');
+    assert.equal(await footer.getByRole('button').count(), 2);
+    assert.equal(await footer.getByRole('button', { name: '移除图片', exact: true }).count(), 0);
+    for (const size of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+      await p.setViewportSize(size);
+      for (const region of [asset, footer]) assert.equal(await region.evaluate((el) => el.scrollWidth <= el.clientWidth), true);
+      const cancel = await footer.getByRole('button', { name: '取消', exact: true }).boundingBox();
+      const save = await footer.getByRole('button', { name: '保存', exact: true }).boundingBox();
+      assert(cancel && save && cancel.height >= 48 && save.height >= 48 &&
+        Math.abs(cancel.width - save.width) < 2 && cancel.x + cancel.width + 5 <= save.x);
+    }
+    if (process.env.REPFOLIO_SCREENSHOTS) {
+      await footer.scrollIntoViewIfNeeded();
+      await p.screenshot({ path: process.env.REPFOLIO_SCREENSHOTS + '/equipment-photo-editor.png' });
+    }
+    await remove.tap();
+    assert.equal(await photo.count(), 0);
+    await asset.getByText('保存后移除', { exact: true }).waitFor();
+    await footer.getByRole('button', { name: '取消', exact: true }).tap();
+    assert.equal(await width(detail.locator('.equipment-hero img')), 192);
+
+    await click(p, '编辑器械');
+    const chosen = p.waitForEvent('filechooser');
+    await asset.locator('label').tap();
+    await (await chosen).setFiles('dist/icon-512.png');
+    await p.waitForFunction(() => document.querySelector('.equipment-photo-panel img')?.naturalWidth === 512);
+    await footer.getByRole('button', { name: '保存', exact: true }).tap();
+    await editor.waitFor({ state: 'detached' });
+    assert.equal(await width(detail.locator('.equipment-hero img')), 512);
+    await click(p, '关闭');
+
+    await free.tap();
+    assert.equal(await p.locator('dialog[open] img').count(), 0);
+    await click(p, '编辑动作');
+    assert.equal(await p.locator('dialog[open]').last().locator('input[type=file]').count(), 0);
+    await input(p, '动作备注').fill('只更新徒手备注');
+    await click(p, '保存');
+    await saved(p);
+
+    const { snapshot } = await exportBackup(p);
+    assert.equal(snapshot.data.equipment.find((eq) => eq.id === 'machine').default_action_id, 'front');
+    assert.deepEqual(snapshot.data.actions.find((action) => action.id === 'front'), data.actions[0]);
+    const use = snapshot.data.actions.find((action) => action.id === 'rear');
+    const standalone = snapshot.data.actions.find((action) => action.id === 'free-photo');
+    assert.deepEqual(use, { ...data.actions[1], notes: '只更新用法备注' });
+    assert.deepEqual(standalone, { ...data.actions[3], notes: '只更新徒手备注' });
+    assert.equal(Object.hasOwn(snapshot.data.actions.find((action) => action.variant === '新用法'), 'thumbnail'), false);
+    assert.deepEqual(Buffer.from(await snapshot.media.get('media/legacy.png').arrayBuffer()), legacy);
+    assert.equal(snapshot.media.has('media/machine.png'), false);
+    const replacement = snapshot.data.equipment.find((eq) => eq.id === 'machine').image;
+    assert.deepEqual(Buffer.from(await snapshot.media.get(replacement).arrayBuffer()), legacy);
+  } finally {
+    await context.close();
+  }
+}
+
 async function equipmentUsesFlow() {
   const context = await browser.newContext(options);
   try {
@@ -1613,6 +1738,7 @@ try {
     await gymTabFlow();
     await createFlow();
     await equipmentUsesFlow();
+    await equipmentPhotosFlow();
     await conflictsAndSeed();
   }
   if (!shard || shard === 'offline') {
