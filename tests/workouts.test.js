@@ -7,7 +7,7 @@ import { canImport, empty, migrate, references, remove, validate } from '../app/
 import { query } from '../app/query.js';
 import {
   workoutAction, workoutHistory, workoutNotes, createWorkout, createWorkoutSet, elapsedWorkout,
-  toggleWorkoutTimer, validWorkoutDate, workoutOrder,
+  toggleWorkoutTimer, validWorkoutDate, workoutOrder, switchDraftSetUnit,
 } from '../app/workout-model.js';
 
 function scenario() {
@@ -58,27 +58,38 @@ test('floating local dates and manual timer remain independent of tab edits or r
   assert.equal(elapsedWorkout(restored, 50200), 3801);
 });
 
-test('copy next set only copies compatible load plus reps and never checks or warms the new row', () => {
+test('copy next set preserves decimal load and entered unit even when the preferred unit changes', () => {
   const { movement } = scenario();
   const a = movement('e0', '正握');
   assert.equal(createWorkoutSet(a).weight, null);
   assert.equal(createWorkoutSet(a).reps, null);
+  a.sets.push({ ...filled(a, 17.25, 13), warmup: true });
   a.unit = 'lb';
-  a.sets.push({ ...filled(a, 45, 8), warmup: true });
-  const same = createWorkoutSet(a);
-  assert.equal(same.weight, 45);
-  assert.equal(same.unit, 'lb');
-  assert.equal(same.reps, 8);
-  assert.equal(same.done, false);
-  assert.equal(same.warmup, false);
-  assert.notEqual(same.id, a.sets[0].id);
+  const copied = createWorkoutSet(a);
+  assert.equal(copied.weight, 17.25);
+  assert.equal(copied.unit, 'kg');
+  assert.equal(copied.reps, 13);
+  assert.equal(copied.done, false);
+  assert.equal(copied.warmup, false);
+  assert.notEqual(copied.id, a.sets[0].id);
+
+  switchDraftSetUnit(copied, a.unit);
+  assert.equal(copied.weight, null);
+  assert.equal(copied.unit, 'lb');
+  assert.equal(copied.reps, 13);
+  switchDraftSetUnit(a.sets[0], a.unit);
+  assert.equal(a.sets[0].unit, 'kg');
+  assert.equal(a.sets[0].weight, 17.25);
+
+  a.sets.push(copied);
+  const unweighted = createWorkoutSet(a);
+  assert.equal(unweighted.unit, 'lb');
+  assert.equal(unweighted.weight, null);
+  assert.equal(unweighted.reps, 13);
+  a.sets.push({ ...copied, weight: 0 });
   a.unit = 'kg';
-  const switched = createWorkoutSet(a);
-  assert.equal(switched.weight, null);
-  assert.equal(switched.reps, 8);
-  assert.equal(switched.unit, 'kg');
-  assert.equal(a.sets[0].unit, 'lb');
-  assert.equal(a.sets[0].weight, 45);
+  assert.equal(createWorkoutSet(a).unit, 'lb');
+  assert.equal(createWorkoutSet(a).weight, 0);
 });
 
 test('exact history uses equipment+definition for cable, checked rows only, newest dates first and all gyms', () => {
@@ -101,6 +112,31 @@ test('exact history uses equipment+definition for cable, checked rows only, newe
   assert.deepEqual(workoutHistory(data, current.id, first).map((x) => x.sets.map((s) => s.weight)), [[14], [12]]);
   assert.equal(workoutNotes(data, first), '面拉备注');
   assert.equal(workoutNotes(data, different), '');
+});
+
+test('workout history filters by edited date, then same-day creation, with no future records', () => {
+  const { data, movement } = scenario();
+  const currentAction = movement('e1', '面拉');
+  const current = build('2026-02-02', [currentAction]);
+  currentAction.sets.push(filled(currentAction, 99, 5));
+  function record(date, time, load, id = 'e1') {
+    const entry = movement(id, '面拉');
+    entry.sets.push(filled(entry, load, 6));
+    return { ...build(date, [entry]), created_at: current.created_at + time };
+  }
+  const sameDayEarlier = record(current.date, -1, 11);
+  const sameMillisecondEarlier = record(current.date, 0, 12);
+  const sameMillisecondLater = record(current.date, 0, 13);
+  const sameDayLater = record(current.date, 1, 14);
+  const futureDate = record('2026-02-03', -1, 15);
+  const lateBackfill = record('2026-02-01', 5000, 16);
+  const otherStation = record('2026-01-31', -25, 17, 'e2');
+  data.workouts.push(sameDayEarlier, sameMillisecondEarlier, current, sameMillisecondLater,
+    sameDayLater, futureDate, lateBackfill, otherStation);
+  assert.deepEqual(workoutHistory(data, current.id, currentAction)
+    .map(({ sets }) => sets[0].weight), [12, 11, 16]);
+  current.date = '2026-01-30';
+  assert.deepEqual(workoutHistory(data, current.id, currentAction), []);
 });
 
 test('catalog deletion retains historical labels and attached media including a workout-only library', async () => {

@@ -94,8 +94,20 @@ export async function workoutFlow({
     await click(first, '＋ 新增一组');
     await ready(p);
     assert.equal(await first.getByLabel('第 1 组重量', { exact: true }).inputValue(), '45');
+    assert.equal(await first.getByLabel('第 2 组重量', { exact: true }).inputValue(), '45');
+    assert.equal(await first.getByLabel('第 2 组次数', { exact: true }).inputValue(), '8');
+    assert.equal(await first.locator('.workout-set[data-set-id]').nth(1).locator('.weight small').textContent(), 'lb');
+    assert.equal(await button(first, '第 2 组完成').getAttribute('aria-pressed'), 'false');
+    await click(first, '第 1 组选项');
+    assert.equal(await p.getByRole('button', { name: /改用/ }).count(), 0);
+    await click(p, '取消');
+    await click(first, '第 2 组选项');
+    await click(p, '改用 kg（清空重量）');
+    await ready(p);
     assert.equal(await first.getByLabel('第 2 组重量', { exact: true }).inputValue(), '');
     assert.equal(await first.getByLabel('第 2 组次数', { exact: true }).inputValue(), '8');
+    assert.equal(await first.locator('.workout-set[data-set-id]').nth(1).locator('.weight small').textContent(), 'kg');
+    assert.equal(await first.getByLabel('第 1 组重量', { exact: true }).inputValue(), '45');
     await click(first, '查看A 测试器械0 · 对握的详情');
     await p.getByText('另一个动作', { exact: true }).last().waitFor();
     await p.getByText('还没有已完成的历史组。', { exact: true }).waitFor();
@@ -177,6 +189,25 @@ export async function workoutFlow({
     assert.equal(await p.locator('.workout-history-set').count(), 1);
     await p.getByText('45 lb × 8', { exact: true }).waitFor();
     await p.getByText('测试馆', { exact: true }).last().waitFor();
+    await click(p, '关闭');
+
+    // This session was created later but is being backfilled to a date before
+    // the checked reference set: edited local date must win over insertion.
+    await click(p, '编辑日期与健身房');
+    await field(p, '日期').fill('2026-11-30');
+    await click(p, '保存');
+    await noDialog(p);
+    await click(p, '查看A 测试器械0 · 对握的详情');
+    assert.equal(await p.locator('.workout-history-set').count(), 0);
+    await p.getByText('还没有已完成的历史组。', { exact: true }).waitFor();
+    await click(p, '关闭');
+    await click(p, '编辑日期与健身房');
+    await field(p, '日期').fill('2026-12-01');
+    await click(p, '保存');
+    await noDialog(p);
+    await click(p, '查看A 测试器械0 · 对握的详情');
+    assert.equal(await p.locator('.workout-history-set').count(), 1);
+    await p.getByText('45 lb × 8', { exact: true }).waitFor();
     await click(p, '关闭');
     await click(p, 'A 测试器械0动作选项');
     await click(p, '移除动作');

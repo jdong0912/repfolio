@@ -88,9 +88,20 @@ export function workoutNotes(data, entry) {
 }
 
 export function workoutHistory(data, currentId, target) {
+  const workouts = data.workouts ?? [];
+  const currentIndex = workouts.findIndex((w) => w.id === currentId);
+  if (currentIndex < 0) return [];
+  const current = workouts[currentIndex];
   const key = workoutActionKey(target);
-  return [...(data.workouts ?? [])].filter((w) => w.id !== currentId)
-    .sort(workoutOrder).flatMap((w) => {
+  // A later-entered backfill is still earlier if its local date is earlier.
+  // For the same date use creation time, with saved insertion order to break
+  // the rare tie when two sessions were created in the same millisecond.
+  const earlier = workouts.filter((w, index) => w.date < current.date ||
+    (w.date === current.date && (
+      w.created_at < current.created_at ||
+      (w.created_at === current.created_at && index < currentIndex)
+    )));
+  return earlier.sort(workoutOrder).flatMap((w) => {
       const sets = w.actions.filter((a) => workoutActionKey(a) === key)
         .flatMap((a) => a.sets.filter((s) => s.done));
       return sets.length ? [{ workout: w, sets }] : [];
@@ -101,12 +112,21 @@ export function createWorkoutSet(entry) {
   const last = entry.sets.at(-1);
   return {
     id: newId(),
-    weight: last?.unit === entry.unit ? last.weight : null,
+    weight: last?.weight ?? null,
     reps: last?.reps ?? null,
-    unit: entry.unit,
+    // A copied weight is an entered number + unit, never a naked number.
+    unit: last?.weight != null ? last.unit : entry.unit,
     warmup: false,
     done: false,
   };
+}
+
+// Explicitly recording another unit is a new measurement, not a conversion
+// or a relabel of existing load. Completed work remains immutable here.
+export function switchDraftSetUnit(set, unit) {
+  if (set.done || !workoutUnits.includes(unit) || unit === set.unit) return;
+  set.weight = null;
+  set.unit = unit;
 }
 
 export const validWeight = (value) =>

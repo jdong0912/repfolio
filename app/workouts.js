@@ -6,7 +6,7 @@ import { gymTitle } from './model.js';
 import {
   actionTarget, workoutActionKey, workoutAction, createWorkout, createWorkoutSet,
   workoutOrder, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
-  validWeight, validReps, canCompleteSet, workoutUnits,
+  validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit,
 } from './workout-model.js';
 
 const icons = {
@@ -391,6 +391,12 @@ export function mountWorkouts(root, { current, commit }) {
     const tag = set.warmup ? '热身' : String(normalRank).padStart(2, '0');
     const rank = button(el('span', set.warmup ? 'warmup' : '', tag), () => {
       const menu = sheet('第 ' + (index + 1) + ' 组选项');
+      if (!set.done && set.unit !== entry.unit) {
+        menu.body.append(button('改用 ' + entry.unit + '（清空重量）', () => {
+          menu.dialog.close();
+          changeLine((line) => switchDraftSetUnit(line, entry.unit));
+        }, 'menu'));
+      }
       menu.body.append(button(set.warmup ? '改为正式组' : '标为热身组', () => {
         menu.dialog.close();
         changeLine((line) => { line.warmup = !line.warmup; });
