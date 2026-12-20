@@ -306,7 +306,7 @@ async function historicalRestore() {
   await p.locator('[data-equipment-id="e0"]').click();
   assert.deepEqual(await p.locator('.copy').allTextContents(),
     [expected.data.actions[0].notes, expected.data.actions.find(a=>a.id==='b').notes]);
-  await p.getByRole('button',{name:'编辑备注',exact:true}).first().click();
+  await p.getByRole('button',{name:'编辑用法',exact:true}).first().click();
   const edited = '历史恢复后编辑\n继续训练 🏋️ ';
   await input(p,'动作备注').fill(edited);
   await click(p,'保存');
@@ -642,10 +642,10 @@ async function scrollIsolation() {
   assert.equal(await special.locator('.sub').innerText(), 'Chest Fly / Reverse Fly / 对握');
   await special.tap();
   await assertSheet();
-  assert.equal(await top().getByRole('heading', { name:'Chest Fly / Reverse Fly 胸 默认' }).count(), 1);
+  assert.equal(await top().getByRole('heading', { name:'Chest Fly / Reverse Fly 胸 · 默认' }).count(), 1);
   assert.equal(await top().locator('.detail-actions > .action').count(), 2);
   assert.equal(await top().locator('.equipment-meta').evaluate((node) => node.open), false);
-  await top().getByRole('button',{ name:'编辑动作', exact:true }).first().tap();
+  await top().getByRole('button',{ name:'编辑用法', exact:true }).first().tap();
   assert.equal(await input(p,'动作变式（可选）').inputValue(),'— Chest Fly / — Reverse Fly');
   assert.equal(await top().getByText('所属健身房', { exact:true }).count(), 0);
   await click(p, '保存');
@@ -653,8 +653,8 @@ async function scrollIsolation() {
   const ornamental = p.locator('[data-equipment-id="e1"]');
   assert.equal(await ornamental.locator('.sub').count(), 0);
   await ornamental.tap();
-  assert.equal(await top().getByRole('heading', { name: '默认用法 肩', exact: true }).count(), 1);
-  await top().getByRole('button', { name: '编辑动作', exact: true }).tap();
+  assert.equal(await top().getByRole('heading', { name: '主练 · 肩', exact: true }).count(), 1);
+  await top().getByRole('button', { name: '编辑用法', exact: true }).tap();
   assert.equal(await input(p, '动作变式（可选）').inputValue(), source.data.actions[1].variant);
   await click(p, '取消');
   await click(p, '关闭');
@@ -721,7 +721,7 @@ async function eraseLibrary() {
   await begin(p);
   await stale.bringToFront();
   await stale.locator('[data-equipment-id="e0"]').tap();
-  await stale.getByRole('button',{name:'编辑备注',exact:true}).first().click();
+  await stale.getByRole('button',{name:'编辑用法',exact:true}).first().click();
   await input(stale,'动作备注').fill('另一窗口的新资料');
   await click(stale,'保存');
   await savedInline(stale);
@@ -734,7 +734,7 @@ async function eraseLibrary() {
   p = await open(context);
   await stale.bringToFront();
   await stale.locator('[data-equipment-id="e0"]').tap();
-  await stale.getByRole('button',{name:'编辑备注',exact:true}).first().click();
+  await stale.getByRole('button',{name:'编辑用法',exact:true}).first().click();
   await input(stale,'动作备注').fill('抹掉后不能复活资料');
   const populated = await raw(p, true);
   assert(populated.mediaKeys.includes('media/orphan.png'));
@@ -933,12 +933,12 @@ async function conflictsAndSeed() {
   await otherEmpty.close();
   const stale = await open(context);
   await p.locator('#rows .row').first().click();
-  await click(p, '添加备注');
+  await p.getByRole('button', { name:'编辑用法', exact:true }).first().click();
   await input(p, '动作备注').fill('已确认备注');
   await click(p, '保存');
   await savedInline(p);
   await stale.locator('#rows .row').first().click();
-  await click(stale, '添加备注');
+  await stale.getByRole('button', { name:'编辑用法', exact:true }).first().click();
   await input(stale, '动作备注').fill('旧窗口');
   await click(stale, '保存');
   await stale.getByText('资料已在其他窗口更新', { exact: false }).waitFor();
@@ -1012,9 +1012,9 @@ async function lifecycle() {
   await savedInline(p);
   assert.deepEqual((await exportBackup(p)).snapshot.data.gym_equipment,fixture().data.gym_equipment);
   await rows().first().click();
-  await p.getByText('暂无备注').waitFor();
+  assert.equal(await p.getByText('暂无备注').count(), 0);
   const long = ' 多行\n座椅 <b> & 🏋️\n' + '中文'.repeat(2500) + ' ';
-  await click(p, '添加备注');
+  await p.getByRole('button', { name:'编辑用法', exact:true }).first().click();
   await input(p, '动作备注').fill(long);
   await click(p, '保存');
   await savedInline(p);
@@ -1023,12 +1023,12 @@ async function lifecycle() {
   p = await open(context);
   await rows().first().click();
   assert.deepEqual(await p.locator('.copy').allTextContents(), [long, '另一个动作']);
-  await p.getByRole('button', { name: '编辑备注' }).first().click();
+  await p.getByRole('button', { name: '编辑用法' }).first().click();
   await click(p, '清空备注');
   await click(p, '取消');
   await click(p, '关闭');
   await rows().first().click();
-  await p.getByRole('button', { name: '编辑备注' }).first().click();
+  await p.getByRole('button', { name: '编辑用法' }).first().click();
   assert.equal(await input(p, '动作备注').inputValue(), long);
   await input(p, '动作备注').fill('更新\n值');
   await click(p, '保存');
@@ -1038,7 +1038,7 @@ async function lifecycle() {
   assert.deepEqual(snapshot.data.actions[0].future, [1, 2]);
   assert.equal(snapshot.data.actions.at(-1).notes, '另一个动作');
   await rows().first().click();
-  await p.getByRole('button', { name: '编辑备注' }).first().click();
+  await p.getByRole('button', { name: '编辑用法' }).first().click();
   await click(p, '清空备注');
   await click(p, '保存');
   await savedInline(p);
@@ -1092,7 +1092,10 @@ async function lifecycle() {
   await click(p, '保存');
   await savedInline(p);
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
-  await p.getByRole('button', { name: '删除动作' }).last().click();
+  await p.getByRole('button', { name: '编辑用法', exact: true }).last().click();
+  await click(p, '删除用法');
+  assert.equal(await p.locator('dialog[open]').count(), 1);
+  await click(p, '取消');
   await click(p, '取消');
   await click(p, '关闭');
   assert.equal(await rows().count(), 5);
@@ -1193,7 +1196,9 @@ async function gymTabFlow() {
       assert.equal(await machine.getByRole('button', { name: '关闭', exact: true }).isVisible(), true);
       assert.deepEqual(await machine.getByRole('button').allTextContents(), ['关闭']);
       assert.equal(await machine.locator('input, select, textarea, form').count(), 0);
-      assert.equal(await machine.getByText('动作备注', { exact: true }).count(),
+      assert.deepEqual(await machine.locator('.use-note').allTextContents(),
+        original.actions.filter((action) => action.equipment_id === id && action.notes?.trim()).map((action) => action.notes));
+      assert.equal(await machine.locator('.equipment-use').count(),
         original.actions.filter((action) => action.equipment_id === id).length);
       await click(p, '关闭');
     }
@@ -1406,8 +1411,12 @@ async function equipmentUsesFlow() {
     const row = p.locator('#rows').getByText('Default Flow', { exact: true });
     await row.click();
     assert.equal(await detail.locator('.action').count(), 1);
-    assert.equal(await detail.getByRole('button', { name: '删除动作', exact: true }).count(), 0);
-    assert.equal(await detail.getByText('默认用法').count(), 1);
+    assert.equal(await detail.getByRole('button', { name: '编辑用法', exact: true }).count(), 1);
+    assert.equal(await detail.getByRole('heading', { name: '主练 · 胸', exact: true }).count(), 1);
+    assert.equal(await detail.locator('.uses-title, .use-context, .use-note, .equipment-hero').count(), 0);
+    await click(p, '编辑用法');
+    assert.equal(await detail.getByRole('button', { name: '删除用法', exact: true }).count(), 0);
+    await click(p, '取消');
     await click(p, '关闭');
     const first = (await exportBackup(p)).snapshot.data;
     const original = first.equipment[0].default_action_id;
@@ -1426,12 +1435,20 @@ async function equipmentUsesFlow() {
     await detail.getByRole('heading', { name: /^单侧 / }).waitFor();
     assert.equal(await p.locator('dialog[open]').count(), 1);
     assert.equal(await detail.locator('.action').count(), 2);
-    await click(p, '删除动作');
+    const alternate = detail.locator('.equipment-use').last();
+    assert.match(await detail.locator('.equipment-use').first().locator('.use-context').textContent(), /默认/);
+    assert.doesNotMatch(await alternate.locator('.use-context').textContent(), /默认/);
+    assert.equal(await alternate.getByText('备用用法的历史备注', { exact: true }).count(), 1);
+    assert.equal(await detail.getByText('暂无备注').count(), 0);
+    await alternate.getByRole('button', { name: '编辑用法', exact: true }).click();
+    await input(p, '用法名称').fill('未保存的草稿');
+    await click(p, '删除用法');
     assert.equal(await p.locator('dialog[open]').count(), 1);
     await click(p, '取消');
+    assert.equal(await input(p, '用法名称').inputValue(), '未保存的草稿');
     assert.equal(await detail.locator('.action').count(), 2);
-    await click(p, '删除动作');
-    await click(p, '确认删除动作');
+    await click(p, '删除用法');
+    await click(p, '确认删除用法');
     await detail.getByRole('heading', { name: /^单侧 / }).waitFor({ state: 'detached' });
     assert.equal(await detail.locator('.action').count(), 1);
     await click(p, '关闭');

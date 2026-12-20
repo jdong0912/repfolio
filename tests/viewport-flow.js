@@ -147,7 +147,7 @@ export async function mobileViewportFlow(browser, options, open) {
     assert(scroll > 0);
     await row.tap();
     const detail = page.getByRole('dialog', { name: 'B 测试器械17', exact: true });
-    await button('添加备注', detail).first().tap();
+    await button('编辑用法', detail).first().tap();
     panel = detail.locator('.inline-equipment-editor');
     const note = panel.getByLabel('动作备注', { exact: true });
     await formFont(note);

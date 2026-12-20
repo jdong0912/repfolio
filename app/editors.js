@@ -1,37 +1,56 @@
 import { el, sheet, button, input, field, hint, submit, confirmChange, image } from './ui.js';
-import { displayVariant, equipmentUses, remove, parts, newId, upsert } from './model.js';
+import { displayVariant, remove, parts, newId, upsert } from './model.js';
 import { photoURLs } from './photos.js';
 import { photoField } from './photo-field.js';
 import { equipmentDetail } from './equipment-detail.js';
 import { equipmentGymAssociation } from './link-picker.js';
 
-function actionCoreFields(action) {
+function actionCoreFields(action, withClear = false) {
   const part = input('主力部位', '', 'select');
   for (const [id, text] of Object.entries(parts)) part.add(new Option(text, id));
   part.value = action.muscle_tags?.[0] || 'chest';
   const notes = input('动作备注', action.notes, 'textarea');
   notes.placeholder = '座椅高度、靠背角度或动作体会';
+  const fields = [field('主力部位', part), field('动作备注', notes)];
+  if (withClear && action.notes) {
+    fields.push(button('清空备注', () => {
+      notes.value = '';
+      notes.focus({ preventScroll: true });
+    }, 'quiet-clear'));
+  }
   return {
-    fields: [field('主力部位', part), field('动作备注', notes)],
+    fields,
     value() { return { notes: notes.value, muscle_tags: [part.value] }; },
   };
 }
 
-function actionFields(panel, action, free = false, existingFile, requireUseName = false) {
+function actionFields(panel, action, free = false, existingFile, requireUseName = false, withClear = false) {
   const label = free ? '动作名称' : requireUseName ? '用法名称' : '动作变式（可选）';
   const name = input(label, free ? action.name : action.variant);
   if (!free) name.placeholder = '如正握、对握';
   if (requireUseName) name.required = true;
-  const core = actionCoreFields(action);
+  const core = actionCoreFields(action, withClear);
   const photo = photoField(panel, action.thumbnail, existingFile);
   return {
     fields: [field(label, name), ...core.fields, photo.control],
     value(media) {
+      const fields = core.value();
+      const thumbnail = photo.save(media);
+      if (withClear) {
+        // A note-only edit must not rewrite a name or materialize absent
+        // optional fields in a legacy backup just because the form shows them.
+        const next = { ...action };
+        if (name.value !== (action.variant ?? '')) next.variant = name.value.trim() || null;
+        if (fields.notes !== (action.notes ?? '')) next.notes = fields.notes;
+        if (fields.muscle_tags[0] !== action.muscle_tags[0]) next.muscle_tags = fields.muscle_tags;
+        if (thumbnail !== (action.thumbnail ?? null)) next.thumbnail = thumbnail;
+        return next;
+      }
       return {
         ...action,
         ...(free ? { name: name.value.trim() } : { variant: name.value.trim() || null }),
-        ...core.value(),
-        thumbnail: photo.save(media),
+        ...fields,
+        thumbnail,
       };
     },
   };
@@ -158,37 +177,24 @@ export function editors({ current, commit, commitLinks }) {
   }
 
   function renderDetail({ equipment: eq, actions, label }, editable) {
-    const { data, media } = current();
     const p = sheet(label, '关闭');
-    const urls = photoURLs();
-    p.dialog.addEventListener('close', () => urls.release());
-    if (eq && editable) {
+    if (eq) {
       equipmentDetail(p, {
-        id: eq.id, current, commit, actionFields, equipmentFields,
+        id: eq.id, current, commit, actionFields, equipmentFields, editable,
         renderGyms({ equipment }) {
           return equipmentGymAssociation(p, { current, commitLinks, equipmentId: equipment.id, editable });
         },
       });
       return;
     }
-    const siblings = eq ? equipmentUses(data, eq) : actions;
-    if (eq) {
-      if (eq.image) p.body.append(el('div', 'hero', image(urls.get(media.get(eq.image)))));
-      if (eq.model) p.body.append(hint('型号 · ' + eq.model));
-      p.body.append(equipmentGymAssociation(p, { current, commitLinks, equipmentId: eq.id, editable }));
-    }
+    const { media } = current();
+    const urls = photoURLs();
+    p.dialog.addEventListener('close', () => urls.release(), { once: true });
     const actionGroups = el('div', 'detail-actions');
     p.body.append(actionGroups);
-    for (const [index, a] of siblings.entries()) {
-      const namedUse = displayVariant(a.variant);
-      const isDefault = !!eq && index === 0;
-      const variant = namedUse || (isDefault ? '默认用法' : '动作');
-      const section = el(
-        'section',
-        'action',
-        el('h3', '', variant + ' · ' + parts[a.muscle_tags[0]],
-          ...(isDefault && namedUse ? [el('span', 'default-use-marker', '默认')] : []))
-      );
+    for (const a of actions) {
+      const variant = displayVariant(a.variant) || '动作';
+      const section = el('section', 'action', el('h3', '', variant + ' · ' + parts[a.muscle_tags[0]]));
       if (a.thumbnail)
         section.append(el('div', 'preview', image(urls.get(media.get(a.thumbnail)))));
       section.append(
@@ -209,8 +215,7 @@ export function editors({ current, commit, commitLinks }) {
         ),
         button('编辑动作', () => actionForm(a))
       );
-      if (!eq) {
-        buttons.append(
+      buttons.append(
           button(
             '删除动作',
             () =>
@@ -221,12 +226,10 @@ export function editors({ current, commit, commitLinks }) {
               ),
             'danger'
           )
-        );
-      }
+      );
       section.append(buttons);
       actionGroups.append(section);
     }
-
   }
 
   return {

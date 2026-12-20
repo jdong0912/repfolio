@@ -1,11 +1,11 @@
-import { el, button, input, field, hint, image } from './ui.js';
+import { el, button, hint, image } from './ui.js';
 import { check, displayVariant, equipmentUses, newId, parts, pinDefaultUse, remove, title, upsert } from './model.js';
 import { photoURLs } from './photos.js';
 
 const label = (action) => displayVariant(action.variant);
 const submitButton = (caption) => Object.assign(el('button', 'primary', caption), { type: 'submit' });
 
-export function equipmentDetail(panel, { id, current, commit, actionFields, equipmentFields, renderGyms }) {
+export function equipmentDetail(panel, { id, current, commit, actionFields, equipmentFields, renderGyms, editable }) {
   panel.dialog.classList.add('equipment-detail');
   const urls = photoURLs();
   let lifetime = new AbortController();
@@ -52,11 +52,11 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     return form;
   }
 
-  function confirm(caption, description, fn) {
+  function confirm(caption, description, fn, cancel = () => change(null, returnFocus)) {
     return el('div', 'inline-equipment-editor',
       el('h4', '', '确认' + caption), hint(description),
       el('div', 'tools inline-equipment-footer',
-        button('取消', () => change(null, returnFocus), 'accent'),
+        button('取消', cancel, 'accent'),
         button('确认' + caption, () => panel.run(fn), 'danger primary')
       )
     );
@@ -75,51 +75,57 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     lifetime = new AbortController();
     const formPanel = { ...panel, photoLifetime: lifetime.signal };
     const content = [];
-    if (eq.image) content.push(el('div', 'hero', image(urls.get(media.get(eq.image)))));
+    if (eq.image) content.push(el('div', 'hero equipment-hero', image(urls.get(media.get(eq.image)))));
     const uses = equipmentUses(data, eq);
-    const actions = el('div', 'detail-actions');
-    actions.append(el('h3', 'uses-title', '训练用法'));
+    const multiple = uses.length > 1;
+    const actions = el('div', 'detail-actions equipment-uses');
+    if (multiple) actions.append(el('h3', 'uses-title', '用法'));
     uses.forEach((action, i) => {
       const isDefault = i === 0;
-      const name = label(action) || (isDefault ? '默认用法' : '用法');
-      const header = el('h4', 'use-title', name, el('span', 'use-part', parts[action.muscle_tags[0]]));
-      if (isDefault && label(action)) header.append(el('span', 'default-use-marker', '默认'));
-      const row = el('section', 'action', header);
-      if (action.thumbnail) row.append(el('div', 'preview', image(urls.get(media.get(action.thumbnail)))));
-      row.append(el('h4', 'use-note-label', '动作备注'), el('p', action.notes ? 'copy' : 'hint', action.notes || '暂无备注'));
-      const selected = mode?.id === action.id ? mode.type : null;
-      if (selected === 'note') {
-        const notes = input('动作备注', action.notes, 'textarea');
-        notes.rows = 4;
-        row.append(inlineForm(action.notes ? '编辑备注' : '添加备注', [
-          field('动作备注', notes),
-          button('清空备注', () => { notes.value = ''; notes.focus({ preventScroll: true }); }, 'danger'),
-        ], () => save((draft) => {
-          pinDefaultUse(draft, id);
-          upsert(draft.actions, { id: action.id, notes: notes.value });
-        })));
-      } else if (selected === 'edit') {
-        const edit = actionFields(formPanel, action, false, media.get(action.thumbnail), !isDefault);
-        row.append(inlineForm('编辑用法', edit.fields, () => save((draft, assets) => {
+      const named = label(action);
+      const part = parts[action.muscle_tags[0]];
+      const name = named || (multiple && isDefault ? '基础用法' : '主练 · ' + part);
+      const heading = el(multiple ? 'h4' : 'h3', 'use-title', name);
+      const labels = [];
+      if (named && part && !named.includes(part)) labels.push(part);
+      else if (!named && multiple && part) labels.push(part);
+      if (multiple && isDefault) labels.push('默认');
+      if (labels.length) heading.append(' ', el('span', 'use-context', labels.join(' · ')));
+      const header = el('div', 'use-line', heading);
+      const row = el('section', 'action equipment-use', header);
+      const editing = mode?.type === 'edit' && mode.id === action.id;
+      if (action.thumbnail && !editing) row.append(el('div', 'preview', image(urls.get(media.get(action.thumbnail)))));
+      if (action.notes?.trim() && !editing) row.append(el('p', 'copy use-note', action.notes));
+      if (editing) {
+        const edit = actionFields(formPanel, action, false, media.get(action.thumbnail), !isDefault, true);
+        const form = inlineForm('编辑用法', edit.fields, () => save((draft, assets) => {
           pinDefaultUse(draft, id);
           const next = edit.value(assets);
           check(isDefault || label(next), '请填写用法名称');
           upsert(draft.actions, next);
-        })));
-      } else if (selected === 'retire') {
-        row.append(confirm('删除动作', '「' + name + '」将从可选用法移除，原 ID、备注和图片继续保留在备份中。', () =>
-          save((draft) => remove(draft, 'actions', action.id))
-        ));
-      } else if (!mode) {
-        const controls = el('div', 'tools',
-          trigger(action.notes ? '编辑备注' : '添加备注', 'note-' + action.id,
-            () => change({ type: 'note', id: action.id }, 'note-' + action.id), 'accent'),
-          trigger('编辑动作', 'edit-' + action.id,
-            () => change({ type: 'edit', id: action.id }, 'edit-' + action.id))
-        );
-        if (!isDefault) controls.append(trigger('删除动作', 'retire-' + action.id,
-          () => change({ type: 'retire', id: action.id }, 'retire-' + action.id), 'danger'));
-        row.append(controls);
+        }));
+        row.append(form);
+        if (!isDefault) {
+          const retire = button('删除用法', () => {
+            form.hidden = true;
+            const confirmation = confirm('删除用法',
+              '「' + name + '」将从可选用法移除，原备注和记录仍会保留。',
+              () => save((draft) => remove(draft, 'actions', action.id)),
+              () => {
+                confirmation.remove();
+                form.hidden = false;
+                retire.focus({ preventScroll: true });
+              }
+            );
+            row.append(confirmation);
+            confirmation.querySelector('button').focus({ preventScroll: true });
+            confirmation.scrollIntoView({ block: 'nearest' });
+          }, 'quiet-retire danger');
+          form.append(retire);
+        }
+      } else if (editable && !mode) {
+        header.append(trigger('编辑用法', 'edit-' + action.id,
+          () => change({ type: 'edit', id: action.id }, 'edit-' + action.id), 'quiet-detail-action'));
       }
       actions.append(row);
     });
@@ -131,12 +137,16 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
         check(label(next), '请填写用法名称');
         draft.actions.push(next);
       })));
-    } else if (!mode) {
+    } else if (editable && !mode) {
       actions.append(trigger('＋ 添加用法', 'add', () => change({ type: 'add' }, 'add'), 'add-use accent'));
     }
     content.push(actions);
-    if (!mode && renderGyms) content.push(renderGyms({ equipment: eq, data }));
-    const metadata = el('details', 'equipment-meta', el('summary', '', '器械资料'));
+    const secondary = el('div', 'equipment-secondary');
+    if (!mode && renderGyms) secondary.append(renderGyms({ equipment: eq, data }));
+    const metaTitle = el('summary', 'equipment-meta-summary', el('span', '', '器械资料'));
+    if (eq.model) metaTitle.append(el('span', 'equipment-model-summary', eq.model));
+    metaTitle.append(el('span', 'equipment-meta-chevron'));
+    const metadata = el('details', 'equipment-meta', metaTitle);
     metadata.open = metadataOpen || ['equipment', 'delete-equipment'].includes(mode?.type);
     if (eq.brand) metadata.append(hint('品牌 · ' + eq.brand));
     if (eq.model) metadata.append(hint('型号 · ' + eq.model));
@@ -151,13 +161,14 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
         ' 个动作、备注、图片和场馆关联。此操作无法撤销。', () =>
         commit((draft) => remove(draft, 'equipment', id))
       ));
-    } else if (!mode) {
+    } else if (editable && !mode) {
       metadata.append(el('div', 'tools',
         trigger('编辑器械', 'equipment', () => change({ type: 'equipment' }, 'equipment'), 'accent'),
         trigger('删除器械', 'delete-equipment', () => change({ type: 'delete-equipment' }, 'delete-equipment'), 'danger')
       ));
     }
-    content.push(metadata);
+    if (editable || eq.brand || eq.model) secondary.append(metadata);
+    if (secondary.childElementCount) content.push(secondary);
     panel.body.replaceChildren(...content.filter(Boolean));
     panel.dialog.scrollTop = scroll;
   }
