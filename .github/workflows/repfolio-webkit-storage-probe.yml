@@ -1,0 +1,71 @@
+name: Repfolio Ubuntu WebKit storage probe
+on:
+  pull_request:
+    paths:
+      - .github/workflows/repfolio-webkit-storage-probe.yml
+      - tests/probes/observe-browser-idb.mjs
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.head_ref == 'repfolio/webkit-storage-probe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: bce4fe6900fcc3260e06636039505e30d452eed8
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 7425028d208f47bab8f17a4fc66266b8051a365d
+          path: candidate
+          persist-credentials: false
+      - name: Install the shared locked runtime and build unmodified app sources
+        run: |
+          node --version
+          cmp baseline/package-lock.json candidate/package-lock.json
+          for repo in baseline candidate; do
+            (cd "$repo" && git rev-parse HEAD && npm ci --ignore-scripts && npm run build)
+          done
+          cd baseline
+          ./node_modules/.bin/playwright --version
+          ./node_modules/.bin/playwright install --with-deps chromium webkit
+      - name: A/B exact sources and same original test assertions
+        shell: bash
+        run: |
+          probe="$PWD/tests/probes/observe-browser-idb.mjs"
+          failed=0
+          for repo in baseline candidate; do
+            echo "::group::$repo"
+            (
+              set -e
+              cd "$repo"
+              npm run test:browser || exit $?
+              node "$probe" || exit $?
+              dbg="$RUNNER_TEMP/repfolio-$repo-browser-events.log"
+              if ENGINE=webkit DEBUG=pw:browser npm run test:browser 2>"$dbg"; then
+                grep -E '^Probe (events|uncaught)' "$dbg" || true
+              else
+                grep -Ev '^.*pw:browser.*' "$dbg" || true
+                node --input-type=module -e '
+                  import { readFileSync } from "node:fs";
+                  const debug = readFileSync(process.argv[1], "utf8");
+                  for (const [name, re] of [
+                    ["network process", /NetworkProcess|network process/gi],
+                    ["web process crash", /WebProcess.*(crash|terminated)|web process.*crash/gi],
+                    ["signal or abort", /signal=(SIG[A-Z]+)|caught signal|SIGSEGV|SIGABRT/gi],
+                    ["unexpected close", /<process did exit: exitCode=[^0]|terminated unexpectedly/gi],
+                  ]) console.log("Sanitized browser events:", name, [...debug.matchAll(re)].length);
+                ' "$dbg"
+                exit 1
+              fi
+            ) || failed=1
+            echo "::endgroup::"
+          done
+          exit "$failed"
