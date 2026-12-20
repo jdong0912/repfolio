@@ -4,26 +4,87 @@ const DB = 'repfolio';
 const VERSION = 2;
 const conflict = '资料已在其他窗口更新，请重新打开后再试';
 const failed = '保存失败，请检查可用空间或浏览器存储权限';
-function connect() {
+const unavailable = '无法打开本机资料，请检查版本和存储权限';
+const lost = 'Connection to Indexed Database server lost. Refresh the page to try again';
+function connect(factory, allowUpgrade, timeout = 0) {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, VERSION);
+    const req = factory.open(DB, VERSION);
+    let abandoned = false;
+    const deadline = timeout && setTimeout(() => fail(new Error(unavailable)), timeout);
+    function fail(error) {
+      abandoned = true;
+      clearTimeout(deadline);
+      reject(error);
+    }
     req.onupgradeneeded = ({ oldVersion }) => {
+      if (!allowUpgrade || abandoned) {
+        req.transaction.abort();
+        return;
+      }
       // v1 records are migrated on read. Never replace existing stores on upgrade.
       if (oldVersion === 0) req.result.createObjectStore('state');
       if (oldVersion < 2) req.result.createObjectStore('media');
     };
-    req.onerror = () => reject(new Error('无法打开本机资料，请检查版本和存储权限'));
-    req.onblocked = () => reject(new Error('请先关闭其他 Repfolio 窗口再重试'));
+    req.onerror = () => fail(new Error(unavailable, { cause: req.error }));
+    req.onblocked = () => fail(new Error('请先关闭其他 Repfolio 窗口再重试'));
     req.onsuccess = () => {
+      clearTimeout(deadline);
+      if (abandoned) {
+        req.result.close();
+        return;
+      }
       req.result.onversionchange = () => req.result.close();
       resolve(req.result);
     };
   });
 }
 
-export async function load() {
-  const db = await connect();
-  return new Promise((resolve, reject) => {
+async function openExistingAfterConnectionLoss() {
+  // A WebKit document can retain a stale IndexedDB connection after the
+  // network process is replaced. An initial about:blank document inherits
+  // this exact origin/storage partition without a network request or reload.
+  const frame = document.createElement('iframe');
+  frame.hidden = frame.inert = true;
+  frame.tabIndex = -1;
+  try {
+    document.body.append(frame);
+    const fresh = frame.contentWindow;
+    if (!fresh || fresh.origin !== window.origin || fresh.origin === 'null') {
+      throw new Error(unavailable);
+    }
+    // A stuck recovery open must not keep the editor locked indefinitely.
+    // The deadline is cleared before any caller transaction can begin.
+    const db = await connect(fresh.indexedDB, false, 3000);
+    return { db, release: () => frame.remove() };
+  } catch (error) {
+    frame.remove();
+    throw error?.constructor === Error ? error : new Error(unavailable, { cause: error });
+  }
+}
+
+async function usingDatabase(operation) {
+  let db;
+  let release;
+  try {
+    db = await connect(indexedDB, true);
+  } catch (error) {
+    const cause = error?.cause ?? error;
+    if (cause?.name !== 'UnknownError' || cause.message !== lost) {
+      throw error;
+    }
+    ({ db, release } = await openExistingAfterConnectionLoss());
+  }
+  // Recovery is only around open(), never around validation, mutation,
+  // revision checks, or a possibly committed transaction.
+  try {
+    return await operation(db);
+  } finally {
+    try { db.close(); } finally { release?.(); }
+  }
+}
+
+export function load() {
+  return usingDatabase((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(['state', 'media']);
     const current = tx.objectStore('state').get('current');
     const media = new Map();
@@ -46,8 +107,7 @@ export async function load() {
         reject(e);
       }
     };
-    db.close();
-  });
+  }));
 }
 
 // Never await file reads mid-transaction. A revision check prevents lost writes across windows.
@@ -76,8 +136,7 @@ export function erase(previous) {
 async function write(revision, record, media, writeStores) {
   check(Number.isSafeInteger(revision + 1));
   const next = { ...record, revision: revision + 1 };
-  const db = await connect();
-  return new Promise((resolve, reject) => {
+  return usingDatabase((db) => new Promise((resolve, reject) => {
     const tx = db.transaction(['state', 'media'], 'readwrite');
     const state = tx.objectStore('state');
     const assets = tx.objectStore('media');
@@ -93,8 +152,7 @@ async function write(revision, record, media, writeStores) {
       writeStores(state, assets);
       state.put(next, 'current');
     };
-    db.close();
-  });
+  }));
 }
 
 export function edit(previous, mutate) {
