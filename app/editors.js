@@ -1,52 +1,7 @@
 import { el, sheet, button, input, field, hint, submit, confirmChange, image } from './ui.js';
 import { title, gymTitle, displayVariant, remove, parts, newId, upsert, linkGyms } from './model.js';
-import { photoSelection, photoURLs } from './photos.js';
-
-function photoField(panel, current, existingFile, label = '图片（可选）', pickerLabel = '选择图片') {
-  const picker = input(pickerLabel);
-  picker.type = 'file';
-  picker.accept = 'image/jpeg,image/png,image/webp';
-  const url = photoURLs();
-  panel.dialog.addEventListener('close', () => url.release());
-  const preview = el('div', 'preview');
-  let key = current,
-    replacement;
-  if (existingFile) preview.append(image(url.get(existingFile)));
-  const discard = button(
-    '移除图片',
-    () => {
-      key = null;
-      replacement = null;
-      picker.value = '';
-      preview.replaceChildren();
-      discard.hidden = true;
-    },
-    'accent'
-  );
-  discard.hidden = !current;
-  picker.onchange = () =>
-    panel.run(async () => {
-      const file = picker.files[0];
-      if (!file) return;
-      try {
-        const selected = await photoSelection(file);
-        key = selected.key;
-        replacement = selected.file;
-        preview.replaceChildren(image(url.get(file)));
-        discard.hidden = false;
-      } catch (e) {
-        picker.value = '';
-        throw e;
-      }
-    });
-  return {
-    control: el('div', '', field(label, picker), preview, discard),
-    save(media) {
-      if (replacement) media.set(key, replacement);
-      return key ?? null;
-    },
-  };
-}
+import { photoURLs } from './photos.js';
+import { photoField } from './photo-field.js';
 
 function actionCoreFields(action) {
   const part = input('主力部位', '', 'select');
@@ -234,7 +189,7 @@ export function editors({ current, commit }) {
     notes.focus({ preventScroll: true });
   }
 
-  function detail({ equipment: eq, actions, label }) {
+  function renderDetail({ equipment: eq, actions, label }, editable) {
     const { data, media } = current();
     const p = sheet(label, '关闭');
     const urls = photoURLs();
@@ -246,8 +201,8 @@ export function editors({ current, commit }) {
       const gyms = data.gyms.filter((g) =>
         data.gym_equipment.some((l) => l.gym_id === g.id && l.equipment_id === eq.id)
       );
-      p.body.append(
-        hint(gyms.length ? gyms.map(gymTitle).join('、') : '尚未关联健身房'),
+      p.body.append(hint(gyms.length ? gyms.map(gymTitle).join('、') : '尚未关联健身房'));
+      if (editable) p.body.append(
         el('div', 'detail-controls',
           button('编辑器械', () => equipmentForm(eq), 'menu accent'),
           button('添加动作变式', () => actionForm(eq), 'menu accent')
@@ -269,6 +224,10 @@ export function editors({ current, commit }) {
         el('h4', '', '动作备注'),
         el('p', a.notes ? 'copy' : 'hint', a.notes || '暂无备注')
       );
+      if (!editable) {
+        actionGroups.append(section);
+        continue;
+      }
       const buttons = el(
         'div',
         'tools',
@@ -296,7 +255,7 @@ export function editors({ current, commit }) {
       section.append(buttons);
       actionGroups.append(section);
     }
-    if (eq) {
+    if (eq && editable) {
       const footer = el('div', 'detail-footer');
       if (siblings.length === 1) footer.append(hint('仅剩一个动作。删除它会一并删除这台器械。'));
       p.body.append(footer);
@@ -319,5 +278,9 @@ export function editors({ current, commit }) {
     }
   }
 
-  return { detail, createForm };
+  return {
+    detail: (row) => renderDetail(row, true),
+    inspectEquipment: (row) => renderDetail(row, false),
+    createForm,
+  };
 }

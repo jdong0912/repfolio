@@ -10,7 +10,8 @@ export const parts = Object.freeze({
   lower_body: '下肢',
 });
 export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
-export const version = 2;
+export const version = 3;
+export const supportedVersions = Object.freeze([1, 2, version]);
 export const empty = () => ({ version, equipment: [], actions: [], gyms: [], gym_equipment: [] });
 // Import is deliberately initialization only; a past revision is not library content.
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
@@ -42,8 +43,10 @@ export function check(condition, message = '数据格式或关联不正确，未
 }
 
 export function migrate(raw) {
-  check(isRecord(raw) && [1, version].includes(raw.version), '不支持此数据版本，请更新应用');
+  check(isRecord(raw) && supportedVersions.includes(raw.version), '不支持此数据版本，请更新应用');
   if (raw.version === version) return raw;
+  // Keep v2 records and optional extensions intact. New gym covers are opt-in.
+  if (raw.version === 2) return { ...raw, version };
   // v1 lacks gym associations and optional notes. Preserve existing values and extensions.
   return {
     gyms: [],
@@ -65,9 +68,11 @@ function ids(items) {
 
 export function references(data) {
   return new Set(
-    [...data.equipment.map((e) => e.image), ...data.actions.map((a) => a.thumbnail)].filter(
-      (p) => p != null
-    )
+    [
+      ...data.equipment.map((e) => e.image),
+      ...data.actions.map((a) => a.thumbnail),
+      ...data.gyms.map((g) => g.cover_image),
+    ].filter((p) => p != null)
   );
 }
 

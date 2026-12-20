@@ -1,5 +1,6 @@
 import { load, save, edit, erase } from './storage.js';
 import { library } from './list.js';
+import { mountGyms } from './gyms.js';
 import { editors } from './editors.js';
 import { backups } from './backup.js';
 import { canImport, check, importUnavailable } from './model.js';
@@ -43,27 +44,34 @@ function fitVisualViewport() {
 function views() {
   const byId = (id) => document.getElementById(id);
   const content = byId('content');
-  const libraryView = byId('library-view');
-  const moreView = byId('more-view');
-  const libraryButton = byId('open-library');
-  const moreButton = byId('open-more');
-  let libraryScroll = 0;
-  function show(more) {
-    if (more === libraryView.hidden) return;
-    if (more) libraryScroll = content.scrollTop;
-    libraryView.hidden = more;
-    libraryButton.hidden = !more;
-    moreView.hidden = !more;
-    moreButton.hidden = more;
-    byId('library-current').hidden = more;
-    byId('more-current').hidden = !more;
-    content.scrollTop = more ? 0 : libraryScroll;
-    byId(more ? 'more-heading' : 'library-heading').focus({ preventScroll: true });
+  const names = ['library', 'gyms', 'more'];
+  const scroll = new Map();
+  let active = 'library';
+  function show(next) {
+    if (next === active) return;
+    scroll.set(active, content.scrollTop);
+    active = next;
+    for (const name of names) {
+      const current = name === next;
+      byId(name + '-view').hidden = !current;
+      byId(name + '-current').hidden = !current;
+      byId('open-' + name).hidden = current;
+    }
+    content.scrollTop = scroll.get(next) || 0;
+    byId(next + '-heading').focus({ preventScroll: true });
   }
-  libraryButton.onclick = () => show(false);
-  moreButton.onclick = () => show(true);
-  moreButton.disabled = false;
-  return { showLibrary: () => show(false), resetScroll: () => { libraryScroll = 0; } };
+  for (const name of names) {
+    const nav = byId('open-' + name);
+    nav.onclick = () => show(name);
+    nav.disabled = false;
+  }
+  return {
+    showLibrary: () => show('library'),
+    resetScroll: () => {
+      scroll.clear();
+      content.scrollTop = 0;
+    },
+  };
 }
 
 async function start() {
@@ -78,6 +86,7 @@ async function start() {
       list.clear();
       view.resetScroll();
     } else list.refresh();
+    gyms.render();
     const msg = document.querySelector('#message');
     msg.textContent = label;
     clearTimeout(timer);
@@ -96,8 +105,9 @@ async function start() {
     done(await save(before, { ...before, ...next, manifest, seeded: true }), true, '资料已导入');
     view.showLibrary();
   }
-  const { detail, createForm } = editors({ current, commit });
+  const { detail, inspectEquipment, createForm } = editors({ current, commit });
   const list = library({ current, detail, add: createForm });
+  const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, openEquipment: inspectEquipment });
 
   const backup = document.getElementById('backup');
   backup.onclick = () => backups({ current, importInitial });
