@@ -139,7 +139,10 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await toggle(page, 'g3', true);
     await control(panel(page), '完成').tap();
     await heading(page, 'A 测试器械2').waitFor();
-    await panel(page).getByText('第二测试馆 · 市区、第三测试馆 · 分区', { exact: true }).waitFor();
+    await panel(page).getByText('第二测试馆', { exact: true }).waitFor();
+    await panel(page).getByText('等 2 家', { exact: true }).waitFor();
+    assert.equal(await panel(page).locator('.association-value').getAttribute('title'),
+      '第二测试馆 · 市区、第三测试馆 · 分区');
     await close(page);
     assert.deepEqual(await ids(page.locator('#rows')), ['e21']);
     await showGym(page, 'g3');

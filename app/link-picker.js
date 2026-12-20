@@ -93,17 +93,31 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
 export function equipmentGymAssociation(panel, { equipmentId, current, commitLinks, editable }) {
   const gymIds = (catalog) => new Set(catalog.gym_equipment
     .filter((link) => link.equipment_id === equipmentId).map((link) => link.gym_id));
-  const summary = hint('');
+  const value = el('span', 'association-value');
+  const namesList = el('ul', 'association-names');
+  const cells = [el('span', 'association-label', '所在健身房'), value];
   function refresh() {
     const catalog = current().data;
     const linked = gymIds(catalog);
-    const names = catalog.gyms.filter((gym) => linked.has(gym.id)).map(gymTitle);
-    summary.textContent = names.length ? names.join('、') : '尚未关联健身房';
+    const venues = catalog.gyms.filter((gym) => linked.has(gym.id));
+    const names = venues.map(gymTitle);
+    value.title = names.join('、');
+    value.classList.toggle('many', names.length > 1);
+    value.replaceChildren(names.length > 1
+      ? el('span', 'association-first', venues[0].name)
+      : (names[0] || '未关联'));
+    if (names.length > 1) value.append(el('span', 'association-count', '等 ' + names.length + ' 家'));
+    namesList.replaceChildren(...names.map((name) => el('li', '', name)));
+    return names.length;
   }
-  refresh();
-  if (!editable) return summary;
+  const count = refresh();
+  if (!editable) {
+    if (count < 2) return el('div', 'detail-association association-row', ...cells);
+    return el('details', 'detail-association association-disclosure',
+      el('summary', 'association-row', ...cells, el('span', 'association-chevron')), namesList);
+  }
 
-  const edit = button('编辑', () => {
+  const edit = button('', () => {
     const catalog = current().data;
     const options = catalog.gyms
       .map((gym) => ({ id: gym.id, label: gym.name, detail: gym.city }))
@@ -115,9 +129,8 @@ export function equipmentGymAssociation(panel, { equipmentId, current, commitLin
       refresh, invoker: edit,
     });
   }, 'accent');
+  edit.className = 'association-row association-edit';
   edit.setAttribute('aria-label', '编辑所在健身房');
-  return el('div', 'detail-association',
-    el('div', 'association-line', el('h3', '', '所在健身房'), edit),
-    summary
-  );
+  edit.append(...cells, el('span', 'association-chevron'));
+  return el('div', 'detail-association', edit);
 }
