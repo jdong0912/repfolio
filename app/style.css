@@ -48,8 +48,13 @@ button:not(:disabled):active,
 a:active {
   opacity: 0.6;
 }
-button:focus-visible,
-a:focus-visible,
+/* Keep native focus. Only hide its ring on action controls and view/sheet headings. */
+button:focus,
+a.primary:focus,
+:is(h1, h2)[tabindex="-1"]:focus {
+  outline: none;
+}
+a:not(.primary):focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
