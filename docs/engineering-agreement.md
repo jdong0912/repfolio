@@ -5,6 +5,9 @@ Repfolio is a personal strength-training workspace. It should be able to manage 
 
 Functionality, UX, entity boundaries, and priorities stay open for discussion. Lean toward stable identifiers and explicit relationships; do not make names the identity or assume there is one global version of a machine. Decide the schema in the relevant spec rather than implementing entities preemptively.
 
+## Project-wide UI scope: personal use
+This is a personal-use app. Dedicated accessibility features, adaptations, and acceptance criteria are out of scope across the project. Buttons, button-styled links, and programmatically focused page or dialog headings must not show a focus ring, regardless of input method. Preserve ordinary native behavior such as keyboard activation, modal focus and dismissal, standard semantics, and text-input focus and caret. Do not remove existing native or semantic behavior solely because it can also support accessibility.
+
 ## Data safeguards
 - Start local-first and offline-capable. Do not introduce accounts, sync, analytics, or image uploads without discussing the change. Never use real training records or gym photos in fixtures, screenshots, logs, or public builds.
 - Preserve the original entered values and units. Plan for images as local assets with metadata and explicit references, not inline base64 in every record. Decide size limits, handling of original files, and image-bearing backup format before shipping media capture.

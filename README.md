@@ -8,4 +8,6 @@ Import initializes an empty library only. No merge, partial recovery, conflict c
 
 **Every developer must preserve this contract.** Historical backup restoration through the real import UI is an automated release gate in Chromium and WebKit. Keep immutable synthetic backups from released exporters and extend migration coverage as formats evolve. Never replace a historical fixture with output from the code under test.
 
+The personal-use [project-wide UI scope](docs/engineering-agreement.md#project-wide-ui-scope-personal-use) applies to every screen.
+
 Read the [engineering agreement](docs/engineering-agreement.md) and the [portable ZIP and migration contract](docs/action-library.md#portable-zip-contract) before changing storage, export, import or schemas.

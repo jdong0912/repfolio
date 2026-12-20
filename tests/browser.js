@@ -330,18 +330,28 @@ async function currentLibraryTab() {
 }
 
 async function dialogInitialFocus() {
-  const context = await browser.newContext(options);
+  const context = await browser.newContext({ ...options, viewport: { width: 320, height: 568 } });
   const p = await open(context);
+  const source = fixture();
+  source.data.equipment[0].name = 'Extra Long Synthetic Dual Pectoral Fly / Rear Deltoid';
+  const machineTitle = 'A ' + source.data.equipment[0].name;
   await openBackup(p);
-  await pick(p, Buffer.from(await (await pack(fixture())).arrayBuffer()));
+  await pick(p, Buffer.from(await (await pack(source)).arrayBuffer()));
   await click(p, '确认导入');
   await saved(p);
 
   const top = () => p.locator('dialog[open]').last();
+  async function assertNoFocusRing(locator) {
+    const state = await locator.evaluate((node) => {
+      const css = getComputedStyle(node);
+      return { active: node === document.activeElement, outline: css.outlineStyle, width: css.outlineWidth };
+    });
+    assert.deepEqual(state, { active: true, outline: 'none', width: '0px' });
+  }
   async function headingHasFocus(title) {
     const heading = top().getByRole('heading', { name: title, exact: true });
     await heading.waitFor();
-    assert.equal(await heading.evaluate((node) => document.activeElement === node), true);
+    await assertNoFocusRing(heading);
     assert.equal(await top().locator('button:focus').count(), 0);
     assert.equal(await top().locator('button:focus-visible').count(), 0);
   }
@@ -352,13 +362,13 @@ async function dialogInitialFocus() {
     await top().getByRole('heading', { name: title, exact: true }).waitFor({ state: 'hidden' });
 
     await trigger.focus();
+    await assertNoFocusRing(trigger);
     await p.keyboard.press('Enter');
     await headingHasFocus(title);
     const close = top().getByRole('button', { name: dismiss, exact: true });
     await p.keyboard.press('Tab');
-    assert.equal(await close.evaluate((node) => node === document.activeElement), true);
-    assert.equal(await close.evaluate((node) =>
-      node.matches(':focus-visible') && getComputedStyle(node).outlineStyle === 'solid'), true);
+    assert.equal(await close.evaluate((node) => node.matches(':focus-visible')), true);
+    await assertNoFocusRing(close);
     await p.keyboard.press('Tab');
     assert.equal(await top().evaluate((node) =>
       node.contains(document.activeElement) &&
@@ -367,21 +377,50 @@ async function dialogInitialFocus() {
     assert.equal(await close.evaluate((node) => node === document.activeElement), true);
     await p.locator('#search').evaluate((node) => node.focus());
     assert.equal(await close.evaluate((node) => node === document.activeElement), true);
-    await p.keyboard.press('Escape');
+    await p.keyboard.press('Enter');
     await top().getByRole('heading', { name: title, exact: true }).waitFor({ state: 'hidden' });
     assert.equal(await trigger.evaluate((node) => node === document.activeElement), true);
   }
 
-  const row = p.locator('[data-equipment-id="e0"]');
-  await checkSheet(row, 'A 测试器械0', '关闭');
+  const row = p.locator('#rows [data-equipment-id="e0"]');
+  await checkSheet(row, machineTitle, '关闭');
   await checkSheet(p.locator('#filters').getByRole('button', { name: '品牌', exact: true }), '选择品牌', '取消');
   await toMore(p);
+  await assertNoFocusRing(p.locator('#more-heading'));
   await checkSheet(p.locator('#backup'), '备份与恢复', '关闭');
+  await p.locator('#backup').tap();
+  await click(p, '生成完整备份');
+  const download = top().getByRole('link', { name: '保存备份文件', exact: true });
+  await download.focus();
+  await assertNoFocusRing(download);
+  await click(p, '关闭');
+  await saved(p);
+
+  await p.locator('#open-gyms').tap();
+  await assertNoFocusRing(p.locator('#gyms-heading'));
+  await checkSheet(button(p, '添加健身房'), '添加健身房', '取消');
   await toLibrary(p);
+  await assertNoFocusRing(p.locator('#library-heading'));
   await checkSheet(p.locator('#add'), '新建动作', '取消');
+  await p.locator('#add').tap();
+  const name = input(p, '器械名称');
+  await name.focus();
+  await p.keyboard.type('Synthetic42');
+  assert.equal(await name.inputValue(), 'Synthetic42');
+  assert.deepEqual(await name.evaluate((node) => ({
+    active: node === document.activeElement, caret: node.selectionStart,
+    ring: getComputedStyle(node).outlineStyle,
+  })), { active: true, caret: 11, ring: 'solid' });
+  await click(p, '取消');
+  await saved(p);
+  const search = p.locator('#search');
+  await search.tap();
+  assert.equal(await search.evaluate((node) =>
+    node === document.activeElement && getComputedStyle(node.parentElement).boxShadow !== 'none'), true);
+  await search.evaluate((node) => node.blur());
   await row.tap();
   // Confirmation's submit and its invoker share a name. Scope the trigger to the parent sheet.
-  const detail = p.getByRole('dialog', { name: 'A 测试器械0', exact: true });
+  const detail = p.getByRole('dialog', { name: machineTitle, exact: true });
   await checkSheet(detail.getByRole('button', { name: '删除器械', exact: true }), '确认删除器械', '取消');
   await p.keyboard.press('Escape');
   await saved(p);
