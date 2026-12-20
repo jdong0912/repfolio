@@ -732,15 +732,10 @@ async function eraseLibrary() {
     stateKeys:['current'],mediaKeys:[],
   };
   assert.deepEqual(await raw(p), cleared);
-  await observedBrowserStep(stale, 'reject stale save and dismiss both sheets', async () => {
+  await observedBrowserStep(stale, 'reject stale save and dismiss the inline editor sheet', async () => {
     await click(stale, '保存');
     await stale.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
     const dialogs = stale.locator('dialog[open]');
-    assert.equal(await dialogs.count(), 2);
-    await stale.keyboard.press('Escape');
-    // WebKit may return from the key event before the modal close is visible.
-    // A second Escape must target the remaining parent, not the same child.
-    await dialogs.nth(1).waitFor({ state: 'detached' });
     assert.equal(await dialogs.count(), 1);
     await stale.keyboard.press('Escape');
     await saved(stale);
