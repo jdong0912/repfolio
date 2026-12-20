@@ -8,6 +8,29 @@ Functionality, UX, entity boundaries, and priorities stay open for discussion. L
 ## Project-wide UI scope: personal use
 This is a personal-use app. Dedicated accessibility features, adaptations, and acceptance criteria are out of scope across the project. Buttons, button-styled links, and programmatically focused page or dialog headings must not show a focus ring, regardless of input method. Preserve ordinary native behavior such as keyboard activation, modal focus and dismissal, standard semantics, and text-input focus and caret. Do not remove existing native or semantic behavior solely because it can also support accessibility.
 
+## Mobile keyboard and shared layout
+
+The app shell, dock, and bottom sheets use the CSS viewport and existing safe-area padding when no keyboard is active. Visual Viewport offsets are temporary, limited to a substantially smaller viewport while an editable text field owns focus at normal scale. After focus leaves or a sheet closes, even an old viewport sample must not leave a gray strip below the sheet or float the dock. Do not disable pinch zoom or add per-form keyboard offsets.
+
+### Layout ownership
+
+- **App shell and dock:** CSS owns the normal viewport and safe-area padding. The dock is a grid row, not a viewport-fixed overlay; only the content track scrolls. Each view keeps its own scroll position.
+- **Keyboard geometry:** the shell alone reads Visual Viewport on resize/scroll and reconciles it with document focus, layout resize, sheet close, visibility, and page restoration. It coalesces these signals for the next frame. A substantially obscured, unzoomed viewport while an editable text control owns focus is treated as a keyboard session; small residual differences are left to CSS. The 96 CSS-pixel floor is a conservative heuristic, not a keyboard API or platform detection. If the browser resizes the CSS viewport already, use native layout without a second offset.
+- **Sheets and forms:** native modal dialogs keep their own scroll area and block underlying interaction. New/edit forms and nested note sheets do not set viewport geometry or force document scrolling. If editing ends or a sheet closes, the shell drops all temporary overrides even when Visual Viewport still reports its previous geometry. A mostly restored reading also clears the temporary geometry if the keyboard closed but text focus remained. Pinch zoom is kept native.
+- **Known limit:** if the OS simultaneously retains text focus and reports a large keyboard-sized reduction indefinitely, the browser measurements alone cannot distinguish a still-open keyboard from a bad reading. Scope this as a browser/device validation item, not evidence of the exact Safari defect from automated tests.
+
+### Viewport acceptance
+
+| Path or condition | Check |
+| --- | --- |
+| Gym → Add → Name ↔ City → keyboard dismiss, then Cancel or Save | Keyboard keeps the active sheet usable; no gray gap after dismiss and the dock returns to its original bottom position. |
+| Action Library → Search and New Action | Keyboard response does not inherit another screen's geometry. Returning to the list preserves scroll unless the operation already resets it. |
+| Action details → nested notes → edit, dismiss and close | The parent sheet stays put and keeps the dock blocked; closing it restores the same underlying list scroll position. |
+| Focus remains after keyboard Done; late or missing viewport resize; page restore | A small recovered sample clears overrides with focus still in the field. Blur, close and page restoration recalculate independently of viewport events. |
+| Landscape, rotation, pinch, different keyboard heights | Layout remeasures; toolbar-size discrepancies do not reserve keyboard space; deliberate zoom/pan is not intercepted. |
+
+Desktop Chromium and WebKit run synthetic viewport samples through the actual UI entry points. These tests do not drive the iPhone software keyboard or its animation. On a physical iPhone, check the same matrix both from the Home Screen app and from a Safari tab, in portrait and after rotation. For Gym and notes, type a disposable value, try both tapping away and the keyboard's Done/dismiss action, then Cancel and Save in separate runs. Confirm the sheet and then the dock reach the screen bottom with the existing safe area. Mark the iPhone issue verified only after this device pass.
+
 ## Data safeguards
 - Start local-first and offline-capable. Do not introduce accounts, sync, analytics, or image uploads without discussing the change. Never use real training records or gym photos in fixtures, screenshots, logs, or public builds.
 - Preserve the original entered values and units. Plan for images as local assets with metadata and explicit references, not inline base64 in every record. Decide size limits, handling of original files, and image-bearing backup format before shipping media capture.

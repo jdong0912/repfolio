@@ -25,19 +25,46 @@ function fitVisualViewport() {
   const viewport = window.visualViewport;
   if (!viewport) return;
   const root = document.documentElement.style;
+  const overrides = ['--visible-height', '--visible-top', '--visible-bottom'];
+  const keyboardInputs = new Set(['text', 'search', 'email', 'url', 'tel', 'number', 'password']);
   function fit() {
-    // Leave pinch zoom and panning to the browser.
-    if (viewport.scale !== 1) {
-      for (const name of ['--visible-height', '--visible-top', '--visible-bottom']) root.removeProperty(name);
+    const field = document.activeElement;
+    const editing =
+      field &&
+      !field.disabled &&
+      !field.readOnly &&
+      field.inputMode !== 'none' &&
+      (field.tagName === 'TEXTAREA' || (field.tagName === 'INPUT' && keyboardInputs.has(field.type)));
+    const occluded = window.innerHeight - viewport.height;
+    // A small height/offset discrepancy can be system chrome or an iOS
+    // post-keyboard sample. Normal layout is owned by CSS, not that sample.
+    if (document.hidden || !editing || viewport.scale !== 1 || !(viewport.height > 0 && occluded >= 96)) {
+      for (const name of overrides) root.removeProperty(name);
       return;
     }
+    const top = Math.max(0, Math.min(occluded, viewport.offsetTop));
     root.setProperty('--visible-height', viewport.height + 'px');
-    root.setProperty('--visible-top', viewport.offsetTop + 'px');
-    root.setProperty('--visible-bottom', Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + 'px');
+    root.setProperty('--visible-top', top + 'px');
+    root.setProperty('--visible-bottom', occluded - top + 'px');
   }
-  viewport.addEventListener('resize', fit);
-  viewport.addEventListener('scroll', fit);
-  window.addEventListener('resize', fit);
+  let frame = 0;
+  function schedule() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      fit();
+    });
+  }
+  viewport.addEventListener('resize', schedule);
+  viewport.addEventListener('scroll', schedule);
+  window.addEventListener('resize', schedule);
+  window.addEventListener('pageshow', schedule);
+  document.addEventListener('visibilitychange', schedule);
+  document.addEventListener('focusin', schedule);
+  document.addEventListener('focusout', schedule);
+  // Native dialog close doesn't bubble. A programmatically dismissed form
+  // may stop owning focus without the expected editable focusout.
+  document.addEventListener('close', schedule, true);
   fit();
 }
 

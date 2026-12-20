@@ -423,7 +423,7 @@ nav button:disabled {
 dialog:modal {
   position: fixed;
   inset-inline: 0;
-  inset-block: 0 var(--visible-bottom, 0px);
+  inset-block: var(--visible-top, 0px) var(--visible-bottom, 0px);
   scroll-padding-block: 82px 18px;
   width: min(100%, 520px);
   max-width: none;
