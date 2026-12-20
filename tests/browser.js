@@ -348,6 +348,78 @@ async function historicalRestore() {
   await assertSnapshot(v1Page,migrated);
   await v1Context.close();
 }
+
+async function muscleFilterFlow() {
+  const context = await browser.newContext({ ...options, viewport: { width: 320, height: 568 } });
+  try {
+    const p = await open(context);
+    const data = empty();
+    data.equipment.push({ id: 'pec', brand: 'Synthetic', name: 'Pec Deck', default_action_id: 'fly' });
+    data.actions.push(
+      { id: 'fly', equipment_id: 'pec', variant: '夹胸', muscle_tags: ['chest'] },
+      { id: 'rear', equipment_id: 'pec', variant: '反向飞鸟', muscle_tags: ['shoulders'] },
+      { id: 'old', equipment_id: 'pec', variant: '旧划船', muscle_tags: ['back'], archived: true },
+      { id: 'free', equipment_id: null, name: '独立肩部动作', muscle_tags: ['shoulders'] },
+    );
+    data.gyms.push({ id: 'gym', name: '测试馆' });
+    data.gym_equipment.push({ gym_id: 'gym', equipment_id: 'pec' });
+    await openBackup(p);
+    await pick(p, Buffer.from(await (await pack({ data, media: new Map() })).arrayBuffer()));
+    await click(p, '确认导入');
+    await saved(p);
+
+    const row = p.locator('#rows [data-equipment-id="pec"]');
+    const filters = p.locator('#filters');
+    const search = p.locator('#search');
+    const choose = async (label, option) => {
+      await filters.getByRole('button', { name: label, exact: true }).tap();
+      await click(p, option);
+    };
+    const checkRow = async (subtitle) => {
+      assert.equal(await row.count(), 1);
+      assert.equal(await row.locator('.title').innerText(), 'Synthetic Pec Deck');
+      assert.equal(await row.locator('.sub').innerText(), subtitle);
+      assert.equal(await row.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').length), 3);
+      assert.equal(await row.locator('.arrow').count(), 1);
+      assert.equal(await p.locator('#rows .row .part').count(), 0);
+    };
+    const boundary = p.locator('#rows .row.boundary');
+    await checkRow('夹胸 / 反向飞鸟');
+    assert.match(await boundary.innerText(), /独立肩部动作/);
+    await choose('部位', '胸');
+    await checkRow('夹胸');
+    assert.equal(await boundary.count(), 0);
+    await choose('部位，胸', '肩');
+    await checkRow('反向飞鸟');
+    assert.equal(await p.getByText('独立肩部动作', { exact: true }).count(), 1);
+    assert.equal(await boundary.count(), 0);
+
+    await row.tap();
+    const detail = p.locator('dialog.equipment-detail[open]');
+    const uses = detail.locator('.equipment-use');
+    assert.equal(await uses.count(), 2);
+    assert.match(await uses.nth(0).locator('.use-title').innerText(), /^夹胸.*默认/);
+    assert.match(await uses.nth(1).locator('.use-title').innerText(), /^反向飞鸟/);
+    await click(p, '关闭');
+
+    await choose('健身房', '测试馆');
+    await choose('品牌', 'Synthetic');
+    await search.fill('Pec Deck');
+    await checkRow('反向飞鸟');
+    await search.fill('夹胸');
+    await p.getByRole('heading', { name: '没有匹配的动作', exact: true }).waitFor();
+    assert.equal(await row.count(), 0);
+    await click(p, '全部清除');
+    await checkRow('夹胸 / 反向飞鸟');
+    assert.equal(await boundary.count(), 1);
+
+    await choose('部位', '背');
+    assert.equal(await row.count(), 0);
+  } finally {
+    await context.close();
+  }
+}
+
 async function currentLibraryTab() {
   const context = await browser.newContext(options);
   const p = await open(context);
@@ -479,7 +551,7 @@ async function dialogInitialFocus() {
   await checkSheet(button(p, '添加健身房'), '添加健身房', '取消');
   await toLibrary(p);
   await assertNoFocusRing(p.locator('#library-heading'));
-  await checkSheet(p.locator('#add'), '新建动作', '取消');
+  await checkSheet(p.locator('#add'), '新建器械', '取消');
   await p.locator('#add').tap();
   const name = input(p, '器械名称');
   await name.focus();
@@ -816,20 +888,24 @@ async function createFlow() {
   const freeName = input(p, '动作名称');
   async function verifyForm() {
     assert.equal(await dialogs.count(), 1);
-    assert.equal(await dialogs.getByRole('heading', {name:'新建动作', exact:true}).count(), 1);
+    assert.equal(await dialogs.getByRole('heading', {name:'新建器械', exact:true}).count(), 1);
     assert.equal(await toggle.isChecked(), false);
     assert.equal(await toggle.evaluate(node => node === node.form.elements[0]), true);
     assert.equal(await dialogs.locator('.bar h2').evaluate((node) => node === document.activeElement), true);
     assert.equal(await equipmentName.isVisible(), true);
     assert.equal(await freeName.isVisible(), false);
     assert.equal(await freeName.isEnabled(), false);
+    assert.equal(await input(p, '动作变式（可选）').count(), 0);
+    const part = input(p, '主力部位');
+    assert.equal(await part.inputValue(), '');
+    assert.equal(await part.evaluate((node) => node.validity.valueMissing), true);
     assert.equal(await dialogs.getByRole('button',{name:'备份与恢复',exact:true}).count(),0);
     assert.equal(await dialogs.getByText('所属健身房',{exact:true}).count(),0);
     assert.equal(await dialogs.getByText('新健身房名称',{exact:true}).count(),0);
   }
   assert.equal(await p.locator('#backup').count(), 1);
   assert.equal(await p.locator('#backup').isVisible(), false);
-  await click(p,'新建动作');
+  await click(p,'新建器械');
   await verifyForm();
   if (process.env.REPFOLIO_SCREENSHOTS) {
     await p.screenshot({path:process.env.REPFOLIO_SCREENSHOTS+'/create-equipment.png'});
@@ -842,22 +918,28 @@ async function createFlow() {
   await verifyForm();
   await click(p,'保存');
   assert.equal(await equipmentName.evaluate(n=>n.validity.valueMissing),true);
+  const createDialogId = await dialogs.getAttribute('aria-labelledby');
   await toggle.check();
+  assert.equal(await dialogs.count(), 1);
+  assert.equal(await dialogs.getAttribute('aria-labelledby'), createDialogId);
+  assert.equal(await p.getByRole('dialog', { name: '新建无器械动作', exact: true }).count(), 1);
   assert.equal(await equipmentName.isEnabled(),false);
   assert.equal(await equipmentName.isVisible(),false);
   await click(p,'保存');
   assert.equal(await freeName.evaluate(n=>n.validity.valueMissing),true);
   await freeName.fill('合成徒手草稿');
+  await click(p, '保存');
+  assert.equal(await input(p,'主力部位').evaluate((node) => node.validity.valueMissing), true);
   await input(p,'主力部位').selectOption('core');
   await input(p,'动作备注').fill('共用备注\n第二行');
   await input(p,'选择动作图片').setInputFiles('dist/icon-512.png');
   await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
   await toggle.uncheck();
+  assert.equal(await p.getByRole('dialog', { name: '新建器械', exact: true }).count(), 1);
   assert.equal(await freeName.isEnabled(),false);
-  await equipmentName.fill('合成器械');
-  await input(p,'品牌').fill('合成品牌');
+  await equipmentName.fill('Cable Station');
+  await input(p,'品牌').fill('品牌草稿');
   await input(p,'型号').fill('X-1');
-  await input(p,'动作变式（可选）').fill('对握');
   await input(p,'选择器械图片').setInputFiles('dist/icon-192.png');
   await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
   await toggle.check();
@@ -866,22 +948,26 @@ async function createFlow() {
   assert.equal(await input(p,'动作备注').inputValue(),'共用备注\n第二行');
   assert.equal(await input(p,'选择动作图片').evaluate(n=>n.files.length),1);
   await toggle.uncheck();
-  assert.equal(await equipmentName.inputValue(),'合成器械');
+  assert.equal(await equipmentName.inputValue(),'Cable Station');
+  assert.equal(await input(p,'品牌').inputValue(),'品牌草稿');
+  await input(p,'品牌').fill('');
   assert.equal(await input(p,'选择器械图片').evaluate(n=>n.files.length),1);
   await click(p,'保存');
   await saved(p);
   const first=(await exportBackup(p)).snapshot;
   assert.equal(first.data.equipment.length,1);
   assert.equal(first.data.actions.length,1);
-  assert.equal(first.data.equipment[0].name,'合成器械');
+  assert.equal(first.data.equipment[0].name,'Cable Station');
+  assert.equal(first.data.equipment[0].brand,'');
+  assert.equal(first.data.equipment[0].default_action_id,first.data.actions[0].id);
   assert.equal(first.data.actions[0].equipment_id,first.data.equipment[0].id);
   assert.equal(first.data.actions[0].notes,'共用备注\n第二行');
   assert.deepEqual(first.data.actions[0].muscle_tags,['core']);
-  assert.equal(first.data.actions[0].variant,'对握');
+  assert.equal(first.data.actions[0].variant,null);
   assert.equal(first.media.size,1);
   assert.equal(sha256(new Uint8Array(await first.media.values().next().value.arrayBuffer())),
     sha256(await readFile('dist/icon-192.png')));
-  await click(p,'新建动作');
+  await click(p,'新建器械');
   await verifyForm();
   // Blank required machine name must not block a free-action submission.
   await equipmentName.fill('');
@@ -1084,9 +1170,10 @@ async function lifecycle() {
   await peer.close();
   await observedBrowserStep(p, 'save additional machine after closing same-profile tab', async () => {
     await p.locator('#library-view:not([hidden]) #add').click();
-    const editor = p.getByRole('dialog', { name: '新建动作', exact: true });
+    const editor = p.getByRole('dialog', { name: '新建器械', exact: true });
     const name = editor.getByLabel('器械名称', { exact: true });
     await name.fill('额外器械');
+    await editor.getByLabel('主力部位', { exact: true }).selectOption('chest');
     assert.equal(await name.inputValue(), '额外器械');
     await editor.getByRole('button', { name: '保存', exact: true }).click();
     await saved(p);
@@ -1412,8 +1499,11 @@ async function equipmentUsesFlow() {
   const context = await browser.newContext(options);
   try {
     const p = await open(context);
-    await click(p, '新建动作');
+    await click(p, '新建器械');
     await input(p, '器械名称').fill('Default Flow');
+    await click(p, '保存');
+    assert.equal(await input(p, '主力部位').evaluate((node) => node.validity.valueMissing), true);
+    await input(p, '主力部位').selectOption('chest');
     await click(p, '保存');
     await saved(p);
     const detail = p.locator('.equipment-detail');
@@ -1478,6 +1568,7 @@ try {
     networkDown = false;
     await historicalRestore();
     await currentLibraryTab();
+    await muscleFilterFlow();
     await dialogInitialFocus();
     await scrollIsolation();
     await eraseLibrary();

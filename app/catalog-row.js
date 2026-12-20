@@ -1,5 +1,5 @@
 import { el, button, image } from './ui.js';
-import { parts, displayVariant } from './model.js';
+import { displayVariant } from './model.js';
 
 const glyphs = {
   empty: 'M3 10v4m4-7v10m10-10v10m4-7v4M7 12h10',
@@ -18,7 +18,7 @@ function glyph(name) {
 
 // Both views use the same computed query row, photo precedence and detail callback.
 export function catalogRow(row, media, urls, open) {
-  const { equipment, actions, label, part } = row;
+  const { equipment, actions, label } = row;
   const src = urls.get(
     media.get((actions.length === 1 && actions[0].thumbnail) || equipment?.image)
   );
@@ -39,7 +39,7 @@ export function catalogRow(row, media, urls, open) {
   );
   const arrow = el('i', 'arrow');
   arrow.setAttribute('aria-hidden', 'true');
-  item.append(caption, el('span', 'part', parts[part]), arrow);
+  item.append(caption, arrow);
   item.dataset.equipmentId = equipment?.id || '';
   item.dataset.actionIds = actions.map((a) => a.id).join(',');
   return item;
