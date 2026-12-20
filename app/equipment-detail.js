@@ -22,9 +22,14 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     mode = next;
     returnFocus = key;
     render();
-    if (mode) panel.body.querySelector('.inline-equipment-editor')?.scrollIntoView({ block: 'nearest' });
-    else Array.from(panel.body.querySelectorAll('[data-inline-target]'))
-      .find((target) => target.dataset.inlineTarget === returnFocus)?.focus({ preventScroll: true });
+    if (mode) {
+      const editor = panel.body.querySelector('.inline-equipment-editor');
+      editor?.scrollIntoView({ block: 'nearest' });
+      if (mode.type === 'delete-equipment') editor?.querySelector('.equipment-delete-cancel')?.focus({ preventScroll: true });
+    } else {
+      Array.from(panel.body.querySelectorAll('[data-inline-target]'))
+        .find((target) => target.dataset.inlineTarget === returnFocus)?.focus({ preventScroll: true });
+    }
   }
 
   async function save(mutate) {
@@ -52,13 +57,17 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     return form;
   }
 
-  function confirm(caption, description, fn, cancel = () => change(null, returnFocus)) {
-    return el('div', 'inline-equipment-editor',
+  function confirm(caption, description, fn, {
+    cancel = () => change(null, returnFocus), equipment = false,
+  } = {}) {
+    const back = button('取消', cancel, equipment ? 'accent equipment-delete-cancel' : 'accent');
+    const proceed = button('确认' + caption, () => panel.run(fn), 'danger primary');
+    // The equipment trigger is on the far right; confirmation is on the left
+    // so a repeated tap at the trigger cannot immediately confirm deletion.
+    const controls = equipment ? [proceed, back] : [back, proceed];
+    return el('div', equipment ? 'inline-equipment-editor equipment-delete-review' : 'inline-equipment-editor',
       el('h4', '', '确认' + caption), hint(description),
-      el('div', 'tools inline-equipment-footer',
-        button('取消', cancel, 'accent'),
-        button('确认' + caption, () => panel.run(fn), 'danger primary')
-      )
+      el('div', 'tools inline-equipment-footer', ...controls)
     );
   }
 
@@ -111,11 +120,11 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
             const confirmation = confirm('删除用法',
               '「' + name + '」将从可选用法移除，原备注和记录仍会保留。',
               () => save((draft) => remove(draft, 'actions', action.id)),
-              () => {
+              { cancel: () => {
                 confirmation.remove();
                 form.hidden = false;
                 retire.focus({ preventScroll: true });
-              }
+              } }
             );
             row.append(confirmation);
             confirmation.querySelector('button').focus({ preventScroll: true });
@@ -142,32 +151,36 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     }
     content.push(actions);
     const secondary = el('div', 'equipment-secondary');
-    if (!mode && renderGyms) secondary.append(renderGyms({ equipment: eq, data }));
-    const metaTitle = el('summary', 'equipment-meta-summary', el('span', '', '器械资料'));
-    if (eq.model) metaTitle.append(el('span', 'equipment-model-summary', eq.model));
-    metaTitle.append(el('span', 'equipment-meta-chevron'));
-    const metadata = el('details', 'equipment-meta', metaTitle);
-    metadata.open = metadataOpen || ['equipment', 'delete-equipment'].includes(mode?.type);
-    if (eq.brand) metadata.append(hint('品牌 · ' + eq.brand));
-    if (eq.model) metadata.append(hint('型号 · ' + eq.model));
-    if (mode?.type === 'equipment') {
+    if (!mode) {
+      if (renderGyms) secondary.append(renderGyms({ equipment: eq, data }));
+      if (eq.brand || eq.model) {
+        const metaTitle = el('summary', 'equipment-meta-summary', el('span', '', '器械资料'));
+        if (eq.model) metaTitle.append(el('span', 'equipment-model-summary', eq.model));
+        metaTitle.append(el('span', 'equipment-meta-chevron'));
+        const metadata = el('details', 'equipment-meta', metaTitle);
+        metadata.open = metadataOpen;
+        if (eq.brand) metadata.append(hint('品牌 · ' + eq.brand));
+        if (eq.model) metadata.append(hint('型号 · ' + eq.model));
+        secondary.append(metadata);
+      }
+      if (editable) {
+        secondary.append(el('div', 'tools equipment-management',
+          trigger('编辑器械', 'equipment', () => change({ type: 'equipment' }, 'equipment'), 'accent'),
+          trigger('删除器械', 'delete-equipment', () => change({ type: 'delete-equipment' }, 'delete-equipment'), 'danger')
+        ));
+      }
+    } else if (mode.type === 'equipment') {
       const form = equipmentFields(formPanel, eq, media.get(eq.image));
-      metadata.append(inlineForm('编辑器械', form.fields, () =>
+      secondary.append(inlineForm('编辑器械', form.fields, () =>
         save((draft, assets) => upsert(draft.equipment, form.value(assets)))
       ));
-    } else if (mode?.type === 'delete-equipment') {
+    } else if (mode.type === 'delete-equipment') {
       const count = data.actions.filter((a) => a.equipment_id === id).length;
-      metadata.append(confirm('删除器械', '将删除「' + title(eq) + '」、关联的 ' + count +
+      secondary.append(confirm('删除器械', '将删除「' + title(eq) + '」、关联的 ' + count +
         ' 个动作、备注、图片和场馆关联。此操作无法撤销。', () =>
-        commit((draft) => remove(draft, 'equipment', id))
-      ));
-    } else if (editable && !mode) {
-      metadata.append(el('div', 'tools',
-        trigger('编辑器械', 'equipment', () => change({ type: 'equipment' }, 'equipment'), 'accent'),
-        trigger('删除器械', 'delete-equipment', () => change({ type: 'delete-equipment' }, 'delete-equipment'), 'danger')
+        commit((draft) => remove(draft, 'equipment', id)), { equipment: true }
       ));
     }
-    if (editable || eq.brand || eq.model) secondary.append(metadata);
     if (secondary.childElementCount) content.push(secondary);
     panel.body.replaceChildren(...content.filter(Boolean));
     panel.dialog.scrollTop = scroll;

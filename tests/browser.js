@@ -125,9 +125,16 @@ async function savedInline(p) {
   await click(p, '关闭');
   await saved(p);
 }
-async function showMetadata(p) {
-  const summary = p.locator('dialog[open] .equipment-meta summary');
-  if (!(await summary.evaluate((node) => node.parentElement.open))) await summary.click();
+async function assertEquipmentManagement(p) {
+  const detail = p.locator('dialog.equipment-detail[open]').last();
+  assert.equal(await detail.locator('.equipment-meta[open]').count(), 0);
+  assert.equal(await detail.locator('.equipment-meta button').count(), 0);
+  for (const name of ['编辑器械', '删除器械']) {
+    const control = detail.getByRole('button', { name, exact: true });
+    assert.equal(await control.count(), 1);
+    assert.equal(await control.isVisible(), true);
+    assert.equal(await control.evaluate((node) => node.closest('details') === null), true);
+  }
 }
 // These scenarios intentionally switch real tabs/contexts without reloading the
 // stale snapshot. Bring the target to the foreground before interacting with it.
@@ -227,8 +234,11 @@ async function migration() {
   assert.equal(await persistedCatalogVersion(p), 1);
   await p.locator('#rows .row').click();
   assert.equal(await p.locator('.copy').innerText(), '离线旧备注\n保留');
-  await showMetadata(p);
+  await assertEquipmentManagement(p);
+  assert.equal(await p.locator('dialog.equipment-detail .equipment-meta').count(), 0);
   await click(p, '编辑器械');
+  assert.equal(await p.locator('dialog[open]').count(), 1);
+  assert.equal(await p.locator('dialog[open] form.inline-equipment-editor').count(), 1);
   await input(p, '器械名称').fill('更名后');
   await click(p, '保存');
   await savedInline(p);
@@ -570,16 +580,20 @@ async function dialogInitialFocus() {
   await search.evaluate((node) => node.blur());
   await row.tap();
   const detail = p.getByRole('dialog', { name: machineTitle, exact: true });
-  await showMetadata(p);
+  await assertEquipmentManagement(p);
   const remove = detail.getByRole('button', { name: '删除器械', exact: true });
   await remove.focus();
   await assertNoFocusRing(remove);
+  const triggerBox = await remove.boundingBox();
   await p.keyboard.press('Enter');
   const confirmation = detail.locator('.inline-equipment-editor');
-  await confirmation.getByRole('button', { name: '确认删除器械', exact: true }).waitFor();
+  const confirmDelete = confirmation.getByRole('button', { name: '确认删除器械', exact: true });
+  await confirmDelete.waitFor();
+  const confirmBox = await confirmDelete.boundingBox();
+  assert(triggerBox && confirmBox && confirmBox.x + confirmBox.width < triggerBox.x,
+    'Repeated taps at the delete trigger must not reach the confirmation');
   assert.equal(await p.locator('dialog[open]').count(), 1);
   const cancel = confirmation.getByRole('button', { name: '取消', exact: true });
-  await cancel.focus();
   await assertNoFocusRing(cancel);
   await p.keyboard.press('Enter');
   await confirmation.waitFor({ state: 'detached' });
@@ -1090,7 +1104,7 @@ async function lifecycle() {
   await click(p, '编辑所在健身房');
   assert.equal(await p.locator('dialog[open] input[value="g"]').isChecked(), true);
   await click(p, '取消');
-  await showMetadata(p);
+  await assertEquipmentManagement(p);
   await click(p, '编辑器械');
   assert.equal(await p.locator('dialog[open]').getByRole('checkbox').count(), 0);
   assert.equal(await p.locator('dialog[open]').getByText('新健身房名称',{exact:true}).count(),0);
@@ -1195,7 +1209,7 @@ async function lifecycle() {
   await click(p, '关闭');
   assert.equal(await rows().count(), 5);
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
-  await showMetadata(p);
+  await assertEquipmentManagement(p);
   await click(p, '删除器械');
   await click(p, '确认删除器械');
   await saved(p);
@@ -1292,6 +1306,13 @@ async function gymTabFlow() {
       assert.equal(await machine.getByRole('button', { name: '关闭', exact: true }).isVisible(), true);
       assert.deepEqual(await machine.getByRole('button').allTextContents(), ['关闭']);
       assert.equal(await machine.locator('input, select, textarea, form').count(), 0);
+      const metadata = machine.locator('details.equipment-meta');
+      if (await metadata.count()) {
+        await metadata.locator('summary').tap();
+        assert.equal(await metadata.evaluate((node) => node.open), true);
+        assert.equal(await metadata.locator('button').count(), 0);
+        assert.equal(await machine.locator('.equipment-management').count(), 0);
+      }
       assert.deepEqual(await machine.locator('.use-note').allTextContents(),
         original.actions.filter((action) => action.equipment_id === id && action.notes?.trim()).map((action) => action.notes));
       assert.equal(await machine.locator('.equipment-use').count(),
@@ -1306,8 +1327,21 @@ async function gymTabFlow() {
     // The existing Action Library entry retains ordinary equipment editing.
     await toLibrary(p);
     await p.locator('#rows [data-equipment-id="e0"]').click();
-    await showMetadata(p);
-    assert.equal(await topGym().getByRole('button', { name: '编辑器械', exact: true }).isVisible(), true);
+    await assertEquipmentManagement(p);
+    const machine = topGym();
+    const metadata = machine.locator('.equipment-meta');
+    await metadata.locator('summary').tap();
+    assert.equal(await metadata.evaluate((node) => node.open), true);
+    const editMachine = machine.getByRole('button', { name: '编辑器械', exact: true });
+    await editMachine.tap();
+    const editor = machine.locator('form.inline-equipment-editor');
+    assert.equal(await p.locator('dialog[open]').count(), 1);
+    await input(p, '器械名称').fill('不保存的器械草稿');
+    await editor.getByRole('button', { name: '取消', exact: true }).tap();
+    await editor.waitFor({ state: 'detached' });
+    assert.equal(await metadata.evaluate((node) => node.open), true);
+    assert.equal(await editMachine.evaluate((node) => node === document.activeElement), true);
+    assert.equal(await machine.getByRole('heading', { name: 'A 测试器械0', exact: true }).count(), 1);
     await click(p, '关闭');
 
     await goGyms();

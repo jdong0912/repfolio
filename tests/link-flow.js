@@ -211,9 +211,15 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await saved(restored);
     await toLibrary(restored);
     await row(restored.locator('#rows'), 'e21').tap();
-    await panel(restored).locator('summary').filter({ hasText: '器械资料' }).tap();
-    await control(panel(restored), '删除器械').tap();
-    await control(panel(restored), '确认删除器械').tap();
+    const machine = panel(restored);
+    assert.equal(await machine.locator('details.equipment-meta[open]').count(), 0);
+    await control(machine, '删除器械').tap();
+    const confirmation = machine.locator('.inline-equipment-editor');
+    await control(confirmation, '取消').tap();
+    await confirmation.waitFor({ state: 'detached' });
+    assert.equal(await row(restored.locator('#rows'), 'e21').count(), 1);
+    await control(machine, '删除器械').tap();
+    await control(machine, '确认删除器械').tap();
     await saved(restored);
     const afterDeletes = (await exportBackup(restored)).snapshot.data;
     assert.deepEqual(afterDeletes.gym_equipment, [seed.data.gym_equipment[1], seed.data.gym_equipment[2]]);
