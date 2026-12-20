@@ -88,6 +88,59 @@ source=source.replace(exactMarker,`    await p.locator('#rows').getByText('额�
     const sameMuscle=(await editor.getByLabel('主力部位',{exact:true}).inputValue().catch(() => null)) === 'chest';
     const mode=process.env.PROBE_RECOVERY_MODE || 'reload';
     let worker='not-tested', restored=false, compare='not-reloaded', duplicates=null;
+    if (mode === 'iframe') {
+      try {
+        const sampled=await p.evaluate(() => new Promise((resolve) => {
+          const frame=document.createElement('iframe');
+          frame.hidden=true;
+          frame.inert=true;
+          frame.setAttribute('title','Synthetic local database probe');
+          function finish(text,data,media,hidden) {
+            clearTimeout(watchdog);
+            frame.remove();
+            resolve({text,data,media,hidden});
+          }
+          const watchdog=setTimeout(()=>finish('unavailable'),5000);
+          document.body.append(frame);
+          const invisible=frame.getClientRects().length===0 && !frame.contains(document.activeElement);
+          let req;
+          try { req=frame.contentWindow.indexedDB.open('repfolio',2); }
+          catch { finish('exception'); return; }
+          req.onupgradeneeded=()=>{req.transaction.abort();finish('would-upgrade');};
+          req.onerror=()=>finish(/connection.+server.+lost/i.test(req.error?.message||'')?'connection-lost':'open-error');
+          req.onblocked=()=>finish('blocked');
+          req.onsuccess=()=>{
+            const db=req.result;
+            try {
+              const tx=db.transaction(['state','media']);
+              const current=tx.objectStore('state').get('current');
+              const media=[];
+              tx.objectStore('media').openCursor().onsuccess=({target})=>{
+                const cursor=target.result;
+                if(!cursor)return;
+                media.push([cursor.key,cursor.value.type,Array.from(new Uint8Array(cursor.value.bytes))]);
+                cursor.continue();
+              };
+              tx.onabort=()=>{db.close();finish('read-abort');};
+              tx.oncomplete=()=>{db.close();finish('read-complete',current.result?.data,media,invisible);};
+            } catch { db.close();finish('read-failed'); }
+          };
+        }));
+        worker=sampled.text;
+        if (sampled.text === 'read-complete') {
+          assert.deepEqual(sampled.data,cleared.snapshot.data);
+          assert.equal(sampled.hidden,true);
+          const expected=[];
+          for (const [key,blob] of cleared.snapshot.media) {
+            expected.push([key,blob.type,Array.from(new Uint8Array(await blob.arrayBuffer()))]);
+          }
+          assert.deepEqual(sampled.media.sort(),expected.sort());
+          worker='same-db-data-and-asset-bytes; hidden';
+        }
+      } catch {
+        worker='iframe-origin-or-data-check-failed';
+      }
+    }
     if (mode === 'worker') {
       worker=await p.evaluate(() => new Promise((resolve) => {
         // Same durable origin/DB. Do not write, create or upgrade any store.
