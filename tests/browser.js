@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { zipSync, unzipSync } from 'fflate';
 import { createServer } from 'node:http';
@@ -12,6 +14,22 @@ import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
 const engine = process.env.ENGINE === 'webkit' ? webkit : chromium;
+const shard = process.env.REPFOLIO_WEBKIT_SHARD;
+if (engine === webkit && !shard) {
+  // Independent browser processes/origins prevent a disposed WebKit network
+  // process or storage session from influencing a later cold-start check.
+  // Every scenario still runs, including real disconnected cold navigations.
+  for (const name of ['library', 'gyms', 'offline']) {
+    const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
+      stdio: 'inherit',
+      env: { ...process.env, REPFOLIO_WEBKIT_SHARD: name },
+    });
+    if (child.error) throw child.error;
+    if (child.status !== 0) process.exit(child.status || 1);
+  }
+  process.exit(0);
+}
+if (shard) assert(['library', 'gyms', 'offline'].includes(shard), 'Unknown synthetic browser test group');
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
 const mime = {
   js: 'text/javascript',
@@ -1428,34 +1446,39 @@ async function equipmentUsesFlow() {
 }
 
 try {
-  await photoDecodeFallback();
-  await migration();
-  networkDown = false;
-  await historicalRestore();
-  await currentLibraryTab();
-  await dialogInitialFocus();
-  await scrollIsolation();
-  await eraseLibrary();
-  await gymOnlyShortcut();
-  await v2GymDatabaseUpgrade();
-  await gymTabFlow();
-  await createFlow();
-  await equipmentUsesFlow();
-  await conflictsAndSeed();
-  await lifecycle();
-  await mobileViewportFlow(browser, options, open);
-  await gymLinkFlow({
-    browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
-    async connect(context) {
-      networkDown = false;
-      if (engine === chromium) await context.setOffline(false);
-    },
-  });
+  if (!shard || shard === 'library') {
+    await photoDecodeFallback();
+    await migration();
+    networkDown = false;
+    await historicalRestore();
+    await currentLibraryTab();
+    await dialogInitialFocus();
+    await scrollIsolation();
+    await eraseLibrary();
+  }
+  if (!shard || shard === 'gyms') {
+    await gymOnlyShortcut();
+    await v2GymDatabaseUpgrade();
+    await gymTabFlow();
+    await createFlow();
+    await equipmentUsesFlow();
+    await conflictsAndSeed();
+  }
+  if (!shard || shard === 'offline') {
+    await lifecycle();
+    await mobileViewportFlow(browser, options, open);
+    await gymLinkFlow({
+      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
+  }
   assert.deepEqual(failures, []);
   console.log(
     'PASS',
-    engine.name(),
-    'install, viewport and dialog isolation, creation, filtering, gym equipment links, atomic erase, historical and v1 recovery'
+    engine.name(), shard || 'full suite'
   );
 } finally {
   await browser.close();
