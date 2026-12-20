@@ -27,9 +27,11 @@ export function sheet(title, close = '取消') {
   const dialog = el('dialog');
   const h = el('h2', '', title);
   h.id = 'dialog-' + crypto.randomUUID();
+  // Start at the title so opening a sheet does not select one of its actions.
+  h.tabIndex = -1;
+  h.autofocus = true;
   dialog.setAttribute('aria-labelledby', h.id);
   const cancel = button(close, () => dialog.close());
-  cancel.autofocus = true;
   const error = el('p', 'error');
   error.role = 'alert';
   const body = el('div', 'body');
@@ -37,6 +39,7 @@ export function sheet(title, close = '取消') {
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove());
   dialog.showModal();
+  if (document.activeElement !== h) h.focus({ preventScroll: true });
   dialog.scrollTop = 0;
   async function run(fn) {
     if (dialog.ariaBusy === 'true' || !dialog.open) return;

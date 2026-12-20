@@ -1,6 +1,6 @@
 import { el, button, sheet, image, hint } from './ui.js';
 import { query } from './query.js';
-import { parts, gymTitle, canImport } from './model.js';
+import { parts, gymTitle, canImport, displayVariant } from './model.js';
 import { photoURLs } from './photos.js';
 
 const paths = {
@@ -21,9 +21,10 @@ function icon(name) {
   return svg;
 }
 
-export function library({ current, detail, add, backup }) {
+export function library({ current, detail, add }) {
   const search = document.querySelector('#search'),
     filters = document.querySelector('#filters');
+  const content = document.getElementById('content');
   const rows = document.querySelector('#rows'),
     summary = document.querySelector('#summary');
   const erase = document.querySelector('#erase');
@@ -91,7 +92,7 @@ export function library({ current, detail, add, backup }) {
   function render() {
     renderFilters();
     display();
-    window.scrollTo(0, 0);
+    content.scrollTop = 0;
   }
   function display() {
     const { data, media } = current();
@@ -108,7 +109,7 @@ export function library({ current, detail, add, backup }) {
           'section',
           'empty',
           el('h2', '', '建立你的动作库'),
-          hint(eligible ? '添加第一个动作，或使用底部「备份与恢复」导入私人资料。' : '添加第一个动作；完整资料可通过底部「备份与恢复」保存。'),
+          hint(eligible ? '添加第一个动作，或使用「更多」里的「备份与恢复」导入私人资料。' : '添加第一个动作；完整资料可通过「更多」里的「备份与恢复」保存。'),
           button('手动添加', add, 'primary')
         )
       );
@@ -129,7 +130,7 @@ export function library({ current, detail, add, backup }) {
       );
       const text = el('span', 'title', label);
       const caption = el('span', 'caption', text);
-      const variants = actions.map((a) => a.variant).filter(Boolean);
+      const variants = actions.map((a) => displayVariant(a.variant)).filter(Boolean);
       if (variants.length) caption.append(el('span', 'sub', variants.join(' / ')));
       if (actions.some((a) => a.notes)) {
         const note = el('span', 'note', icon('note'));
@@ -151,7 +152,7 @@ export function library({ current, detail, add, backup }) {
   function searchChanged() {
     value.text = search.value.trim();
     display();
-    window.scrollTo(0, 0);
+    content.scrollTop = 0;
   }
   search.addEventListener('compositionstart', () => {
     composing = true;
@@ -173,14 +174,9 @@ export function library({ current, detail, add, backup }) {
   };
   summary.lastElementChild.onclick = clear;
   search.disabled = false;
-  for (const [id, fn] of [
-    ['add', add],
-    ['backup', backup],
-  ]) {
-    const control = document.getElementById(id);
-    control.disabled = false;
-    control.onclick = fn;
-  }
+  const addButton = document.getElementById('add');
+  addButton.disabled = false;
+  addButton.onclick = add;
   render();
   return {
     clear: () => {

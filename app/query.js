@@ -2,6 +2,15 @@ import { parts, title } from './model.js';
 
 const normalize = (value) => value.trim().normalize('NFC').toLowerCase();
 const order = Object.keys(parts);
+const brandKey = (brand) => brand?.trim().normalize('NFKC').toLowerCase() || '';
+
+function compareRows(a, b) {
+  if (a.rank !== b.rank) return a.rank - b.rank;
+  // Keep standalone actions first and unbranded equipment after named brands.
+  if (!a.equipment || !b.equipment) return Number(Boolean(a.equipment)) - Number(Boolean(b.equipment));
+  if (!a.brand || !b.brand) return Number(Boolean(b.brand)) - Number(Boolean(a.brand));
+  return a.brand < b.brand ? -1 : a.brand > b.brand ? 1 : 0;
+}
 
 // Filter at action granularity first. A machine appears once with all matching variants.
 // Pick the earliest remaining primary part and keep input order for ties.
@@ -34,9 +43,9 @@ export function query(data, { text = '', part = '', gym = '', brand = '' } = {})
     );
     if (!actions.length) return;
     const rank = order.findIndex((key) => actions.some((a) => a.muscle_tags[0] === key));
-    rows.push({ equipment, actions, label, rank, part: order[rank] });
+    rows.push({ equipment, actions, label, rank, part: order[rank], brand: brandKey(equipment?.brand) });
   }
-  rows.sort((a, b) => a.rank - b.rank);
+  rows.sort(compareRows);
   rows.forEach((row, i) => {
     row.boundary = i > 0 && row.part !== rows[i - 1].part;
   });
