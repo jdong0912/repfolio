@@ -10,7 +10,8 @@ export function photoField(panel, current, existingFile, label = '图片（可�
   picker.type = 'file';
   picker.accept = 'image/jpeg,image/png,image/webp';
   const url = photoURLs();
-  panel.dialog.addEventListener('close', () => url.release());
+  if (panel.photoLifetime) panel.photoLifetime.addEventListener('abort', () => url.release(), { once: true });
+  else panel.dialog.addEventListener('close', () => url.release(), { once: true });
   const preview = el('div', 'preview');
   let key = current,
     replacement;

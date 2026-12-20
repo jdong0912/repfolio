@@ -1,7 +1,9 @@
 import { el, sheet, button, input, field, hint, submit, confirmChange, image } from './ui.js';
-import { title, gymTitle, displayVariant, remove, parts, newId, upsert, linkGyms } from './model.js';
+import { displayVariant, equipmentUses, remove, parts, newId, upsert } from './model.js';
 import { photoURLs } from './photos.js';
 import { photoField } from './photo-field.js';
+import { equipmentDetail } from './equipment-detail.js';
+import { equipmentGymAssociation } from './link-picker.js';
 
 function actionCoreFields(action) {
   const part = input('主力部位', '', 'select');
@@ -15,10 +17,11 @@ function actionCoreFields(action) {
   };
 }
 
-function actionFields(panel, action, free = false, existingFile) {
-  const label = free ? '动作名称' : '动作变式（可选）';
+function actionFields(panel, action, free = false, existingFile, requireUseName = false) {
+  const label = free ? '动作名称' : requireUseName ? '用法名称' : '动作变式（可选）';
   const name = input(label, free ? action.name : action.variant);
   if (!free) name.placeholder = '如正握、对握';
+  if (requireUseName) name.required = true;
   const core = actionCoreFields(action);
   const photo = photoField(panel, action.thumbnail, existingFile);
   return {
@@ -61,28 +64,7 @@ function equipmentFields(panel, eq, existingFile, creating = false) {
   };
 }
 
-function assignGyms(data, equipmentId) {
-  const list = el('fieldset', '', el('legend', '', '所属健身房'));
-  const selected = new Set(
-    data.gym_equipment.filter((g) => g.equipment_id === equipmentId).map((g) => g.gym_id)
-  );
-  for (const gym of data.gyms) {
-    const box = el('input');
-    box.type = 'checkbox';
-    box.checked = selected.has(gym.id);
-    box.onchange = () => (box.checked ? selected.add(gym.id) : selected.delete(gym.id));
-    list.append(el('label', 'check', box, gymTitle(gym)));
-  }
-  list.append(hint('同一台器械的所有动作共用场馆。健身房将在独立页面管理。'));
-  return {
-    list,
-    save(draft) {
-      linkGyms(draft, equipmentId, selected);
-    },
-  };
-}
-
-export function editors({ current, commit }) {
+export function editors({ current, commit, commitLinks }) {
   function createForm() {
     const p = sheet('新建动作');
     p.dialog.classList.add('create-sheet');
@@ -129,7 +111,7 @@ export function editors({ current, commit }) {
           ...common, equipment_id: null, name: freeName.value.trim(), thumbnail: freePhoto.save(media),
         });
       } else {
-        data.equipment.push(equipment.value(media));
+        data.equipment.push({ ...equipment.value(media), default_action_id: actionId });
         data.actions.push({
           ...common, equipment_id: eq.id, variant: variant.value.trim() || null, thumbnail: null,
         });
@@ -143,28 +125,14 @@ export function editors({ current, commit }) {
     syncMode();
   }
 
-  function equipmentForm(eq) {
-    const p = sheet('编辑器械');
-    const equipment = equipmentFields(p, eq, current().media.get(eq.image));
-    const gyms = assignGyms(current().data, eq.id);
-    submit(p, [...equipment.fields, gyms.list], () =>
-      commit((data, media) => {
-        upsert(data.equipment, equipment.value(media));
-        gyms.save(data);
-      })
-    );
-  }
-
-  function actionForm(eq, existing) {
-    const action = existing || { id: newId(), equipment_id: eq?.id ?? null };
-    const p = sheet(existing ? '编辑动作' : eq ? '添加动作变式' : '添加无器械动作');
-    if (eq) p.body.append(hint(title(eq)));
-    const form = actionFields(p, action, !eq, current().media.get(action.thumbnail));
+  function actionForm(action) {
+    const p = sheet('编辑动作');
+    const form = actionFields(p, action, true, current().media.get(action.thumbnail));
     submit(p, form.fields, () =>
       commit((data, media) => {
         const next = form.value(media);
         upsert(data.actions, next);
-      }, !existing)
+      })
     );
   }
 
@@ -194,29 +162,32 @@ export function editors({ current, commit }) {
     const p = sheet(label, '关闭');
     const urls = photoURLs();
     p.dialog.addEventListener('close', () => urls.release());
-    const siblings = eq ? data.actions.filter((a) => a.equipment_id === eq.id) : actions;
+    if (eq && editable) {
+      equipmentDetail(p, {
+        id: eq.id, current, commit, actionFields, equipmentFields,
+        renderGyms({ equipment }) {
+          return equipmentGymAssociation(p, { current, commitLinks, equipmentId: equipment.id, editable });
+        },
+      });
+      return;
+    }
+    const siblings = eq ? equipmentUses(data, eq) : actions;
     if (eq) {
       if (eq.image) p.body.append(el('div', 'hero', image(urls.get(media.get(eq.image)))));
       if (eq.model) p.body.append(hint('型号 · ' + eq.model));
-      const gyms = data.gyms.filter((g) =>
-        data.gym_equipment.some((l) => l.gym_id === g.id && l.equipment_id === eq.id)
-      );
-      p.body.append(hint(gyms.length ? gyms.map(gymTitle).join('、') : '尚未关联健身房'));
-      if (editable) p.body.append(
-        el('div', 'detail-controls',
-          button('编辑器械', () => equipmentForm(eq), 'menu accent'),
-          button('添加动作变式', () => actionForm(eq), 'menu accent')
-        )
-      );
+      p.body.append(equipmentGymAssociation(p, { current, commitLinks, equipmentId: eq.id, editable }));
     }
     const actionGroups = el('div', 'detail-actions');
     p.body.append(actionGroups);
-    for (const a of siblings) {
-      const variant = displayVariant(a.variant) || (eq && siblings.length > 1 ? '默认动作' : '动作');
+    for (const [index, a] of siblings.entries()) {
+      const namedUse = displayVariant(a.variant);
+      const isDefault = !!eq && index === 0;
+      const variant = namedUse || (isDefault ? '默认用法' : '动作');
       const section = el(
         'section',
         'action',
-        el('h3', '', variant + ' · ' + parts[a.muscle_tags[0]])
+        el('h3', '', variant + ' · ' + parts[a.muscle_tags[0]],
+          ...(isDefault && namedUse ? [el('span', 'default-use-marker', '默认')] : []))
       );
       if (a.thumbnail)
         section.append(el('div', 'preview', image(urls.get(media.get(a.thumbnail)))));
@@ -236,9 +207,9 @@ export function editors({ current, commit }) {
           () => noteForm(a, [label, displayVariant(a.variant)].filter(Boolean).join(' · ')),
           'accent'
         ),
-        button('编辑动作', () => actionForm(eq, a))
+        button('编辑动作', () => actionForm(a))
       );
-      if (!eq || siblings.length > 1) {
+      if (!eq) {
         buttons.append(
           button(
             '删除动作',
@@ -255,27 +226,7 @@ export function editors({ current, commit }) {
       section.append(buttons);
       actionGroups.append(section);
     }
-    if (eq && editable) {
-      const footer = el('div', 'detail-footer');
-      if (siblings.length === 1) footer.append(hint('仅剩一个动作。删除它会一并删除这台器械。'));
-      p.body.append(footer);
-      footer.append(
-        button(
-          '删除器械',
-          () =>
-            confirmChange(
-              '将删除「' +
-                label +
-                '」、关联的 ' +
-                siblings.length +
-                ' 个动作、备注、图片和场馆关联。此操作无法撤销。',
-              '删除器械',
-              () => commit((d) => remove(d, 'equipment', eq.id))
-            ),
-          'menu danger'
-        )
-      );
-    }
+
   }
 
   return {

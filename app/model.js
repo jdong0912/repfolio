@@ -66,6 +66,34 @@ function ids(items) {
   return set;
 }
 
+// Legacy backups omit the pointer: keep an existing action, preferring the
+// unnamed use, otherwise the first active use in original catalog order.
+export function equipmentUses(data, equipment) {
+  const uses = data.actions.filter((a) => a.equipment_id === equipment.id && !a.archived);
+  const defaultUse = equipment.default_action_id
+    ? uses.find((a) => a.id === equipment.default_action_id)
+    : uses.find((a) => !displayVariant(a.variant)) || uses[0];
+  return defaultUse ? [defaultUse, ...uses.filter((a) => a.id !== defaultUse.id)] : uses;
+}
+
+// Pin the effective legacy default before any change to the use list.
+export function pinDefaultUse(data, id) {
+  const equipment = data.equipment.find((e) => e.id === id);
+  check(equipment, '关联的器械不存在');
+  const defaultUse = equipmentUses(data, equipment)[0];
+  check(defaultUse, '每台器械必须保留默认用法');
+  equipment.default_action_id = defaultUse.id;
+  return defaultUse.id;
+}
+
+export function retireUse(data, equipmentId, actionId) {
+  const defaultId = pinDefaultUse(data, equipmentId);
+  check(actionId !== defaultId, '不能删除默认用法');
+  const action = data.actions.find((a) => a.id === actionId && a.equipment_id === equipmentId && !a.archived);
+  check(action, '此用法已经不存在');
+  action.archived = true;
+}
+
 export function references(data) {
   return new Set(
     [
@@ -83,11 +111,17 @@ export function validate(data, media) {
   const equipment = ids(data.equipment);
   const gyms = ids(data.gyms);
   ids(data.actions);
+  const byId = new Map(data.actions.map((a) => [a.id, a]));
   for (const e of data.equipment) {
     check(
       required(e.name) && optional(e.brand) && optional(e.model),
       '请填写器械名称并检查品牌和型号'
     );
+    if (Object.hasOwn(e, 'default_action_id')) {
+      const action = byId.get(e.default_action_id);
+      check(validId(e.default_action_id) && action?.equipment_id === e.id && !action.archived,
+        '器械必须有有效的默认用法');
+    }
   }
   for (const gym of data.gyms) {
     check(required(gym.name) && optional(gym.city) && optional(gym.notes), '请填写健身房名称');
@@ -96,6 +130,7 @@ export function validate(data, media) {
     variants = new Set();
   for (const a of data.actions) {
     check(optional(a.notes) && optional(a.variant) && optional(a.name));
+    check(!Object.hasOwn(a, 'archived') || typeof a.archived === 'boolean');
     check(
       Array.isArray(a.muscle_tags) &&
         a.muscle_tags.length === 1 &&
@@ -105,8 +140,10 @@ export function validate(data, media) {
     );
     if (a.equipment_id == null) {
       check(required(a.name), '请填写动作名称');
+      check(!a.archived, '无器械动作不能归档为器械用法');
     } else {
       check(equipment.has(a.equipment_id), '关联的器械不存在');
+      if (a.archived) continue;
       const key = a.equipment_id + ':' + (a.variant ?? '').trim();
       check(!variants.has(key), '同一器械的动作变式不能重复');
       variants.add(key);
@@ -142,15 +179,30 @@ export function upsert(items, row) {
   else items[i] = { ...items[i], ...row };
 }
 
-export function linkGyms(data, equipmentId, selected) {
-  data.gym_equipment = data.gym_equipment.filter(
-    (x) => x.equipment_id !== equipmentId || selected.has(x.gym_id)
-  );
-  for (const gym_id of selected) {
-    if (!data.gym_equipment.some((x) => x.equipment_id === equipmentId && x.gym_id === gym_id)) {
-      data.gym_equipment.push({ equipment_id: equipmentId, gym_id });
-    }
+function setLinks(data, anchor, id, other, selected) {
+  const primary = anchor === 'gym_id' ? data.gyms : data.equipment;
+  const targets = anchor === 'gym_id' ? data.equipment : data.gyms;
+  const validTargets = new Set(targets.map((row) => row.id));
+  check(primary.some((row) => row.id === id) && [...selected].every((target) => validTargets.has(target)));
+  const kept = new Set();
+  data.gym_equipment = data.gym_equipment.filter((link) => {
+    if (link[anchor] !== id) return true;
+    if (!selected.has(link[other])) return false;
+    // Keep existing row properties and order; future link metadata must survive.
+    kept.add(link[other]);
+    return true;
+  });
+  for (const target of selected) {
+    if (!kept.has(target)) data.gym_equipment.push({ [anchor]: id, [other]: target });
   }
+}
+
+export function linkGyms(data, equipmentId, selectedGymIds) {
+  setLinks(data, 'equipment_id', equipmentId, 'gym_id', selectedGymIds);
+}
+
+export function linkEquipment(data, gymId, selectedEquipmentIds) {
+  setLinks(data, 'gym_id', gymId, 'equipment_id', selectedEquipmentIds);
 }
 
 // Plans and history must install reference guards here before introducing durable references.
@@ -164,6 +216,8 @@ export function remove(data, kind, id) {
     data.gym_equipment = data.gym_equipment.filter((g) => g.equipment_id !== id);
   } else {
     check(kind === 'actions');
-    data.actions = data.actions.filter((a) => a.id !== id);
+    const action = data.actions.find((a) => a.id === id);
+    if (action?.equipment_id != null) retireUse(data, action.equipment_id, id);
+    else data.actions = data.actions.filter((a) => a.id !== id);
   }
 }
