@@ -1,0 +1,49 @@
+.gym-view {
+  min-inline-size: 0;
+}
+.gym-view-top .heading {
+  margin-inline: 2px;
+}
+.gym-search .gym-clear {
+  flex: none;
+  inline-size: 44px;
+  min-block-size: 43px;
+  font-size: 21px;
+}
+.gym-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.gym-list .gym-row {
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+}
+.gym-list li + li .gym-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 97px;
+  height: 1px;
+  background: var(--line);
+}
+@media (min-resolution: 2dppx) {
+  .gym-list li + li .gym-row::before {
+    height: .66px;
+  }
+}
+.gym-empty {
+  margin: 48px 0;
+  text-align: center;
+}
+.gym-empty h2 {
+  font-size: 1.18rem;
+  margin-bottom: 8px;
+}
+.gym-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
