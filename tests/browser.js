@@ -1156,7 +1156,90 @@ async function gymTabFlow() {
   }
 }
 
+async function photoDecodeFallback() {
+  const context = await browser.newContext(options);
+  try {
+    const p = await open(context);
+    const result = await p.evaluate(async () => {
+      const { verifyPhoto, photoSelection } = await import('/photos.js');
+      const good = await (await fetch('/icon-192.png')).blob();
+      // Valid PNG signature, but no image data to decode.
+      const corrupt = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], { type: 'image/png' });
+      const nativeDecode = HTMLImageElement.prototype.decode;
+      const nativeBitmap = globalThis.createImageBitmap;
+      const rejected = async (blob) => {
+        try {
+          await verifyPhoto(blob);
+          return false;
+        } catch {
+          return true;
+        }
+      };
+      let bitmaps = 0, closed = 0;
+      try {
+        HTMLImageElement.prototype.decode = async () => {
+          throw new DOMException('Synthetic detached decoder failure', 'EncodingError');
+        };
+        globalThis.createImageBitmap = async (blob) => {
+          bitmaps++;
+          const bitmap = await nativeBitmap.call(globalThis, blob);
+          return {
+            width: bitmap.width,
+            height: bitmap.height,
+            close() { closed++; bitmap.close(); },
+          };
+        };
+        const selected = await photoSelection(good);
+        const originalImage = selected.file === good && /^media\/[a-zA-Z0-9_-]+\.png$/.test(selected.key);
+        const corruptRejected = await rejected(corrupt);
+        const realDecoderStats = { bitmaps, closed };
+        const wrongType = await rejected(new Blob([good], { type: 'image/jpeg' }));
+        const wrongTypeSkippedDecoder = bitmaps === realDecoderStats.bitmaps;
+        const tooLargeFile = await rejected(new Blob([good, new Uint8Array(10 * 1024 * 1024)], { type: 'image/png' }));
+        const tooLargeSkippedDecoder = bitmaps === realDecoderStats.bitmaps;
+
+        // Isolate the unchanged pixel budget without allocating an oversized bitmap.
+        let overLimitClosed = 0;
+        globalThis.createImageBitmap = async () => ({
+          width: 8001, height: 4000, close() { overLimitClosed++; },
+        });
+        const overLimitRejected = await rejected(good);
+        globalThis.createImageBitmap = undefined;
+        const absentBitmapRejected = await rejected(good);
+
+        let unexpectedFallback = 0;
+        globalThis.createImageBitmap = async () => { unexpectedFallback++; };
+        HTMLImageElement.prototype.decode = async () => {
+          throw new DOMException('Synthetic non-decoder failure', 'InvalidStateError');
+        };
+        const unexpectedErrorRejected = await rejected(good);
+
+        HTMLImageElement.prototype.decode = nativeDecode;
+        const primaryStillWorks = await verifyPhoto(good) === 'png';
+        return {
+          originalImage, corruptRejected, realDecoderStats,
+          wrongType, wrongTypeSkippedDecoder, tooLargeFile, tooLargeSkippedDecoder,
+          overLimitRejected, overLimitClosed, absentBitmapRejected,
+          unexpectedErrorRejected, unexpectedFallback, primaryStillWorks,
+        };
+      } finally {
+        HTMLImageElement.prototype.decode = nativeDecode;
+        globalThis.createImageBitmap = nativeBitmap;
+      }
+    });
+    assert.deepEqual(result, {
+      originalImage: true, corruptRejected: true, realDecoderStats: { bitmaps: 2, closed: 1 },
+      wrongType: true, wrongTypeSkippedDecoder: true, tooLargeFile: true, tooLargeSkippedDecoder: true,
+      overLimitRejected: true, overLimitClosed: 1, absentBitmapRejected: true,
+      unexpectedErrorRejected: true, unexpectedFallback: 0, primaryStillWorks: true,
+    });
+  } finally {
+    await context.close();
+  }
+}
+
 try {
+  await photoDecodeFallback();
   await migration();
   networkDown = false;
   await historicalRestore();

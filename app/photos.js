@@ -16,8 +16,24 @@ export async function verifyPhoto(blob) {
   try {
     const image = new Image();
     image.src = url;
-    await image.decode();
-    check(image.naturalWidth * image.naturalHeight <= 32000000);
+    let width, height;
+    try {
+      await image.decode();
+      width = image.naturalWidth;
+      height = image.naturalHeight;
+    } catch (e) {
+      // A browser may reject detached Image decoding transiently under load.
+      // A second, full decode is still mandatory before accepting the bytes.
+      if (e?.name !== 'EncodingError' || typeof createImageBitmap !== 'function') throw e;
+      const bitmap = await createImageBitmap(blob);
+      try {
+        width = bitmap.width;
+        height = bitmap.height;
+      } finally {
+        bitmap.close();
+      }
+    }
+    check(width > 0 && height > 0 && width * height <= 32000000);
   } catch {
     throw new Error('图片损坏或分辨率过高');
   } finally {
