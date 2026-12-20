@@ -19,6 +19,8 @@ const app = [
   'gyms.css',
   'editors.js',
   'equipment-detail.js',
+  'cable-catalog.js',
+  'cable-detail.js',
   'link-picker.js',
   'backup.js',
   'ui.js',

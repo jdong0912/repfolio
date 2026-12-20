@@ -1,4 +1,5 @@
 import { parts, title } from './model.js';
+import { cableDirectory, cableUses, isCableStation } from './cable-catalog.js';
 
 const normalize = (value) => value.trim().normalize('NFC').toLowerCase();
 const order = Object.keys(parts);
@@ -32,9 +33,13 @@ export function query(data, { text = '', part = '', gym = '', brand = '' } = {})
     if (!byMachine.has(action.equipment_id)) byMachine.set(action.equipment_id, []);
     byMachine.get(action.equipment_id).push(action);
   }
+  let directory;
   for (const equipment of data.equipment) {
-    if (brand && equipment.brand !== brand) continue;
-    add(equipment, byMachine.get(equipment.id) || []);
+    if ((brand && equipment.brand !== brand) || (gym && !inGym.has(equipment.id))) continue;
+    if (isCableStation(equipment)) {
+      directory ??= cableDirectory(data);
+      add(equipment, cableUses(data, equipment, directory).filter((a) => !part || a.muscle_tags[0] === part));
+    } else add(equipment, byMachine.get(equipment.id) || []);
   }
   function add(equipment, candidates) {
     if (!candidates.length) return;

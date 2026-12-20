@@ -24,6 +24,7 @@ export const schema = {
       brand: optional,
       model: optional,
       default_action_id: id,
+      cable_station: { type: 'boolean' },
       image: photo,
     }),
     actions: table(['id', 'muscle_tags'], {
@@ -44,6 +45,10 @@ export const schema = {
       notes: optional,
     }),
     gym_equipment: table(['equipment_id', 'gym_id'], { equipment_id: id, gym_id: id }),
+    cable_definitions: table(['id', 'name', 'part'], {
+      id, name: { type: 'string', minLength: 1, maxLength: 96 }, part: { enum: Object.keys(parts) },
+    }),
+    cable_notes: table(['equipment_id', 'definition_id', 'notes'], { equipment_id: id, definition_id: id, notes: text }),
   },
 };
 
@@ -57,5 +62,8 @@ default_action_id 是该器械默认用法的动作 ID。旧备份可没有此�
 archived 标记不再使用的器械用法，仍保留其 ID、备注和图片。
 muscle_tags 仅一个主力部位。gyms 为健身房，gym_equipment 为健身房与器械的关联。
 记录 ID 稳定且在对应表内唯一。image、thumbnail、cover_image 为 media/ 下原图的相对路径。
-无缩略图时沿用器械图。缺省或 null 表示未设置。其余字段可包含来源资料或附加属性。
+未设图片时显示占位；旧缩略图随备份保留，但不再显示。其余字段可包含来源资料或附加属性。
+cable_station 标识 Cable Station，自动继承应用目录，不存为单独动作，也没有默认用法。
+data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_notes（器械 ID + 用法定义 ID 的独立备注）。
+内置用法由应用提供，不是用户记录。
 包内没有训练组数、重量、时间单位或账户凭据。校验和用于发现损坏，不能证明发送者身份。`;

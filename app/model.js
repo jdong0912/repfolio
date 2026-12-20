@@ -1,3 +1,5 @@
+import { cableBuiltins, cableDirectory, isCableStation, normalizeCableName } from './cable-catalog.js';
+
 // The catalog format is independent of the IndexedDB and ZIP versions.
 // Only known fields change on edit. Never reconstruct a stored record from a form.
 export const parts = Object.freeze({
@@ -10,15 +12,17 @@ export const parts = Object.freeze({
   lower_body: '下肢',
 });
 export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
-export const version = 3;
-export const supportedVersions = Object.freeze([1, 2, version]);
+export const version = 4;
+export const supportedVersions = Object.freeze([1, 2, 3, version]);
 export const empty = () => ({ version, equipment: [], actions: [], gyms: [], gym_equipment: [] });
 // Import is deliberately initialization only; a past revision is not library content.
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
 export const importUnavailable = '本机已有资料，只能在空白库导入。已有资料不会被覆盖。';
 export function canImport({ data, media }) {
   return media.size === 0 && collections.every((key) => data[key].length === 0) &&
-    Object.keys(data).every((key) => metadata.has(key) || collections.includes(key));
+    (data.cable_definitions?.length ?? 0) === 0 && (data.cable_notes?.length ?? 0) === 0 &&
+    Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) ||
+      key === 'cable_definitions' || key === 'cable_notes');
 }
 // Imported action labels may use leading dashes as decoration in each slash-delimited segment.
 export const displayVariant = (variant = '') => {
@@ -45,8 +49,8 @@ export function check(condition, message = '数据格式或关联不正确，未
 export function migrate(raw) {
   check(isRecord(raw) && supportedVersions.includes(raw.version), '不支持此数据版本，请更新应用');
   if (raw.version === version) return raw;
-  // Keep v2 records and optional extensions intact. New gym covers are opt-in.
-  if (raw.version === 2) return { ...raw, version };
+  // Both versions already have the four base tables. No name-based conversion.
+  if (raw.version === 2 || raw.version === 3) return { ...raw, version };
   // v1 lacks gym associations and optional notes. Preserve existing values and extensions.
   return {
     gyms: [],
@@ -94,6 +98,31 @@ export function retireUse(data, equipmentId, actionId) {
   action.archived = true;
 }
 
+
+export function addCableDefinition(data, { id, name, part }) {
+  const label = name.trim();
+  check(validId(id) && label.length > 0 && label.length <= 96 && Object.hasOwn(parts, part),
+    '请填写用法名称和主力部位');
+  const entries = cableDirectory(data);
+  check(!entries.some((entry) => entry.id === id || normalizeCableName(entry.name) === normalizeCableName(label)),
+    '目录中已有同名用法');
+  (data.cable_definitions ??= []).push({ id, name: label, part });
+}
+
+// The pair is the stable exercise identity. Only local notes are persisted;
+// inherited directory entries do not create N × M action records.
+export function setCableNote(data, equipmentId, definitionId, notes) {
+  check(isCableStation(data.equipment.find((e) => e.id === equipmentId)) &&
+    cableDirectory(data).some((entry) => entry.id === definitionId) && isText(notes),
+    'Cable Station 用法关联无效');
+  const existing = data.cable_notes?.find((row) =>
+    row.equipment_id === equipmentId && row.definition_id === definitionId);
+  if (existing) {
+    if (!notes && Object.keys(existing).length === 3) data.cable_notes = data.cable_notes.filter((row) => row !== existing);
+    else existing.notes = notes;
+  } else if (notes) (data.cable_notes ??= []).push({ equipment_id: equipmentId, definition_id: definitionId, notes });
+}
+
 export function references(data) {
   return new Set(
     [
@@ -112,12 +141,35 @@ export function validate(data, media) {
   const gyms = ids(data.gyms);
   ids(data.actions);
   const byId = new Map(data.actions.map((a) => [a.id, a]));
+  const machines = new Map(data.equipment.map((e) => [e.id, e]));
+  check(!Object.hasOwn(data, 'cable_definitions') || Array.isArray(data.cable_definitions), '用法目录无效');
+  const definitionIds = new Set(cableBuiltins.map((entry) => entry.id));
+  const definitionNames = new Set(cableBuiltins.map((entry) => normalizeCableName(entry.name)));
+  for (const def of data.cable_definitions ?? []) {
+    check(isRecord(def) && validId(def.id) && !definitionIds.has(def.id) && required(def.name) &&
+      def.name.length <= 96 && isText(def.part) && Object.hasOwn(parts, def.part) && !definitionNames.has(normalizeCableName(def.name)),
+      '目录用法无效或有重复');
+    definitionIds.add(def.id);
+    definitionNames.add(normalizeCableName(def.name));
+  }
+  check(!Object.hasOwn(data, 'cable_notes') || Array.isArray(data.cable_notes), '线缆用法备注无效');
+  const cableNoteKeys = new Set();
+  for (const row of data.cable_notes ?? []) {
+    check(isRecord(row) && isCableStation(machines.get(row.equipment_id)) &&
+      definitionIds.has(row.definition_id) && isText(row.notes), '线缆用法备注关联无效');
+    const key = row.equipment_id + ':' + row.definition_id;
+    check(!cableNoteKeys.has(key), '线缆用法备注重复');
+    cableNoteKeys.add(key);
+  }
   for (const e of data.equipment) {
     check(
       required(e.name) && optional(e.brand) && optional(e.model),
       '请填写器械名称并检查品牌和型号'
     );
-    if (Object.hasOwn(e, 'default_action_id')) {
+    check(!Object.hasOwn(e, 'cable_station') || typeof e.cable_station === 'boolean');
+    if (isCableStation(e)) {
+      check(!Object.hasOwn(e, 'default_action_id'), 'Cable Station 不设置默认用法');
+    } else if (Object.hasOwn(e, 'default_action_id')) {
       const action = byId.get(e.default_action_id);
       check(validId(e.default_action_id) && action?.equipment_id === e.id && !action.archived,
         '器械必须有有效的默认用法');
@@ -138,6 +190,7 @@ export function validate(data, media) {
         Object.hasOwn(parts, a.muscle_tags[0]),
       '请选择一个主力部位'
     );
+    check(!isCableStation(machines.get(a.equipment_id)), 'Cable Station 的用法由目录统一提供');
     if (a.equipment_id == null) {
       check(required(a.name), '请填写动作名称');
       check(!a.archived, '无器械动作不能归档为器械用法');
@@ -150,7 +203,7 @@ export function validate(data, media) {
       covered.add(a.equipment_id);
     }
   }
-  check(covered.size === equipment.size, '每台器械至少需要一个动作');
+  check(covered.size === data.equipment.filter((e) => !isCableStation(e)).length, '每台器械至少需要一个动作');
   const pairs = new Set();
   for (const link of data.gym_equipment) {
     check(isRecord(link) && gyms.has(link.gym_id) && equipment.has(link.equipment_id));
@@ -212,6 +265,7 @@ export function remove(data, kind, id) {
     data.gym_equipment = data.gym_equipment.filter((g) => g.gym_id !== id);
   } else if (kind === 'equipment') {
     data.equipment = data.equipment.filter((e) => e.id !== id);
+    if (data.cable_notes) data.cable_notes = data.cable_notes.filter((row) => row.equipment_id !== id);
     data.actions = data.actions.filter((a) => a.equipment_id !== id);
     data.gym_equipment = data.gym_equipment.filter((g) => g.equipment_id !== id);
   } else {

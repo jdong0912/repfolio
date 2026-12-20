@@ -101,7 +101,7 @@ export function library({ current, detail, add }) {
     summary.firstElementChild.textContent = count + ' 个动作';
     erase.hidden = !search.value;
     rows.replaceChildren();
-    if (!data.actions.length) {
+    if (!data.actions.length && !data.equipment.length) {
       const eligible = canImport(current());
       rows.append(
         el(

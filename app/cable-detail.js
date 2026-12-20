@@ -1,0 +1,98 @@
+import { cableUses } from './cable-catalog.js';
+import { addCableDefinition, newId, parts, setCableNote } from './model.js';
+import { button, el, field, input } from './ui.js';
+
+export function cableDetail(panel, { equipment, current, commit, editable }) {
+  const view = el('div', 'detail-actions cable-directory');
+  let editing = '';
+  const controls = new Map();
+  const addKey = 'add';
+
+  function change(next, previous = '') {
+    editing = next;
+    panel.dialog.querySelector('.error').textContent = '';
+    render();
+    if (next) view.querySelector('form')?.scrollIntoView({ block: 'nearest' });
+    else controls.get(previous)?.focus({ preventScroll: true });
+  }
+
+  function inlineForm(title, fields, submitLabel, mutate, key) {
+    const submit = button(submitLabel, null, 'primary');
+    submit.type = 'submit';
+    const form = el('form', 'inline-equipment-editor', el('h4', '', title), ...fields,
+      el('div', 'tools inline-equipment-footer',
+        button('取消', () => change('', key), 'accent'), submit));
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      panel.run(async () => {
+        await commit(mutate, false, true);
+        change('', key);
+      });
+    };
+    return form;
+  }
+
+  function addition() {
+    const name = input('用法名称');
+    name.name = 'name';
+    name.required = true;
+    name.maxLength = 96;
+    const part = input('主力部位', '', 'select');
+    part.name = 'part';
+    const placeholder = new Option('选择主力部位', '');
+    placeholder.disabled = true;
+    part.add(placeholder);
+    for (const [id, label] of Object.entries(parts)) part.add(new Option(label, id));
+    part.value = '';
+    part.required = true;
+    return inlineForm('新建目录用法', [field('用法名称', name), field('主力部位', part)], '加入目录',
+      (data) => addCableDefinition(data, { id: newId(), name: name.value, part: part.value }), addKey);
+  }
+
+  function actionRow(action) {
+    const key = action.cable_definition_id;
+    const label = action.notes.trim() ? '编辑备注' : '添加备注';
+    const heading = el('h4', 'use-title', action.variant, ' ',
+      el('span', 'use-context', parts[action.muscle_tags[0]]));
+    const header = el('div', 'use-line', heading);
+    const row = el('section', 'action equipment-use', header);
+    if (editing !== key && action.notes.trim()) row.append(el('p', 'copy use-note', action.notes));
+    if (editing === key) {
+      const notes = input('动作备注', action.notes, 'textarea');
+      notes.name = 'notes';
+      notes.placeholder = '座椅高度、靠背角度或动作体会';
+      const fields = [field('动作备注', notes)];
+      if (action.notes) fields.push(button('清空备注', () => {
+        notes.value = '';
+        notes.focus({ preventScroll: true });
+      }, 'quiet-clear'));
+      row.append(inlineForm(label, fields, '保存',
+        (data) => setCableNote(data, equipment.id, key, notes.value), key));
+    } else if (editable && !editing) {
+      const edit = button(label, () => change(key), 'quiet-detail-action');
+      controls.set(key, edit);
+      header.append(edit);
+    }
+    return row;
+  }
+
+  function render() {
+    controls.clear();
+    const groups = new Map();
+    for (const action of cableUses(current().data, equipment)) {
+      if (!groups.has(action.group)) groups.set(action.group, []);
+      groups.get(action.group).push(action);
+    }
+    const sections = [...groups].map(([group, actions]) =>
+      el('section', 'cable-section', el('h3', 'cable-group-title', group), ...actions.map(actionRow)));
+    if (editable && editing === addKey) sections.push(addition());
+    else if (editable && !editing) {
+      const add = button('添加动作', () => change(addKey), 'accent cable-directory-add');
+      controls.set(addKey, add);
+      sections.push(add);
+    }
+    view.replaceChildren(...sections);
+  }
+  render();
+  return view;
+}

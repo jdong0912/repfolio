@@ -666,16 +666,10 @@ fieldset {
   }
 }
 
-/* Keep the first control visible and its native checkbox tactile on iPhone. */
-.create-toggle {
-  min-height: 48px;
-  border-bottom: 1px solid var(--line);
-  font-weight: 600;
-}
 .create-group {
   margin-top: 14px;
 }
-.create-sheet input:not([type='checkbox']),
+.create-sheet input:not([type='checkbox']):not([type='radio']),
 .create-sheet select {
   min-height: 48px;
 }
@@ -958,4 +952,66 @@ fieldset {
   border-radius: 14px;
   background: #fff;
   color: inherit;
+}
+
+/* Three exclusive create modes. Each tile is a label for a native radio. */
+.create-types { margin: 0; }
+.create-type-title,
+.create-type input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  min-height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  margin: -1px;
+  padding: 0;
+  white-space: nowrap;
+}
+.create-type-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--soft);
+}
+.create-type { position: relative; min-inline-size: 0; cursor: pointer; }
+.create-type span {
+  display: grid;
+  place-items: center;
+  min-block-size: 48px;
+  padding-inline: 3px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: .88rem;
+  line-height: 1.2;
+}
+.create-type input:checked + span {
+  background: white;
+  color: var(--blue);
+  font-weight: 650;
+}
+.create-type input:focus-visible + span { text-decoration: underline; }
+.create-core { margin: 0; }
+
+.cable-directory { margin-block: 4px 12px; }
+.cable-section + .cable-section { margin-block-start: 14px; }
+.cable-group-title {
+  margin-block: 6px 0;
+  padding-block-end: 8px;
+  color: var(--gray);
+  font-size: .87rem;
+  border-block-end: 1px solid var(--line);
+}
+.cable-directory .equipment-use { padding-block: 2px; }
+.cable-directory .equipment-use + .equipment-use {
+  margin-block-start: 0;
+  padding-block-start: 2px;
+}
+.cable-directory .quiet-detail-action { min-block-size: 48px; }
+.cable-directory-add {
+  min-block-size: 48px;
+  margin-block-start: 6px;
+  padding-inline: 0;
 }

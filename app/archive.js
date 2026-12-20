@@ -18,6 +18,7 @@ const encoder = new TextEncoder(),
 const encode = (value) => encoder.encode(JSON.stringify(value, null, 2));
 const counts = (data, media) =>
   Object.fromEntries([...collections.map((key) => [key, data[key].length]), ['media', media.size]]);
+const customCount = (data) => data.cable_definitions?.length ?? 0;
 async function digest(bytes) {
   const sum = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -25,6 +26,7 @@ async function digest(bytes) {
 
 export async function pack({ data, media, manifest = {} }) {
   validate(data, media);
+  check(manifest.kind !== 'seed' || (customCount(data) === 0 && !(data.cable_notes?.length)), '初始资源包不能包含自建目录用法或器械备注');
   const files = { 'README.txt': encoder.encode(readme), 'schema.json': encode(schema) };
   const extra = { ...data };
   for (const table of collections) {
@@ -43,7 +45,8 @@ export async function pack({ data, media, manifest = {} }) {
     complete: true,
     createdAt: new Date().toISOString(),
     schema: 'schema.json',
-    counts: { ...manifest.counts, ...counts(data, media) },
+    counts: { ...manifest.counts, ...counts(data, media), cable_definitions: customCount(data),
+      cable_notes: data.cable_notes?.length ?? 0 },
     files: hashes,
   });
   const zip = zipSync(files, { level: 0 });
@@ -161,6 +164,9 @@ export async function unpack(file, verify = verifyPhoto) {
     media.set(path, blob);
   }
   validate(data, media);
+  check(manifest.kind !== 'seed' || (customCount(data) === 0 && !(data.cable_notes?.length)), '初始资源包不能包含自建目录用法或器械备注');
+  if (raw.version >= 4) check(manifest.counts.cable_definitions === customCount(data) &&
+    manifest.counts.cable_notes === (data.cable_notes?.length ?? 0), '目录用法或备注数量不符');
   for (const [key, count] of Object.entries(counts(data, media))) {
     check(manifest.counts[key] === count, '备份数量不符');
   }

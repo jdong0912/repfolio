@@ -1,5 +1,6 @@
 import { el, button, image } from './ui.js';
 import { displayVariant } from './model.js';
+import { isCableStation } from './cable-catalog.js';
 
 const glyphs = {
   empty: 'M3 10v4m4-7v10m10-10v10m4-7v4M7 12h10',
@@ -23,7 +24,11 @@ export function catalogRow(row, media, urls, open) {
   const text = el('span', 'title', label);
   const caption = el('span', 'caption', text);
   const variants = actions.map((a) => displayVariant(a.variant)).filter(Boolean);
-  if (variants.length) caption.append(el('span', 'sub', variants.join(' / ')));
+  if (variants.length) {
+    const subtitle = isCableStation(equipment) && variants.length > 3
+      ? variants.slice(0, 2).join(' / ') + ' 等 ' + variants.length + ' 个用法' : variants.join(' / ');
+    caption.append(el('span', 'sub', subtitle));
+  }
   if (actions.some((a) => a.notes)) {
     const note = el('span', 'note', glyph('note'));
     note.setAttribute('aria-label', '有备注');
