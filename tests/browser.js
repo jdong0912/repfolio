@@ -380,6 +380,7 @@ async function scrollIsolation() {
   const source = fixture(56);
   source.data.equipment[0].name = '超长器械标题'.repeat(40);
   source.data.actions[0].variant = '— Chest Fly / — Reverse Fly';
+  source.data.actions[1].variant = ' \t—  ';
   for (const action of source.data.actions) action.notes = '长备注\n'.repeat(80);
   await openBackup(p);
   await pick(p, Buffer.from(await (await pack(source)).arrayBuffer()));
@@ -508,8 +509,18 @@ async function scrollIsolation() {
   assert.equal(await top().getByText('所属健身房', { exact:true }).count(), 0);
   await click(p, '保存');
   await saved(p);
-  const after = (await exportBackup(p)).snapshot.data;
-  assert.equal(after.actions[0].variant, source.data.actions[0].variant);
+  const ornamental = p.locator('[data-equipment-id="e1"]');
+  assert.equal(await ornamental.locator('.sub').count(), 0);
+  await ornamental.tap();
+  assert.equal(await top().getByRole('heading', { name: '动作 · 肩', exact: true }).count(), 1);
+  await top().getByRole('button', { name: '编辑动作', exact: true }).tap();
+  assert.equal(await input(p, '动作变式（可选）').inputValue(), source.data.actions[1].variant);
+  await click(p, '取消');
+  await click(p, '关闭');
+  const { snapshot: { data: after }, bytes } = await exportBackup(p);
+  const rawActions = JSON.parse(Buffer.from(unzipSync(bytes)['data/actions.json']).toString('utf8'));
+  assert.equal(rawActions[0].variant, source.data.actions[0].variant);
+  assert.equal(rawActions[1].variant, source.data.actions[1].variant);
   assert.deepEqual(after.gym_equipment, source.data.gym_equipment);
   await context.close();
 }

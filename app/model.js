@@ -20,8 +20,10 @@ export function canImport({ data, media }) {
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key));
 }
 // Imported action labels may use leading dashes as decoration in each slash-delimited segment.
-export const displayVariant = (variant = '') =>
-  (variant ?? '').replace(/(^|\/)([ \t]*)[-–—][ \t]+/g, '$1$2');
+export const displayVariant = (variant = '') => {
+  const label = (variant ?? '').replace(/(^|\/)([ \t]*)[-–—][ \t]+/g, '$1$2');
+  return /^[\s–—-]*$/.test(label) ? '' : label;
+};
 
 export const title = (e) => [e.brand, e.name].filter(Boolean).join(' ');
 export const gymTitle = (g) => [g.name, g.city].filter(Boolean).join(' · ');

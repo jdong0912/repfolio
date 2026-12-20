@@ -183,5 +183,7 @@ test('display strips leading decorative dashes per segment, preserving meaningfu
   assert.equal(displayVariant('— Chest Fly / — Reverse Fly'), 'Chest Fly / Reverse Fly');
   assert.equal(displayVariant('– Single-arm / - Over-hand / Cable-to-Cable'), 'Single-arm / Over-hand / Cable-to-Cable');
   assert.equal(displayVariant('-5° / Wide-Grip'), '-5° / Wide-Grip');
-  assert.equal(displayVariant(null), '');
+  for (const value of [null, '', '   ', '—', '  –  ', '\t-\n', '— – -']) {
+    assert.equal(displayVariant(value), '');
+  }
 });
