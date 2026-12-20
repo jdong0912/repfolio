@@ -4,8 +4,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { zipSync, unzipSync } from 'fflate';
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { createServer, get as getOrigin } from 'node:http';
+import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { fixture } from './fixture.js';
 import { mobileViewportFlow } from './viewport-flow.js';
@@ -44,12 +46,17 @@ const mime = {
 const csp = (await readFile('dist/_headers', 'utf8')).match(/^  Content-Security-Policy: (.+)$/m)?.[1];
 assert(csp, 'production CSP missing from build');
 let networkDown = false;
+const peerOriginProbe = '/__repfolio_peer_origin_offline_test__';
+let blockedPeerOriginProbes = 0;
 async function disconnect(context) {
   networkDown = true;
   if (engine === chromium) await context.setOffline(true);
 }
 const server = createServer(async (req, res) => {
-  if (networkDown) return req.socket.destroy();
+  if (networkDown) {
+    if (req.url === peerOriginProbe) blockedPeerOriginProbes++;
+    return req.socket.destroy();
+  }
   const path = req.url === '/' ? 'index.html' : req.url.slice(1);
   if (path === 'legacy') {
     res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -71,6 +78,19 @@ const server = createServer(async (req, res) => {
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = 'http://127.0.0.1:' + server.address().port + '/';
+async function assertPeerOriginDisconnected() {
+  // This request belongs to Node, not any browser page. It cannot activate
+  // the service worker, populate Cache Storage, or warm the app connection.
+  const before = blockedPeerOriginProbes;
+  await assert.rejects(new Promise((resolve, reject) => {
+    const request = getOrigin(new URL(peerOriginProbe, base), { agent: false }, (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    });
+    request.on('error', reject);
+  }), { code: 'ECONNRESET' });
+  assert.equal(blockedPeerOriginProbes, before + 1);
+}
 const options = {
   isMobile: true,
   hasTouch: true,
@@ -81,8 +101,8 @@ const failures = [];
 const button = (p, name) => p.getByRole('button', { name, exact: true }).last();
 const click = (p, name) => button(p, name).click();
 const input = (p, name) => p.getByLabel(name, { exact: true }).last();
-async function open(context) {
-  const p = await context.newPage();
+async function open(context, page) {
+  const p = page ?? await context.newPage();
   p.setDefaultTimeout(10000);
   p.on('pageerror', (e) => failures.push(e.message));
   await p.goto(base);
@@ -188,6 +208,62 @@ async function observedBrowserStep(page, step, run) {
     }).catch(() => {});
   }
 }
+const disposableProfiles = [];
+async function installedWebKitPeerSource(backup) {
+  // The pinned Playwright build cannot decode its disk Cache Storage records
+  // (Playwright #41618/#41701). The cold-navigation leg above this one uses
+  // real cached assets in an isolated memory profile. This leg specifically
+  // exercises durable IndexedDB across a same-profile peer close while offline.
+  const profile = await mkdtemp(join(tmpdir(), 'repfolio-durable-webkit-'));
+  const resource = { profile };
+  disposableProfiles.push(resource);
+  const context = await webkit.launchPersistentContext(profile, {
+    ...options, executablePath: process.env.BROWSER_PATH || undefined,
+  });
+  resource.context = context;
+  assert(context.pages().length <= 1, 'disposable profile is not empty at launch');
+  const page = await open(context, context.pages()[0]);
+  await openBackup(page);
+  assert.equal(await input(page, '导入 ZIP').isEnabled(), true);
+  await pick(page, backup.bytes);
+  await click(page, '确认导入');
+  await saved(page);
+  const { bytes, snapshot } = await exportBackup(page);
+  assert.deepEqual(snapshot.data, backup.snapshot.data); // use notes, links and extensions
+  const entries = (archive) => Object.entries(unzipSync(archive))
+    .filter(([path]) => path !== 'manifest.json') // export time is intentionally fresh
+    .sort(([a], [b]) => a.localeCompare(b));
+  assert.deepEqual(entries(bytes), entries(backup.bytes)); // every JSON and original media byte
+  assert.deepEqual([...snapshot.media].map(([path, blob]) => [path, blob.type]).sort(),
+    [...backup.snapshot.media].map(([path, blob]) => [path, blob.type]).sort());
+  // Verify this fixture really landed on disk, not just in a context that
+  // accidentally fell back to memory. This is filesystem metadata only.
+  const sqlitePaths = (await readdir(profile, { recursive: true })).filter(
+    (path) => /(?:^|[\/])IndexedDB\.sqlite3$/.test(path)
+  );
+  assert(sqlitePaths.length > 0, 'durable WebKit profile did not create an IndexedDB file');
+  assert((await Promise.all(sqlitePaths.map((path) => stat(join(profile, path)))))
+    .some((entry) => entry.isFile() && entry.size > 0), 'durable IndexedDB was not written');
+  const revision = await catalogRevision(page);
+  assert.equal(revision, 1);
+  return { context, page, revision };
+}
+
+function catalogRevision(p) {
+  return p.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('repfolio', 2);
+    request.onerror = () => reject(request.error);
+    request.onupgradeneeded = () => request.transaction.abort();
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('state');
+      const record = tx.objectStore('state').get('current');
+      tx.oncomplete = () => { db.close(); resolve(record.result?.revision); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  }));
+}
+
 async function persistedCatalogVersion(p) {
   return p.evaluate(() => new Promise((resolve, reject) => {
     const req = indexedDB.open('repfolio');
@@ -1160,7 +1236,16 @@ async function lifecycle() {
   await toLibrary(p);
 
   networkDown = false;
-  const peer = await open(context);
+  let peerContext = context;
+  let persistedRevision;
+  if (engine === webkit) {
+    const disk = await installedWebKitPeerSource(cleared);
+    peerContext = disk.context;
+    p = disk.page;
+    persistedRevision = disk.revision;
+    await context.close();
+  }
+  const peer = await open(peerContext);
   // The restored copy belongs to an independent device. On WebKit also give
   // it a different browser process, not merely a context, so opening the
   // second device cannot interrupt the original device's local transport.
@@ -1187,7 +1272,17 @@ async function lifecycle() {
   // navigation; this separately guards writes after a same-profile tab closes.
   // Keep the restored device alive through this check; don't warm or
   // reconnect the source while asserting the save after the peer is closed.
-  await disconnect(context);
+  if (engine === webkit) {
+    assert.deepEqual(peerContext.pages(), [p, peer]);
+    assert.equal(await p.locator('#library-view').isVisible(), true);
+    assert.equal(await peer.locator('#library-view').isVisible(), true);
+    assert.deepEqual([new URL(p.url()).origin, new URL(peer.url()).origin],
+      [new URL(base).origin, new URL(base).origin]);
+    assert.deepEqual(await Promise.all([catalogRevision(p), catalogRevision(peer)]),
+      [persistedRevision, persistedRevision]);
+  }
+  await disconnect(peerContext);
+  if (engine === webkit) await assertPeerOriginDisconnected();
   await peer.close();
   await observedBrowserStep(p, 'save additional machine after closing same-profile tab', async () => {
     await p.locator('#library-view:not([hidden]) #add').click();
@@ -1199,6 +1294,10 @@ async function lifecycle() {
     await editor.getByRole('button', { name: '保存', exact: true }).click();
     await saved(p);
     await p.locator('#rows').getByText('额外器械', { exact: true }).waitFor();
+    if (engine === webkit) {
+      assert.equal(await p.locator('#rows').getByText('额外器械', { exact: true }).count(), 1);
+      assert.equal(await catalogRevision(p), persistedRevision + 1);
+    }
   });
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
   assert.equal(await p.locator('dialog[open]').getByRole('button',{name:'备份与恢复',exact:true}).count(),0);
@@ -1224,7 +1323,11 @@ async function lifecycle() {
   const remaining=(await exportBackup(p)).snapshot;
   assert.deepEqual(remaining.data.gyms,fixture().data.gyms);
   assert.deepEqual(remaining.data.gym_equipment,fixture().data.gym_equipment);
-  await context.close();
+  if (engine === webkit) {
+    assert.equal(await catalogRevision(p), persistedRevision + 3); // create, add a use, then delete
+    assert.equal(await p.locator('#rows').getByText('额外器械', { exact: true }).count(), 0);
+  }
+  await peerContext.close();
   await fresh.close();
   if (restoreBrowser !== browser) await restoreBrowser.close();
   networkDown = false;
@@ -1782,6 +1885,16 @@ try {
     engine.name(), shard || 'full suite'
   );
 } finally {
-  await browser.close();
-  server.close();
+  try {
+    for (const { profile, context } of disposableProfiles) {
+      try {
+        await context?.close();
+      } finally {
+        await rm(profile, { recursive: true, force: true });
+      }
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
 }
