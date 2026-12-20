@@ -16,6 +16,9 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
   }, { once: true });
 
   function change(next, key) {
+    // Native toggle events may be coalesced. Capture the live disclosure
+    // state before rebuilding its controls so an immediate Cancel restores it.
+    metadataOpen = panel.body.querySelector('details.equipment-meta')?.open ?? metadataOpen;
     mode = next;
     returnFocus = key;
     render();
@@ -135,9 +138,6 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     if (!mode && renderGyms) content.push(renderGyms({ equipment: eq, data }));
     const metadata = el('details', 'equipment-meta', el('summary', '', '器械资料'));
     metadata.open = metadataOpen || ['equipment', 'delete-equipment'].includes(mode?.type);
-    metadata.addEventListener('toggle', () => {
-      if (metadata.isConnected) metadataOpen = metadata.open;
-    });
     if (eq.brand) metadata.append(hint('品牌 · ' + eq.brand));
     if (eq.model) metadata.append(hint('型号 · ' + eq.model));
     if (mode?.type === 'equipment') {
