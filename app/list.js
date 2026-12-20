@@ -1,6 +1,6 @@
 import { el, button, sheet, image, hint } from './ui.js';
 import { query } from './query.js';
-import { parts, gymTitle } from './model.js';
+import { parts, gymTitle, canImport } from './model.js';
 import { photoURLs } from './photos.js';
 
 const paths = {
@@ -103,13 +103,14 @@ export function library({ current, detail, add, backup, gyms }) {
     erase.hidden = !search.value;
     rows.replaceChildren();
     if (!data.actions.length) {
+      const eligible = canImport(current());
       rows.append(
         el(
           'section',
           'empty',
           el('h2', '', '建立你的动作库'),
-          hint('从私人备份导入，或添加第一台器械。'),
-          button('导入私人资料', backup, 'primary'),
+          hint(eligible ? '从私人备份导入，或添加第一台器械。' : '本机已有资料，可生成备份或添加第一台器械。'),
+          button(eligible ? '导入私人资料' : '备份与恢复', backup, 'primary'),
           button('手动添加', add, 'accent')
         )
       );

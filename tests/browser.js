@@ -246,6 +246,21 @@ async function historicalRestore() {
   await assertSnapshot(v1Page,migrated);
   await v1Context.close();
 }
+async function gymOnlyShortcut() {
+  const context = await browser.newContext(options);
+  const p = await open(context);
+  await click(p, '添加与管理');
+  await click(p, '管理健身房');
+  await click(p, '添加健身房');
+  await input(p, '健身房名称').fill('合成场馆');
+  await click(p, '保存');
+  await saved(p);
+  assert.equal(await button(p, '导入私人资料').count(), 0);
+  await click(p, '备份与恢复');
+  assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
+  assert.equal(await button(p, '生成完整备份').isEnabled(), true);
+  await context.close();
+}
 async function conflictsAndSeed() {
   const context = await browser.newContext(options);
   const p = await open(context);
@@ -410,6 +425,7 @@ try {
   await migration();
   networkDown = false;
   await historicalRestore();
+  await gymOnlyShortcut();
   await conflictsAndSeed();
   await lifecycle();
   assert.deepEqual(failures, []);
