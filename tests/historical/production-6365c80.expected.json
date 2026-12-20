@@ -1,0 +1,143 @@
+{
+  "data": {
+    "version": 2,
+    "equipment": [
+      {
+        "id": "e0",
+        "brand": "A",
+        "name": "测试器械0",
+        "model": "X",
+        "image": "media/sample.png",
+        "future": 42
+      },
+      {
+        "id": "e1",
+        "brand": "B",
+        "name": "测试器械1",
+        "model": "X",
+        "image": "media/sample.png",
+        "future": 42
+      },
+      {
+        "id": "e2",
+        "brand": "A",
+        "name": "测试器械2",
+        "model": "X",
+        "image": "media/sample.png",
+        "future": 42
+      },
+      {
+        "id": "e3",
+        "brand": "B",
+        "name": "测试器械3",
+        "model": "X",
+        "image": "media/sample.png",
+        "future": 42
+      }
+    ],
+    "actions": [
+      {
+        "id": "a0",
+        "equipment_id": "e0",
+        "variant": "正握",
+        "notes": "  历史备注第一行\n第二行 🏋️\n保留空白 ",
+        "future": [
+          1,
+          2
+        ],
+        "muscle_tags": [
+          "chest"
+        ]
+      },
+      {
+        "id": "a1",
+        "equipment_id": "e1",
+        "variant": "正握",
+        "notes": "",
+        "future": [
+          1,
+          2
+        ],
+        "muscle_tags": [
+          "shoulders"
+        ]
+      },
+      {
+        "id": "a2",
+        "equipment_id": "e2",
+        "variant": "正握",
+        "notes": "",
+        "future": [
+          1,
+          2
+        ],
+        "muscle_tags": [
+          "back"
+        ]
+      },
+      {
+        "id": "a3",
+        "equipment_id": "e3",
+        "variant": "正握",
+        "notes": "",
+        "future": [
+          1,
+          2
+        ],
+        "muscle_tags": [
+          "lower_body"
+        ]
+      },
+      {
+        "id": "b",
+        "equipment_id": "e0",
+        "variant": "对握",
+        "notes": "另一个动作",
+        "muscle_tags": [
+          "back"
+        ]
+      },
+      {
+        "id": "free-historic",
+        "equipment_id": null,
+        "name": "历史徒手动作",
+        "notes": "独立备注\n第二行",
+        "muscle_tags": [
+          "core"
+        ]
+      }
+    ],
+    "gyms": [
+      {
+        "id": "g",
+        "name": "测试馆",
+        "city": "北区",
+        "notes": "合成场馆\n第二行"
+      }
+    ],
+    "gym_equipment": [
+      {
+        "equipment_id": "e0",
+        "gym_id": "g",
+        "extra": true
+      },
+      {
+        "equipment_id": "e1",
+        "gym_id": "g",
+        "extra": true
+      },
+      {
+        "equipment_id": "e3",
+        "gym_id": "g",
+        "extra": true
+      }
+    ],
+    "future": {
+      "value": "保持"
+    }
+  },
+  "media": {
+    "media/sample.png": "dafd8df4807ab3a4e1c47f60d9bb4127f2d9d0055b635bdf8033a2ab8dc9c975"
+  },
+  "zipSha256": "ffce3cac0d6805c9aff44d04d25c7196e55caa49507fae3ab88736c80369a660"
+}

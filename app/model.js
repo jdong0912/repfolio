@@ -12,6 +12,13 @@ export const parts = Object.freeze({
 export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
 export const version = 2;
 export const empty = () => ({ version, equipment: [], actions: [], gyms: [], gym_equipment: [] });
+// Import is deliberately initialization only; a past revision is not library content.
+const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
+export const importUnavailable = '本机已有资料，只能在空白库导入。已有资料不会被覆盖。';
+export function canImport({ data, media }) {
+  return media.size === 0 && collections.every((key) => data[key].length === 0) &&
+    Object.keys(data).every((key) => metadata.has(key) || collections.includes(key));
+}
 export const title = (e) => [e.brand, e.name].filter(Boolean).join(' ');
 export const gymTitle = (g) => [g.name, g.city].filter(Boolean).join(' · ');
 export const newId = () => crypto.randomUUID();

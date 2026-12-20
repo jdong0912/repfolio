@@ -2,6 +2,7 @@ import { load, save, edit } from './storage.js';
 import { library } from './list.js';
 import { editors } from './editors.js';
 import { backups } from './backup.js';
+import { canImport, check, importUnavailable } from './model.js';
 import { sheet, button, closeAll } from './ui.js';
 
 function install() {
@@ -39,11 +40,13 @@ async function start() {
   async function commit(mutate, clear = false) {
     done(await edit(state, mutate), clear, '已保存到本机');
   }
-  async function replace(next) {
+  async function importInitial(next) {
+    const before = state;
+    check(canImport(before), importUnavailable);
     const manifest = { ...next.manifest, kind: 'backup' };
-    done(await save(state, { ...state, ...next, manifest, seeded: true }), true, '资料已恢复');
+    done(await save(before, { ...before, ...next, manifest, seeded: true }), true, '资料已导入');
   }
-  const backup = () => backups({ current, replace });
+  const backup = () => backups({ current, importInitial });
   const { detail, gyms, equipmentForm, actionForm } = editors({ current, commit });
   function add() {
     const p = sheet('添加与管理');
