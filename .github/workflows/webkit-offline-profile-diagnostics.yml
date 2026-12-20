@@ -1,0 +1,42 @@
+name: Diagnose Repfolio WebKit offline profiles
+on:
+  pull_request:
+    paths:
+      - tests/probes/instrument-offline-lifecycle.mjs
+      - .github/workflows/webkit-offline-profile-diagnostics.yml
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.head_ref == 'repfolio/diagnose-webkit-offline-profile'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 505f11fa090074555ebfc0f7a6049b3501369507
+          path: exact-main
+          persist-credentials: false
+      - name: Build exact production-source commit with current pins
+        run: |
+          cd exact-main
+          git rev-parse HEAD
+          npm ci --ignore-scripts
+          npm run build
+          ./node_modules/.bin/playwright install --with-deps chromium webkit
+      - name: Original Chromium checks then pinned WebKit memory and disk on the same runner
+        run: |
+          cd exact-main
+          npm run test:browser
+          node ../tests/probes/instrument-offline-lifecycle.mjs
+          failure=0
+          for profile in memory durable; do
+            echo "::group::$profile"
+            ENGINE=webkit REPFOLIO_DIAG_PROFILE=$profile npm run test:browser || failure=1
+            echo "::endgroup::"
+          done
+          exit "$failure"
