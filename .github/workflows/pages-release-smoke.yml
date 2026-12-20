@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
       publish:
-        description: 'Publish the iPhone installation smoke shell to Repfolio Pages'
+        description: 'Publish the tested offline library to Repfolio Pages'
         type: boolean
         default: false
 
@@ -38,205 +38,26 @@ jobs:
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
           "$(go env GOPATH)/bin/actionlint" -color
-      - name: Build the Repfolio installation smoke shell
+      - name: Build and test the action library
         env:
           SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          cat > "dist/index.html" <<'HTML'
-          <!doctype html>
-          <html lang="zh-CN">
-          <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <meta name="theme-color" content="#10151d">
-          <title>Repfolio</title>
-          <link rel="manifest" href="/manifest.webmanifest">
-          <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-          <style>
-            :root { color-scheme: dark; font: 100%/1.6 system-ui,sans-serif; background: #10151d; color: #f4f7fa }
-            body { margin: 0; padding: 3rem 1.25rem }
-            main { max-width: 30rem; margin-inline: auto }
-            h1 { font-size: 2.75rem; line-height: 1.1; margin-block: .5rem 1rem }
-            .muted { color: #aebbc9 }
-            .checks { border: 1px solid #536372; border-radius: 1rem; padding: 1rem 1.25rem }
-            .ok { color: #a8efbc }
-          </style>
-          <script src="/smoke.js" defer></script>
-          </head>
-          <body><main>
-          <p class="muted">iPhone 安装验收</p>
-          <h1>Repfolio</h1>
-          <p>这是安装测试页，不记录或上传训练数据。</p>
-          <section class="checks" aria-label="验收状态">
-          <p>打开方式：<strong id="mode">检查中</strong></p>
-          <p>离线缓存：<strong id="offline" role="status">准备中</strong></p>
-          </section>
-          <p class="muted">从主屏幕打开并看到「已就绪」后，开启飞行模式并确认 Wi-Fi 已关闭。关闭 Repfolio，再点图标重开一次。</p>
-          </main></body>
-          </html>
-          HTML
-          cat > "dist/smoke.js" <<'SMOKE'
-          const showMode = () => {
-            const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-            document.querySelector('#mode').textContent = standalone ? '主屏幕模式' : '浏览器模式';
-          };
-          showMode();
-          matchMedia('(display-mode: standalone)').addEventListener('change', showMode);
-          const badge = document.querySelector('#offline');
-          if ('serviceWorker' in navigator) {
-            const status = () => {
-              if (!navigator.serviceWorker.controller) return;
-              badge.dataset.ready = 'true';
-              badge.classList.add('ok');
-              badge.textContent = '已就绪';
-            };
-            navigator.serviceWorker.addEventListener('controllerchange', status);
-            navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready).then(status).catch(() => {
-              badge.textContent = '未就绪，请联网重开';
-            });
-          } else {
-            badge.textContent = '此浏览器不支持离线缓存';
-          }
-          SMOKE
-          cat > "dist/sw.js" <<'WORKER'
-          const CACHE = 'repfolio-install-smoke-v1';
-          const ASSETS = ['/', '/smoke.js', '/manifest.webmanifest', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png'];
-          self.addEventListener('install', event => {
-            event.waitUntil((async () => {
-              const cache = await caches.open(CACHE);
-              await cache.addAll(ASSETS);
-              await self.skipWaiting();
-            })());
-          });
-          self.addEventListener('activate', event => {
-            event.waitUntil((async () => {
-              for (const name of await caches.keys()) {
-                if (name.startsWith('repfolio-install-smoke-') && name !== CACHE) await caches.delete(name);
-              }
-              await self.clients.claim();
-            })());
-          });
-          self.addEventListener('fetch', event => {
-            const request = event.request;
-            const url = new URL(request.url);
-            if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-            if (request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/index.html')) {
-              event.respondWith((async () => {
-                try { return await fetch(request); }
-                catch (error) {
-                  const response = await (await caches.open(CACHE)).match('/');
-                  if (response) return response;
-                  throw error;
-                }
-              })());
-            } else if (ASSETS.includes(url.pathname)) {
-              event.respondWith((async () => {
-                const response = await (await caches.open(CACHE)).match(url.pathname);
-                return response || fetch(request);
-              })());
-            }
-          });
-          WORKER
-          cat > "dist/manifest.webmanifest" <<'MANIFEST'
-          {
-            "id": "/",
-            "name": "Repfolio",
-            "short_name": "Repfolio",
-            "start_url": "/",
-            "scope": "/",
-            "display": "standalone",
-            "background_color": "#10151d",
-            "theme_color": "#10151d",
-            "icons": [
-              {
-                "src": "/icon-192.png",
-                "sizes": "192x192",
-                "type": "image/png"
-              },
-              {
-                "src": "/icon-512.png",
-                "sizes": "512x512",
-                "type": "image/png"
-              }
-            ]
-          }
-          MANIFEST
-          cat > "dist/_headers" <<'HEADERS'
-          /sw.js
-            Cache-Control: no-cache
-          /manifest.webmanifest
-            Cache-Control: no-cache
-          HEADERS
-          cat > "$RUNNER_TEMP/repfolio-pwa-test.cjs" <<'BROWSER_TEST'
-          const assert = require('node:assert/strict');
-          const { chromium } = require('playwright');
-          (async () => {
-            const base = 'http://127.0.0.1:4173/';
-            for (let i = 0; i < 25; i++) {
-              try { if ((await fetch(base)).ok) break; } catch {}
-              if (i === 24) throw Error('Local smoke server did not start');
-              await new Promise(resolve => setTimeout(resolve, 200));
-            }
-            const browser = await chromium.launch();
-            try {
-              const context = await browser.newContext({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
-              const page = await context.newPage();
-              await page.goto(base);
-              await page.getByRole('heading', { name: 'Repfolio', exact: true }).waitFor();
-              await page.locator('#offline[data-ready=true]').waitFor({timeout: 15000});
-              const manifest = await (await context.request.get(base + 'manifest.webmanifest')).json();
-              assert.equal(manifest.display, 'standalone');
-              assert.equal(manifest.start_url, '/');
-              assert.equal(manifest.id, '/');
-              for (const [path, size] of [['/apple-touch-icon.png',180], ...manifest.icons.map(icon => [icon.src, Number(icon.sizes.split('x')[0])])]) {
-                const response = await context.request.get(new URL(path, base).href);
-                assert.ok(response.ok());
-                const body = await response.body();
-                assert.equal(body.readUInt32BE(16), size);
-                assert.equal(body.readUInt32BE(20), size);
-              }
-              await page.close();
-              await context.setOffline(true);
-              const reopened = await context.newPage();
-              await reopened.goto(base);
-              await reopened.getByRole('heading', { name: 'Repfolio', exact: true }).waitFor();
-              await reopened.locator('#offline[data-ready=true]').waitFor();
-              console.log('PASS: manifest and icons are valid; a new mobile-sized browser page opens offline.');
-            } finally { await browser.close(); }
-          })().catch(error => { console.error(error); process.exitCode = 1; });
-          BROWSER_TEST
-          python3 - <<'ICONS'
-          from pathlib import Path
-          import struct, zlib
-          def block(kind, data):
-              return struct.pack('!I', len(data)) + kind + data + struct.pack('!I', zlib.crc32(kind + data))
-          for size, name in ((180, 'apple-touch-icon.png'), (192, 'icon-192.png'), (512, 'icon-512.png')):
-              rows = bytearray()
-              for y in range(size):
-                  rows.append(0)
-                  for x in range(size):
-                      a, b = x / size, y / size
-                      mark = (.24 <= a <= .34 and .34 <= b <= .67) or (.45 <= a <= .55 and .23 <= b <= .67) or (.66 <= a <= .76 and .34 <= b <= .67)
-                      rows.extend((168, 239, 188) if mark else (16, 21, 29))
-              data = b'\x89PNG\r\n\x1a\n' + block(b'IHDR', struct.pack('!IIBBBBB', size, size, 8, 2, 0, 0, 0)) + block(b'IDAT', zlib.compress(rows)) + block(b'IEND', b'')
-              Path('dist', name).write_bytes(data)
-          ICONS
+          npm ci --ignore-scripts
+          for f in app/*.js scripts/*.js tests/*.js; do node --check "$f"; done
+          npm run build
+          npm test
           if [[ "$SIMULATE_FAILURE" == true || "$COMMIT_MESSAGE" == *'[repfolio-test-fail]'* ]]; then
             echo 'Intentional gate test: the deployment job must be skipped.'
             exit 1
           fi
-      - name: Test the iPhone install shell in a mobile-sized browser
+      - name: Verify offline startup, upgrades and recovery with synthetic data
         run: |
           set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/repfolio-pw" --no-save --ignore-scripts playwright@1.57.0
-          "$RUNNER_TEMP/repfolio-pw/node_modules/.bin/playwright" install chromium
-          python3 -m http.server 4173 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/repfolio-http.log" 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          NODE_PATH="$RUNNER_TEMP/repfolio-pw/node_modules" node "$RUNNER_TEMP/repfolio-pwa-test.cjs"
+          ./node_modules/.bin/playwright install --with-deps chromium webkit
+          npm run test:browser
+          ENGINE=webkit npm run test:browser
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: repfolio-page

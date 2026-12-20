@@ -1,0 +1,52 @@
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+// Explicit allowlist: the runtime has no catalog inputs and cannot pick up local backups.
+const app = [
+  'index.html',
+  'style.css',
+  'main.js',
+  'storage.js',
+  'model.js',
+  'query.js',
+  'archive.js',
+  'schema.js',
+  'photos.js',
+  'list.js',
+  'editors.js',
+  'backup.js',
+  'ui.js',
+  'manifest.webmanifest',
+  '_headers',
+];
+rmSync('dist', { force: true, recursive: true });
+mkdirSync('dist');
+const hash = createHash('sha256');
+function emit(name, contents) {
+  hash.update(name).update(contents);
+  writeFileSync('dist/' + name, contents);
+}
+for (const name of app) {
+  const source = readFileSync('app/' + name, 'utf8');
+  emit(name, name === 'archive.js' ? source.replace("from 'fflate'", "from './zip.js'") : source);
+}
+emit('zip.js', readFileSync('node_modules/fflate/esm/browser.js'));
+emit('fflate-LICENSE.txt', readFileSync('node_modules/fflate/LICENSE'));
+const assets = [
+  '/',
+  ...app.filter((n) => !['_headers', 'index.html'].includes(n)).map((n) => '/' + n),
+  '/zip.js',
+  '/apple-touch-icon.png',
+  '/icon-192.png',
+  '/icon-512.png',
+];
+const worker = readFileSync('app/sw.js', 'utf8');
+const revision = hash
+  .update(worker)
+  .update(readFileSync('scripts/icons.py'))
+  .digest('hex')
+  .slice(0, 16);
+writeFileSync(
+  'dist/sw.js',
+  worker.replace('__ASSETS__', JSON.stringify(assets)).replace('__REV__', revision)
+);

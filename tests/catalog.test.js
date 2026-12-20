@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import Ajv from 'ajv';
+import { unzipSync, zipSync } from 'fflate';
+import { fixture } from './fixture.js';
+import { pack, unpack } from '../app/archive.js';
+import { query } from '../app/query.js';
+import { validate, migrate, remove, upsert, linkGyms, collections } from '../app/model.js';
+
+test('combine filters per action and group by equipment, recalculating boundaries', () => {
+  const { data } = fixture();
+  assert.equal(query(data).length, 4);
+  assert.equal(query(data, { gym: 'g' })[0].actions.length, 2);
+  const result = query(data, { part: 'back', text: 'a 测试器械0 对握', brand: 'A', gym: 'g' });
+  assert.deepEqual(
+    result.map((r) => [r.part, r.actions[0].id]),
+    [['back', 'b']]
+  );
+  assert.equal(query(data, { part: 'chest', text: '对握' }).length, 0);
+  assert.deepEqual(
+    query(data, { part: 'back' }).map((r) => r.boundary),
+    [false, false]
+  );
+  assert.deepEqual(
+    query(data, { brand: 'A' }).map((r) => r.boundary),
+    [false, true]
+  );
+  assert.equal(query(data, { text: '  ' }).length, 4);
+});
+test('identity, associations, cascading delete and unknown fields', () => {
+  const { data, media } = fixture();
+  upsert(data.equipment, { id: 'e0', name: '测试器械1', brand: 'B' });
+  assert.equal(query(data, { text: '测试器械1' }).length, 2);
+  upsert(data.actions, { id: 'a0', notes: '多行\n 🏃 ' });
+  assert.deepEqual(data.actions[0].future, [1, 2]);
+  assert.equal(data.equipment[0].future, 42);
+  linkGyms(data, 'e0', new Set(['g']));
+  assert.equal(data.gym_equipment[0].extra, true);
+  remove(data, 'equipment', 'e0');
+  validate(data, media);
+  assert(!data.actions.find((a) => a.id === 'b'));
+  remove(data, 'gyms', 'g');
+  validate(data, media);
+  assert.deepEqual(data.gym_equipment, []);
+});
+test('malformed references, missing media and unsupported versions fail closed', () => {
+  for (const mutate of [
+    (d) => (d.actions[0].equipment_id = 'absent'),
+    (d) => (d.gym_equipment[0].gym_id = 'missing'),
+    (d) => d.actions.push(d.actions[0]),
+    (d) => (d.actions[0].muscle_tags = ['toString']),
+    (d) => (d.actions[0].notes = 23),
+    (d) => (d.equipment[0].name = ' '),
+    (d) => (d.version = 999),
+  ]) {
+    const { data, media } = fixture();
+    mutate(data);
+    assert.throws(() => validate(data, media));
+  }
+  assert.throws(() => validate(fixture().data, new Map()));
+  assert.throws(() => migrate({ version: 99 }));
+});
+test('migrate v1 retaining notes and extensions, default only missing fields', () => {
+  const { data, media } = fixture();
+  data.version = 1;
+  delete data.actions[0].notes;
+  const next = migrate(data);
+  validate(next, media);
+  assert.equal(next.actions[0].notes, '');
+  assert.equal(next.actions.at(-1).notes, '另一个动作');
+  assert.equal(data.version, 1);
+  assert.deepEqual(next.future, data.future);
+});
+test('independent ZIP, manifest and JSON schema check, larger snapshot with nested extensions', async () => {
+  const source = fixture(400);
+  const blob = await pack(source);
+  const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+  const json = (k) => JSON.parse(new TextDecoder().decode(files[k]));
+  const manifest = json('manifest.json');
+  assert.equal(manifest.complete, true);
+  const parsed = json('data/catalog.json');
+  for (const key of collections) {
+    parsed[key] = json('data/' + key + '.json');
+    assert.equal(parsed[key].length, manifest.counts[key]);
+  }
+  assert.equal(new Ajv().validate(json(manifest.schema), parsed), true);
+  assert.deepEqual(parsed, source.data);
+  for (const e of parsed.equipment) {
+    assert(files[e.image]?.length);
+    assert(parsed.actions.some((a) => a.equipment_id === e.id));
+  }
+  assert.deepEqual(
+    files['media/sample.png'],
+    new Uint8Array(await source.media.values().next().value.arrayBuffer())
+  );
+  const copy = await unpack(blob, async () => {});
+  assert.deepEqual(copy.data, source.data);
+  assert.deepEqual(copy.manifest.extension, { ok: true });
+  for (const change of [
+    (f) => delete f['media/sample.png'],
+    (f) => f['media/sample.png'][4]++,
+    (f) =>
+      (f['manifest.json'] = new TextEncoder().encode(
+        JSON.stringify({ ...manifest, bundleVersion: 3 })
+      )),
+    (f) =>
+      (f['manifest.json'] = new TextEncoder().encode(JSON.stringify({ ...manifest, counts: {} }))),
+  ]) {
+    const bad = structuredClone(files);
+    change(bad);
+    await assert.rejects(unpack(new Blob([zipSync(bad, { level: 0 })]), async () => {}));
+  }
+});
+
+test('tampered ZIP metadata and invalid media are rejected', async () => {
+  const source = fixture();
+  const file = await pack(source);
+  const damaged = new Uint8Array(await file.arrayBuffer());
+  damaged[14] ^= 1;
+  await assert.rejects(unpack(new Blob([damaged]), async () => {}));
+  await assert.rejects(
+    unpack(file, async () => {
+      throw new Error('decode failed');
+    })
+  );
+});

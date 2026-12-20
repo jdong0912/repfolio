@@ -1,0 +1,151 @@
+// The catalog format is independent of the IndexedDB and ZIP versions.
+// Only known fields change on edit. Never reconstruct a stored record from a form.
+export const parts = Object.freeze({
+  chest: '胸',
+  shoulders: '肩',
+  back: '背',
+  biceps: '二头',
+  triceps: '三头',
+  core: '核心',
+  lower_body: '下肢',
+});
+export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
+export const version = 2;
+export const empty = () => ({ version, equipment: [], actions: [], gyms: [], gym_equipment: [] });
+export const title = (e) => [e.brand, e.name].filter(Boolean).join(' ');
+export const gymTitle = (g) => [g.name, g.city].filter(Boolean).join(' · ');
+export const newId = () => crypto.randomUUID();
+export const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isText = (v) => typeof v === 'string';
+const optional = (v) => v == null || isText(v);
+const required = (v) => isText(v) && !!v.trim();
+const validId = (v) => isText(v) && /^[a-zA-Z0-9_-]{1,160}$/.test(v);
+export const validPath = (v) =>
+  isText(v) && /^media\/[a-zA-Z0-9_-]{1,160}\.(jpg|png|webp)$/.test(v);
+export const maxBytes = 64 * 1024 * 1024;
+
+export function check(condition, message = '数据格式或关联不正确，未写入') {
+  if (!condition) throw new Error(message);
+}
+
+export function migrate(raw) {
+  check(isRecord(raw) && [1, version].includes(raw.version), '不支持此数据版本，请更新应用');
+  if (raw.version === version) return raw;
+  // v1 lacks gym associations and optional notes. Preserve existing values and extensions.
+  return {
+    gyms: [],
+    gym_equipment: [],
+    ...raw,
+    version,
+    actions: raw.actions.map((a) => ({ notes: '', ...a })),
+  };
+}
+
+function ids(items) {
+  const set = new Set();
+  for (const row of items) {
+    check(isRecord(row) && validId(row.id) && !set.has(row.id), '记录 ID 缺失或重复');
+    set.add(row.id);
+  }
+  return set;
+}
+
+export function references(data) {
+  return new Set(
+    [...data.equipment.map((e) => e.image), ...data.actions.map((a) => a.thumbnail)].filter(
+      (p) => p != null
+    )
+  );
+}
+
+export function validate(data, media) {
+  check(
+    isRecord(data) && data.version === version && collections.every((k) => Array.isArray(data[k]))
+  );
+  const equipment = ids(data.equipment);
+  const gyms = ids(data.gyms);
+  ids(data.actions);
+  for (const e of data.equipment) {
+    check(
+      required(e.name) && optional(e.brand) && optional(e.model),
+      '请填写器械名称并检查品牌和型号'
+    );
+  }
+  for (const gym of data.gyms) {
+    check(required(gym.name) && optional(gym.city) && optional(gym.notes), '请填写健身房名称');
+  }
+  const covered = new Set(),
+    variants = new Set();
+  for (const a of data.actions) {
+    check(optional(a.notes) && optional(a.variant) && optional(a.name));
+    check(
+      Array.isArray(a.muscle_tags) &&
+        a.muscle_tags.length === 1 &&
+        isText(a.muscle_tags[0]) &&
+        Object.hasOwn(parts, a.muscle_tags[0]),
+      '请选择一个主力部位'
+    );
+    if (a.equipment_id == null) {
+      check(required(a.name), '请填写动作名称');
+    } else {
+      check(equipment.has(a.equipment_id), '关联的器械不存在');
+      const key = a.equipment_id + ':' + (a.variant ?? '').trim();
+      check(!variants.has(key), '同一器械的动作变式不能重复');
+      variants.add(key);
+      covered.add(a.equipment_id);
+    }
+  }
+  check(covered.size === equipment.size, '每台器械至少需要一个动作');
+  const pairs = new Set();
+  for (const link of data.gym_equipment) {
+    check(isRecord(link) && gyms.has(link.gym_id) && equipment.has(link.equipment_id));
+    const key = link.gym_id + ':' + link.equipment_id;
+    check(!pairs.has(key), '健身房关联重复');
+    pairs.add(key);
+  }
+  const paths = references(data);
+  check(
+    paths.size === media.size && [...paths].every((p) => validPath(p) && media.has(p)),
+    '图片缺失或引用无效'
+  );
+  check(media.size <= 4088, '图片数量过多，无法完整备份');
+  const bytes = [...media.values()].reduce((sum, file) => sum + file.size, 0);
+  check(
+    bytes + new Blob([JSON.stringify(data, null, 2)]).size <
+      maxBytes - 512 * 1024 - media.size * 512,
+    '资料超出备份容量，请缩小图片'
+  );
+}
+
+// Pure draft mutations, committed only after validation and IndexedDB completion.
+export function upsert(items, row) {
+  const i = items.findIndex((x) => x.id === row.id);
+  if (i < 0) items.push(row);
+  else items[i] = { ...items[i], ...row };
+}
+
+export function linkGyms(data, equipmentId, selected) {
+  data.gym_equipment = data.gym_equipment.filter(
+    (x) => x.equipment_id !== equipmentId || selected.has(x.gym_id)
+  );
+  for (const gym_id of selected) {
+    if (!data.gym_equipment.some((x) => x.equipment_id === equipmentId && x.gym_id === gym_id)) {
+      data.gym_equipment.push({ equipment_id: equipmentId, gym_id });
+    }
+  }
+}
+
+// Plans and history must install reference guards here before introducing durable references.
+export function remove(data, kind, id) {
+  if (kind === 'gyms') {
+    data.gyms = data.gyms.filter((g) => g.id !== id);
+    data.gym_equipment = data.gym_equipment.filter((g) => g.gym_id !== id);
+  } else if (kind === 'equipment') {
+    data.equipment = data.equipment.filter((e) => e.id !== id);
+    data.actions = data.actions.filter((a) => a.equipment_id !== id);
+    data.gym_equipment = data.gym_equipment.filter((g) => g.equipment_id !== id);
+  } else {
+    check(kind === 'actions');
+    data.actions = data.actions.filter((a) => a.id !== id);
+  }
+}

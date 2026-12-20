@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.zip
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.log
+playwright-report/
+test-results/
