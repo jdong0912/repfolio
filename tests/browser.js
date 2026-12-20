@@ -1030,9 +1030,31 @@ async function gymTabFlow() {
     const ids = await detail.locator('[data-equipment-id]').evaluateAll((rows) => rows.map((row) => row.dataset.equipmentId));
     assert.deepEqual([...ids].sort(), original.gym_equipment.filter((l) => l.gym_id === 'g').map((l) => l.equipment_id).sort());
     assert.equal(await detail.getByRole('button', { name: /关联器械|取消关联/ }).count(), 0);
-    await detail.locator('[data-equipment-id="e0"]').click();
-    await p.locator('dialog[open]').last().getByRole('button', { name: '添加动作变式', exact: true }).waitFor();
+    assert(ids.length > 0);
+    for (const id of ids) {
+      await detail.locator(`[data-equipment-id="${id}"]`).click();
+      const machine = topGym();
+      // Gym → equipment is a read-only route, including notes and nested details.
+      assert.equal(await machine.getByRole('button', { name: '关闭', exact: true }).isVisible(), true);
+      assert.deepEqual(await machine.getByRole('button').allTextContents(), ['关闭']);
+      assert.equal(await machine.locator('input, select, textarea, form').count(), 0);
+      assert.equal(await machine.getByText('动作备注', { exact: true }).count(),
+        original.actions.filter((action) => action.equipment_id === id).length);
+      await click(p, '关闭');
+    }
+    assert.equal(await detail.getByRole('button', { name: '编辑健身房', exact: true }).isVisible(), true);
     await click(p, '关闭');
+    const viewed = (await exportBackup(p)).snapshot.data;
+    assert.deepEqual(viewed, { ...original, version });
+
+    // The existing Action Library entry retains ordinary equipment editing.
+    await toLibrary(p);
+    await p.locator('#rows [data-equipment-id="e0"]').click();
+    assert.equal(await topGym().getByRole('button', { name: '编辑器械', exact: true }).isVisible(), true);
+    await click(p, '关闭');
+
+    await goGyms();
+    await linked().click();
     await click(p, '编辑健身房');
     assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
     assert.equal(await topGym().locator('input:focus').count(), 0);

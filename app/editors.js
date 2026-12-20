@@ -189,7 +189,7 @@ export function editors({ current, commit }) {
     notes.focus({ preventScroll: true });
   }
 
-  function detail({ equipment: eq, actions, label }) {
+  function renderDetail({ equipment: eq, actions, label }, editable) {
     const { data, media } = current();
     const p = sheet(label, '关闭');
     const urls = photoURLs();
@@ -201,8 +201,8 @@ export function editors({ current, commit }) {
       const gyms = data.gyms.filter((g) =>
         data.gym_equipment.some((l) => l.gym_id === g.id && l.equipment_id === eq.id)
       );
-      p.body.append(
-        hint(gyms.length ? gyms.map(gymTitle).join('、') : '尚未关联健身房'),
+      p.body.append(hint(gyms.length ? gyms.map(gymTitle).join('、') : '尚未关联健身房'));
+      if (editable) p.body.append(
         el('div', 'detail-controls',
           button('编辑器械', () => equipmentForm(eq), 'menu accent'),
           button('添加动作变式', () => actionForm(eq), 'menu accent')
@@ -224,6 +224,10 @@ export function editors({ current, commit }) {
         el('h4', '', '动作备注'),
         el('p', a.notes ? 'copy' : 'hint', a.notes || '暂无备注')
       );
+      if (!editable) {
+        actionGroups.append(section);
+        continue;
+      }
       const buttons = el(
         'div',
         'tools',
@@ -251,7 +255,7 @@ export function editors({ current, commit }) {
       section.append(buttons);
       actionGroups.append(section);
     }
-    if (eq) {
+    if (eq && editable) {
       const footer = el('div', 'detail-footer');
       if (siblings.length === 1) footer.append(hint('仅剩一个动作。删除它会一并删除这台器械。'));
       p.body.append(footer);
@@ -274,5 +278,9 @@ export function editors({ current, commit }) {
     }
   }
 
-  return { detail, createForm };
+  return {
+    detail: (row) => renderDetail(row, true),
+    inspectEquipment: (row) => renderDetail(row, false),
+    createForm,
+  };
 }

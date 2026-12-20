@@ -105,9 +105,9 @@ async function start() {
     done(await save(before, { ...before, ...next, manifest, seeded: true }), true, '资料已导入');
     view.showLibrary();
   }
-  const { detail, createForm } = editors({ current, commit });
+  const { detail, inspectEquipment, createForm } = editors({ current, commit });
   const list = library({ current, detail, add: createForm });
-  const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, openEquipment: detail });
+  const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, openEquipment: inspectEquipment });
 
   const backup = document.getElementById('backup');
   backup.onclick = () => backups({ current, importInitial });
