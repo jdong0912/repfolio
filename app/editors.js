@@ -2,8 +2,8 @@ import { el, sheet, button, input, field, hint, submit, confirmChange, image } f
 import { title, gymTitle, remove, parts, newId, upsert, linkGyms } from './model.js';
 import { photoSelection, photoURLs } from './photos.js';
 
-function photoField(panel, current, existingFile) {
-  const picker = input('选择图片');
+function photoField(panel, current, existingFile, label = '图片（可选）', pickerLabel = '选择图片') {
+  const picker = input(pickerLabel);
   picker.type = 'file';
   picker.accept = 'image/jpeg,image/png,image/webp';
   const url = photoURLs();
@@ -40,7 +40,7 @@ function photoField(panel, current, existingFile) {
       }
     });
   return {
-    control: el('div', '', field('图片（可选）', picker), preview, discard),
+    control: el('div', '', field(label, picker), preview, discard),
     save(media) {
       if (replacement) media.set(key, replacement);
       return key ?? null;
@@ -48,25 +48,59 @@ function photoField(panel, current, existingFile) {
   };
 }
 
-function actionFields(panel, action, free = false, existingFile) {
-  const label = free ? '动作名称' : '动作变式（可选）';
-  const name = input(label, free ? action.name : action.variant);
-  if (!free) name.placeholder = '如正握、对握';
+function actionCoreFields(action) {
   const part = input('主力部位', '', 'select');
   for (const [id, text] of Object.entries(parts)) part.add(new Option(text, id));
   part.value = action.muscle_tags?.[0] || 'chest';
   const notes = input('动作备注', action.notes, 'textarea');
   notes.placeholder = '座椅高度、靠背角度或动作体会';
+  return {
+    fields: [field('主力部位', part), field('动作备注', notes)],
+    value() { return { notes: notes.value, muscle_tags: [part.value] }; },
+  };
+}
+
+function actionFields(panel, action, free = false, existingFile) {
+  const label = free ? '动作名称' : '动作变式（可选）';
+  const name = input(label, free ? action.name : action.variant);
+  if (!free) name.placeholder = '如正握、对握';
+  const core = actionCoreFields(action);
   const photo = photoField(panel, action.thumbnail, existingFile);
   return {
-    fields: [field(label, name), field('主力部位', part), field('动作备注', notes), photo.control],
+    fields: [field(label, name), ...core.fields, photo.control],
     value(media) {
       return {
         ...action,
         ...(free ? { name: name.value.trim() } : { variant: name.value.trim() || null }),
-        notes: notes.value,
-        muscle_tags: [part.value],
+        ...core.value(),
         thumbnail: photo.save(media),
+      };
+    },
+  };
+}
+
+function equipmentFields(panel, eq, existingFile, creating = false) {
+  const brand = input('品牌', eq.brand),
+    name = input('器械名称', eq.name),
+    model = input('型号', eq.model);
+  if (creating) name.required = true;
+  const photo = creating
+    ? photoField(panel, eq.image, existingFile, '器械图片（可选）', '选择器械图片')
+    : photoField(panel, eq.image, existingFile);
+  return {
+    fields: [
+      field('器械名称', name),
+      field('品牌（可选）', brand),
+      field('型号（可选）', model),
+      photo.control,
+    ],
+    value(media) {
+      return {
+        ...eq,
+        brand: brand.value.trim(),
+        name: name.value.trim(),
+        model: model.value.trim(),
+        image: photo.save(media),
       };
     },
   };
@@ -84,52 +118,86 @@ function assignGyms(data, equipmentId) {
     box.onchange = () => (box.checked ? selected.add(gym.id) : selected.delete(gym.id));
     list.append(el('label', 'check', box, gymTitle(gym)));
   }
-  const name = input('新健身房名称');
-  name.placeholder = '填写后同时创建并关联';
-  list.append(field('新健身房名称', name), hint('同一台器械的所有动作共用场馆。'));
+  list.append(hint('同一台器械的所有动作共用场馆。健身房将在独立页面管理。'));
   return {
     list,
     save(draft) {
-      if (name.value.trim()) {
-        const gym = { id: newId(), name: name.value.trim(), city: '' };
-        draft.gyms.push(gym);
-        selected.add(gym.id);
-      }
       linkGyms(draft, equipmentId, selected);
     },
   };
 }
 
 export function editors({ current, commit }) {
-  function equipmentForm(existing) {
-    const eq = existing || { id: newId() };
-    const p = sheet(existing ? '编辑器械' : '添加器械');
-    const brand = input('品牌', eq.brand),
-      name = input('器械名称', eq.name),
-      model = input('型号', eq.model);
-    const photo = photoField(p, eq.image, current().media.get(eq.image));
-    const gyms = assignGyms(current().data, eq.id);
-    const fields = [
-      field('器械名称', name),
-      field('品牌（可选）', brand),
-      field('型号（可选）', model),
-      photo.control,
-    ];
-    const first = !existing && actionFields(p, { id: newId(), equipment_id: eq.id });
-    if (first) fields.push(el('h3', '', '第一个动作'), ...first.fields.slice(0, 3));
-    fields.push(gyms.list);
-    submit(p, fields, () =>
-      commit((data, media) => {
-        upsert(data.equipment, {
-          ...eq,
-          brand: brand.value.trim(),
-          name: name.value.trim(),
-          model: model.value.trim(),
-          image: photo.save(media),
+  function createForm() {
+    const p = sheet('新建动作');
+    p.dialog.classList.add('create-sheet');
+    const toggle = el('input');
+    toggle.type = 'checkbox';
+    toggle.name = 'withoutEquipment';
+    toggle.id = 'create-without-equipment';
+    const toggleLabel = el('label', 'check create-toggle', toggle, '无器械');
+    toggleLabel.htmlFor = toggle.id;
+
+    const eq = { id: newId() };
+    const actionId = newId();
+    const equipment = equipmentFields(p, eq, undefined, true);
+    const variant = input('动作变式（可选）');
+    variant.placeholder = '如正握、对握';
+    const equipmentGroup = el('fieldset', 'create-group',
+      el('legend', '', '器械资料'),
+      ...equipment.fields,
+      field('动作变式（可选）', variant)
+    );
+    const freeName = input('动作名称');
+    freeName.required = true;
+    const freePhoto = photoField(p, null, undefined, '动作图片（可选）', '选择动作图片');
+    const freeGroup = el('fieldset', 'create-group',
+      el('legend', '', '动作资料'),
+      field('动作名称', freeName),
+      freePhoto.control
+    );
+    const core = actionCoreFields({});
+    function syncMode() {
+      const free = toggle.checked;
+      equipmentGroup.hidden = equipmentGroup.disabled = free;
+      freeGroup.hidden = freeGroup.disabled = !free;
+      // Common controls never move or reset. Both mode-specific drafts stay in the DOM.
+      p.dialog.querySelector('.error').textContent = '';
+    }
+    toggle.onchange = syncMode;
+    const form = submit(p, [
+      toggleLabel, hint('名称为必填项。'), equipmentGroup, freeGroup, ...core.fields,
+    ], () => commit((data, media) => {
+      const common = { id: actionId, ...core.value() };
+      if (toggle.checked) {
+        data.actions.push({
+          ...common, equipment_id: null, name: freeName.value.trim(), thumbnail: freePhoto.save(media),
         });
-        if (first) data.actions.push(first.value(media));
+      } else {
+        data.equipment.push(equipment.value(media));
+        data.actions.push({
+          ...common, equipment_id: eq.id, variant: variant.value.trim() || null, thumbnail: null,
+        });
+      }
+    }, true));
+    form.setAttribute('aria-labelledby', p.dialog.getAttribute('aria-labelledby'));
+    // Use field names for semantics; persistence still uses the existing explicit model validator.
+    for (const control of form.querySelectorAll('input, textarea, select')) {
+      if (!control.name) control.name = control.getAttribute('aria-label');
+    }
+    syncMode();
+    toggle.focus({preventScroll: true});
+  }
+
+  function equipmentForm(eq) {
+    const p = sheet('编辑器械');
+    const equipment = equipmentFields(p, eq, current().media.get(eq.image));
+    const gyms = assignGyms(current().data, eq.id);
+    submit(p, [...equipment.fields, gyms.list], () =>
+      commit((data, media) => {
+        upsert(data.equipment, equipment.value(media));
         gyms.save(data);
-      }, !existing)
+      })
     );
   }
 
@@ -249,41 +317,5 @@ export function editors({ current, commit }) {
     }
   }
 
-  function gymForm(gym) {
-    const p = sheet(gym ? '编辑健身房' : '添加健身房');
-    const name = input('健身房名称', gym?.name),
-      city = input('城市', gym?.city);
-    const notes = input('场馆备注', gym?.notes, 'textarea');
-    submit(p, [field('健身房名称', name), field('城市', city), field('场馆备注', notes)], () =>
-      commit((d) => {
-        upsert(d.gyms, {
-          id: gym?.id || newId(),
-          name: name.value.trim(),
-          city: city.value.trim(),
-          notes: notes.value,
-        });
-      })
-    );
-    if (gym)
-      p.body.append(
-        button(
-          '删除健身房',
-          () =>
-            confirmChange('只删除场馆和关联，保留器械与动作。', '删除健身房', () =>
-              commit((d) => remove(d, 'gyms', gym.id))
-            ),
-          'menu danger'
-        )
-      );
-  }
-
-  function gyms() {
-    const p = sheet('健身房', '关闭');
-    p.body.append(hint('在器械或动作编辑中设置所属健身房。'));
-    for (const g of current().data.gyms) {
-      p.body.append(button(gymTitle(g), () => gymForm(g), 'menu'));
-    }
-    p.body.append(button('添加健身房', () => gymForm(), 'menu accent'));
-  }
-  return { detail, gyms, equipmentForm, actionForm };
+  return { detail, createForm };
 }

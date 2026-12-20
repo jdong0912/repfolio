@@ -3,7 +3,7 @@ import { library } from './list.js';
 import { editors } from './editors.js';
 import { backups } from './backup.js';
 import { canImport, check, importUnavailable } from './model.js';
-import { sheet, button, closeAll } from './ui.js';
+import { button, closeAll } from './ui.js';
 
 function install() {
   if (!('serviceWorker' in navigator)) return;
@@ -47,17 +47,8 @@ async function start() {
     done(await save(before, { ...before, ...next, manifest, seeded: true }), true, '资料已导入');
   }
   const backup = () => backups({ current, importInitial });
-  const { detail, gyms, equipmentForm, actionForm } = editors({ current, commit });
-  function add() {
-    const p = sheet('添加与管理');
-    p.body.append(
-      button('添加器械', () => equipmentForm(), 'menu'),
-      button('添加无器械动作', () => actionForm(), 'menu'),
-      button('管理健身房', gyms, 'menu'),
-      button('备份与恢复', backup, 'menu accent')
-    );
-  }
-  const list = library({ current, detail, add, backup, gyms });
+  const { detail, createForm } = editors({ current, commit });
+  const list = library({ current, detail, add: createForm, backup });
 }
 install();
 start().catch(() => {

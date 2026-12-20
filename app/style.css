@@ -595,3 +595,17 @@ fieldset {
     border-radius: 24px;
   }
 }
+
+/* Keep the first control visible and its native checkbox tactile on iPhone. */
+.create-toggle {
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+}
+.create-group {
+  margin-top: 14px;
+}
+.create-sheet input:not([type='checkbox']),
+.create-sheet select {
+  min-height: 48px;
+}

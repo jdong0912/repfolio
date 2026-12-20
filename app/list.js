@@ -21,7 +21,7 @@ function icon(name) {
   return svg;
 }
 
-export function library({ current, detail, add, backup, gyms }) {
+export function library({ current, detail, add, backup }) {
   const search = document.querySelector('#search'),
     filters = document.querySelector('#filters');
   const rows = document.querySelector('#rows'),
@@ -56,7 +56,6 @@ export function library({ current, detail, add, backup, gyms }) {
       item.setAttribute('aria-pressed', String((value[key] || '') === id));
       p.body.append(item);
     }
-    if (key === 'gym') p.body.append(button('管理健身房', gyms, 'menu accent'));
   }
   function renderFilters() {
     filters.replaceChildren();
@@ -109,9 +108,8 @@ export function library({ current, detail, add, backup, gyms }) {
           'section',
           'empty',
           el('h2', '', '建立你的动作库'),
-          hint(eligible ? '从私人备份导入，或添加第一台器械。' : '本机已有资料，可生成备份或添加第一台器械。'),
-          button(eligible ? '导入私人资料' : '备份与恢复', backup, 'primary'),
-          button('手动添加', add, 'accent')
+          hint(eligible ? '添加第一个动作，或使用底部「备份与恢复」导入私人资料。' : '添加第一个动作；完整资料可通过底部「备份与恢复」保存。'),
+          button('手动添加', add, 'primary')
         )
       );
     } else if (!count) {
@@ -177,7 +175,7 @@ export function library({ current, detail, add, backup, gyms }) {
   search.disabled = false;
   for (const [id, fn] of [
     ['add', add],
-    ['gyms', gyms],
+    ['backup', backup],
   ]) {
     const control = document.getElementById(id);
     control.disabled = false;
