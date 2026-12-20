@@ -103,13 +103,12 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
       const header = el('div', 'use-line', heading);
       const row = el('section', 'action equipment-use', header);
       const editing = mode?.type === 'edit' && mode.id === action.id;
-      if (action.thumbnail && !editing) row.append(el('div', 'preview', image(urls.get(media.get(action.thumbnail)))));
       if (action.notes?.trim() && !editing) row.append(el('p', 'copy use-note', action.notes));
       if (editing) {
-        const edit = actionFields(formPanel, action, false, media.get(action.thumbnail), !isDefault, true);
-        const form = inlineForm('编辑用法', edit.fields, () => save((draft, assets) => {
+        const edit = actionFields(action, { requireUseName: !isDefault, withClear: true });
+        const form = inlineForm('编辑用法', edit.fields, () => save((draft) => {
           pinDefaultUse(draft, id);
-          const next = edit.value(assets);
+          const next = edit.value();
           check(isDefault || label(next), '请填写用法名称');
           upsert(draft.actions, next);
         }));
@@ -139,10 +138,10 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
       actions.append(row);
     });
     if (mode?.type === 'add') {
-      const form = actionFields(formPanel, { id: newId(), equipment_id: id, muscle_tags: uses[0].muscle_tags }, false, undefined, true);
-      actions.append(inlineForm('添加用法', form.fields, () => save((draft, assets) => {
+      const form = actionFields({ id: newId(), equipment_id: id, muscle_tags: uses[0].muscle_tags }, { requireUseName: true });
+      actions.append(inlineForm('添加用法', form.fields, () => save((draft) => {
         pinDefaultUse(draft, id);
-        const next = form.value(assets);
+        const next = form.value();
         check(label(next), '请填写用法名称');
         draft.actions.push(next);
       })));
@@ -171,9 +170,11 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
       }
     } else if (mode.type === 'equipment') {
       const form = equipmentFields(formPanel, eq, media.get(eq.image));
-      secondary.append(inlineForm('编辑器械', form.fields, () =>
+      const editor = inlineForm('编辑器械', form.fields, () =>
         save((draft, assets) => upsert(draft.equipment, form.value(assets)))
-      ));
+      );
+      editor.classList.add('equipment-identity-editor');
+      secondary.append(editor);
     } else if (mode.type === 'delete-equipment') {
       const count = data.actions.filter((a) => a.equipment_id === id).length;
       secondary.append(confirm('删除器械', '将删除「' + title(eq) + '」、关联的 ' + count +

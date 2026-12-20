@@ -4,6 +4,7 @@ import { photoSelection, photoURLs } from './photos.js';
 export function photoField(panel, current, existingFile, label = '图片（可选）', pickerLabel = '选择图片', {
   renderPreview = (src) => src ? image(src) : '',
   removeLabel = '移除图片',
+  equipment = false,
 } = {}) {
   const picker = input(pickerLabel);
   picker.id = 'photo-' + crypto.randomUUID();
@@ -13,10 +14,15 @@ export function photoField(panel, current, existingFile, label = '图片（可�
   if (panel.photoLifetime) panel.photoLifetime.addEventListener('abort', () => url.release(), { once: true });
   else panel.dialog.addEventListener('close', () => url.release(), { once: true });
   const preview = el('div', 'preview');
+  const choice = equipment ? el('label', 'equipment-photo-picker') : field(label, picker);
+  choice.htmlFor = picker.id;
+  if (equipment) {
+    picker.classList.add('equipment-photo-input');
+    picker.name = 'equipmentPhoto';
+    picker.removeAttribute('aria-label');
+  }
   let key = current,
     replacement;
-  const show = (file) => preview.replaceChildren(renderPreview(url.get(file)));
-  show(existingFile);
   const discard = button(
     removeLabel,
     () => {
@@ -24,11 +30,18 @@ export function photoField(panel, current, existingFile, label = '图片（可�
       replacement = null;
       picker.value = '';
       show();
-      discard.hidden = true;
     },
-    'accent'
+    equipment ? 'equipment-photo-remove' : 'accent'
   );
-  discard.hidden = !current;
+  function show(file) {
+    const src = url.get(file);
+    preview.replaceChildren(equipment && !src
+      ? el('span', 'equipment-photo-empty', current ? '保存后移除' : '未添加')
+      : renderPreview(src));
+    discard.hidden = !key;
+    if (equipment) choice.textContent = src ? '更换图片' : pickerLabel;
+  }
+  show(existingFile);
   picker.onchange = () =>
     panel.run(async () => {
       const file = picker.files[0];
@@ -38,16 +51,20 @@ export function photoField(panel, current, existingFile, label = '图片（可�
         key = selected.key;
         replacement = selected.file;
         show(selected.file);
-        discard.hidden = false;
       } catch (e) {
         picker.value = '';
         throw e;
       }
     });
-  const photoLabel = field(label, picker);
-  photoLabel.htmlFor = picker.id;
+  const control = equipment
+    ? el('div', 'equipment-photo',
+      el('span', 'equipment-photo-title', label),
+      el('div', 'equipment-photo-panel', preview,
+        el('div', 'equipment-photo-actions', picker, choice, discard))
+    )
+    : el('div', '', choice, preview, discard);
   return {
-    control: el('div', '', photoLabel, preview, discard),
+    control,
     save(media) {
       if (replacement) media.set(key, replacement);
       return key ?? null;

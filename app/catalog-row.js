@@ -16,12 +16,10 @@ function glyph(name) {
   return svg;
 }
 
-// Both views use the same computed query row, photo precedence and detail callback.
+// Both views show the equipment image, regardless of which use matched the filters.
 export function catalogRow(row, media, urls, open) {
   const { equipment, actions, label } = row;
-  const src = urls.get(
-    media.get((actions.length === 1 && actions[0].thumbnail) || equipment?.image)
-  );
+  const src = urls.get(media.get(equipment?.image));
   const text = el('span', 'title', label);
   const caption = el('span', 'caption', text);
   const variants = actions.map((a) => displayVariant(a.variant)).filter(Boolean);

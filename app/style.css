@@ -729,9 +729,6 @@ fieldset {
   color: var(--gray);
   line-height: 1.55;
 }
-.equipment-use .preview {
-  margin-block-end: 8px;
-}
 .quiet-detail-action,
 .quiet-clear,
 .quiet-retire,
@@ -870,4 +867,95 @@ fieldset {
 .equipment-delete-review .inline-equipment-footer .primary {
   inline-size: auto;
   flex: none;
+}
+
+/* Keep the draft photo actions together and separate them from the form commit. */
+.equipment-photo-title {
+  display: block;
+  margin-block: 14px 6px;
+  font-size: .9rem;
+  font-weight: 550;
+}
+.equipment-photo-panel {
+  display: grid;
+  grid-template-columns: minmax(76px, 96px) minmax(0, 1fr);
+  align-items: center;
+  min-block-size: 112px;
+  gap: 12px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.equipment-photo-panel .preview {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 9px;
+  background: var(--soft);
+}
+.equipment-photo-panel .preview img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 5px;
+  object-fit: contain;
+}
+.equipment-photo-empty {
+  text-align: center;
+  color: var(--gray);
+  font-size: .79rem;
+}
+.equipment-photo-actions {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+.equipment-photo input[type=file].equipment-photo-input {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  min-height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+}
+.equipment-photo-picker,
+.equipment-photo-remove {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 48px;
+  padding-inline: 7px;
+  font-size: .92rem;
+}
+.equipment-photo-picker {
+  color: var(--blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+.equipment-photo-input:focus-visible + .equipment-photo-picker {
+  text-decoration: underline;
+}
+.equipment-photo-remove {
+  color: var(--gray);
+}
+.equipment-identity-editor .inline-equipment-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-block-start: 16px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--line);
+}
+.equipment-identity-editor .inline-equipment-footer button {
+  min-block-size: 48px;
+}
+.equipment-identity-editor .inline-equipment-footer button:first-child {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
 }
