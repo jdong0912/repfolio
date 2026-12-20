@@ -1053,7 +1053,13 @@ async function lifecycle() {
   await toLibrary(p);
 
   networkDown = false;
-  const fresh = await browser.newContext(options);
+  const peer = await open(context);
+  // The restored copy belongs to an independent device. On WebKit also give
+  // it a different browser process, not merely a context, so opening the
+  // second device cannot interrupt the original device's local transport.
+  const restoreBrowser = engine === webkit
+    ? await webkit.launch({ executablePath: process.env.BROWSER_PATH || undefined }) : browser;
+  const fresh = await restoreBrowser.newContext(options);
   const clean = await open(fresh);
   await openBackup(clean);
   assert.equal(await input(clean, '导入 ZIP').isEnabled(), true);
@@ -1072,9 +1078,8 @@ async function lifecycle() {
   // disconnect, close the peer, and verify the original can still save offline.
   // The independent gym and association tests exercise full cold-start offline
   // navigation; this separately guards writes after a same-profile tab closes.
-  // Keep the restored profile alive until writes finish so WebKit does not
-  // terminate the shared test transport while a different profile is active.
-  const peer = await open(context);
+  // Keep the restored device alive through this check; don't warm or
+  // reconnect the source while asserting the save after the peer is closed.
   await disconnect(context);
   await peer.close();
   await observedBrowserStep(p, 'save additional machine after closing same-profile tab', async () => {
@@ -1113,6 +1118,7 @@ async function lifecycle() {
   assert.deepEqual(remaining.data.gym_equipment,fixture().data.gym_equipment);
   await context.close();
   await fresh.close();
+  if (restoreBrowser !== browser) await restoreBrowser.close();
   networkDown = false;
 }
 async function v2GymDatabaseUpgrade() {
