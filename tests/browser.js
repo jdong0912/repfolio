@@ -72,7 +72,6 @@ async function pick(p, buffer) {
   });
 }
 async function exportBackup(p) {
-  await click(p, '添加与管理');
   await click(p, '备份与恢复');
   await click(p, '生成完整备份');
   const link = p.locator('a[download]');
@@ -82,7 +81,6 @@ async function exportBackup(p) {
   const bytes = await readFile(await (await download).path());
   const snapshot = await unpack(new Blob([bytes]), async () => {});
   await click(p, '关闭');
-  await click(p, '取消');
   return { bytes, snapshot };
 }
 async function saved(p) {
@@ -176,31 +174,29 @@ async function historicalRestore() {
   const manifest = json(unsupported, 'manifest.json');
   // A valid STORE ZIP with valid checksums but an unsupported bundle version.
   unsupported['manifest.json'] = encode({...manifest, bundleVersion:999});
-  await click(p, '导入私人资料');
+  await click(p, '备份与恢复');
   await pick(p, Buffer.from(zipSync(unsupported,{level:0})));
   await p.locator('.error:not(:empty)').waitFor();
   assert.equal(await button(p,'确认导入').count(),0);
   assert.equal(await input(p,'导入 ZIP').isEnabled(),true);
   await click(p,'关闭');
   assert.deepEqual((await exportBackup(p)).snapshot.data,initial);
-  await click(p,'导入私人资料');
+  await click(p,'备份与恢复');
   await pick(p, bytes.subarray(0,125));
   await p.locator('.error:not(:empty)').waitFor();
   assert.equal(await button(p,'确认导入').count(),0);
   await click(p,'关闭');
   assert.deepEqual((await exportBackup(p)).snapshot.data,initial);
 
-  await click(p,'导入私人资料');
+  await click(p,'备份与恢复');
   await pick(p,bytes);
   await click(p,'确认导入');
   await saved(p);
   assert.equal(await p.locator('.row').count(),5);
   await assertSnapshot(p,expected.data);
-  await click(p,'添加与管理');
-  await click(p,'备份与恢复');
+  await click(p, '备份与恢复');
   assert.equal(await input(p,'导入 ZIP').isEnabled(), false);
   await click(p,'关闭');
-  await click(p,'取消');
 
   await p.locator('[data-equipment-id="e0"]').click();
   assert.deepEqual(await p.locator('.copy').allTextContents(),
@@ -237,7 +233,7 @@ async function historicalRestore() {
   v1['manifest.json']=encode(olderManifest);
   const v1Context=await browser.newContext(options);
   const v1Page=await open(v1Context);
-  await click(v1Page,'导入私人资料');
+  await click(v1Page,'备份与恢复');
   await pick(v1Page,Buffer.from(zipSync(v1,{level:0})));
   await click(v1Page,'确认导入');
   await saved(v1Page);
@@ -249,18 +245,132 @@ async function historicalRestore() {
 async function gymOnlyShortcut() {
   const context = await browser.newContext(options);
   const p = await open(context);
-  await click(p, '添加与管理');
-  await click(p, '管理健身房');
-  await click(p, '添加健身房');
-  await input(p, '健身房名称').fill('合成场馆');
-  await click(p, '保存');
+  const source = { data: { version: 2, equipment: [], actions: [],
+    gyms: [{ id: 'g-only', name: '合成场馆' }], gym_equipment: [] }, media: new Map() };
+  assert.equal(await p.getByRole('button', { name: '备份与恢复', exact: true }).count(), 1);
+  await click(p, '备份与恢复');
+  await pick(p, Buffer.from(await (await pack(source)).arrayBuffer()));
+  await click(p, '确认导入');
   await saved(p);
-  assert.equal(await button(p, '导入私人资料').count(), 0);
+  assert.equal(await p.getByRole('button', { name: '备份与恢复', exact: true }).count(), 1);
   await click(p, '备份与恢复');
   assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
   assert.equal(await button(p, '生成完整备份').isEnabled(), true);
+  await click(p, '关闭');
+  await p.locator('#filters').getByRole('button', { name: '健身房', exact: true }).click();
+  assert.equal(await button(p, '合成场馆').isVisible(), true);
+  assert.equal(await button(p, '管理健身房').count(), 0);
+  await click(p, '取消');
+  assert.deepEqual((await exportBackup(p)).snapshot.data, source.data);
   await context.close();
 }
+
+async function createFlow() {
+  const context = await browser.newContext(options);
+  const p = await open(context);
+  const dialogs = p.locator('dialog[open]');
+  const toggle = p.getByRole('checkbox', {name:'无器械', exact:true});
+  const equipmentName = input(p, '器械名称');
+  const freeName = input(p, '动作名称');
+  async function verifyForm() {
+    assert.equal(await dialogs.count(), 1);
+    assert.equal(await dialogs.getByRole('heading', {name:'新建动作', exact:true}).count(), 1);
+    assert.equal(await toggle.isChecked(), false);
+    assert.equal(await toggle.evaluate(node => node === node.form.elements[0]), true);
+    assert.equal(await p.evaluate(() => document.activeElement?.type), 'checkbox');
+    assert.equal(await equipmentName.isVisible(), true);
+    assert.equal(await freeName.isVisible(), false);
+    assert.equal(await freeName.isEnabled(), false);
+    assert.equal(await dialogs.getByRole('button',{name:'备份与恢复',exact:true}).count(),0);
+    assert.equal(await dialogs.getByText('所属健身房',{exact:true}).count(),0);
+    assert.equal(await dialogs.getByText('新健身房名称',{exact:true}).count(),0);
+  }
+  assert.equal(await p.getByRole('button',{name:'备份与恢复',exact:true}).count(),1);
+  await click(p,'新建动作');
+  await verifyForm();
+  if (process.env.REPFOLIO_SCREENSHOTS) {
+    await p.screenshot({path:process.env.REPFOLIO_SCREENSHOTS+'/create-equipment.png'});
+    await toggle.check();
+    await p.screenshot({path:process.env.REPFOLIO_SCREENSHOTS+'/create-free.png'});
+    await toggle.uncheck();
+  }
+  await click(p,'取消');
+  await click(p,'手动添加');
+  await verifyForm();
+  await click(p,'保存');
+  assert.equal(await equipmentName.evaluate(n=>n.validity.valueMissing),true);
+  await toggle.check();
+  assert.equal(await equipmentName.isEnabled(),false);
+  assert.equal(await equipmentName.isVisible(),false);
+  await click(p,'保存');
+  assert.equal(await freeName.evaluate(n=>n.validity.valueMissing),true);
+  await freeName.fill('合成徒手草稿');
+  await input(p,'主力部位').selectOption('core');
+  await input(p,'动作备注').fill('共用备注\n第二行');
+  await input(p,'选择动作图片').setInputFiles('dist/icon-512.png');
+  await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
+  await toggle.uncheck();
+  assert.equal(await freeName.isEnabled(),false);
+  await equipmentName.fill('合成器械');
+  await input(p,'品牌').fill('合成品牌');
+  await input(p,'型号').fill('X-1');
+  await input(p,'动作变式（可选）').fill('对握');
+  await input(p,'选择器械图片').setInputFiles('dist/icon-192.png');
+  await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
+  await toggle.check();
+  assert.equal(await freeName.inputValue(),'合成徒手草稿');
+  assert.equal(await input(p,'主力部位').inputValue(),'core');
+  assert.equal(await input(p,'动作备注').inputValue(),'共用备注\n第二行');
+  assert.equal(await input(p,'选择动作图片').evaluate(n=>n.files.length),1);
+  await toggle.uncheck();
+  assert.equal(await equipmentName.inputValue(),'合成器械');
+  assert.equal(await input(p,'选择器械图片').evaluate(n=>n.files.length),1);
+  await click(p,'保存');
+  await saved(p);
+  const first=(await exportBackup(p)).snapshot;
+  assert.equal(first.data.equipment.length,1);
+  assert.equal(first.data.actions.length,1);
+  assert.equal(first.data.equipment[0].name,'合成器械');
+  assert.equal(first.data.actions[0].equipment_id,first.data.equipment[0].id);
+  assert.equal(first.data.actions[0].notes,'共用备注\n第二行');
+  assert.deepEqual(first.data.actions[0].muscle_tags,['core']);
+  assert.equal(first.data.actions[0].variant,'对握');
+  assert.equal(first.media.size,1);
+  assert.equal(sha256(new Uint8Array(await first.media.values().next().value.arrayBuffer())),
+    sha256(await readFile('dist/icon-192.png')));
+  await click(p,'新建动作');
+  await verifyForm();
+  // Blank required machine name must not block a free-action submission.
+  await equipmentName.fill('');
+  await input(p,'品牌').fill('不应入库');
+  await input(p,'选择器械图片').setInputFiles('dist/icon-192.png');
+  await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
+  await toggle.check();
+  await freeName.fill('合成徒手');
+  await input(p,'动作备注').fill('独立备注');
+  await input(p,'主力部位').selectOption('back');
+  await input(p,'选择动作图片').setInputFiles('dist/icon-512.png');
+  await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
+  await click(p,'保存');
+  await saved(p);
+  const final=(await exportBackup(p)).snapshot;
+  assert.deepEqual(final.data.equipment,first.data.equipment);
+  assert.equal(final.data.actions.length,2);
+  const free=final.data.actions.find(a=>a.equipment_id===null);
+  assert.equal(free.name,'合成徒手');
+  assert.deepEqual(free.muscle_tags,['back']);
+  assert.equal(free.notes,'独立备注');
+  assert.equal(final.media.size,2);
+  assert.equal(sha256(new Uint8Array(await final.media.get(free.thumbnail).arrayBuffer())),
+    sha256(await readFile('dist/icon-512.png')));
+  assert.deepEqual(final.data.gyms,[]);
+  assert.deepEqual(final.data.gym_equipment,[]);
+  await p.reload();
+  await p.waitForSelector('#search:enabled');
+  assert.deepEqual((await exportBackup(p)).snapshot.data,final.data);
+  await context.close();
+}
+
 async function conflictsAndSeed() {
   const context = await browser.newContext(options);
   const p = await open(context);
@@ -268,10 +378,10 @@ async function conflictsAndSeed() {
   source.manifest.kind = 'seed';
   const bytes = Buffer.from(await (await pack(source)).arrayBuffer());
   const otherEmpty = await open(context);
-  await click(otherEmpty, '导入私人资料');
+  await click(otherEmpty, '备份与恢复');
   await pick(otherEmpty, bytes);
   await button(otherEmpty, '确认导入').waitFor();
-  await click(p, '导入私人资料');
+  await click(p, '备份与恢复');
   await pick(p, bytes);
   await click(p, '确认导入');
   await saved(p);
@@ -289,7 +399,6 @@ async function conflictsAndSeed() {
   await input(stale, '动作备注').fill('旧窗口');
   await click(stale, '保存');
   await stale.getByText('资料已在其他窗口更新', { exact: false }).waitFor();
-  await click(p, '添加与管理');
   await click(p, '备份与恢复');
   assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
   await p.getByText('本机已有资料，只能在空白库导入。', { exact: false }).waitFor();
@@ -313,7 +422,7 @@ async function lifecycle() {
     assert.equal(body.readUInt32BE(16), size);
     assert.equal(body.readUInt32BE(20), size);
   }
-  await click(p, '导入私人资料');
+  await click(p, '备份与恢复');
   await pick(p, Buffer.from(await (await pack(fixture())).arrayBuffer()));
   await click(p, '确认导入');
   await saved(p);
@@ -336,11 +445,24 @@ async function lifecycle() {
     ['品牌', 'A'],
   ]) {
     await p.locator('#filters').getByRole('button', { name: key, exact: true }).click();
+    assert.equal(await button(p, '管理健身房').count(), 0);
     await click(p, choice);
   }
   assert.equal(await rows().count(), 1);
   assert.equal(await rows().first().getAttribute('data-action-ids'), 'b');
+  assert.equal(await p.getByRole('button',{name:'备份与恢复',exact:true}).count(),1);
+  const filteredExport=(await exportBackup(p)).snapshot;
+  assert.deepEqual(filteredExport.data,fixture().data);
+  assert.equal(filteredExport.media.size,1);
+  assert.equal(await rows().count(),1);
   await click(p, '全部清除');
+  await rows().first().click();
+  await click(p,'编辑器械');
+  assert.equal(await p.getByRole('checkbox',{name:'测试馆 · 北区',exact:true}).isChecked(),true);
+  assert.equal(await p.locator('dialog[open]').getByText('新健身房名称',{exact:true}).count(),0);
+  await click(p,'保存');
+  await saved(p);
+  assert.deepEqual((await exportBackup(p)).snapshot.data.gym_equipment,fixture().data.gym_equipment);
   await rows().first().click();
   await p.getByText('暂无备注').waitFor();
   const long = ' 多行\n座椅 <b> & 🏋️\n' + '中文'.repeat(2500) + ' ';
@@ -376,17 +498,15 @@ async function lifecycle() {
   await p.waitForSelector('#search:enabled');
   const cleared = await exportBackup(p);
   assert.equal(cleared.snapshot.data.actions[0].notes, '');
-  await click(p, '添加与管理');
   await click(p, '备份与恢复');
   assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
   await click(p, '关闭');
-  await click(p, '取消');
   assert.deepEqual((await exportBackup(p)).snapshot.data, cleared.snapshot.data);
 
   networkDown = false;
   const fresh = await browser.newContext(options);
   const clean = await open(fresh);
-  await click(clean, '导入私人资料');
+  await click(clean, '备份与恢复');
   assert.equal(await input(clean, '导入 ZIP').isEnabled(), true);
   await pick(clean, bytes.subarray(0, 125));
   await clean.locator('.error:not(:empty)').waitFor();
@@ -399,12 +519,12 @@ async function lifecycle() {
   await saved(clean);
   assert.deepEqual((await exportBackup(clean)).snapshot.data, snapshot.data);
   await fresh.close();
-  await click(p, '添加与管理');
-  await click(p, '添加器械');
+  await click(p, '新建动作');
   await input(p, '器械名称').fill('额外器械');
   await click(p, '保存');
   await saved(p);
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
+  assert.equal(await p.locator('dialog[open]').getByRole('button',{name:'备份与恢复',exact:true}).count(),0);
   await click(p, '添加动作变式');
   await input(p, '动作变式（可选）').fill('单侧');
   await click(p, '保存');
@@ -419,6 +539,9 @@ async function lifecycle() {
   await click(p, '删除器械');
   await saved(p);
   assert.equal(await rows().count(), 4);
+  const remaining=(await exportBackup(p)).snapshot;
+  assert.deepEqual(remaining.data.gyms,fixture().data.gyms);
+  assert.deepEqual(remaining.data.gym_equipment,fixture().data.gym_equipment);
   await context.close();
 }
 try {
@@ -426,13 +549,14 @@ try {
   networkDown = false;
   await historicalRestore();
   await gymOnlyShortcut();
+  await createFlow();
   await conflictsAndSeed();
   await lifecycle();
   assert.deepEqual(failures, []);
   console.log(
     'PASS',
     engine.name(),
-    'install, historical and v1 ZIP recovery, offline upgrade, filters, CRUD, notes and ZIP recovery'
+    'install, direct create modes, global backup, historical and v1 ZIP recovery, offline upgrade, filters, CRUD, notes and ZIP recovery'
   );
 } finally {
   await browser.close();
