@@ -1,0 +1,136 @@
+import { button, el, hint, image, sheet, confirmChange, field, input, submit } from './ui.js';
+import { newId, remove, upsert } from './model.js';
+import { photoField } from './photo-field.js';
+import { photoURLs } from './photos.js';
+import { query } from './query.js';
+import { catalogRow } from './catalog-row.js';
+
+function gymGlyph() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', 'M2 21h20M4 21V9l8-6 8 6v12M9 21v-7h6v7M8 10h.01m8 0h.01');
+  svg.append(path);
+  return svg;
+}
+
+const collation = new Intl.Collator('zh-Hans-u-co-pinyin', { sensitivity: 'base', numeric: true });
+const label = (text) => (text ?? '').trim().normalize('NFC');
+const byId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+export function sortGyms(gyms) {
+  return [...gyms].sort((a, b) => {
+    const cityA = label(a.city), cityB = label(b.city);
+    return Number(!cityA) - Number(!cityB) || collation.compare(cityA, cityB)
+      || collation.compare(label(a.name), label(b.name)) || byId(a, b);
+  });
+}
+
+export function linkedEquipment(data, gymId) {
+  if (!gymId || !data.gyms.some((gym) => gym.id === gymId)) return [];
+  return query(data, { gym: gymId });
+}
+
+function explicitField(text, control) {
+  control.id = 'gym-field-' + newId();
+  const label = field(text, control);
+  label.htmlFor = control.id;
+  return label;
+}
+
+function gymList(cls) {
+  const list = el('ul', cls);
+  // Safari can drop list semantics with list-style:none; retain them for VoiceOver.
+  list.setAttribute('role', 'list');
+  return list;
+}
+
+function editGym(gym, snapshot, commit) {
+  const p = sheet(gym ? '编辑健身房' : '添加健身房');
+  const city = input('城市（可选）', gym?.city);
+  const name = input('健身房名称', gym?.name);
+  name.required = true;
+  const photo = photoField(p, gym?.cover_image, snapshot.media.get(gym?.cover_image),
+    '封面照片（可选）', '封面照片（可选）');
+  const id = gym?.id ?? newId();
+  submit(p, [
+    explicitField('城市（可选）', city),
+    explicitField('健身房名称', name),
+    photo.control,
+  ], () => commit((data, media) => {
+    // upsert merges into the existing stable record; legacy notes/extensions
+    // and the independent gym_equipment join table are left untouched.
+    upsert(data.gyms, { id, name: name.value.trim(), city: city.value.trim(), cover_image: photo.save(media) });
+  }));
+}
+
+function gymDetail(id, snapshot, commit, openEquipment) {
+  const { data, media } = snapshot;
+  const gym = data.gyms.find((row) => row.id === id);
+  if (!gym) return;
+  const p = sheet(gym.name, '关闭');
+  p.dialog.classList.add('gym-detail');
+  const urls = photoURLs();
+  p.dialog.addEventListener('close', () => urls.release(), { once: true });
+  const src = urls.get(media.get(gym.cover_image));
+  if (src) p.body.append(el('div', 'gym-cover', image(src)));
+  if (gym.city?.trim()) p.body.append(hint(gym.city));
+  const edit = button('编辑健身房', () => editGym(gym, snapshot, commit), 'menu accent');
+  p.body.append(edit, el('h3', 'gym-detail-heading', '场馆器械'));
+  const equipment = linkedEquipment(data, id);
+  if (equipment.length) {
+    const list = gymList('gym-list gym-equipment');
+    for (const row of equipment) {
+      list.append(el('li', '', catalogRow(row, media, urls, openEquipment)));
+    }
+    p.body.append(list);
+  } else {
+    p.body.append(hint('还没有关联器械。'));
+  }
+  const deleteGym = button('删除健身房', () => confirmChange(
+    '将删除「' + gym.name + '」的资料和场馆关联，关联的器械和动作会保留。此操作无法撤销。',
+    '删除健身房',
+    () => commit((draft) => remove(draft, 'gyms', id))
+  ), 'menu danger');
+  p.body.append(el('div', 'gym-detail-danger', deleteGym));
+}
+
+// The shell owns navigation, visibility and scroll. Mount once and pass the
+// normal app snapshot/update callbacks so all edits use the same transaction.
+export function mountGyms(container, { current, commit, openEquipment }) {
+  const heading = el('h1', '', '健身房');
+  heading.id = 'gyms-heading';
+  heading.tabIndex = -1;
+  const plus = el('span', '', '＋');
+  plus.setAttribute('aria-hidden', 'true');
+  const add = button(plus, () => editGym(null, current(), commit), 'gym-add');
+  add.setAttribute('aria-label', '添加健身房');
+  const top = el('div', 'gym-view-top', el('div', 'heading', heading, add));
+  const list = gymList('gym-list gym-locations');
+  const empty = el('div', 'gym-empty', el('h2', '', '还没有健身房'), hint('添加一家健身房开始。'));
+  container.append(el('section', 'gym-view', top, list, empty));
+  const urls = photoURLs();
+
+  function render() {
+    const { data, media } = current();
+    urls.release();
+    const gyms = sortGyms(data.gyms);
+    list.hidden = gyms.length === 0;
+    empty.hidden = gyms.length > 0;
+    list.replaceChildren(...gyms.map((gym) => {
+      const row = button('', () => gymDetail(gym.id, current(), commit, openEquipment), 'row gym-row');
+      row.dataset.gymId = gym.id;
+      const src = urls.get(media.get(gym.cover_image));
+      const caption = el('span', 'caption', el('span', 'title', gym.name));
+      if (gym.city?.trim()) caption.append(el('span', 'sub', gym.city));
+      const arrow = el('span', 'arrow');
+      arrow.setAttribute('aria-hidden', 'true');
+      row.append(el('span', 'thumb', src ? image(src) : gymGlyph()), caption, arrow);
+      return el('li', '', row);
+    }));
+  }
+
+  render();
+  return { render };
+}
