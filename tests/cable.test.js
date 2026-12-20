@@ -72,7 +72,7 @@ test('query projects a shared directory without materializing actions, defaults 
   assert.deepEqual(data.gym_equipment, []);
 });
 
-test('exact V3 backup and starter restore with no inferred type, and a V4 full backup round trips', async () => {
+test('exact V3 backup and starter restore with no inferred type, and the current full backup round trips', async () => {
   const expected = JSON.parse(await readFile(new URL('historical/production-bce4fe6.expected.json', import.meta.url), 'utf8'));
   for (const kind of ['backup', 'seed']) {
     const restored = await unpack(await frozen(kind), async () => {});

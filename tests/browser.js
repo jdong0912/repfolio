@@ -14,6 +14,7 @@ import { mobileViewportFlow } from './viewport-flow.js';
 import { gymLinkFlow } from './link-flow.js';
 import { storageRecoveryFlow } from './storage-recovery-flow.js';
 import { cableFlow } from './cable-flow.js';
+import { workoutFlow } from './workout-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
@@ -23,7 +24,7 @@ if (engine === webkit && !shard) {
   // Independent browser processes/origins prevent a disposed WebKit network
   // process or storage session from influencing a later cold-start check.
   // Every scenario still runs, including real disconnected cold navigations.
-  for (const name of ['library', 'gyms', 'offline', 'cable']) {
+  for (const name of ['library', 'gyms', 'offline', 'cable', 'workout']) {
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
       stdio: 'inherit',
       env: { ...process.env, REPFOLIO_WEBKIT_SHARD: name },
@@ -33,7 +34,7 @@ if (engine === webkit && !shard) {
   }
   process.exit(0);
 }
-if (shard) assert(['library', 'gyms', 'offline', 'cable'].includes(shard), 'Unknown synthetic browser test group');
+if (shard) assert(['library', 'gyms', 'offline', 'cable', 'workout'].includes(shard), 'Unknown synthetic browser test group');
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
 const mime = {
   js: 'text/javascript',
@@ -1873,6 +1874,15 @@ try {
   if (!shard || shard === 'cable') {
     await cableFlow({
       browser, options, base, open, openBackup, exportBackup, pick, saved, persistedCatalogVersion, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
+  }
+  if (!shard || shard === 'workout') {
+    await workoutFlow({
+      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {
         networkDown = false;
         if (engine === chromium) await context.setOffline(false);

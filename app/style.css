@@ -124,7 +124,7 @@ header {
 }
 .heading,
 .search,
-#summary,
+:is(#summary, .catalog-summary),
 .bar,
 .tools,
 nav,
@@ -200,14 +200,14 @@ h1 {
 .search input:focus-visible {
   outline: none;
 }
-#erase,
+:is(#erase, .catalog-erase),
 .reset {
   font-size: 21px;
   width: 40px;
   min-height: 40px;
   flex: none;
 }
-#filters {
+:is(#filters, .catalog-filters) {
   display: grid;
   grid-template-columns: 1fr 1.12fr 1fr;
   align-items: center;
@@ -217,14 +217,14 @@ h1 {
   padding: 0 4px;
   gap: 8px;
 }
-#filters > div {
+:is(#filters, .catalog-filters) > div {
   display: flex;
   min-width: 0;
   align-items: center;
   position: relative;
   height: 36px;
 }
-#filters > div + div:before {
+:is(#filters, .catalog-filters) > div + div:before {
   content: '';
   height: 19px;
   width: 1px;
@@ -232,7 +232,7 @@ h1 {
   position: absolute;
   left: -4px;
 }
-#filters button:first-of-type {
+:is(#filters, .catalog-filters) button:first-of-type {
   min-width: 0;
   flex: 1;
   display: flex;
@@ -243,7 +243,7 @@ h1 {
   font-size: 0.88rem;
   color: #33363e;
 }
-#filters svg {
+:is(#filters, .catalog-filters) svg {
   color: #50535c;
   width: 19px;
 }
@@ -257,16 +257,16 @@ h1 {
   color: #a9aeb9;
   margin-right: 3px;
 }
-#filters .arrow {
+:is(#filters, .catalog-filters) .arrow {
   transform: rotate(45deg);
   margin-top: -4px;
   color: #848892;
 }
-#filters .selected {
+:is(#filters, .catalog-filters) .selected {
   background: #e2e9ff;
   border-radius: 11px;
 }
-#filters .selected button {
+:is(#filters, .catalog-filters) .selected button {
   color: var(--blue);
 }
 .selected button:first-child {
@@ -282,12 +282,12 @@ h1 {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#summary {
+:is(#summary, .catalog-summary) {
   font-size: 0.85rem;
   color: var(--gray);
   padding: 0 4px;
 }
-#summary button,
+:is(#summary, .catalog-summary) button,
 .accent {
   color: var(--blue);
   min-height: 40px;
@@ -635,11 +635,11 @@ fieldset {
   height: 158px;
 }
 @media (max-width: 365px) {
-  #filters button:first-of-type {
+  :is(#filters, .catalog-filters) button:first-of-type {
     gap: 4px;
     font-size: 0.81rem;
   }
-  #filters svg {
+  :is(#filters, .catalog-filters) svg {
     width: 15px;
   }
   .row {
@@ -650,7 +650,7 @@ fieldset {
   }
 }
 @media (max-width: 330px) {
-  #filters svg {
+  :is(#filters, .catalog-filters) svg {
     display: none;
   }
 }

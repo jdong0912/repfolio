@@ -51,7 +51,7 @@ test('frozen production V2 ZIP restores identically except version before editin
   const [{ data, media, manifest }, expected] = await historical();
   assert.equal(manifest.bundleVersion, 1);
   assert.equal(manifest.dataVersion, 2);
-  assert.equal(version, 4);
+  assert.equal(version, 5);
   assert.deepEqual(data, { ...expected.data, version });
   for (const [path, file] of media) {
     assert.equal(sha256(await file.arrayBuffer()), expected.media[path]);
