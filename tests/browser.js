@@ -242,6 +242,60 @@ async function historicalRestore() {
   await assertSnapshot(v1Page,migrated);
   await v1Context.close();
 }
+async function currentLibraryTab() {
+  const context = await browser.newContext(options);
+  const p = await open(context);
+  await click(p, '备份与恢复');
+  await pick(p, Buffer.from(await (await pack(fixture(40))).arrayBuffer()));
+  await click(p, '确认导入');
+  await saved(p);
+
+  await p.locator('#filters').getByRole('button', { name: '品牌', exact: true }).click();
+  await click(p, 'A');
+  const search = p.locator('#search');
+  await search.tap();
+  await search.fill('测试器械');
+  await search.evaluate((node) => node.blur());
+  const current = p.locator('nav [aria-current="page"]');
+  assert.equal(await current.innerText(), '动作库');
+  const snapshot = () => p.evaluate(() => ({
+    url: location.href,
+    historyLength: history.length,
+    scroll: window.scrollY,
+    search: document.querySelector('#search').value,
+    activeBrand: document.querySelector('#filters .selected .clip').textContent,
+    rows: Array.from(document.querySelectorAll('.row'), (row) => row.dataset.equipmentId),
+    focus: document.activeElement?.tagName,
+  }));
+
+  await p.evaluate(() => window.scrollTo(0, 420));
+  await p.waitForFunction(() => window.scrollY > 0);
+  const before = await snapshot();
+  assert.equal(new URL(before.url).hash, '');
+  assert.equal(before.activeBrand, 'A');
+  assert.equal(before.search, '测试器械');
+  assert.equal(before.rows.length, 20);
+  assert.equal(before.focus, 'BODY');
+  let navigations = 0;
+  p.on('framenavigated', (frame) => {
+    if (frame === p.mainFrame()) navigations++;
+  });
+  await current.tap();
+  await p.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  assert.deepEqual(await snapshot(), before);
+  assert.equal(navigations, 0);
+
+  // Search and the independent backup control remain explicitly operable.
+  await search.tap();
+  assert.equal(await search.evaluate((node) => document.activeElement === node), true);
+  await search.fill('测试器械0');
+  assert.equal(await p.locator('.row').count(), 1);
+  await click(p, '备份与恢复');
+  await p.getByRole('dialog', { name: '备份与恢复' }).waitFor();
+  await click(p, '关闭');
+  await context.close();
+}
+
 async function gymOnlyShortcut() {
   const context = await browser.newContext(options);
   const p = await open(context);
@@ -548,6 +602,7 @@ try {
   await migration();
   networkDown = false;
   await historicalRestore();
+  await currentLibraryTab();
   await gymOnlyShortcut();
   await createFlow();
   await conflictsAndSeed();

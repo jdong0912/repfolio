@@ -359,6 +359,7 @@ nav svg {
   height: 24px;
 }
 nav [aria-current] {
+  font-weight: 550;
   color: var(--blue);
   background: #e4ecff;
 }
