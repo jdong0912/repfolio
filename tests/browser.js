@@ -99,6 +99,52 @@ async function exportBackup(p) {
 async function saved(p) {
   await p.locator('dialog[open]').first().waitFor({ state: 'detached' });
 }
+// These scenarios intentionally switch real tabs/contexts without reloading the
+// stale snapshot. Bring the target to the foreground before interacting with it.
+async function observedBrowserStep(page, step, run) {
+  await page.bringToFront();
+  await page.evaluate(() => {
+    const controller = new AbortController();
+    const events = [];
+    window.__repfolioBrowserStep = { events, controller };
+    for (const type of ['click', 'submit', 'invalid', 'keydown', 'cancel', 'close']) {
+      document.addEventListener(type, (event) => {
+        if (type === 'keydown' && event.key !== 'Escape') return;
+        if (events.length === 16) events.shift();
+        events.push([type, event.target.localName]);
+      }, { capture: true, signal: controller.signal });
+    }
+  });
+  try {
+    return await run();
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      visible: document.visibilityState,
+      hasFocus: document.hasFocus(),
+      activeTag: document.activeElement?.localName,
+      page: document.querySelector('.page:not([hidden])')?.id,
+      dialogs: Array.from(document.querySelectorAll('dialog[open]'), (dialog) => {
+        const message = dialog.querySelector('.error')?.textContent;
+        return {
+          busy: dialog.ariaBusy === 'true',
+          invalid: !!dialog.querySelector('form:invalid'),
+          error: !message ? null : message.startsWith('资料已在其他窗口更新') ? 'revision-conflict'
+            : message.startsWith('无法打开本机资料') ? 'storage-open-failure'
+            : message.startsWith('保存失败') ? 'storage-save-failure' : 'other',
+        };
+      }),
+      events: window.__repfolioBrowserStep?.events,
+    })).catch(() => null);
+    // Diagnostics are synthetic UI state only, never field values or files.
+    console.error('Browser checkpoint:', step, JSON.stringify(state));
+    throw error;
+  } finally {
+    await page.evaluate(() => {
+      window.__repfolioBrowserStep?.controller.abort();
+      delete window.__repfolioBrowserStep;
+    }).catch(() => {});
+  }
+}
 async function persistedCatalogVersion(p) {
   return p.evaluate(() => new Promise((resolve, reject) => {
     const req = indexedDB.open('repfolio');
@@ -589,14 +635,17 @@ async function eraseLibrary() {
   await click(p, '确认导入');
   await saved(p);
   const stale = await open(context);
-  const begin = async (page) => {
+  const begin = (page) => observedBrowserStep(page, 'open erase confirmation', async () => {
     await toMore(page);
-    await click(page, '抹掉全部数据');
-    await click(page, '继续');
+    const more = page.locator('#more-view');
+    await more.waitFor({ state: 'visible' });
+    await more.getByRole('button', { name: '抹掉全部数据', exact: true }).click();
+    await page.getByRole('dialog', { name: '抹掉全部数据', exact: true })
+      .getByRole('button', { name: '继续', exact: true }).click();
     const dialog = page.getByRole('dialog', {name:'确认抹掉全部数据'});
     assert.equal(await dialog.locator('h2').evaluate((node) => node === document.activeElement), true);
     return dialog;
-  };
+  });
   const raw = (page, addOrphans = false) => page.evaluate(async (inject) => {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open('repfolio');
@@ -629,17 +678,20 @@ async function eraseLibrary() {
   assert.deepEqual(await raw(p), before);
 
   await begin(p);
+  await stale.bringToFront();
   await stale.locator('[data-equipment-id="e0"]').tap();
   await stale.getByRole('button',{name:'编辑备注',exact:true}).first().click();
   await input(stale,'动作备注').fill('另一窗口的新资料');
   await click(stale,'保存');
   await saved(stale);
   const newer = await raw(stale);
+  await p.bringToFront();
   await click(p, '抹掉全部数据');
   await p.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
   assert.deepEqual(await raw(p), newer);
   await p.close();
   p = await open(context);
+  await stale.bringToFront();
   await stale.locator('[data-equipment-id="e0"]').tap();
   await stale.getByRole('button',{name:'编辑备注',exact:true}).first().click();
   await input(stale,'动作备注').fill('抹掉后不能复活资料');
@@ -657,10 +709,19 @@ async function eraseLibrary() {
     stateKeys:['current'],mediaKeys:[],
   };
   assert.deepEqual(await raw(p), cleared);
-  await click(stale, '保存');
-  await stale.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
-  await stale.keyboard.press('Escape');
-  await stale.keyboard.press('Escape');
+  await observedBrowserStep(stale, 'reject stale save and dismiss both sheets', async () => {
+    await click(stale, '保存');
+    await stale.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
+    const dialogs = stale.locator('dialog[open]');
+    assert.equal(await dialogs.count(), 2);
+    await stale.keyboard.press('Escape');
+    // WebKit may return from the key event before the modal close is visible.
+    // A second Escape must target the remaining parent, not the same child.
+    await dialogs.nth(1).waitFor({ state: 'detached' });
+    assert.equal(await dialogs.count(), 1);
+    await stale.keyboard.press('Escape');
+    await saved(stale);
+  });
   await begin(stale);
   await click(stale, '抹掉全部数据');
   await stale.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
@@ -966,11 +1027,23 @@ async function lifecycle() {
   await click(clean, '确认导入');
   await saved(clean);
   assert.deepEqual((await exportBackup(clean)).snapshot.data, snapshot.data);
-  await fresh.close();
-  await click(p, '新建动作');
-  await input(p, '器械名称').fill('额外器械');
-  await click(p, '保存');
-  await saved(p);
+
+  // A second tab in the same browser context models an ordinary user window.
+  // Keep the independent restore profile alive until the original profile
+  // finishes: closing it earlier can sever WebKit's IndexedDB test transport.
+  await disconnect(context);
+  const peer = await open(context);
+  await peer.close();
+  await observedBrowserStep(p, 'save additional machine after closing same-profile tab', async () => {
+    await p.locator('#library-view:not([hidden]) #add').click();
+    const editor = p.getByRole('dialog', { name: '新建动作', exact: true });
+    const name = editor.getByLabel('器械名称', { exact: true });
+    await name.fill('额外器械');
+    assert.equal(await name.inputValue(), '额外器械');
+    await editor.getByRole('button', { name: '保存', exact: true }).click();
+    await saved(p);
+    await p.locator('#rows').getByText('额外器械', { exact: true }).waitFor();
+  });
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
   assert.equal(await p.locator('dialog[open]').getByRole('button',{name:'备份与恢复',exact:true}).count(),0);
   await click(p, '添加动作变式');
@@ -992,6 +1065,8 @@ async function lifecycle() {
   assert.deepEqual(remaining.data.gyms,fixture().data.gyms);
   assert.deepEqual(remaining.data.gym_equipment,fixture().data.gym_equipment);
   await context.close();
+  await fresh.close();
+  networkDown = false;
 }
 async function v2GymDatabaseUpgrade() {
   const context = await browser.newContext(options);
