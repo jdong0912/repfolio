@@ -1,6 +1,7 @@
 import { load, save, edit, erase } from './storage.js';
 import { library } from './list.js';
 import { mountGyms } from './gyms.js';
+import { mountWorkouts } from './workouts.js';
 import { editors } from './editors.js';
 import { backups } from './backup.js';
 import { canImport, check, importUnavailable } from './model.js';
@@ -68,10 +69,10 @@ function fitVisualViewport() {
   fit();
 }
 
-function views() {
+function views(onChange) {
   const byId = (id) => document.getElementById(id);
   const content = byId('content');
-  const names = ['library', 'gyms', 'more'];
+  const names = ['library', 'gyms', 'records', 'more'];
   const scroll = new Map();
   let active = 'library';
   function show(next) {
@@ -84,6 +85,7 @@ function views() {
       byId(name + '-current').hidden = !current;
       byId('open-' + name).hidden = current;
     }
+    onChange();
     content.scrollTop = scroll.get(next) || 0;
     byId(next + '-heading').focus({ preventScroll: true });
   }
@@ -105,13 +107,20 @@ async function start() {
   let state = await load();
   const current = () => state;
   let timer;
-  const view = views();
+  let writes = Promise.resolve();
+  const view = views(() => workouts.transition());
+  function serialized(run) {
+    const result = writes.then(run);
+    writes = result.catch(() => {});
+    return result;
+  }
   function done(next, clear, label, keepOpen = false) {
     state = next;
     if (!keepOpen) closeAll();
     if (clear) {
       list.clear();
       view.resetScroll();
+      workouts.reset();
     } else list.refresh();
     gyms.render();
     const msg = document.querySelector('#message');
@@ -122,35 +131,56 @@ async function start() {
     }, 1800);
     navigator.storage?.persist?.().catch(() => {});
   }
-  async function commit(mutate, clear = false, keepOpen = false) {
-    done(await edit(state, mutate), clear, '已保存到本机', keepOpen);
+  function commit(mutate, clear = false, keepOpen = false) {
+    return serialized(async () => done(await edit(state, mutate), clear, '已保存到本机', keepOpen));
+  }
+  // Workout updates have an in-page persistent status, so don't disturb the
+  // editor, numeric keyboard or modal while a native transaction is writing.
+  function commitWorkout(mutate) {
+    return serialized(async () => {
+      state = await edit(state, mutate);
+      navigator.storage?.persist?.().catch(() => {});
+    });
   }
   const commitLinks = (mutate) => commit(mutate, false, true);
-  async function importInitial(next) {
-    const before = state;
-    check(canImport(before), importUnavailable);
-    const manifest = { ...next.manifest, kind: 'backup' };
-    done(await save(before, { ...before, ...next, manifest, seeded: true }), true, '资料已导入');
-    view.showLibrary();
+  function importInitial(next) {
+    return serialized(async () => {
+      const before = state;
+      check(workouts.ready() && canImport(before), importUnavailable);
+      const manifest = { ...next.manifest, kind: 'backup' };
+      done(await save(before, { ...before, ...next, manifest, seeded: true }), true, '资料已导入');
+      view.showLibrary();
+    });
   }
   const { detail, inspectEquipment, createForm } = editors({ current, commit, commitLinks });
   const list = library({ current, detail, add: createForm });
   const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, commitLinks, openEquipment: inspectEquipment });
 
+  const workouts = mountWorkouts(document.getElementById('records-view'), { current, commit: commitWorkout });
+
+  function workoutReady() {
+    if (workouts.ready()) return true;
+    sheet('训练还未保存', '关闭').body.append(hint('请返回训练记录，等当前编辑保存成功后再试。'));
+    return false;
+  }
   const backup = document.getElementById('backup');
-  backup.onclick = () => backups({ current, importInitial });
+  backup.onclick = () => { if (workoutReady()) backups({ current, importInitial }); };
   backup.disabled = false;
   const eraseButton = document.getElementById('erase-library');
   eraseButton.onclick = () => {
+    if (!workoutReady()) return;
     // Keep the revision from the first step so a stale confirmation cannot erase a newer save.
     const before = current();
     const panel = sheet('抹掉全部数据');
     panel.body.append(
-      hint('将抹掉此设备上的器械、动作、备注、场馆及关联、图片和其他 Repfolio 资料。此操作无法撤销。请先保存完整备份。'),
+      hint('将抹掉此设备上的器械、动作、备注、场馆及关联、训练记录、图片和其他 Repfolio 资料。此操作无法撤销。请先保存完整备份。'),
       button('继续', () => confirmChange(
         '确定抹掉本机 Repfolio 的全部资料？已保存到文件中的备份会保留。',
         '抹掉全部数据',
-        async () => done(await erase(before), true, '本机资料已抹掉')
+        () => serialized(async () => {
+          check(workouts.ready(), '训练还未保存，请重试');
+          done(await erase(before), true, '本机资料已抹掉');
+        })
       ), 'primary')
     );
   };

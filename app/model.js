@@ -1,4 +1,5 @@
 import { cableBuiltins, cableDirectory, isCableStation, normalizeCableName } from './cable-catalog.js';
+import { validateWorkouts, workoutImages } from './workout-model.js';
 
 // The catalog format is independent of the IndexedDB and ZIP versions.
 // Only known fields change on edit. Never reconstruct a stored record from a form.
@@ -12,8 +13,8 @@ export const parts = Object.freeze({
   lower_body: '下肢',
 });
 export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
-export const version = 4;
-export const supportedVersions = Object.freeze([1, 2, 3, version]);
+export const version = 5;
+export const supportedVersions = Object.freeze([1, 2, 3, 4, version]);
 export const empty = () => ({ version, equipment: [], actions: [], gyms: [], gym_equipment: [] });
 // Import is deliberately initialization only; a past revision is not library content.
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
@@ -22,7 +23,8 @@ export function canImport({ data, media }) {
   return media.size === 0 && collections.every((key) => data[key].length === 0) &&
     (data.cable_definitions?.length ?? 0) === 0 && (data.cable_notes?.length ?? 0) === 0 &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) ||
-      key === 'cable_definitions' || key === 'cable_notes');
+      key === 'cable_definitions' || key === 'cable_notes' || key === 'workouts') &&
+    (data.workouts?.length ?? 0) === 0;
 }
 // Imported action labels may use leading dashes as decoration in each slash-delimited segment.
 export const displayVariant = (variant = '') => {
@@ -50,7 +52,7 @@ export function migrate(raw) {
   check(isRecord(raw) && supportedVersions.includes(raw.version), '不支持此数据版本，请更新应用');
   if (raw.version === version) return raw;
   // Both versions already have the four base tables. No name-based conversion.
-  if (raw.version === 2 || raw.version === 3) return { ...raw, version };
+  if (raw.version >= 2) return { ...raw, version };
   // v1 lacks gym associations and optional notes. Preserve existing values and extensions.
   return {
     gyms: [],
@@ -129,6 +131,7 @@ export function references(data) {
       ...data.equipment.map((e) => e.image),
       ...data.actions.map((a) => a.thumbnail),
       ...data.gyms.map((g) => g.cover_image),
+      ...workoutImages(data),
     ].filter((p) => p != null)
   );
 }
@@ -137,6 +140,7 @@ export function validate(data, media) {
   check(
     isRecord(data) && data.version === version && collections.every((k) => Array.isArray(data[k]))
   );
+  validateWorkouts(data);
   const equipment = ids(data.equipment);
   const gyms = ids(data.gyms);
   ids(data.actions);
@@ -258,7 +262,7 @@ export function linkEquipment(data, gymId, selectedEquipmentIds) {
   setLinks(data, 'gym_id', gymId, 'equipment_id', selectedEquipmentIds);
 }
 
-// Plans and history must install reference guards here before introducing durable references.
+// Saved workouts use detached labels and stable identity; catalog removal never cascades into them.
 export function remove(data, kind, id) {
   if (kind === 'gyms') {
     data.gyms = data.gyms.filter((g) => g.id !== id);

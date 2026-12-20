@@ -18,7 +18,7 @@ function glyph(name) {
 }
 
 // Both views show the equipment image, regardless of which use matched the filters.
-export function catalogRow(row, media, urls, open) {
+export function catalogRow(row, media, urls, open, mode = null) {
   const { equipment, actions, label } = row;
   const src = urls.get(media.get(equipment?.image));
   const text = el('span', 'title', label);
@@ -42,6 +42,11 @@ export function catalogRow(row, media, urls, open) {
   );
   const arrow = el('i', 'arrow');
   arrow.setAttribute('aria-hidden', 'true');
+  if (mode) {
+    item.setAttribute('aria-expanded', String(mode.expanded));
+    arrow.classList.add(mode.expanded ? 'row-expanded' : 'row-collapsed');
+    if (mode.checked) caption.append(el('span', 'workout-picked', '已选 ' + mode.checked + ' 个'));
+  }
   item.append(caption, arrow);
   item.dataset.equipmentId = equipment?.id || '';
   item.dataset.actionIds = actions.map((a) => a.id).join(',');

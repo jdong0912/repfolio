@@ -18,6 +18,25 @@ export const schema = {
   required: ['version', 'equipment', 'actions', 'gyms', 'gym_equipment'],
   properties: {
     version: { const: version },
+    workouts: table(['id', 'name', 'date', 'created_at', 'gym_id', 'gym_name', 'elapsed_ms', 'running_since', 'actions'], {
+      id, name: text, date: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
+      created_at: { type: 'integer', minimum: 0 }, gym_id: { anyOf: [id, { type: 'null' }] },
+      gym_name: { type: 'string' }, elapsed_ms: { type: 'integer', minimum: 0 },
+      running_since: { type: ['integer', 'null'], minimum: 0 },
+      actions: table(['id', 'equipment_id', 'action_id', 'cable_definition_id', 'name', 'use', 'image', 'unit', 'sets'], {
+        id,
+        equipment_id: { anyOf: [id, { type: 'null' }] },
+        action_id: { anyOf: [id, { type: 'null' }] },
+        cable_definition_id: { anyOf: [id, { type: 'null' }] },
+        name: text, use: { type: 'string' }, image: photo,
+        unit: { enum: ['kg', 'lb'] },
+        sets: table(['id', 'weight', 'reps', 'unit', 'warmup', 'done'], {
+          id, weight: { type: ['number', 'null'], minimum: 0, maximum: 99999 },
+          reps: { type: ['integer', 'null'], minimum: 1, maximum: 9999 },
+          unit: { enum: ['kg', 'lb'] }, warmup: { type: 'boolean' }, done: { type: 'boolean' },
+        }),
+      }),
+    }),
     equipment: table(['id', 'name'], {
       id,
       name: text,
@@ -66,4 +85,8 @@ muscle_tags 仅一个主力部位。gyms 为健身房，gym_equipment 为健身�
 cable_station 标识 Cable Station，自动继承应用目录，不存为单独动作，也没有默认用法。
 data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_notes（器械 ID + 用法定义 ID 的独立备注）。
 内置用法由应用提供，不是用户记录。
-包内没有训练组数、重量、时间单位或账户凭据。校验和用于发现损坏，不能证明发送者身份。`;
+data/catalog.json 的 workouts 是私人的训练记录；旧版没有此字段，按无记录处理。
+训练日期是本地日历日期（没有时区）；计时保存手动启停；每组原始重量和单位不转换。
+历史引用允许库中原器械、用法或场馆已删除，名称及图片作为快照保留。
+训练记录只进入个人完整备份，不能进入初始资源包。包内没有账户凭据。
+校验和用于发现损坏，不能证明发送者身份。`;

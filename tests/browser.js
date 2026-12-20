@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 22386)
+Total output lines: 1910
+
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
@@ -14,6 +17,7 @@ import { mobileViewportFlow } from './viewport-flow.js';
 import { gymLinkFlow } from './link-flow.js';
 import { storageRecoveryFlow } from './storage-recovery-flow.js';
 import { cableFlow } from './cable-flow.js';
+import { workoutFlow } from './workout-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
@@ -23,7 +27,7 @@ if (engine === webkit && !shard) {
   // Independent browser processes/origins prevent a disposed WebKit network
   // process or storage session from influencing a later cold-start check.
   // Every scenario still runs, including real disconnected cold navigations.
-  for (const name of ['library', 'gyms', 'offline', 'cable']) {
+  for (const name of ['library', 'gyms', 'offline', 'cable', 'workout']) {
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
       stdio: 'inherit',
       env: { ...process.env, REPFOLIO_WEBKIT_SHARD: name },
@@ -33,7 +37,7 @@ if (engine === webkit && !shard) {
   }
   process.exit(0);
 }
-if (shard) assert(['library', 'gyms', 'offline', 'cable'].includes(shard), 'Unknown synthetic browser test group');
+if (shard) assert(['library', 'gyms', 'offline', 'cable', 'workout'].includes(shard), 'Unknown synthetic browser test group');
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
 const mime = {
   js: 'text/javascript',
@@ -979,30 +983,7 @@ async function createFlow() {
   const context = await browser.newContext(options);
   const p = await open(context);
   const dialogs = p.locator('dialog[open]');
-  const toggle = p.getByRole('radio', {name:'无器械', exact:true});
-  const chooseType = (label) => dialogs.locator('.create-type').filter({ hasText: label }).tap();
-  const equipmentName = input(p, '器械名称');
-  const freeName = input(p, '动作名称');
-  async function verifyForm() {
-    assert.equal(await dialogs.count(), 1);
-    assert.equal(await dialogs.getByRole('heading', {name:'新建器械', exact:true}).count(), 1);
-    assert.equal(await toggle.isChecked(), false);
-    assert.equal(await dialogs.locator('fieldset.create-types').evaluate((node) => node === node.form.elements[0]), true);
-    assert.equal(await p.getByRole('radio', { name: '器械', exact: true }).isChecked(), true);
-    assert.equal(await dialogs.locator('.bar h2').evaluate((node) => node === document.activeElement), true);
-    assert.equal(await equipmentName.isVisible(), true);
-    assert.equal(await freeName.isVisible(), false);
-    assert.equal(await freeName.isEnabled(), false);
-    assert.equal(await input(p, '动作变式（可选）').count(), 0);
-    const part = input(p, '主力部位');
-    assert.equal(await part.inputValue(), '');
-    assert.equal(await part.evaluate((node) => node.validity.valueMissing), true);
-    assert.equal(await dialogs.getByRole('button',{name:'备份与恢复',exact:true}).count(),0);
-    assert.equal(await dialogs.getByText('所属健身房',{exact:true}).count(),0);
-    assert.equal(await dialogs.getByText('新健身房名称',{exact:true}).count(),0);
-  }
-  assert.equal(await p.locator('#backup').count(), 1);
-  assert.equal(await p.locator('#backup').isVisible(), false);
+  const toggle = p.getByRole('ra…386 tokens truncated…al(await p.locator('#backup').isVisible(), false);
   await click(p,'新建器械');
   await verifyForm();
   if (process.env.REPFOLIO_SCREENSHOTS) {
@@ -1873,6 +1854,15 @@ try {
   if (!shard || shard === 'cable') {
     await cableFlow({
       browser, options, base, open, openBackup, exportBackup, pick, saved, persistedCatalogVersion, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
+  }
+  if (!shard || shard === 'workout') {
+    await workoutFlow({
+      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {
         networkDown = false;
         if (engine === chromium) await context.setOffline(false);

@@ -5,6 +5,7 @@ import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
 const paths = {
+  search: 'M17.9 10.4a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16l5 5',
   part: 'M2 17Q2 9 6 3Q7 2 9 3L13 4L11 8L8 7L7 13Q11 10 14 14C16 8 23 10 22 16Q20 24 3 19ZM14 14L13.5 15.4',
   gym: 'M12 22C9 19 4.5 14 4.5 9.5A7.5 7.5 0 1 1 19.5 9.5C19.5 14 15 19 12 22ZM9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5',
   brand: 'M3 5Q3 3 5 3H12L22 13L13 22L3 12ZM7 7A1 1 0 1 0 9 7A1 1 0 1 0 7 7',
@@ -20,13 +21,10 @@ function icon(name) {
   return svg;
 }
 
-export function library({ current, detail, add }) {
-  const search = document.querySelector('#search'),
-    filters = document.querySelector('#filters');
-  const content = document.getElementById('content');
-  const rows = document.querySelector('#rows'),
-    summary = document.querySelector('#summary');
-  const erase = document.querySelector('#erase');
+// One catalog browser drives both library inspection and workout selection.
+export function mountCatalog({
+  current, search, filters, content, rows, summary, erase, empty, showRow, selectOptions,
+}) {
   const urls = photoURLs();
   let value = {},
     composing = false;
@@ -45,14 +43,18 @@ export function library({ current, detail, add }) {
       .map((brand) => [brand, brand]);
   }
   function select(key, label) {
-    const p = sheet('选择' + label);
-    const pick = (next) => {
+    const choices = [['', '全部' + label], ...options(key)];
+    function pick(next) {
       value[key] = next;
-      p.dialog.close();
       render();
-    };
-    for (const [id, name] of [['', '全部' + label], ...options(key)]) {
-      const item = button(name, () => pick(id), 'menu');
+    }
+    if (selectOptions) {
+      selectOptions(label, choices, value[key] || '', pick);
+      return;
+    }
+    const p = sheet('选择' + label);
+    for (const [id, name] of choices) {
+      const item = button(name, () => { p.dialog.close(); pick(id); }, 'menu');
       item.setAttribute('aria-pressed', String((value[key] || '') === id));
       p.body.append(item);
     }
@@ -102,16 +104,7 @@ export function library({ current, detail, add }) {
     erase.hidden = !search.value;
     rows.replaceChildren();
     if (!data.actions.length && !data.equipment.length) {
-      const eligible = canImport(current());
-      rows.append(
-        el(
-          'section',
-          'empty',
-          el('h2', '', '建立你的动作库'),
-          hint(eligible ? '添加第一个动作，或使用「更多」里的「备份与恢复」导入私人资料。' : '添加第一个动作；完整资料可通过「更多」里的「备份与恢复」保存。'),
-          button('手动添加', add, 'primary')
-        )
-      );
+      rows.append(empty());
     } else if (!count) {
       rows.append(
         el(
@@ -122,7 +115,7 @@ export function library({ current, detail, add }) {
         )
       );
     }
-    for (const row of result) rows.append(catalogRow(row, media, urls, detail));
+    for (const row of result) rows.append(showRow(row, media, urls));
   }
   function searchChanged() {
     value.text = search.value.trim();
@@ -149,11 +142,10 @@ export function library({ current, detail, add }) {
   };
   summary.lastElementChild.onclick = clear;
   search.disabled = false;
-  const addButton = document.getElementById('add');
-  addButton.disabled = false;
-  addButton.onclick = add;
   render();
   return {
+    redraw: display,
+    release: () => urls.release(),
     clear: () => {
       urls.release();
       clear();
@@ -164,4 +156,37 @@ export function library({ current, detail, add }) {
       display();
     },
   };
+}
+
+
+export function library({ current, detail, add }) {
+  const byId = (id) => document.getElementById(id);
+  const addButton = byId('add');
+  addButton.disabled = false;
+  addButton.onclick = add;
+  return mountCatalog({
+    current, search: byId('search'), filters: byId('filters'), content: byId('content'),
+    rows: byId('rows'), summary: byId('summary'), erase: byId('erase'),
+    empty: () => el(
+      'section', 'empty',
+      el('h2', '', '建立你的动作库'),
+      hint(canImport(current()) ? '添加第一个动作，或使用「更多」里的「备份与恢复」导入私人资料。'
+        : '添加第一个动作；完整资料可通过「更多」里的「备份与恢复」保存。'),
+      button('手动添加', add, 'primary')
+    ),
+    showRow: (row, media, urls) => catalogRow(row, media, urls, detail),
+  });
+}
+
+export function catalogSearch() {
+  const search = el('input');
+  search.type = 'search';
+  search.placeholder = '搜索品牌、器械或动作';
+  search.setAttribute('aria-label', search.placeholder);
+  search.enterKeyHint = 'search';
+  search.autocomplete = 'off';
+  const erase = button('×', null, 'catalog-erase');
+  erase.setAttribute('aria-label', '清空搜索');
+  const svg = icon('search');
+  return { search, erase, view: el('search', 'search', svg, search, erase) };
 }

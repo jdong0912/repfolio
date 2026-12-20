@@ -19,6 +19,8 @@ export function backups({ current, importInitial }) {
     ' 个动作 · ' +
     data.gyms.length +
     ' 家健身房 · ' +
+    (data.workouts?.length ?? 0) +
+    ' 次训练 · ' +
     media.size +
     ' 张图片';
   let url;

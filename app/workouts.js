@@ -1,0 +1,604 @@
+import { button, el, field, hint, input, sheet, submit, confirmChange } from './ui.js';
+import { mountCatalog, catalogSearch } from './list.js';
+import { catalogRow } from './catalog-row.js';
+import { photoURLs } from './photos.js';
+import { gymTitle } from './model.js';
+import {
+  actionTarget, workoutActionKey, workoutAction, createWorkout, createWorkoutSet,
+  workoutOrder, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
+  validWeight, validReps, canCompleteSet, workoutUnits,
+} from './workout-model.js';
+
+const icons = {
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 11v6m0-10v.1',
+  back: 'm15 5-7 7 7 7',
+  edit: 'm14 6 4 4M5 19l4-.9L20 7l-4-4L5 14.5Z',
+  time: 'M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm0-8 3-2m-6-9h6m-3 3V3',
+  calendar: 'M3 6h18v15H3Zm0 4h18M7 3v5m10-5v5',
+  pin: 'M12 22S5 17 5 10a7 7 0 1 1 14 0c0 7-7 12-7 12Zm0-10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+  check: 'm5 12 4 4L19 7',
+  chevron: 'm6 9 6 6 6-6',
+  more: 'M4 12h.1m7.9 0h.1m7.9 0h.1',
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', icons[name]);
+  if (name === 'more') path.setAttribute('stroke-width', '2.8');
+  svg.append(path);
+  return svg;
+}
+function tool(name, label, action, cls = '') {
+  const node = button(icon(name), action, 'workout-tool ' + cls);
+  node.setAttribute('aria-label', label);
+  return node;
+}
+const showDate = (date, withYear = false) => {
+  const [year, month, day] = date.split('-').map(Number);
+  return (withYear ? year + ' 年 ' : '') + month + ' 月 ' + day + ' 日';
+};
+function showElapsed(milliseconds) {
+  const t = Math.floor(milliseconds / 1000);
+  const m = Math.floor(t / 60);
+  return (m < 60 ? String(m).padStart(2, '0') : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0')) +
+    ':' + String(t % 60).padStart(2, '0');
+}
+function movementRow(entry) {
+  const label = entry.name, equipment = entry.equipment_id ? { id: entry.equipment_id, image: entry.image } : null;
+  return { label, equipment, actions: [{ id: entry.action_id ?? entry.id, variant: entry.use }] };
+}
+
+function chooseMovements({ current, add, existing }) {
+  const panel = sheet('添加动作');
+  panel.dialog.classList.add('workout-picker');
+  const { search, erase, view } = catalogSearch();
+  const panelFilters = el('div', 'catalog-filters');
+  panelFilters.setAttribute('aria-label', '筛选');
+  const rows = el('div', 'workout-picker-rows');
+  const summary = el('div', 'catalog-summary', el('span', '', ''), button('清空搜索和筛选'));
+  const content = el('div', 'workout-picker-list', rows);
+  const selected = new Map(), expanded = new Set();
+  const apply = button('添加动作', () => panel.run(async () => {
+    if (selected.size && await add([...selected.values()])) panel.dialog.close();
+  }), 'primary');
+  function updateApply() {
+    apply.textContent = selected.size ? '添加 ' + selected.size + ' 个动作' : '添加动作';
+    apply.disabled = !selected.size;
+  }
+  updateApply();
+  panel.body.append(
+    el('div', 'workout-picker-search', view, panelFilters, summary), content,
+    el('div', 'workout-picker-footer', apply)
+  );
+  const catalog = mountCatalog({
+    current, search, erase, filters: panelFilters, rows, summary, content,
+    empty: () => el('section', 'empty', el('h2', '', '动作库还没有动作'), hint('先在动作库添加器械或无器械动作。')),
+    selectOptions: (label, choices, selectedId, pick) => {
+      const menu = el('div', 'workout-picker-options');
+      const action = el('span');
+      const invoker = document.activeElement;
+      const back = panel.replace('选择' + label, menu, action, invoker);
+      panel.dialog.classList.add('workout-picker-filtering');
+      const finalize = () => panel.dialog.classList.remove('workout-picker-filtering');
+      for (const [id, name] of choices) {
+        const option = button(name, () => { back(); finalize(); pick(id); }, 'menu');
+        option.setAttribute('aria-pressed', String(id === selectedId));
+        menu.append(option);
+      }
+      // replace() also handles the native cancel and the visible button.
+      const observer = new MutationObserver(() => {
+        if (!menu.isConnected) { finalize(); observer.disconnect(); }
+      });
+      observer.observe(panel.body, { childList: true });
+      panel.dialog.addEventListener('close', () => observer.disconnect(), { once: true });
+    },
+    showRow: (row, media, urls) => {
+      const group = row.equipment ? 'machine:' + row.equipment.id : 'action:' + row.actions[0].id;
+      const open = expanded.has(group);
+      const section = el('div', 'workout-choice');
+      const checked = row.actions.filter((a) => selected.has(workoutActionKey(actionTarget(row, a)))).length;
+      const header = catalogRow(row, media, urls, () => {
+        if (open) expanded.delete(group);
+        else expanded.add(group);
+        catalog.redraw();
+        rows.querySelector('[data-picker-group="' + group + '"]')?.focus({ preventScroll: true });
+      }, { expanded: open, checked });
+      header.dataset.pickerGroup = group;
+      section.append(header);
+      if (open) {
+        for (const action of row.actions) {
+          const target = actionTarget(row, action);
+          const key = workoutActionKey(target);
+          const label = workoutAction(row, action).use || (row.equipment ? '默认用法' : row.label);
+          const toggle = el('input');
+          toggle.type = 'checkbox';
+          toggle.checked = selected.has(key) || existing.has(key);
+          toggle.disabled = existing.has(key);
+          const description = el('span', '', label);
+          if (toggle.disabled) description.append(el('small', 'workout-muted', ' 已在本次训练'));
+          const option = el('label', 'workout-use-option', description, toggle);
+          function update() { option.classList.toggle('is-selected', toggle.checked && !toggle.disabled); }
+          toggle.onchange = () => {
+            if (toggle.checked) selected.set(key, { row, action });
+            else selected.delete(key);
+            update();
+            updateApply();
+            const visibleCount = row.actions.filter((a) => selected.has(workoutActionKey(actionTarget(row, a)))).length;
+            header.querySelector('.workout-picked')?.remove();
+            if (visibleCount) header.querySelector('.caption').append(el('span', 'workout-picked', '已选 ' + visibleCount + ' 个'));
+          };
+          update();
+          section.append(option);
+        }
+      }
+      return section;
+    },
+  });
+  panel.dialog.addEventListener('close', catalog.release, { once: true });
+}
+
+export function mountWorkouts(root, { current, commit }) {
+  const urls = photoURLs();
+  let opened = null, tick = null, reordering = false;
+  const expanded = new Set();
+  const jobs = [];
+  let writing = false, failure = '';
+  const saveMark = el('span', 'workout-save-mark');
+  const problem = el('div', 'workout-problem');
+  const status = el('p', 'hint');
+  status.role = 'alert';
+  problem.append(status, button('重试保存', () => { failure = ''; drain(); }, 'accent'));
+  const here = () => (current().data.workouts ?? []).find((w) => w.id === opened);
+
+  function updateSaveState() {
+    saveMark.replaceChildren(
+      ...(failure ? ['未保存'] : writing || jobs.length ? ['正在保存…'] : [icon('check'), '已保存'])
+    );
+    problem.hidden = !failure;
+    if (failure) status.textContent = failure + '。本页更改尚未保存，请不要关闭页面。';
+  }
+
+  // Keep operations in user order; retry only the uncommitted head. A failure
+  // never discards pending edits or applies following operations out of order.
+  function enqueue(mutate, { after, key, sheetError = false } = {}) {
+    if (sheetError) {
+      if (failure) return Promise.reject(new Error('请先处理未保存的编辑'));
+      return new Promise((resolve, reject) => {
+        jobs.push({ mutate, after, resolve, reject });
+        drain();
+      });
+    }
+    const start = writing ? 1 : 0;
+    const tail = jobs.at(-1);
+    if (key && jobs.length > start && tail.key === key) tail.mutate = mutate;
+    else jobs.push({ mutate, after, key });
+    drain();
+  }
+
+  async function drain() {
+    if (writing || failure || !jobs.length) { updateSaveState(); return; }
+    writing = true;
+    updateSaveState();
+    while (jobs.length) {
+      const job = jobs[0];
+      try {
+        await commit(job.mutate);
+      } catch (err) {
+        if (job.reject) {
+          jobs.shift();
+          job.reject(err);
+          writing = false;
+          drain();
+          return;
+        }
+        failure = err?.message || '保存失败';
+        // A queued save button may be waiting inside a busy native sheet.
+        // Reject it rather than trapping the user above the retry control.
+        for (let i = jobs.length - 1; i > 0; i--) {
+          if (!jobs[i].reject) continue;
+          const [blocked] = jobs.splice(i, 1);
+          blocked.reject(new Error('有编辑未保存，请关闭窗口并重试保存'));
+        }
+        writing = false;
+        updateSaveState();
+        return;
+      }
+      jobs.shift();
+      // A render failure after a successful transaction is never a retryable write.
+      try { job.after?.(); }
+      catch (error) { console.error('Workout render failed after saving', error); }
+      finally { job.resolve?.(true); }
+    }
+    writing = false;
+    updateSaveState();
+  }
+
+  function edit(mutate, { after = render, key, sheetError = false } = {}) {
+    const id = opened;
+    return enqueue((data) => {
+      const w = (data.workouts ?? []).find((row) => row.id === id);
+      if (!w) throw new Error('这次训练已不存在');
+      mutate(w);
+    }, { after, key, sheetError });
+  }
+
+  function enter(w) {
+    opened = w.id;
+    expanded.clear();
+    if (w.actions.length) expanded.add(w.actions[0].id);
+    reordering = false;
+    render({ top: true, focus: true });
+  }
+  function leave() {
+    opened = null;
+    expanded.clear();
+    reordering = false;
+    render({ top: true, focus: true });
+  }
+
+  function create() {
+    if (jobs.length) return;
+    const w = createWorkout();
+    enqueue((data) => (data.workouts ??= []).push(w), { after: () => enter(w) });
+  }
+
+  function metadata(w, group) {
+    const panel = sheet(group === 'name' ? '训练名称' : '日期与健身房');
+    let controls, fields;
+    if (group === 'name') {
+      const name = input('训练名称', w.name);
+      name.name = 'workout-name';
+      name.maxLength = 120;
+      name.required = true;
+      controls = [field('训练名称', name)];
+      fields = () => ({ name: name.value.trim() || '训练' });
+    } else {
+      const date = input('日期', w.date);
+      date.type = 'date';
+      date.name = 'workout-date';
+      date.value = w.date;
+      date.required = true;
+      const gym = input('健身房', '', 'select');
+      gym.name = 'workout-gym';
+      gym.append(el('option', '', '不选择健身房'));
+      gym.firstElementChild.value = '';
+      const gyms = current().data.gyms;
+      if (w.gym_id && !gyms.some((row) => row.id === w.gym_id)) {
+        const former = el('option', '', w.gym_name + '（已删除）');
+        former.value = w.gym_id;
+        gym.append(former);
+      }
+      for (const row of gyms) {
+        const option = el('option', '', gymTitle(row));
+        option.value = row.id;
+        gym.append(option);
+      }
+      gym.value = w.gym_id ?? '';
+      controls = [field('日期', date), field('健身房（可选）', gym)];
+      fields = () => {
+        if (!validWorkoutDate(date.value)) throw new Error('请选择有效日期');
+        const selected = gyms.find((row) => row.id === gym.value);
+        return {
+          date: date.value, gym_id: gym.value || null,
+          gym_name: selected ? selected.name : gym.value ? w.gym_name : '',
+        };
+      };
+    }
+    submit(panel, controls, async () => {
+      const patch = fields();
+      await edit((next) => Object.assign(next, patch), { sheetError: true });
+      panel.dialog.close();
+    });
+  }
+
+  function details(entry) {
+    const panel = sheet('历史与备注', '关闭');
+    panel.dialog.classList.add('workout-details');
+    const detailURLs = photoURLs();
+    panel.dialog.addEventListener('close', () => detailURLs.release(), { once: true });
+    panel.body.append(catalogRow(movementRow(entry), current().media, detailURLs, () => {}));
+    const box = panel.body.lastElementChild;
+    const label = el('div', box.className);
+    label.append(...box.childNodes);
+    box.replaceWith(label);
+    const section = (title, child) => el('section', 'workout-detail-section', el('h3', '', title), child);
+    const data = current().data;
+    panel.body.append(section('用法备注', el('p', 'workout-note', workoutNotes(data, entry) || '暂无备注')));
+    const items = el('div', 'workout-history-list');
+    for (const { workout, sets } of workoutHistory(data, opened, entry)) {
+      let rank = 0;
+      const groups = sets.map((s) => el('div', 'workout-history-set',
+        el('small', s.warmup ? 'warmup' : '', s.warmup ? '热身' : String(++rank)),
+        el('b', '', s.weight === null ? s.reps + ' 次' : s.weight + ' ' + s.unit + ' × ' + s.reps)
+      ));
+      items.append(el('article', 'workout-history-item',
+        el('div', 'workout-history-heading', el('b', '', showDate(workout.date, true)),
+          workout.gym_name ? el('span', 'workout-gym-badge', workout.gym_name) : ''),
+        el('div', 'workout-history-sets', ...groups)
+      ));
+    }
+    panel.body.append(section('动作历史', items.childElementCount ? items : hint('还没有已完成的历史组。')));
+  }
+
+  function openPicker(w) {
+    if (failure) return;
+    chooseMovements({
+      current,
+      existing: new Set(w.actions.map(workoutActionKey)),
+      add: async (selection) => {
+        const additions = selection.map(({ row, action }) => workoutAction(row, action));
+        for (const entry of additions) entry.sets.push(createWorkoutSet(entry));
+        return edit((next) => {
+          const used = new Set(next.actions.map(workoutActionKey));
+          next.actions.push(...additions.filter((entry) => !used.has(workoutActionKey(entry))));
+        }, {
+          sheetError: true, after: () => {
+            if (additions.length) expanded.add(additions[0].id);
+            render();
+          },
+        });
+      },
+    });
+  }
+
+  function workoutMenu(w) {
+    const panel = sheet('训练选项');
+    panel.body.append(
+      button('编辑日期与健身房', () => { panel.dialog.close(); metadata(w, 'meta'); }, 'menu'),
+      button('删除这次训练', () => {
+        panel.dialog.close();
+        confirmChange('将删除这次训练的所有动作和组。此操作无法撤销。', '删除训练', async () => {
+          await enqueue((data) => { data.workouts = data.workouts.filter((item) => item.id !== w.id); },
+            { sheetError: true, after: leave });
+          document.querySelector('dialog[open]')?.close();
+        });
+      }, 'menu danger')
+    );
+  }
+
+  function movementMenu(entry) {
+    const p = sheet('动作选项');
+    p.body.append(
+      button('调整动作顺序', () => { p.dialog.close(); reordering = true; render(); }, 'menu'),
+      button('移除动作', () => {
+        p.dialog.close();
+        edit((w) => { w.actions = w.actions.filter((item) => item.id !== entry.id); });
+      }, 'menu danger'),
+    );
+  }
+
+  function mutateAction(w, id, mutate) {
+    const entry = w.actions.find((item) => item.id === id);
+    if (!entry) throw new Error('训练动作已不存在');
+    mutate(entry);
+  }
+
+  function move(id, step) {
+    edit((w) => {
+      const old = w.actions.findIndex((a) => a.id === id), next = old + step;
+      if (old < 0 || next < 0 || next >= w.actions.length) return;
+      [w.actions[old], w.actions[next]] = [w.actions[next], w.actions[old]];
+    });
+  }
+
+  function buildSet(entry, set, index, normalRank) {
+    const line = el('div', 'workout-set');
+    line.dataset.setId = set.id;
+    line.classList.toggle('is-done', set.done);
+    const tag = set.warmup ? '热身' : String(normalRank).padStart(2, '0');
+    const rank = button(el('span', set.warmup ? 'warmup' : '', tag), () => {
+      const menu = sheet('第 ' + (index + 1) + ' 组选项');
+      menu.body.append(button(set.warmup ? '改为正式组' : '标为热身组', () => {
+        menu.dialog.close();
+        changeLine((line) => { line.warmup = !line.warmup; });
+      }, 'menu'), button('删除这组', () => {
+        menu.dialog.close();
+        edit((w) => mutateAction(w, entry.id, (item) => {
+          item.sets = item.sets.filter((row) => row.id !== set.id);
+        }));
+      }, 'menu danger'));
+    }, 'workout-set-rank');
+    rank.setAttribute('aria-label', '第 ' + (index + 1) + ' 组选项');
+    const update = (fn, options) => edit((w) => mutateAction(w, entry.id, (item) => {
+      const row = item.sets.find((item) => item.id === set.id);
+      if (!row) throw new Error('此组已不存在');
+      fn(row, item);
+    }), options);
+    const changeLine = (fn) => update(fn);
+    const mark = tool('check', '第 ' + (index + 1) + ' 组完成', () => {
+      const weight = parse(load.value), times = parse(reps.value);
+      if (!set.done && (!validWeight(weight) || !validReps(times) || !canCompleteSet(entry, { weight, reps: times }))) {
+        const first = !validWeight(weight) || (entry.equipment_id !== null && weight === null) ? load : reps;
+        first.setCustomValidity(first === load ? '请输入有效重量' : '请输入有效次数');
+        first.reportValidity();
+        return;
+      }
+      changeLine((row, movement) => { row.done = !row.done && canCompleteSet(movement, row); });
+    }, 'workout-set-check');
+    function syncCheck(done) {
+      set.done = done;
+      mark.setAttribute('aria-pressed', String(done));
+      line.classList.toggle('is-done', done);
+    }
+    syncCheck(set.done);
+    function parse(raw) {
+      const value = raw.normalize('NFKC').trim().replace(',', '.');
+      return !value ? null : /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) ? Number(value) : NaN;
+    }
+    function numeric(kind, fieldLabel, accepted) {
+      const control = input('第 ' + (index + 1) + ' 组' + fieldLabel, set[kind]);
+      control.name = kind + '-' + set.id;
+      control.inputMode = kind === 'weight' ? 'decimal' : 'numeric';
+      control.enterKeyHint = 'done';
+      control.maxLength = 12;
+      control.autocomplete = 'off';
+      control.placeholder = '—';
+      control.oninput = () => {
+        control.setCustomValidity('');
+        const value = parse(control.value);
+        if (!accepted(value)) return;
+        const patch = (row, movement) => {
+          row[kind] = value;
+          if (!canCompleteSet(movement, row)) row.done = false;
+        };
+        const key = set.id + ':' + kind;
+        update(patch, { key, after: () => {
+          const latest = here()?.actions.find((a) => a.id === entry.id)?.sets.find((s) => s.id === set.id);
+          if (latest) syncCheck(latest.done);
+        } });
+      };
+      control.onblur = () => {
+        const value = parse(control.value);
+        if (!accepted(value)) {
+          control.setAttribute('aria-invalid', 'true');
+          control.setCustomValidity(kind === 'weight' ? '重量须为 0–99999' : '次数须为 1–9999 的整数');
+        } else control.removeAttribute('aria-invalid');
+      };
+      control.onkeydown = (event) => { if (event.key === 'Enter' && !event.isComposing) control.blur(); };
+      return control;
+    }
+    const load = numeric('weight', '重量', validWeight);
+    const reps = numeric('reps', '次数', validReps);
+    line.append(rank, el('div', 'workout-number weight', load, el('small', '', set.unit)),
+      el('div', 'workout-number', reps), mark);
+    return line;
+  }
+
+  function movement(entry, key, total) {
+    const frame = el('article', 'workout-movement');
+    frame.dataset.workoutAction = entry.id;
+    const open = expanded.has(entry.id) && !reordering;
+    const row = catalogRow(movementRow(entry), current().media, urls, () => {
+      if (reordering) return;
+      if (open) expanded.delete(entry.id); else expanded.add(entry.id);
+      render();
+      root.querySelector('[data-workout-action="' + entry.id + '"] .row')?.focus({ preventScroll: true });
+    }, { expanded: open });
+    if (!open && !reordering && entry.sets.length) {
+      const caption = row.querySelector('.caption');
+      const sub = caption.querySelector('.sub');
+      if (sub) sub.append(' · ' + entry.sets.length + ' 组');
+      else caption.append(el('span', 'sub', entry.sets.length + ' 组'));
+    }
+    const head = el('div', 'workout-action-header', row);
+    if (reordering) {
+      const up = button('↑', () => move(entry.id, -1), 'workout-tool');
+      up.setAttribute('aria-label', '上移动作');
+      up.disabled = key === 0;
+      const down = button('↓', () => move(entry.id, 1), 'workout-tool');
+      down.setAttribute('aria-label', '下移动作');
+      down.disabled = key === total - 1;
+      head.append(up, down);
+    } else {
+      head.append(tool('info', '查看' + entry.name + (entry.use ? ' · ' + entry.use : '') + '的详情', () => details(entry), 'accent'),
+        tool('more', entry.name + '动作选项', () => movementMenu(entry)));
+    }
+    frame.append(head);
+    if (!open) return frame;
+    const unit = input('重量单位', '', 'select');
+    unit.name = 'unit-' + entry.id;
+    for (const u of workoutUnits) {
+      const option = el('option', '', u);
+      option.value = u;
+      unit.append(option);
+    }
+    unit.value = entry.unit;
+    unit.onchange = () => {
+      const next = unit.value;
+      edit((w) => mutateAction(w, entry.id, (item) => {
+        item.unit = next;
+        for (const s of item.sets)
+          if (!s.done && s.weight === null) s.unit = next;
+      }));
+    };
+    const labels = el('div', 'workout-set workout-set-labels',
+      el('span', '', '组'), el('span', 'workout-unit-label', '重量', unit),
+      el('span', '', '次数'), el('span', '', '完成'));
+    const setList = el('div', 'workout-sets', labels);
+    let rank = 0;
+    entry.sets.forEach((s, i) => { if (!s.warmup) rank++; setList.append(buildSet(entry, { ...s }, i, rank)); });
+    frame.append(setList, button('＋ 新增一组', () => {
+      edit((w) => mutateAction(w, entry.id, (item) => item.sets.push(createWorkoutSet(item))));
+    }, 'workout-add-set accent'));
+    return frame;
+  }
+
+  function render({ top = false, focus = false } = {}) {
+    if (tick !== null) clearInterval(tick);
+    tick = null;
+    urls.release();
+    const w = here();
+    let title;
+    const previousScroll = document.getElementById('content').scrollTop;
+    if (!w) {
+      opened = null;
+      root.classList.remove('workout-open');
+      title = el('h1', '', '训练记录');
+      const createButton = button('＋', create, 'workout-create');
+      createButton.setAttribute('aria-label', '新建训练');
+      const rows = el('div', 'workout-records');
+      for (const session of [...(current().data.workouts ?? [])].sort(workoutOrder)) {
+        const meta = [showDate(session.date, true), session.gym_name].filter(Boolean).join(' · ');
+        const row = button(el('span', '', el('span', 'workout-record-name', session.name),
+          el('span', 'workout-record-date', meta)), () => enter(session), 'workout-record');
+        row.append(el('i', 'arrow'));
+        rows.append(row);
+      }
+      if (!rows.childElementCount) rows.append(el('section', 'empty',
+        el('h2', '', '还没有训练记录'), hint('从一次训练开始。')));
+      root.replaceChildren(el('header', '', el('div', 'heading', title, createButton)), problem, rows);
+    } else {
+      root.classList.add('workout-open');
+      title = el('h1', '', w.name);
+      const back = button(el('span', '', icon('back'), '训练'), leave, 'workout-back accent');
+      back.setAttribute('aria-label', '返回训练记录');
+      const menu = tool('more', '训练选项', () => workoutMenu(w));
+      const editName = tool('edit', '编辑训练名称', () => metadata(w, 'name'), 'workout-muted');
+      const meta = button(el('span', '', icon('calendar'), showDate(w.date)), () => metadata(w, 'meta'), 'workout-meta');
+      meta.setAttribute('aria-label', '编辑日期与健身房');
+      if (w.gym_name) meta.append(el('span', '', icon('pin'), w.gym_name));
+      const time = el('span', 'workout-time', showElapsed(elapsedWorkout(w)));
+      const running = w.running_since !== null;
+      if (running && !root.hidden) {
+        tick = setInterval(() => { time.textContent = showElapsed(elapsedWorkout(w)); }, 500);
+      }
+      const timer = button(running ? '■ 停止' : '▶ 开始', () => {
+        const now = Date.now();
+        edit((next) => toggleWorkoutTimer(next, now));
+      }, 'workout-timer-toggle');
+      timer.setAttribute('aria-label', running ? '停止训练计时' : '开始训练计时');
+      const head = el('div', 'workout-page-head',
+        el('div', 'workout-top', back, menu),
+        el('div', 'workout-title', title, editName),
+        meta,
+        el('div', 'workout-session-tools', el('span', 'workout-timer', icon('time'), time, timer), saveMark));
+      const items = el('div', 'workout-movements');
+      if (reordering) items.append(el('div', 'workout-order-note', el('span', '', '调整动作顺序'),
+        button('完成排序', () => { reordering = false; render(); }, 'accent')));
+      if (!w.actions.length) {
+        items.append(el('section', 'empty', el('h2', '', '还没有动作'), hint('从动作库选择这次训练的动作。')));
+      }
+      w.actions.forEach((entry, i) => items.append(movement(entry, i, w.actions.length)));
+      const add = button('＋ 添加动作', () => openPicker(w), 'workout-add-action');
+      add.setAttribute('aria-label', '添加动作');
+      add.disabled = reordering;
+      root.replaceChildren(head, problem, items, el('div', 'workout-footer', add));
+    }
+    title.id = 'records-heading';
+    title.tabIndex = -1;
+    if (focus && !root.hidden) title.focus({ preventScroll: true });
+    if (!root.hidden) document.getElementById('content').scrollTop = top ? 0 : previousScroll;
+    updateSaveState();
+  }
+
+  render();
+  return {
+    refresh: () => { if (!root.hidden) render(); },
+    transition: () => { if (!root.hidden) render(); else if (tick !== null) { clearInterval(tick); tick = null; } },
+    ready: () => jobs.length === 0 && !failure,
+    reset: () => { opened = null; expanded.clear(); reordering = false; if (!root.hidden) render(); },
+  };
+}
