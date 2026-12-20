@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: efd94c5094f3463a4ac745f225f35e46dbe341b7
+          ref: ab55fce620be7c959ab0d1950e96406fc83270ff
           path: fixed
           persist-credentials: false
       - name: Build exact released and fix sources; use identical pinned WebKit

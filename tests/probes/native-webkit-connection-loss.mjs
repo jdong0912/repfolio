@@ -150,7 +150,19 @@ try {
       await p.getByRole('button',{name:'备份与恢复',exact:true}).click();
       outcome={rowCount,importEnabled:await p.getByLabel('导入 ZIP',{exact:true}).isEnabled()};
     }catch{}
-    console.log('PASS: ephemeral process loss discarded one prior row/revision 1; fresh read expected existing DB but found oldVersion 0, aborted; reload observation: '+JSON.stringify(outcome));
+    let reconnect='not-needed';
+    if(outcome==='offline-shell-unavailable'){
+      offline=false;
+      try {
+        await p.reload({timeout:5000});
+        await p.waitForSelector('#search:enabled',{timeout:5000});
+        const rowCount=await p.locator('#rows .row').count();
+        await p.getByRole('button',{name:'更多',exact:true}).click();
+        await p.getByRole('button',{name:'备份与恢复',exact:true}).click();
+        reconnect={rowCount,importEnabled:await p.getByLabel('导入 ZIP',{exact:true}).isEnabled()};
+      }catch{reconnect='unavailable';}
+    }
+    console.log('PASS: ephemeral process loss discarded one prior row/revision 1; fresh read expected existing DB but found oldVersion 0, aborted; post-loss UI: '+JSON.stringify({offline:outcome,reconnect}));
   } else {
   assert.deepEqual(result.equipment,fixed?['原有器械','真实连接失效测试'].sort():['原有器械']);
   assert.equal(result.revision,fixed?2:1);
