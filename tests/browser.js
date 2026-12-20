@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { zipSync, unzipSync } from 'fflate';
-import { createServer } from 'node:http';
+import { createServer, get as getOrigin } from 'node:http';
 import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,12 +46,17 @@ const mime = {
 const csp = (await readFile('dist/_headers', 'utf8')).match(/^  Content-Security-Policy: (.+)$/m)?.[1];
 assert(csp, 'production CSP missing from build');
 let networkDown = false;
+const peerOriginProbe = '/__repfolio_peer_origin_offline_test__';
+let blockedPeerOriginProbes = 0;
 async function disconnect(context) {
   networkDown = true;
   if (engine === chromium) await context.setOffline(true);
 }
 const server = createServer(async (req, res) => {
-  if (networkDown) return req.socket.destroy();
+  if (networkDown) {
+    if (req.url === peerOriginProbe) blockedPeerOriginProbes++;
+    return req.socket.destroy();
+  }
   const path = req.url === '/' ? 'index.html' : req.url.slice(1);
   if (path === 'legacy') {
     res.writeHead(200, { 'Content-Type': 'text/html' });
@@ -73,6 +78,19 @@ const server = createServer(async (req, res) => {
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = 'http://127.0.0.1:' + server.address().port + '/';
+async function assertPeerOriginDisconnected() {
+  // This request belongs to Node, not any browser page. It cannot activate
+  // the service worker, populate Cache Storage, or warm the app connection.
+  const before = blockedPeerOriginProbes;
+  await assert.rejects(new Promise((resolve, reject) => {
+    const request = getOrigin(new URL(peerOriginProbe, base), { agent: false }, (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    });
+    request.on('error', reject);
+  }), { code: 'ECONNRESET' });
+  assert.equal(blockedPeerOriginProbes, before + 1);
+}
 const options = {
   isMobile: true,
   hasTouch: true,
@@ -1258,8 +1276,13 @@ async function lifecycle() {
     assert.deepEqual(peerContext.pages(), [p, peer]);
     assert.equal(await p.locator('#library-view').isVisible(), true);
     assert.equal(await peer.locator('#library-view').isVisible(), true);
+    assert.deepEqual([new URL(p.url()).origin, new URL(peer.url()).origin],
+      [new URL(base).origin, new URL(base).origin]);
+    assert.deepEqual(await Promise.all([catalogRevision(p), catalogRevision(peer)]),
+      [persistedRevision, persistedRevision]);
   }
   await disconnect(peerContext);
+  if (engine === webkit) await assertPeerOriginDisconnected();
   await peer.close();
   await observedBrowserStep(p, 'save additional machine after closing same-profile tab', async () => {
     await p.locator('#library-view:not([hidden]) #add').click();
