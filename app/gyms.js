@@ -5,15 +5,31 @@ import { photoURLs } from './photos.js';
 import { query } from './query.js';
 import { catalogRow } from './catalog-row.js';
 
-function gymGlyph() {
+function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
-  const path = document.createElementNS(ns, 'path');
-  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('class', 'gym-avatar');
   svg.setAttribute('aria-hidden', 'true');
-  path.setAttribute('d', 'M2 21h20M4 21V9l8-6 8 6v12M9 21v-7h6v7M8 10h.01m8 0h.01');
-  svg.append(path);
+  svg.setAttribute('focusable', 'false');
+  const shapes = [
+    ['rect', { x: 1, y: 1, width: 46, height: 46, rx: 13, class: 'gym-avatar-tile' }],
+    ['path', { d: 'M12 36h24M15 36V22a9 9 0 0 1 18 0v14', class: 'gym-avatar-door' }],
+    ['path', { d: 'M18 27h12m-9-4v8m6-8v8', class: 'gym-avatar-barbell' }],
+  ];
+  for (const [tag, attrs] of shapes) {
+    const shape = document.createElementNS(ns, tag);
+    for (const [name, value] of Object.entries(attrs)) shape.setAttribute(name, value);
+    svg.append(shape);
+  }
   return svg;
+}
+
+function gymCover(src) {
+  if (!src) return gymAvatar();
+  const photo = image(src);
+  photo.addEventListener('error', () => photo.replaceWith(gymAvatar()), { once: true });
+  return photo;
 }
 
 const collation = new Intl.Collator('zh-Hans-u-co-pinyin', { sensitivity: 'base', numeric: true });
@@ -48,15 +64,17 @@ function gymList(cls) {
 
 function editGym(gym, snapshot, commit) {
   const p = sheet(gym ? '编辑健身房' : '添加健身房');
+  p.dialog.classList.add('gym-editor');
   const city = input('城市（可选）', gym?.city);
   const name = input('健身房名称', gym?.name);
   name.required = true;
+  name.pattern = '.*\\S.*';
   const photo = photoField(p, gym?.cover_image, snapshot.media.get(gym?.cover_image),
-    '封面照片（可选）', '封面照片（可选）');
+    '封面照片（可选）', '封面照片（可选）', { renderPreview: gymCover, removeLabel: '移除封面' });
   const id = gym?.id ?? newId();
   submit(p, [
-    explicitField('城市（可选）', city),
     explicitField('健身房名称', name),
+    explicitField('城市（可选）', city),
     photo.control,
   ], () => commit((data, media) => {
     // upsert merges into the existing stable record; legacy notes/extensions
@@ -74,7 +92,7 @@ function gymDetail(id, snapshot, commit, openEquipment) {
   const urls = photoURLs();
   p.dialog.addEventListener('close', () => urls.release(), { once: true });
   const src = urls.get(media.get(gym.cover_image));
-  if (src) p.body.append(el('div', 'gym-cover', image(src)));
+  p.body.append(el('div', 'gym-cover', gymCover(src)));
   if (gym.city?.trim()) p.body.append(hint(gym.city));
   const edit = button('编辑健身房', () => editGym(gym, snapshot, commit), 'menu accent');
   p.body.append(edit, el('h3', 'gym-detail-heading', '场馆器械'));
@@ -126,7 +144,7 @@ export function mountGyms(container, { current, commit, openEquipment }) {
       if (gym.city?.trim()) caption.append(el('span', 'sub', gym.city));
       const arrow = el('span', 'arrow');
       arrow.setAttribute('aria-hidden', 'true');
-      row.append(el('span', 'thumb', src ? image(src) : gymGlyph()), caption, arrow);
+      row.append(el('span', 'thumb', gymCover(src)), caption, arrow);
       return el('li', '', row);
     }));
   }

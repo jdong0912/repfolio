@@ -1,7 +1,10 @@
 import { el, button, input, field, image } from './ui.js';
 import { photoSelection, photoURLs } from './photos.js';
 
-export function photoField(panel, current, existingFile, label = '图片（可选）', pickerLabel = '选择图片') {
+export function photoField(panel, current, existingFile, label = '图片（可选）', pickerLabel = '选择图片', {
+  renderPreview = (src) => src ? image(src) : '',
+  removeLabel = '移除图片',
+} = {}) {
   const picker = input(pickerLabel);
   picker.id = 'photo-' + crypto.randomUUID();
   picker.type = 'file';
@@ -11,14 +14,15 @@ export function photoField(panel, current, existingFile, label = '图片（可�
   const preview = el('div', 'preview');
   let key = current,
     replacement;
-  if (existingFile) preview.append(image(url.get(existingFile)));
+  const show = (file) => preview.replaceChildren(renderPreview(url.get(file)));
+  show(existingFile);
   const discard = button(
-    '移除图片',
+    removeLabel,
     () => {
       key = null;
       replacement = null;
       picker.value = '';
-      preview.replaceChildren();
+      show();
       discard.hidden = true;
     },
     'accent'
@@ -32,7 +36,7 @@ export function photoField(panel, current, existingFile, label = '图片（可�
         const selected = await photoSelection(file);
         key = selected.key;
         replacement = selected.file;
-        preview.replaceChildren(image(url.get(file)));
+        show(selected.file);
         discard.hidden = false;
       } catch (e) {
         picker.value = '';

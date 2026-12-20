@@ -61,6 +61,41 @@
 .gym-cover {
   margin-bottom: 12px;
 }
+.gym-locations .thumb .gym-avatar {
+  inline-size: 54px;
+  block-size: 54px;
+}
+.gym-avatar .gym-avatar-tile {
+  fill: #ebf0ff;
+  stroke: none;
+}
+.gym-avatar .gym-avatar-door,
+.gym-avatar .gym-avatar-barbell {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gym-avatar .gym-avatar-door {
+  stroke: #526684;
+  stroke-width: 1.65;
+}
+.gym-avatar .gym-avatar-barbell {
+  stroke: #315bdd;
+  stroke-width: 2;
+}
+.gym-cover,
+.gym-editor .preview {
+  display: grid;
+  place-items: center;
+}
+.gym-cover .gym-avatar,
+.gym-editor .preview .gym-avatar {
+  inline-size: 80px;
+  block-size: 80px;
+}
+.gym-editor .preview {
+  margin-block: 10px 4px;
+}
 .gym-cover img {
   display: block;
   inline-size: 100%;

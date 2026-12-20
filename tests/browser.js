@@ -1010,7 +1010,11 @@ async function gymTabFlow() {
     assert.equal(await p.locator('#gyms-view').getByRole('button', { name: '备份与恢复', exact: true }).count(), 0);
 
     const linked = () => p.locator('[data-gym-id="g"]');
+    const topGym = () => p.locator('dialog[open]').last();
+    assert.equal(await linked().locator('.gym-avatar[aria-hidden="true"]').count(), 1);
+    assert.equal(await linked().locator('img').count(), 0);
     await linked().click();
+    assert.equal(await topGym().locator('.gym-cover .gym-avatar').count(), 1);
     const detail = p.locator('dialog[open]').last();
     const ids = await detail.locator('[data-equipment-id]').evaluateAll((rows) => rows.map((row) => row.dataset.equipmentId));
     assert.deepEqual([...ids].sort(), original.gym_equipment.filter((l) => l.gym_id === 'g').map((l) => l.equipment_id).sort());
@@ -1019,7 +1023,9 @@ async function gymTabFlow() {
     await p.locator('dialog[open]').last().getByRole('button', { name: '添加动作变式', exact: true }).waitFor();
     await click(p, '关闭');
     await click(p, '编辑健身房');
-    assert.equal(await p.locator('dialog[open]').last().locator('form input').count(), 3);
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
+    assert.equal(await topGym().locator('input:focus').count(), 0);
+    assert.equal(await topGym().locator('form input').count(), 3);
     assert.equal(await p.locator('dialog[open]').last().locator('textarea').count(), 0);
     await input(p, '城市（可选）').fill('上海');
     await input(p, '健身房名称').fill('V3 合成场馆');
@@ -1029,13 +1035,27 @@ async function gymTabFlow() {
     await saved(p);
     assert.equal(await linked().getByText('V3 合成场馆', { exact: true }).count(), 1);
     await click(p, '添加健身房');
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
+    assert.equal(await topGym().locator('input:focus').count(), 0);
+    await click(p, '保存');
+    assert.equal(await input(p, '健身房名称').evaluate((el) => el.validity.valueMissing), true);
+    await input(p, '健身房名称').fill('   ');
+    await click(p, '保存');
+    assert.equal(await input(p, '健身房名称').evaluate((el) => el.validity.patternMismatch), true);
+    await input(p, '封面照片（可选）').setInputFiles({
+      name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('invalid test photo'),
+    });
+    await topGym().getByRole('alert').getByText('请选择 JPEG、PNG 或 WebP 图片').waitFor();
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
     await input(p, '城市（可选）').fill('北京');
     await input(p, '健身房名称').fill('新合成馆');
     await click(p, '保存');
     await saved(p);
     const firstGym = p.locator('#gyms-view [data-gym-id]').first();
     assert.equal(await firstGym.getByText('新合成馆', { exact: true }).count(), 1);
+    assert.equal(await firstGym.locator('.gym-avatar').count(), 1);
     await firstGym.click();
+    assert.equal(await topGym().locator('.gym-cover .gym-avatar').count(), 1);
     await p.getByText('还没有关联器械。', { exact: true }).waitFor();
     await click(p, '关闭');
 
@@ -1052,6 +1072,37 @@ async function gymTabFlow() {
     assert.equal(gym.notes, original.gyms[0].notes);
     assert.deepEqual(snapshot.data.gym_equipment, original.gym_equipment);
     assert.equal(sha256(unzipSync(v3Zip)[gym.cover_image]), sha256(cover));
+
+    // A pending removal can be canceled, or saved atomically without a
+    // filename/cover surviving and without editing the old gym's metadata.
+    await goGyms();
+    await linked().click();
+    await click(p, '编辑健身房');
+    assert.equal(await topGym().locator('.preview img').count(), 1);
+    await click(p, '移除封面');
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
+    await click(p, '取消');
+    assert.equal(await topGym().locator('.gym-cover img').count(), 1);
+    await click(p, '编辑健身房');
+    await click(p, '移除封面');
+    await click(p, '保存');
+    await saved(p);
+    assert.equal(await linked().locator('.gym-avatar').count(), 1);
+    const removed = (await exportBackup(p)).snapshot;
+    assert.deepEqual(removed.data.gyms.find((g) => g.id === 'g'), { ...gym, cover_image: null });
+    assert.deepEqual(removed.data.gym_equipment, original.gym_equipment);
+    assert.equal(removed.media.has(gym.cover_image), false);
+    await goGyms();
+    await linked().click();
+    await click(p, '编辑健身房');
+    assert.equal(await topGym().locator('.preview .gym-avatar').count(), 1);
+    await input(p, '封面照片（可选）').setInputFiles({ name: 'replacement.png', mimeType: 'image/png', buffer: cover });
+    await topGym().locator('.preview img').waitFor();
+    await click(p, '保存');
+    await saved(p);
+    const restored = await exportBackup(p);
+    const updatedGym = restored.snapshot.data.gyms.find((g) => g.id === 'g');
+    assert.equal(sha256(unzipSync(restored.bytes)[updatedGym.cover_image]), sha256(cover));
     await goGyms();
     await linked().click();
     await click(p, '删除健身房');
@@ -1065,7 +1116,7 @@ async function gymTabFlow() {
     assert.deepEqual(after.data.equipment, original.equipment);
     assert.deepEqual(after.data.actions, original.actions);
     assert.deepEqual(after.data.gym_equipment, original.gym_equipment.filter((l) => l.gym_id !== 'g'));
-    assert.equal(after.media.has(gym.cover_image), false);
+    assert.equal(after.media.has(updatedGym.cover_image), false);
   } finally {
     await context.close();
     networkDown = false;
