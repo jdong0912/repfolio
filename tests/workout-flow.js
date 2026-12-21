@@ -11,7 +11,9 @@ export async function workoutFlow({
   browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect, assertPeerOriginDisconnected, catalogRevision,
 }) {
   await workoutTypeFlow({ browser, options, open, disconnect, connect });
-  await workoutCalendarFlow({ browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect });
+  await workoutCalendarFlow({
+    browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect, catalogRevision,
+  });
   let context = await testDevice(browser, options);
   const button = (p, name) => p.getByRole('button', { name, exact: true }).last();
   const click = (p, name) => button(p, name).click();

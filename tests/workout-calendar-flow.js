@@ -28,7 +28,9 @@ export async function selectWorkoutDate(p, date) {
   await day(p, date).click();
 }
 
-export async function workoutCalendarFlow({ browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect }) {
+export async function workoutCalendarFlow({
+  browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect, catalogRevision,
+}) {
   const longTitle = 'Long Training Session with Equipment and Workout Detail 超过格子的描述示例';
   const stamp = new Date('2028-02-01T10:30:00.000Z');
   const snapshot = fixture();
@@ -118,6 +120,57 @@ export async function workoutCalendarFlow({ browser, options, open, openBackup, 
       await p.keyboard.press('Escape');
       await panel.waitFor({ state: 'detached' });
       assert.equal(await selected(p).getAttribute('data-date'), '2028-03-31');
+
+      const returnMonth = panel.getByRole('button', { name: '回到本月', exact: true });
+      const jumpMonth = panel.getByRole('button', { name: '跳转', exact: true });
+      const revisionBeforeJump = await catalogRevision(p);
+      await trigger.tap();
+      const [returnBox, jumpBox] = await Promise.all([returnMonth.boundingBox(), jumpMonth.boundingBox()]);
+      assert(returnBox && jumpBox && returnBox.height >= 44 && returnBox.width >= 44,
+        'the secondary button is a full touch target');
+      assert(Math.abs(returnBox.y - jumpBox.y) <= 1 && Math.abs(returnBox.height - jumpBox.height) <= 1 &&
+        returnBox.x + returnBox.width + 8 <= jumpBox.x && returnBox.width < jumpBox.width &&
+        jumpBox.x + jumpBox.width <= width, 'quiet secondary and wider primary line up with no overlap');
+      assert.equal(await returnMonth.getAttribute('type'), 'button');
+      if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS)
+        await p.screenshot({ path: process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/' + browser.browserType().name() + '-' + width + '.png' });
+      await year.selectOption('2027');
+      await month.selectOption('7');
+      await returnMonth.tap();
+      await panel.waitFor({ state: 'detached' });
+      assert.equal(await selected(p).getAttribute('data-date'), today);
+      assert.equal(await currentDay(p).getAttribute('data-date'), today);
+      assert.deepEqual(await rowNames(p), width === 390 ? ['今天训练'] : []);
+
+      // The same button works within the current month, and via the keyboard.
+      await day(p, width === 390 ? '2028-02-29' : '2028-01-29').tap();
+      await trigger.focus();
+      await trigger.press('Enter');
+      await returnMonth.focus();
+      await returnMonth.press('Enter');
+      await panel.waitFor({ state: 'detached' });
+      assert.equal(await selected(p).getAttribute('data-date'), today);
+      assert.equal(await trigger.evaluate((node) => document.activeElement === node), true);
+
+      // A draft selection cannot interfere, even if the device date changes
+      // after this sheet is open. One instant spans two local months/years.
+      await trigger.tap();
+      await month.selectOption('8');
+      await p.clock.setFixedTime(new Date('2028-01-01T10:30:00.000Z'));
+      await returnMonth.tap();
+      await panel.waitFor({ state: 'detached' });
+      const changedToday = width === 390 ? '2028-01-02' : '2027-12-31';
+      assert.equal(await selected(p).getAttribute('data-date'), changedToday);
+      assert.equal(await currentDay(p).getAttribute('data-date'), changedToday);
+      assert.deepEqual(await rowNames(p), []);
+      await btn(p, '下个月').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), width === 390 ? '2028-02-02' : '2028-01-31',
+        'the arrow uses the day anchor from today after a one-tap return');
+      assert.equal(await catalogRevision(p), revisionBeforeJump, 'calendar navigation does not write records');
+      await p.clock.setFixedTime(stamp);
+      await trigger.tap();
+      await returnMonth.tap();
+      await panel.waitFor({ state: 'detached' });
 
       await selectWorkoutDate(p, '2028-01-30');
       assert.deepEqual(await rowNames(p), ['单次训练']);
