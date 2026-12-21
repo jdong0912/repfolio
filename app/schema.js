@@ -1,5 +1,5 @@
 import { cardioTypes, cardioMetrics, maxDuration } from './cardio-model.js';
-import { parts, version } from './model.js';
+import { freeWeightTypes, parts, version } from './model.js';
 
 const id = { type: 'string', pattern: '^[A-Za-z0-9_-]{1,160}$' };
 const text = { type: 'string', pattern: '\\S' };
@@ -8,9 +8,9 @@ const photo = {
   type: ['string', 'null'],
   pattern: '^media/[A-Za-z0-9_-]{1,160}\\.(jpg|png|webp)$',
 };
-const table = (required, properties) => ({
+const table = (required, properties, extra) => ({
   type: 'array',
-  items: { type: 'object', required, properties },
+  items: { type: 'object', required, properties, ...extra },
 });
 export const schema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
@@ -55,7 +55,10 @@ export const schema = {
       model: optional,
       default_action_id: id,
       cable_station: { type: 'boolean' },
+      free_weight: { enum: Object.keys(freeWeightTypes) },
       image: photo,
+    }, {
+      not: { required: ['cable_station', 'free_weight'], properties: { cable_station: { const: true } } },
     }),
     actions: table(['id', 'muscle_tags'], {
       id,
@@ -89,6 +92,8 @@ manifest.json 指定容器版本、UTC 导出时间、数量、完整性、数�
 equipment 为器械，name 必填，brand 和 model 可空。actions 为动作，equipment_id 关联器械，
 无器械时用独立的 name。variant 是具体用法，notes 是这个动作自己的原文备注。
 default_action_id 是该器械默认用法的动作 ID。旧备份可没有此字段。
+free_weight 是普通器械的可选归类：dumbbell（哑铃）、barbell（杠铃）、ez_bar（EZ 杆）、
+landmine（地雷杆）。省略表示不归类；不用于 Cable Station，也不表示器械品牌或场馆关联。
 archived 标记不再使用的器械用法，仍保留其 ID、备注和图片。
 muscle_tags 仅一个主力部位。gyms 为健身房，gym_equipment 为健身房与器械的关联。
 记录 ID 稳定且在对应表内唯一。image、thumbnail、cover_image 为 media/ 下原图的相对路径。

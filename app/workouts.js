@@ -165,7 +165,7 @@ function chooseMovements({ current, add, existing }) {
     el('div', 'workout-picker-footer', apply)
   );
   const catalog = mountCatalog({
-    current, search, erase, filters: panelFilters, rows, summary, content,
+    current, search, erase, filters: panelFilters, rows, summary, content, groupHeadingTag: 'h3',
     empty: () => el('section', 'empty', el('h2', '', '动作库还没有动作'), hint('先在动作库添加器械或无器械动作。')),
     selectOptions: (label, choices, selectedId, pick) => {
       const menu = el('div', 'workout-picker-options');

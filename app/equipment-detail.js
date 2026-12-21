@@ -1,5 +1,7 @@
 import { el, button, hint, image } from './ui.js';
-import { check, displayVariant, equipmentUses, newId, parts, pinDefaultUse, remove, title, upsert } from './model.js';
+import {
+  check, displayVariant, equipmentUses, freeWeightTitle, freeWeightTypes, newId, parts, pinDefaultUse, remove, title, upsert,
+} from './model.js';
 import { photoURLs } from './photos.js';
 import { isCableStation } from './cable-catalog.js';
 import { cableDetail } from './cable-detail.js';
@@ -158,7 +160,7 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     const secondary = el('div', 'equipment-secondary');
     if (!mode) {
       if (renderGyms) secondary.append(renderGyms({ equipment: eq, data }));
-      if (eq.brand || eq.model) {
+      if (eq.brand || eq.model || eq.free_weight) {
         const metaTitle = el('summary', 'equipment-meta-summary', el('span', '', '器械资料'));
         if (eq.model) metaTitle.append(el('span', 'equipment-model-summary', eq.model));
         metaTitle.append(el('span', 'equipment-meta-chevron'));
@@ -166,6 +168,7 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
         metadata.open = metadataOpen;
         if (eq.brand) metadata.append(hint('品牌 · ' + eq.brand));
         if (eq.model) metadata.append(hint('型号 · ' + eq.model));
+        if (eq.free_weight) metadata.append(hint('归类 · ' + freeWeightTitle + ' · ' + freeWeightTypes[eq.free_weight]));
         secondary.append(metadata);
       }
       if (editable) {
@@ -176,9 +179,12 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
       }
     } else if (mode.type === 'equipment') {
       const form = equipmentFields(formPanel, eq, media.get(eq.image));
-      const editor = inlineForm('编辑器械', form.fields, () =>
-        save((draft, assets) => upsert(draft.equipment, form.value(assets)))
-      );
+      const editor = inlineForm('编辑器械', form.fields, () => save((draft, assets) => {
+        const next = form.value(assets);
+        const stored = draft.equipment.find((item) => item.id === id);
+        if (stored && !next.free_weight) delete stored.free_weight;
+        upsert(draft.equipment, next);
+      }));
       editor.classList.add('equipment-identity-editor');
       secondary.append(editor);
     } else if (mode.type === 'delete-equipment') {

@@ -4,12 +4,14 @@ import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
 import { selectWorkoutDate, workoutCalendarFlow } from './workout-calendar-flow.js';
 import { workoutTypeFlow } from './workout-type-flow.js';
+import { freeWeightFlow } from './free-weight-flow.js';
 import { query } from '../app/query.js';
 import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-model.js';
 
 export async function workoutFlow({
   browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect, assertPeerOriginDisconnected, catalogRevision,
 }) {
+  await freeWeightFlow({ browser, options, open, openBackup, exportBackup, pick, saved });
   await workoutTypeFlow({ browser, options, open, disconnect, connect });
   await workoutCalendarFlow({
     browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect, catalogRevision,

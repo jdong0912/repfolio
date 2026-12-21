@@ -1,5 +1,5 @@
 import { el, button, image } from './ui.js';
-import { displayVariant } from './model.js';
+import { displayVariant, freeWeightTitle } from './model.js';
 import { isCableStation } from './cable-catalog.js';
 
 const glyphs = {
@@ -16,6 +16,8 @@ function glyph(name) {
   svg.append(path);
   return svg;
 }
+
+export const catalogGroupHeading = (tag) => el(tag, 'catalog-group-heading', freeWeightTitle);
 
 // Both views show the equipment image, regardless of which use matched the filters.
 export function catalogRow(row, media, urls, open, mode = null) {
