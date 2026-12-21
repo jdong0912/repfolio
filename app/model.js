@@ -1,4 +1,5 @@
 import { cableBuiltins, cableDirectory, isCableStation, normalizeCableName } from './cable-catalog.js';
+import { validateCardio } from './cardio-model.js';
 import { validateWorkouts, workoutImages } from './workout-model.js';
 
 // The catalog format is independent of the IndexedDB and ZIP versions.
@@ -13,8 +14,8 @@ export const parts = Object.freeze({
   lower_body: '下肢',
 });
 export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
-export const version = 5;
-export const supportedVersions = Object.freeze([1, 2, 3, 4, version]);
+export const version = 6;
+export const supportedVersions = Object.freeze([1, 2, 3, 4, 5, version]);
 export const empty = () => ({ version, equipment: [], actions: [], gyms: [], gym_equipment: [] });
 // Import is deliberately initialization only; a past revision is not library content.
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
@@ -23,7 +24,8 @@ export function canImport({ data, media }) {
   return media.size === 0 && collections.every((key) => data[key].length === 0) &&
     (data.cable_definitions?.length ?? 0) === 0 && (data.cable_notes?.length ?? 0) === 0 &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) ||
-      key === 'cable_definitions' || key === 'cable_notes' || key === 'workouts') &&
+      key === 'cable_definitions' || key === 'cable_notes' || key === 'workouts' || key === 'cardio') &&
+    (data.cardio?.length ?? 0) === 0 &&
     (data.workouts?.length ?? 0) === 0;
 }
 // Imported action labels may use leading dashes as decoration in each slash-delimited segment.
@@ -141,6 +143,7 @@ export function validate(data, media) {
     isRecord(data) && data.version === version && collections.every((k) => Array.isArray(data[k]))
   );
   validateWorkouts(data);
+  validateCardio(data);
   const equipment = ids(data.equipment);
   const gyms = ids(data.gyms);
   ids(data.actions);

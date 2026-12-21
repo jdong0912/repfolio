@@ -26,7 +26,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await plus(p).tap();
     await strength(p).waitFor();
     assert.equal(await plus(p).getAttribute('aria-expanded'), 'true');
-    assert.equal(await p.locator('.workout-type-menu button').count(), 1);
+    assert.equal(await p.locator('.workout-type-menu button').count(), 2);
     assert.equal(await p.locator('dialog[open]').count(), 0);
     const trigger = await plus(p).boundingBox();
     const menu = await p.locator('.workout-type-menu').boundingBox();

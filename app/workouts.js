@@ -1,3 +1,4 @@
+import { mountCardio, cardioDisplayName } from './cardio.js';
 import { button, el, field, hint, input, sheet, submit, confirmChange } from './ui.js';
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
@@ -58,8 +59,7 @@ function movementRow(entry) {
 
 // A type is a creation command, not a draft or a stored field. Only a chosen
 // command may enter the existing write queue.
-const workoutTypes = [{ name: '力量训练', glyph: 'strength', make: createWorkout }];
-function workoutTypePicker(choose) {
+function workoutTypePicker(choose, createCardio) {
   const trigger = button('＋', null, 'workout-create');
   trigger.setAttribute('aria-label', '新建训练');
   trigger.setAttribute('aria-expanded', 'false');
@@ -91,11 +91,14 @@ function workoutTypePicker(choose) {
     trigger.setAttribute('aria-expanded', 'true');
     if (keyboard) panel.querySelector('button')?.focus({ preventScroll: true });
   }
-  for (const type of workoutTypes) {
+  for (const type of [
+    { name: '力量训练', glyph: 'strength', choose: () => choose(createWorkout) },
+    { name: '有氧', glyph: 'time', choose: createCardio },
+  ]) {
     const option = button(el('span', '', icon(type.glyph), type.name), () => {
       if (!isOpen() || trigger.disabled) return;
       close();
-      choose(type.make);
+      type.choose();
     }, 'workout-type-option');
     panel.append(option);
   }
@@ -355,7 +358,7 @@ export function mountWorkouts(root, { current, commit }) {
   const saveMark = el('span', 'workout-save-mark');
   saveMark.role = 'status';
   let disposeOrder = null;
-  let menuButton = null, disposeTypeMenu = null;
+  let menuButton = null, cardioHistoryButton = null, disposeTypeMenu = null;
   let editorScroll = 0;
   let revealedField = null, revealedHeight = 0;
   // The shell owns the keyboard geometry. Only reveal the active field on
@@ -398,12 +401,30 @@ export function mountWorkouts(root, { current, commit }) {
   problem.append(status, retry);
   const here = () => (current().data.workouts ?? []).find((w) => w.id === opened);
 
+  const cardio = mountCardio(root, {
+    current,
+    write: (mutate) => enqueue(mutate, { sheetError: true }),
+    returnCalendar: (date) => {
+      if (date) selectedDate = date;
+      render({ focus: true, restoreLanding: true });
+    },
+  });
+  function enterCardio(open) {
+    if (failure || writing || jobs.length) return;
+    landingScroll = document.getElementById('content').scrollTop;
+    disposeTypeMenu?.();
+    disposeTypeMenu = null;
+    menuButton = null;
+    open();
+  }
+
   function updateSaveState() {
     const state = failure ? 'failed' : writing || jobs.length ? 'saving' : 'idle';
     if (saveMark.dataset.state !== state) {
       saveMark.dataset.state = state;
       saveMark.textContent = state === 'failed' ? '未保存' : state === 'saving' ? '正在保存…' : '';
     }
+    if (cardioHistoryButton) cardioHistoryButton.disabled = state !== 'idle';
     if (menuButton) menuButton.disabled = state !== 'idle';
     problem.hidden = !failure;
     if (failure) status.textContent = failure;
@@ -872,12 +893,13 @@ export function mountWorkouts(root, { current, commit }) {
 
   function render({ top = false, focus = false, restoreLanding = false } = {}) {
     disposeTypeMenu?.();
-    menuButton = disposeTypeMenu = null;
+    menuButton = cardioHistoryButton = disposeTypeMenu = null;
     if (tick !== null) clearInterval(tick);
     tick = null;
     disposeOrder?.();
     disposeOrder = null;
     urls.release();
+    if (cardio.active()) { cardio.render(); return; }
     const w = here();
     let title;
     const scroller = document.getElementById('content');
@@ -886,15 +908,22 @@ export function mountWorkouts(root, { current, commit }) {
       opened = null;
       root.classList.remove('workout-open');
       title = el('h1', '', '训练');
-      const typePicker = workoutTypePicker(create);
+      const typePicker = workoutTypePicker(create, () => enterCardio(cardio.create));
       menuButton = typePicker.trigger;
       disposeTypeMenu = typePicker.dispose;
       const today = localWorkoutDate();
+      const data = current().data;
       const calendar = workoutCalendar({
-        today, selected: selectedDate ?? today, workouts: current().data.workouts ?? [],
-        onSelect: (date) => { selectedDate = date; }, onOpen: enter,
+        today, selected: selectedDate ?? today, workouts: [
+          ...(data.workouts ?? []).map((r) => ({ ...r, cardio: false })),
+          ...(data.cardio ?? []).map((r) => ({ ...r, name: cardioDisplayName(r), cardio: true })),
+        ],
+        onSelect: (date) => { selectedDate = date; },
+        onOpen: (session) => session.cardio === true ? enterCardio(() => cardio.detail(session)) : enter(session),
       });
-      root.replaceChildren(el('header', '', el('div', 'heading', title, typePicker.host)), calendar,
+      const history = cardioHistoryButton = button('有氧历史', () => enterCardio(cardio.history), 'cardio-history-link');
+      root.replaceChildren(el('header', '', el('div', 'heading', title,
+        el('div', 'cardio-landing-tools', history, typePicker.host))), calendar,
         el('div', 'workout-footer workout-sort-footer', problem));
     } else if (reordering) {
       title = sortableView(w, scroller);
@@ -958,6 +987,7 @@ export function mountWorkouts(root, { current, commit }) {
     },
     ready: () => jobs.length === 0 && !failure,
     reset: () => {
+      cardio.reset();
       opened = selectedDate = null;
       landingScroll = 0;
       expanded.clear();

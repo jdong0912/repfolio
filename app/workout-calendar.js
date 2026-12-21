@@ -1,3 +1,4 @@
+import { cardioGlyph } from './cardio.js';
 import { button, el, field, hint, input, sheet, submit } from './ui.js';
 import { localWorkoutDate, validWorkoutDate, workoutOrder } from './workout-model.js';
 
@@ -170,6 +171,7 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
       const meta = session.gym_name ? [el('span', 'workout-record-date', session.gym_name)] : [];
       const row = button(el('span', '', el('span', 'workout-record-name', session.name), ...meta),
         () => onOpen(session), 'workout-record');
+      if (session.cardio === true) row.firstElementChild.prepend(cardioGlyph(session.type));
       row.append(el('i', 'arrow'));
       rows.append(row);
     }
@@ -199,7 +201,11 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
         const summary = el('span', 'workout-day-summaries');
         summary.setAttribute('aria-hidden', 'true');
         const shown = sessions.slice(0, 2);
-        for (const session of shown) summary.append(el('span', 'workout-day-session', session.name));
+        for (const session of shown) {
+          const badge = el('span', 'workout-day-session', session.name);
+          if (session.cardio === true) badge.dataset.cardio = '';
+          summary.append(badge);
+        }
         if (sessions.length > shown.length) summary.append(el('span', 'workout-day-more', '+' + (sessions.length - shown.length)));
         const control = button(number, () => select(date, false, control), 'workout-day');
         control.append(summary);
