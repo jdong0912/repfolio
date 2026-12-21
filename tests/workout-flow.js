@@ -298,6 +298,10 @@ async function workoutScrollAndAlignment(runtime) {
   // Playwright cannot drive a physical iOS keypad. Supply both its
   // overlay-shaped VisualViewport readings and native layout resizes.
   await context.addInitScript(() => {
+    if (localStorage.getItem('test:workout-native-only')) {
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: undefined });
+      return;
+    }
     const viewport = new EventTarget();
     let occlusion = 0, offset = 0, scale = 1;
     Object.defineProperties(viewport, {
@@ -455,6 +459,48 @@ async function workoutScrollAndAlignment(runtime) {
     await reps.evaluate((node) => node.blur());
     await content.evaluate((node) => { node.scrollTop = 0; });
   }
+  async function nativeRotation(width, height, reducedPortrait, reducedLandscape) {
+    const frame = () => p.evaluate(() => new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const fit = async (width, height) => {
+      await p.setViewportSize({ width, height });
+      await p.waitForFunction(([w, h]) => Math.abs(innerWidth - w) <= 1 &&
+        Math.abs(innerHeight - h) <= 1, [width, height]);
+      await frame();
+    };
+    const field = movementRows.first().getByLabel('第 1 组次数', { exact: true });
+    const add = p.locator('.workout-add-action');
+    const marker = p.locator('html[data-soft-keyboard]');
+    await fit(width, height);
+    await field.focus();
+    await fit(width, height - 35);
+    assert.equal(await marker.count(), 0, 'toolbar/hardware change does not look like a keypad');
+    assert(await add.isVisible());
+    await fit(width, reducedPortrait);
+    assert.equal(await marker.count(), 1);
+    assert.equal(await add.isVisible(), false);
+    assert(await field.evaluate((node) => document.activeElement === node));
+
+    // Neither layout nor VisualViewport passes through the full landscape
+    // height before the rotated native keyboard sample arrives.
+    await fit(height, reducedLandscape);
+    assert(await field.evaluate((node) => document.activeElement === node));
+    assert.equal(await marker.count(), 1, 'rotation must not forget an open native keypad');
+    assert.equal(await add.isVisible(), false, 'global Add remains out of the pointer path on rotation');
+    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue('--visible-height')), '');
+    await fit(width, reducedPortrait);
+    assert.equal(await marker.count(), 1, 'rapid reverse rotation keeps the same keypad active');
+    assert.equal(await add.isVisible(), false);
+    await fit(height, reducedLandscape);
+    assert.equal(await marker.count(), 1);
+    assert.equal(await add.isVisible(), false);
+    await fit(height, width);
+    assert.equal(await marker.count(), 0);
+    assert(await add.isVisible(), 'native keyboard dismissal restores the action even without blur');
+    assert(await field.evaluate((node) => document.activeElement === node));
+    await field.evaluate((node) => node.blur());
+    await fit(width, 650);
+  }
   async function retryWithoutShifting(width, nextReps, keyboard = false) {
     await p.setViewportSize({ width, height: 520 });
     const field = movementRows.first().getByLabel('第 3 组次数', { exact: true });
@@ -572,6 +618,8 @@ async function workoutScrollAndAlignment(runtime) {
       if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
         await p.screenshot({ path: process.env.REPFOLIO_POLISH_SCREENSHOTS + '/' + browser.browserType().name() + '-' + width + '.png' });
     }
+    await nativeRotation(320, 545, 305, 182);
+    await nativeRotation(390, 844, 472, 222);
     await retryWithoutShifting(390, 5);
     await retryWithoutShifting(320, 6, true);
     await p.setViewportSize({ width: 320, height: 650 });
@@ -661,6 +709,12 @@ async function workoutScrollAndAlignment(runtime) {
     assert.deepEqual(result.actions.map((a) => a.id), after);
     const original = new Map(workout.actions.map((a) => [a.id, a]));
     for (const action of result.actions) assert.deepEqual(action, original.get(action.id), 'sorting cannot alter attached sets or metadata');
+    await p.evaluate(() => localStorage.setItem('test:workout-native-only', '1'));
+    await p.reload();
+    await p.locator('#open-records:enabled').waitFor();
+    await reopen();
+    assert.equal(await p.evaluate(() => typeof window.visualViewport), 'undefined');
+    await nativeRotation(320, 545, 305, 182);
   } finally {
     await connect(context);
     await context.close();
