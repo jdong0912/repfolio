@@ -1,0 +1,168 @@
+{
+  "sha256": "9085fa97e39e27dd17cf953e607b9e7431760f197fc9fe4efffd1180d750a7ae",
+  "data": {
+    "version": 8,
+    "equipment": [
+      {
+        "id": "e0",
+        "type": "equipment",
+        "default_action_id": "a0",
+        "brand": "A",
+        "name": "测试器械0",
+        "model": "X",
+        "image": "media/sample.png",
+        "future": 42
+      },
+      {
+        "id": "synth-real-cable",
+        "type": "cable",
+        "name": "合成站",
+        "brand": "Test"
+      }
+    ],
+    "actions": [
+      {
+        "id": "a0",
+        "equipment_id": "e0",
+        "variant": "正握",
+        "notes": "",
+        "future": [
+          1,
+          2
+        ],
+        "muscle_tags": [
+          "chest"
+        ]
+      },
+      {
+        "id": "b",
+        "equipment_id": "e0",
+        "variant": "对握",
+        "notes": "另一个动作",
+        "muscle_tags": [
+          "back"
+        ]
+      },
+      {
+        "id": "synth-dumbbell",
+        "type": "dumbbell",
+        "equipment_id": null,
+        "name": "测试哑铃",
+        "notes": "合成备注",
+        "muscle_tags": [
+          "chest"
+        ],
+        "image": "media/sample.png"
+      }
+    ],
+    "gyms": [
+      {
+        "id": "g",
+        "name": "测试馆",
+        "city": "北区"
+      }
+    ],
+    "gym_equipment": [
+      {
+        "equipment_id": "e0",
+        "gym_id": "g",
+        "extra": true
+      }
+    ],
+    "future": {
+      "value": "保持"
+    },
+    "cable_definitions": [
+      {
+        "id": "synth-definition",
+        "name": "合成绳索动作",
+        "part": "back"
+      }
+    ],
+    "cable_metadata": [
+      {
+        "definition_id": "synth-definition",
+        "notes": "共享测试",
+        "image": "media/sample.png"
+      }
+    ],
+    "workouts": [
+      {
+        "id": "synth-session",
+        "name": "训练",
+        "date": "2020-04-05",
+        "created_at": 1586088000000,
+        "gym_id": null,
+        "gym_name": "",
+        "elapsed_ms": 0,
+        "running_since": null,
+        "actions": [
+          {
+            "equipment_id": "synth-real-cable",
+            "action_id": null,
+            "cable_definition_id": "synth-definition",
+            "type": "cable",
+            "id": "move0",
+            "name": "Test 合成站",
+            "use": "合成绳索动作",
+            "image": "media/sample.png",
+            "unit": "kg",
+            "sets": [
+              {
+                "id": "set0",
+                "weight": 1,
+                "reps": 8,
+                "unit": "kg",
+                "warmup": false,
+                "done": true
+              }
+            ]
+          },
+          {
+            "equipment_id": "equipment-cable-station-unbranded",
+            "action_id": null,
+            "cable_definition_id": "synth-definition",
+            "type": "cable",
+            "id": "move1",
+            "name": "Generic Cable Station",
+            "use": "合成绳索动作",
+            "image": "media/sample.png",
+            "unit": "kg",
+            "sets": [
+              {
+                "id": "set1",
+                "weight": 2,
+                "reps": 8,
+                "unit": "kg",
+                "warmup": false,
+                "done": true
+              }
+            ]
+          },
+          {
+            "equipment_id": null,
+            "action_id": "synth-dumbbell",
+            "cable_definition_id": null,
+            "type": "dumbbell",
+            "id": "move2",
+            "name": "测试哑铃",
+            "use": "",
+            "image": "media/sample.png",
+            "unit": "kg",
+            "sets": [
+              {
+                "id": "set2",
+                "weight": 3,
+                "reps": 8,
+                "unit": "kg",
+                "warmup": false,
+                "done": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "mediaSha256": "dafd8df4807ab3a4e1c47f60d9bb4127f2d9d0055b635bdf8033a2ab8dc9c975"
+}

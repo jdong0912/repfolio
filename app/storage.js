@@ -1,5 +1,4 @@
-import { empty, validate, references, check } from './model.js';
-import { upgradeLocalCatalog } from './catalog-upgrade.js';
+import { empty, validate, references, check, version } from './model.js';
 
 const DB = 'repfolio';
 const VERSION = 2;
@@ -22,7 +21,7 @@ function connect(factory, allowUpgrade, timeout = 0) {
         req.transaction.abort();
         return;
       }
-      // v1 records are migrated on read. Never replace existing stores on upgrade.
+      // Keep old container stores untouched so reset remains an explicit choice.
       if (oldVersion === 0) req.result.createObjectStore('state');
       if (oldVersion < 2) req.result.createObjectStore('media');
     };
@@ -84,6 +83,14 @@ async function usingDatabase(operation) {
   }
 }
 
+export class IncompatibleLocalData extends Error {
+  constructor(revision, dataVersion) {
+    super('本机资料为旧版格式');
+    this.revision = revision;
+    this.dataVersion = dataVersion;
+  }
+}
+
 export async function load() {
   const before = await usingDatabase((db, recovering) => new Promise((resolve, reject) => {
     const tx = db.transaction(['state', 'media']);
@@ -108,9 +115,11 @@ export async function load() {
       }
     };
   }));
-  const { data, media } = upgradeLocalCatalog(before.data, before.media);
+  const { data, media, revision } = before;
+  if (Number.isInteger(data?.version) && data.version >= 1 && data.version < version)
+    throw new IncompatibleLocalData(revision, data.version);
   validate(data, media);
-  return data === before.data ? before : save(before, { ...before, data, media });
+  return before;
 }
 
 // Never await file reads mid-transaction. A revision check prevents lost writes across windows.
@@ -126,17 +135,24 @@ export async function save(previous, next) {
   return write(previous.revision, record, media, (state, assets) => {
     for (const key of previous.media.keys()) if (!media.has(key)) assets.delete(key);
     for (const [key, value] of updates) assets.put(value, key);
-  });
+  }, version);
+}
+
+function clearStores(state, assets) {
+  state.clear();
+  assets.clear();
 }
 
 export function erase(previous) {
-  return write(previous.revision, { data: empty() }, new Map(), (state, assets) => {
-    state.clear();
-    assets.clear();
-  });
+  return write(previous.revision, { data: empty() }, new Map(), clearStores, version);
 }
 
-async function write(revision, record, media, writeStores) {
+export function eraseIncompatible(error) {
+  check(error instanceof IncompatibleLocalData && error.dataVersion >= 1 && error.dataVersion < version);
+  return write(error.revision, { data: empty() }, new Map(), clearStores, error.dataVersion);
+}
+
+async function write(revision, record, media, writeStores, previousVersion) {
   check(Number.isSafeInteger(revision + 1));
   const next = { ...record, revision: revision + 1 };
   return usingDatabase((db, recovering) => new Promise((resolve, reject) => {
@@ -154,7 +170,8 @@ async function write(revision, record, media, writeStores) {
         tx.abort();
         return;
       }
-      if ((target.result === undefined ? 0 : target.result.revision) !== revision) {
+      if ((target.result === undefined ? 0 : target.result.revision) !== revision ||
+          (target.result !== undefined ? target.result.data?.version !== previousVersion : previousVersion !== version)) {
         reason = conflict;
         tx.abort();
         return;

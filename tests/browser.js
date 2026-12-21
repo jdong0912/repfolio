@@ -16,6 +16,7 @@ import { mobileViewportFlow } from './viewport-flow.js';
 import { gymLinkFlow } from './link-flow.js';
 import { storageRecoveryFlow } from './storage-recovery-flow.js';
 import { cableFlow } from './cable-flow.js';
+import { freeWeightFlow } from './free-weight-flow.js';
 import { horizontalFitFlow } from './horizontal-fit-flow.js';
 import { cardioFlow } from './cardio-flow.js';
 import { workoutFlow } from './workout-flow.js';
@@ -45,6 +46,7 @@ const mime = {
   css: 'text/css',
   html: 'text/html',
   png: 'image/png',
+  svg: 'image/svg+xml',
   webmanifest: 'application/manifest+json',
 };
 // Enforce the production page's CSP during recovery and normal flows.
@@ -283,45 +285,27 @@ async function persistedCatalogVersion(p) {
     };
   }));
 }
-async function migration() {
+async function currentCatalogOffline() {
   const context = await testDevice(browser, options);
-  const legacy = await context.newPage();
-  await legacy.goto(base + 'legacy');
-  await legacy.evaluate(async () => {
+  const beforeInstall = await context.newPage();
+  await beforeInstall.goto(base + 'legacy');
+  await beforeInstall.evaluate(async () => {
     await caches.open('repfolio-install-smoke-v1');
     await caches.open('other-cache');
-    await new Promise((resolve, reject) => {
-      const req = indexedDB.open('repfolio', 1);
-      req.onupgradeneeded = () => req.result.createObjectStore('state');
-      req.onerror = reject;
-      req.onsuccess = () => {
-        const tx = req.result.transaction('state', 'readwrite');
-        tx.objectStore('state').put(
-          {
-            revision: 4,
-            data: {
-              version: 1,
-              extension: { value: 42 },
-              equipment: [{ id: 'e', name: '旧器械' }],
-              actions: [
-                { id: 'a', equipment_id: 'e', muscle_tags: ['back'], notes: '离线旧备注\n保留' },
-              ],
-            },
-          },
-          'current'
-        );
-        tx.oncomplete = () => {
-          req.result.close();
-          resolve();
-        };
-      };
-    });
   });
-  await legacy.close();
+  await beforeInstall.close();
   const p = await open(context);
+  const source = fixture(1);
+  source.data.actions[0].notes = '离线备注\n保留';
+  delete source.data.equipment[0].brand;
+  delete source.data.equipment[0].model;
+  await openBackup(p);
+  await pick(p, Buffer.from(await (await pack(source)).arrayBuffer()));
+  await click(p, '确认导入');
+  await saved(p);
   assert.equal(await persistedCatalogVersion(p), version);
-  await p.locator('#rows .row').click();
-  assert.equal(await p.locator('.copy').innerText(), '离线旧备注\n保留');
+  await p.locator('#rows [data-equipment-id="e0"]').click();
+  assert.deepEqual(await p.locator('.copy').allTextContents(), ['离线备注\n保留', '另一个动作']);
   await assertEquipmentManagement(p);
   assert.equal(await p.locator('dialog.equipment-detail .equipment-meta').count(), 0);
   await click(p, '编辑器械');
@@ -339,13 +323,13 @@ async function migration() {
   await p.close();
   await disconnect(context);
   const reopened = await open(context);
-  await reopened.locator('#rows .row').click();
-  assert.equal(await reopened.locator('.copy').innerText(), '离线旧备注\n保留');
+  await reopened.locator('#rows [data-equipment-id="e0"]').click();
+  assert.deepEqual(await reopened.locator('.copy').allTextContents(), ['离线备注\n保留', '另一个动作']);
   await click(reopened, '关闭');
   const { snapshot } = await exportBackup(reopened);
-  assert.equal(snapshot.data.actions[0].id, 'a');
+  assert.equal(snapshot.data.actions[0].id, 'a0');
   assert.equal(snapshot.data.version, version);
-  assert.equal(snapshot.data.extension.value, 42);
+  assert.equal(snapshot.data.future.value, '保持');
   assert.equal(snapshot.data.equipment[0].name, '更名后');
   await context.close();
 }
@@ -393,15 +377,27 @@ async function historicalRestore() {
 
   await openBackup(p);
   await pick(p,bytes);
-  await p.getByText(/版本不兼容/).waitFor();
+  await p.getByText(/不支持此备份版本|版本不兼容/).waitFor();
   assert.equal(await button(p,'确认导入').count(),0);
   await click(p,'关闭');
   assert.deepEqual((await exportBackup(p)).snapshot.data,initial);
+  // Change only the manifest version in a structurally valid ZIP. Even the
+  // immediately preceding application format is no longer accepted.
+  const current = unzipSync(await catalogZIP(converted));
+  const previous = { ...current, 'manifest.json': encode({
+    ...json(current, 'manifest.json'), dataVersion: 7,
+  }) };
+  await openBackup(p);
+  await pick(p, Buffer.from(zipSync(previous, { level: 0 })));
+  await p.getByText(/不支持此备份版本|版本不兼容/).waitFor();
+  assert.equal(await button(p, '确认导入').count(), 0);
+  await click(p, '关闭');
+  assert.deepEqual((await exportBackup(p)).snapshot.data, initial);
   await openBackup(p);
   await pick(p,await catalogZIP(converted));
   await click(p,'确认导入');
   await saved(p);
-  assert.equal(await p.locator('#rows .row').count(),5);
+  assert.equal(await p.locator('#rows .row').count(), converted.data.equipment.length + converted.data.actions.filter(a => a.equipment_id === null).length + 1);
   await assertSnapshot(p,converted.data);
   await openBackup(p);
   assert.equal(await input(p,'导入 ZIP').isEnabled(), false);
@@ -678,7 +674,7 @@ async function dialogInitialFocus() {
   await assertNoFocusRing(remove);
   await p.keyboard.press('Escape');
   await saved(p);
-  assert.equal(await p.locator('#rows .row').count(), 4);
+  assert.equal(await p.locator('#rows .row').count(), 5);
   await context.close();
 }
 
@@ -1001,9 +997,9 @@ async function createFlow() {
   const select = (type) => panel.locator('.create-type').filter({ hasText: new RegExp('^' + type + '$') }).tap();
   const show = (label) => panel.getByLabel(label, { exact: true }).filter({ visible: true });
   try {
-    await click(p, '手动添加');
+    await click(p, '新建');
     assert.deepEqual(await panel.locator('.create-type span').allTextContents(),
-      ['哑铃', '杠铃', '史密斯', 'Cable', '器械', '其他']);
+      ['哑铃', '杠铃', '史密斯', '绳索', '器械', '其他']);
     assert.equal(await panel.locator('input[type=radio]:checked').count(), 0);
     assert.equal(await button(panel, '保存').isDisabled(), true);
     for (const [i, caption] of ['哑铃', '杠铃', '史密斯', '其他'].entries()) {
@@ -1012,7 +1008,7 @@ async function createFlow() {
       assert.equal(await show('品牌').count(), 0);
       assert.equal(await show('型号').count(), 0);
       assert.equal(await show('器械名称').count(), 0);
-      assert.equal(await panel.locator('fieldset:not([hidden]) input[type=file]').count(), 0);
+      assert.equal(await panel.locator('fieldset:not([hidden]) input[type=file]').count(), 1);
       await click(panel, '保存');
       assert.equal(await show('动作名称').evaluate((input) => input.validity.valueMissing), true);
       await show('动作名称').fill(caption + '合成动作');
@@ -1028,7 +1024,8 @@ async function createFlow() {
     await show('品牌').fill('合成品牌');
     await show('型号').fill('X-1');
     await show('主力部位').selectOption('chest');
-    await select('Cable');
+    await select('绳索');
+    await panel.getByRole('heading', {name:'新建 Cable Station', exact:true}).waitFor();
     assert.equal(await show('器械名称').inputValue(), 'Cable Station');
     assert.equal(await show('品牌').inputValue(), '');
     assert.equal(await show('型号').inputValue(), '');
@@ -1108,13 +1105,13 @@ async function lifecycle() {
   await click(p, '确认导入');
   await saved(p);
   const rows = () => p.locator('#rows .row');
-  assert.equal(await rows().count(), 4);
+  assert.equal(await rows().count(), 5);
   await p.locator('#search').evaluate((node) => {
     node.dispatchEvent(new CompositionEvent('compositionstart'));
     node.value = '未完成';
     node.dispatchEvent(new Event('input'));
   });
-  assert.equal(await rows().count(), 4);
+  assert.equal(await rows().count(), 5);
   await p
     .locator('#search')
     .evaluate((node) => node.dispatchEvent(new CompositionEvent('compositionend')));
@@ -1269,13 +1266,13 @@ async function lifecycle() {
   await click(p, '取消');
   await click(p, '取消');
   await click(p, '关闭');
-  assert.equal(await rows().count(), 5);
+  assert.equal(await rows().count(), 6);
   await p.locator('#rows').getByText('额外器械', { exact: true }).click();
   await assertEquipmentManagement(p);
   await click(p, '删除器械');
   await click(p, '确认删除器械');
   await saved(p);
-  assert.equal(await rows().count(), 4);
+  assert.equal(await rows().count(), 5);
   const remaining=(await exportBackup(p)).snapshot;
   assert.deepEqual(remaining.data.gyms,fixture().data.gyms);
   assert.deepEqual(remaining.data.gym_equipment,fixture().data.gym_equipment);
@@ -1288,49 +1285,26 @@ async function lifecycle() {
   if (restoreBrowser !== browser) await restoreBrowser.close();
   networkDown = false;
 }
-async function v2GymDatabaseUpgrade() {
+async function gymOnlyStorageEdit() {
   const context = await testDevice(browser, options);
   try {
-    const legacy = await context.newPage();
-    await legacy.goto(base + 'legacy');
-    await legacy.evaluate(() => new Promise((resolve, reject) => {
-      const req = indexedDB.open('repfolio', 2);
-      req.onupgradeneeded = () => {
-        req.result.createObjectStore('state');
-        req.result.createObjectStore('media');
-      };
-      req.onerror = reject;
-      req.onsuccess = () => {
-        const db = req.result;
-        const tx = db.transaction('state', 'readwrite');
-        tx.objectStore('state').put({
-          revision: 7,
-          data: {
-            version: 2, equipment: [], actions: [], gym_equipment: [],
-            gyms: [{ id: 'gym-v2', name: 'V2 本地场馆', city: '旧城市', notes: '旧备注', extension: { keep: 7 } }],
-          },
-        }, 'current');
-        tx.oncomplete = () => { db.close(); resolve(); };
-        tx.onabort = () => { db.close(); reject(tx.error); };
-      };
-    }));
-    await legacy.close();
     const p = await open(context);
+    const original = { id: 'synthetic-local-gym', name: '本地场馆', city: '旧城市', notes: '旧备注',
+      extension: { keep: 7 }, cover_image: null };
+    const source = { data: { ...empty(), gyms: [original] }, media: new Map() };
+    await openBackup(p);
+    await pick(p, Buffer.from(await (await pack(source)).arrayBuffer()));
+    await click(p, '确认导入');
+    await saved(p);
     await p.locator('#open-gyms').click();
-    const row = p.locator('[data-gym-id="gym-v2"]');
-    await row.waitFor();
-    assert.equal(await persistedCatalogVersion(p), version);
-    await row.click();
+    await p.locator('[data-gym-id="synthetic-local-gym"]').click();
     await click(p, '编辑健身房');
     await input(p, '城市（可选）').fill('新城市');
     await click(p, '保存');
     await saved(p);
     assert.equal(await persistedCatalogVersion(p), version);
     const { snapshot } = await exportBackup(p);
-    assert.deepEqual(snapshot.data.gyms[0], {
-      id: 'gym-v2', name: 'V2 本地场馆', city: '新城市', notes: '旧备注',
-      extension: { keep: 7 }, cover_image: null,
-    });
+    assert.deepEqual(snapshot.data.gyms, [{ ...original, city: '新城市' }]);
   } finally {
     await context.close();
   }
@@ -1340,7 +1314,7 @@ async function gymTabFlow() {
   let p = await open(context);
   const goGyms = () => p.locator('#open-gyms').click();
   try {
-    // Restore freshly packed v7 data from the global Backup UI.
+    // Restore freshly packed current data from the global Backup UI.
     const expected = JSON.parse(await readFile(new URL('production-6365c80.expected.json', historicalDir), 'utf8'));
     const cover = await readFile('dist/icon-192.png');
     const converted = await frozenCatalog(new URL('production-6365c80.zip.b64', historicalDir), expected);
@@ -1608,15 +1582,15 @@ async function equipmentPhotosFlow() {
     );
     data.actions.push(
       { id: 'front', equipment_id: 'machine', variant: '夹胸', muscle_tags: ['chest'], notes: '默认动作备注' },
-      { id: 'rear', equipment_id: 'machine', variant: '反向飞鸟', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
-      { id: 'without-use', equipment_id: 'without-photo', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
-      { id: 'free-photo', equipment_id: null, type: 'other', name: '旧版徒手动作', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
+      { id: 'rear', equipment_id: 'machine', variant: '反向飞鸟', muscle_tags: ['shoulders'], image: 'media/action.png' },
+      { id: 'without-use', equipment_id: 'without-photo', muscle_tags: ['shoulders'], image: 'media/action.png' },
+      { id: 'free-photo', equipment_id: null, type: 'other', name: '徒手图片动作', muscle_tags: ['shoulders'], image: 'media/action.png' },
     );
     const bytes = await readFile('dist/icon-192.png');
-    const legacy = await readFile('dist/icon-512.png');
+    const actionBytes = await readFile('dist/icon-512.png');
     const media = new Map([
       ['media/machine.png', new Blob([bytes], { type: 'image/png' })],
-      ['media/legacy.png', new Blob([legacy], { type: 'image/png' })],
+      ['media/action.png', new Blob([actionBytes], { type: 'image/png' })],
     ]);
     await openBackup(p);
     await pick(p, Buffer.from(await (await pack({ data, media })).arrayBuffer()));
@@ -1624,18 +1598,18 @@ async function equipmentPhotosFlow() {
     await saved(p);
     const row = p.locator('#rows [data-equipment-id="machine"]');
     const without = p.locator('#rows [data-equipment-id="without-photo"]');
-    const free = p.locator('#rows .row').filter({ hasText: '旧版徒手动作' });
+    const free = p.locator('#rows .row').filter({ hasText: '徒手图片动作' });
     const width = (img) => img.evaluate(async (image) => {
       await image.decode();
       return image.naturalWidth;
     });
     const noPhoto = async (target) => {
-      assert.equal(await target.locator('.thumb img').count(), 0);
-      assert.equal(await target.locator('.thumb svg').count(), 1);
+      assert.equal(await target.locator('.thumb img[src^="blob:"]').count(), 0);
+      assert.equal(await target.locator('.thumb img, .thumb svg').count(), 1);
     };
     assert.equal(await width(row.locator('.thumb img')), 192);
     await noPhoto(without);
-    await noPhoto(free);
+    assert.equal(await width(free.locator('.thumb img')), 512);
     await p.locator('#filters').getByRole('button', { name: '部位', exact: true }).tap();
     await click(p, '肩');
     assert.equal(await row.locator('.sub').innerText(), '反向飞鸟');
@@ -1644,17 +1618,17 @@ async function equipmentPhotosFlow() {
 
     const detail = p.locator('dialog.equipment-detail[open]');
     await row.tap();
-    assert.equal(await width(detail.locator('.equipment-hero img')), 192);
-    assert.equal(await detail.locator('.equipment-use img').count(), 0);
+    assert.equal(await width(detail.locator('.equipment-hero:not(.action-photo-display) img')), 192);
+    assert.equal(await width(detail.locator('.equipment-use img[src^="blob:"]')), 512);
     await detail.locator('.equipment-use').filter({ hasText: '反向飞鸟' })
       .getByRole('button', { name: '编辑用法', exact: true }).tap();
     let editor = detail.locator('.inline-equipment-editor');
-    assert.equal(await editor.locator('input[type=file]').count(), 0);
+    assert.equal(await editor.locator('input[type=file]').count(), 1);
     await input(p, '动作备注').fill('只更新用法备注');
     await click(p, '保存');
     await editor.waitFor({ state: 'detached' });
     await click(p, '＋ 添加用法');
-    assert.equal(await editor.locator('input[type=file]').count(), 0);
+    assert.equal(await editor.locator('input[type=file]').count(), 1);
     await input(p, '用法名称').fill('新用法');
     await click(p, '保存');
     await editor.waitFor({ state: 'detached' });
@@ -1685,22 +1659,22 @@ async function equipmentPhotosFlow() {
     assert.equal(await photo.count(), 0);
     await asset.getByText('保存后移除', { exact: true }).waitFor();
     await footer.getByRole('button', { name: '取消', exact: true }).tap();
-    assert.equal(await width(detail.locator('.equipment-hero img')), 192);
+    assert.equal(await width(detail.locator('.equipment-hero:not(.action-photo-display) img')), 192);
 
     await click(p, '编辑器械');
     const chosen = p.waitForEvent('filechooser');
     await asset.locator('label').tap();
     await (await chosen).setFiles('dist/icon-512.png');
-    await p.waitForFunction(() => document.querySelector('.equipment-photo-panel img')?.naturalWidth === 512);
+    await p.waitForFunction(() => document.querySelector('.equipment-identity-editor .equipment-photo-panel img')?.naturalWidth === 512);
     await footer.getByRole('button', { name: '保存', exact: true }).tap();
     await editor.waitFor({ state: 'detached' });
-    assert.equal(await width(detail.locator('.equipment-hero img')), 512);
+    assert.equal(await width(detail.locator('.equipment-hero:not(.action-photo-display) img')), 512);
     await click(p, '关闭');
 
     await free.tap();
-    assert.equal(await p.locator('dialog[open] img').count(), 0);
+    assert.equal(await width(p.locator('dialog[open] img[src^="blob:"]')), 512);
     await click(p, '编辑动作');
-    assert.equal(await p.locator('dialog[open]').last().locator('input[type=file]').count(), 0);
+    assert.equal(await p.locator('dialog[open]').last().locator('input[type=file]').count(), 1);
     await input(p, '动作备注').fill('只更新徒手备注');
     await click(p, '保存');
     await saved(p);
@@ -1712,11 +1686,11 @@ async function equipmentPhotosFlow() {
     const standalone = snapshot.data.actions.find((action) => action.id === 'free-photo');
     assert.deepEqual(use, { ...data.actions[1], notes: '只更新用法备注' });
     assert.deepEqual(standalone, { ...data.actions[3], notes: '只更新徒手备注' });
-    assert.equal(Object.hasOwn(snapshot.data.actions.find((action) => action.variant === '新用法'), 'thumbnail'), false);
-    assert.deepEqual(Buffer.from(await snapshot.media.get('media/legacy.png').arrayBuffer()), legacy);
+    assert.equal(snapshot.data.actions.find((action) => action.variant === '新用法').image ?? null, null);
+    assert.deepEqual(Buffer.from(await snapshot.media.get('media/action.png').arrayBuffer()), actionBytes);
     assert.equal(snapshot.media.has('media/machine.png'), false);
     const replacement = snapshot.data.equipment.find((eq) => eq.id === 'machine').image;
-    assert.deepEqual(Buffer.from(await snapshot.media.get(replacement).arrayBuffer()), legacy);
+    assert.deepEqual(Buffer.from(await snapshot.media.get(replacement).arrayBuffer()), actionBytes);
   } finally {
     await context.close();
   }
@@ -1740,7 +1714,7 @@ async function equipmentUsesFlow() {
     assert.equal(await detail.locator('.action').count(), 1);
     assert.equal(await detail.getByRole('button', { name: '编辑用法', exact: true }).count(), 1);
     assert.equal(await detail.getByRole('heading', { name: '主练 · 胸', exact: true }).count(), 1);
-    assert.equal(await detail.locator('.uses-title, .use-context, .use-note, .equipment-hero').count(), 0);
+    assert.equal(await detail.locator('.uses-title, .use-context, .use-note, .action-photo-display, .equipment-hero img[src^="blob:"]').count(), 0);
     await click(p, '编辑用法');
     assert.equal(await detail.getByRole('button', { name: '删除用法', exact: true }).count(), 0);
     await click(p, '取消');
@@ -1792,18 +1766,19 @@ async function equipmentUsesFlow() {
 try {
   if (!shard || shard === 'library') {
     await photoDecodeFallback();
-    await migration();
+    await currentCatalogOffline();
     networkDown = false;
     await historicalRestore();
     await currentLibraryTab();
     await muscleFilterFlow();
+    await freeWeightFlow({ browser, options, open, openBackup, exportBackup, pick, saved });
     await dialogInitialFocus();
     await scrollIsolation();
     await eraseLibrary();
   }
   if (!shard || shard === 'gyms') {
     await gymOnlyShortcut();
-    await v2GymDatabaseUpgrade();
+    await gymOnlyStorageEdit();
     await gymTabFlow();
     await createFlow();
     await equipmentUsesFlow();
@@ -1829,6 +1804,8 @@ try {
     });
   }
   if (!shard || shard === 'cable') {
+    const { actionImageFlow } = await import('./action-image-flow.js');
+    await actionImageFlow({ browser, options, base, open, openBackup, exportBackup, pick, saved });
     await cableFlow({
       browser, options, base, open, openBackup, exportBackup, pick, saved, persistedCatalogVersion, disconnect,
       async connect(context) {

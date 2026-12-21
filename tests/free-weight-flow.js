@@ -25,24 +25,30 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await saved(p);
     if (!(await library.isVisible())) await exact(p, '动作库').tap();
 
+    const headings = () => library.locator('.catalog-group-heading').allTextContents();
+    const ordered = ['器械', '绳索', '哑铃', '杠铃', '史密斯', '其他'];
+    assert.deepEqual(await headings(), ordered);
     for (const width of [320, 390]) {
       await p.setViewportSize({ width, height: 700 });
       const categories = {
         '哑铃': ['哑铃双臂卧推'],
         '杠铃': ['杠铃推举', 'EZ 杆弯举'],
         '史密斯': ['史密斯卧推'],
-        Cable: ['Atlantis Cable Station'],
+        '绳索': ['Atlantis Cable Station', 'Generic Cable Station'],
         '器械': ['A 测试器械0', 'B 测试器械1'],
         '其他': ['俯卧撑', '地雷杆斜推', '山羊挺身'],
       };
       for (const [name, want] of Object.entries(categories)) {
         await type(filters, p, name);
         assert.deepEqual((await labels(library)).sort(), want.sort(), name);
+        assert.deepEqual(await headings(), [name]);
         const selected = filters.getByRole('button', { name: '类型，' + name, exact: true });
         assert.equal(await selected.locator('.clip').evaluate((node) => node.scrollWidth <= node.clientWidth), true);
       }
       assert.equal(await p.locator('#content').evaluate((node) => node.scrollWidth), width);
     }
+    await type(filters, p, '全部类型');
+    assert.deepEqual(await headings(), ordered);
     await type(filters, p, '哑铃');
     await search.fill('卧推');
     await library.locator('[data-action-ids="fw-db"]').tap();

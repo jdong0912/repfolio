@@ -37,7 +37,7 @@ export async function workoutFlow({
     seed.data.actions.push({ id: 'body', equipment_id: null, type: 'other', name: '俯卧撑', muscle_tags: ['chest'] });
     seed.data.equipment.push({ id: 'cs', name: 'Cable Station', brand: 'A', type: 'cable' });
     seed.data.gym_equipment.push({ equipment_id: 'cs', gym_id: 'g' });
-    seed.data.cable_notes = [{ equipment_id: 'cs', definition_id: 'cable-face-pull', notes: '面拉用法备注' }];
+    seed.data.cable_metadata = [{ definition_id: 'cable-face-pull', notes: '面拉用法备注', image: null }];
     const seedBytes = Buffer.from(await (await pack(seed)).arrayBuffer());
     await openBackup(p);
     await pick(p, seedBytes);
@@ -407,6 +407,9 @@ async function workoutScrollAndAlignment(runtime) {
   seed.data.equipment[1].name = '短';
   delete seed.data.equipment[1].image;
   seed.data.actions.push({ id: 'polish-bodyweight', equipment_id: null, type: 'other', name: '无器械长名称测试俯卧撑', muscle_tags: ['chest'] });
+  for (const type of ['dumbbell','barbell','smith']) seed.data.actions.push({
+    id:'polish-'+type, equipment_id:null, type, name:'同名但类型不同', muscle_tags:['chest']
+  });
   const workout = createWorkout();
   workout.name = '长列表布局验收';
   const catalog = query(seed.data).sort((a,b) => Number(b.equipment?.id === 'e0') - Number(a.equipment?.id === 'e0'));
@@ -718,6 +721,34 @@ async function workoutScrollAndAlignment(runtime) {
     await saved(p);
     await reopen();
     const before = await ids(movementRows, 'workoutAction');
+    await p.setViewportSize({ width:320, height:650 });
+    const firstHeader=movementRows.first().locator('.workout-action-header .row');
+    const initiallyExpanded = await firstHeader.getAttribute('aria-expanded')==='true';
+    for(const type of ['dumbbell','barbell','smith']) {
+      const entry=workout.actions.find(a=>a.action_id==='polish-'+type);
+      const article=p.locator('[data-workout-action="'+entry.id+'"]');
+      await article.locator('.workout-action-header .row').click();
+      const badge=article.locator('.workout-per-dumbbell');
+      assert.equal(await badge.count(), type==='dumbbell'?1:0);
+      if(type==='dumbbell') {
+        const field=article.locator('input[name^="weight-"]');
+        const originalValue=await field.inputValue();
+        for(const unit of ['lb','kg']) {
+          await article.getByRole('radio',{name:unit,exact:true}).check();
+          await ready();
+          assert.equal(await field.inputValue(),originalValue);
+          assert.equal(await badge.textContent(),'单只');
+          assert(await badge.evaluate(b=>{const box=b.getBoundingClientRect();
+            const labels=b.closest('.workout-set-labels');
+            return box.left>=labels.querySelector('.workout-unit-picker').getBoundingClientRect().right-1 &&
+            box.right<=labels.querySelector('.workout-reps-label').getBoundingClientRect().left+1 &&
+            box.right<=document.documentElement.clientWidth;}), 'no overlap or overflow at 320px');
+        }
+      }
+      await article.locator('.workout-action-header .row').click();
+    }
+    if(initiallyExpanded && await firstHeader.getAttribute('aria-expanded')!=='true') await firstHeader.click();
+    await p.locator('#content').evaluate(n=>n.scrollTop=0);
     if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
       await p.getByText('资料已导入', { exact: true }).waitFor({ state: 'hidden' });
     for (const width of [390, 320]) {

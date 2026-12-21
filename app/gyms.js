@@ -3,8 +3,9 @@ import { displayVariant, linkEquipment, newId, remove, upsert } from './model.js
 import { linkPicker } from './link-picker.js';
 import { photoField } from './photo-field.js';
 import { photoURLs } from './photos.js';
+import { genericCableStation } from './cable-catalog.js';
 import { query } from './query.js';
-import { catalogGroupHeading, catalogRow } from './catalog-row.js';
+import { catalogRow } from './catalog-row.js';
 
 function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
@@ -103,7 +104,7 @@ function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
     const catalog = current().data;
     const byGym = new Set(catalog.gym_equipment.filter((link) => link.gym_id === id)
       .map((link) => link.equipment_id));
-    const options = query(catalog).filter((row) => row.equipment).map((row) => ({
+    const options = query(catalog).filter((row) => row.equipment && row.equipment.id !== genericCableStation.id).map((row) => ({
       id: row.equipment.id,
       label: row.label,
       detail: row.equipment.model,
@@ -122,17 +123,9 @@ function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
     equipmentHeading.textContent = '场馆器械 · ' + equipment.length;
     manage.textContent = equipment.length ? '管理器械' : '添加器械';
     if (equipment.length) {
-      const content = [];
-      let list;
-      for (const row of equipment) {
-        if (row.groupStart) content.push(catalogGroupHeading('h4', row.group));
-        if (!list || row.groupStart) {
-          list = gymList('gym-list gym-equipment');
-          content.push(list);
-        }
-        list.append(el('li', '', catalogRow(row, next.media, urls, openEquipment)));
-      }
-      equipmentBody.replaceChildren(...content);
+      const list = gymList('gym-list gym-equipment');
+      for (const row of equipment) list.append(el('li', '', catalogRow(row, next.media, urls, openEquipment)));
+      equipmentBody.replaceChildren(list);
     } else {
       equipmentBody.replaceChildren(hint('还没有关联器械。'));
     }

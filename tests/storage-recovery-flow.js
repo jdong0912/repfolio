@@ -2,6 +2,8 @@ import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { genericCableStation } from '../app/cable-catalog.js';
+import { version } from '../app/model.js';
 import { fixture } from './fixture.js';
 import { pack } from '../app/archive.js';
 
@@ -127,7 +129,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await mode(page, 'recover');
     await draft('恢复控制器械');
     const photo = await readFile('dist/icon-192.png');
-    await input('选择图片').setInputFiles({
+    await editor().locator('input[name=equipmentPhoto]:visible').setInputFiles({
       name: 'recovery-test.png', mimeType: 'image/png', buffer: photo,
     });
     await editor().locator('.equipment-photo-panel .preview img').waitFor();
@@ -193,7 +195,8 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await saved(page);
     await page.reload();
     await page.waitForSelector('#search:enabled');
-    assert.equal(await rows().count(),0);
+    assert.equal(await rows().count(),1);
+    await rows().getByText(genericCableStation.name, { exact: true }).waitFor();
     await openBackup(page);
     assert.equal(await page.getByLabel('导入 ZIP',{exact:true}).isEnabled(),true);
     await pick(page, Buffer.from(await (await pack(fixture())).arrayBuffer()));
@@ -227,7 +230,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await blank.getByText(noOpen).waitFor();
     assert.equal(await blank.getByLabel('器械名称',{exact:true}).filter({visible:true}).inputValue(),'空壳没有持久记录');
     await expectAttempts(clean,1,1,1);
-    assert.equal(await clean.locator('#rows .row').count(),0);
+    assert.equal(await clean.locator('#rows .row').count(),1);
     await click(blank,'取消');
     await saved(clean);
     await mode(clean,'none');
@@ -272,5 +275,61 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
   } finally {
     await cleanContext.close();
   }
-}
 
+  // A known older data version must be left intact until both confirmations.
+  // Check in the actual client that a concurrent write invalidates the modal.
+  const olderContext = await testDevice(browser, options);
+  try {
+    const older = await open(olderContext);
+    const inspect = (revision, dataVersion = version - 1) => older.evaluate(
+      ([next, oldVersion]) => new Promise((resolve, reject) => {
+        const req = indexedDB.open('repfolio', 2);
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction(['state', 'media'], next === null ? 'readonly' : 'readwrite');
+          const state = tx.objectStore('state'), media = tx.objectStore('media');
+          if (next !== null) {
+            state.put({ revision: next, data: { version: oldVersion, sentinel: 'old-data' } }, 'current');
+            media.put({ bytes: new Uint8Array([9, 8, 7]).buffer, type: 'image/png' }, 'media/old.png');
+          }
+          const current = state.get('current'), photo = media.get('media/old.png');
+          tx.oncomplete = () => { db.close(); resolve({ current: current.result, hasPhoto: !!photo.result }); };
+          tx.onabort = () => { db.close(); reject(tx.error); };
+        };
+      }), [revision, dataVersion]);
+    const initial = await inspect(4);
+    await older.reload();
+    await older.getByText(/新版 Repfolio 不能读取旧版资料/).waitFor();
+    assert.deepEqual(await inspect(null), initial);
+    const first = () => older.getByRole('dialog', { name:'抹掉旧版资料', exact:true });
+    const second = () => older.getByRole('dialog', { name:'确认抹掉旧版资料', exact:true });
+    await click(older, '抹掉旧版资料');
+    await click(first(), '继续');
+    await click(second(), '取消');
+    assert.deepEqual(await inspect(null), initial);
+    await click(first(), '继续');
+    const concurrent = await inspect(5);
+    await click(second(), '抹掉旧版资料');
+    await second().getByText(/资料已在其他窗口更新/).waitFor();
+    assert.deepEqual(await inspect(null), concurrent);
+    await older.reload();
+    await click(older, '抹掉旧版资料');
+    await click(first(), '继续');
+    await click(second(), '抹掉旧版资料');
+    await older.locator('#search:enabled').waitFor();
+    assert.deepEqual(await inspect(null), {
+      current: { revision: 6, data: { version, equipment: [], actions: [], gyms: [], gym_equipment: [] } },
+      hasPhoto: false,
+    });
+    await openBackup(older);
+    assert.equal(await older.getByLabel('导入 ZIP',{exact:true}).isEnabled(),true);
+    const future = await inspect(7, version + 1);
+    await older.reload();
+    await older.getByText(/无法读取资料。/).waitFor();
+    assert.equal(await older.getByRole('button', { name:'抹掉旧版资料', exact:true }).count(), 0);
+    assert.deepEqual(await inspect(null), future);
+  } finally {
+    await olderContext.close();
+  }
+}

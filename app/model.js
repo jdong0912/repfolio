@@ -1,4 +1,4 @@
-import { cableBuiltins, cableDirectory, isCableStation, normalizeCableName } from './cable-catalog.js';
+import { cableBuiltins, cableDirectory, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
 import { validateCardio } from './cardio-model.js';
 import { validateWorkouts, workoutImages } from './workout-model.js';
 
@@ -18,23 +18,24 @@ export const catalogTypes = Object.freeze({
   dumbbell: '哑铃',
   barbell: '杠铃',
   smith: '史密斯',
-  cable: 'Cable',
+  cable: '绳索',
   equipment: '器械',
   other: '其他',
 });
+export const catalogTypeOrder = Object.freeze(['equipment', 'cable', 'dumbbell', 'barbell', 'smith', 'other']);
 export const equipmentTypes = Object.freeze(['cable', 'equipment']);
 export const standaloneTypes = Object.freeze(Object.keys(catalogTypes).filter((type) => !equipmentTypes.includes(type)));
 export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
-export const version = 7;
+export const version = 8;
 export const empty = () => ({ version, equipment: [], actions: [], gyms: [], gym_equipment: [] });
 // Import is deliberately initialization only; a past revision is not library content.
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
 export const importUnavailable = '本机已有资料，只能在空白库导入。已有资料不会被覆盖。';
 export function canImport({ data, media }) {
   return media.size === 0 && collections.every((key) => data[key].length === 0) &&
-    (data.cable_definitions?.length ?? 0) === 0 && (data.cable_notes?.length ?? 0) === 0 &&
+    (data.cable_definitions?.length ?? 0) === 0 && (data.cable_metadata?.length ?? 0) === 0 &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) ||
-      key === 'cable_definitions' || key === 'cable_notes' || key === 'workouts' || key === 'cardio') &&
+      key === 'cable_definitions' || key === 'cable_metadata' || key === 'workouts' || key === 'cardio') &&
     (data.cardio?.length ?? 0) === 0 &&
     (data.workouts?.length ?? 0) === 0;
 }
@@ -69,28 +70,16 @@ function ids(items) {
   return set;
 }
 
-// Legacy backups omit the pointer: keep an existing action, preferring the
-// unnamed use, otherwise the first active use in original catalog order.
 export function equipmentUses(data, equipment) {
   const uses = data.actions.filter((a) => a.equipment_id === equipment.id && !a.archived);
-  const defaultUse = equipment.default_action_id
-    ? uses.find((a) => a.id === equipment.default_action_id)
-    : uses.find((a) => !displayVariant(a.variant)) || uses[0];
+  const defaultUse = uses.find((a) => a.id === equipment.default_action_id);
   return defaultUse ? [defaultUse, ...uses.filter((a) => a.id !== defaultUse.id)] : uses;
 }
 
-// Pin the effective legacy default before any change to the use list.
-export function pinDefaultUse(data, id) {
-  const equipment = data.equipment.find((e) => e.id === id);
-  check(equipment, '关联的器械不存在');
-  const defaultUse = equipmentUses(data, equipment)[0];
-  check(defaultUse, '每台器械必须保留默认用法');
-  equipment.default_action_id = defaultUse.id;
-  return defaultUse.id;
-}
-
 export function retireUse(data, equipmentId, actionId) {
-  const defaultId = pinDefaultUse(data, equipmentId);
+  const equipment = data.equipment.find((e) => e.id === equipmentId);
+  check(equipment && !isCableStation(equipment), '关联的器械不存在');
+  const defaultId = equipment.default_action_id;
   check(actionId !== defaultId, '不能删除默认用法');
   const action = data.actions.find((a) => a.id === actionId && a.equipment_id === equipmentId && !a.archived);
   check(action, '此用法已经不存在');
@@ -108,25 +97,28 @@ export function addCableDefinition(data, { id, name, part }) {
   (data.cable_definitions ??= []).push({ id, name: label, part });
 }
 
-// The pair is the stable exercise identity. Only local notes are persisted;
-// inherited directory entries do not create N × M action records.
-export function setCableNote(data, equipmentId, definitionId, notes) {
-  check(isCableStation(data.equipment.find((e) => e.id === equipmentId)) &&
-    cableDirectory(data).some((entry) => entry.id === definitionId) && isText(notes),
-    'Cable Station 用法关联无效');
-  const existing = data.cable_notes?.find((row) =>
-    row.equipment_id === equipmentId && row.definition_id === definitionId);
-  if (existing) {
-    if (!notes && Object.keys(existing).length === 3) data.cable_notes = data.cable_notes.filter((row) => row !== existing);
-    else existing.notes = notes;
-  } else if (notes) (data.cable_notes ??= []).push({ equipment_id: equipmentId, definition_id: definitionId, notes });
+// Every station uses the exact same metadata record for a directory action.
+// Training history instead keeps the station and definition IDs together.
+export function setCableMetadata(data, definitionId, { notes, image }) {
+  check(cableDirectory(data).some((entry) => entry.id === definitionId) &&
+    isText(notes) && (image == null || validPath(image)), '绳索动作关联无效');
+  const index = data.cable_metadata?.findIndex((row) => row.definition_id === definitionId) ?? -1;
+  if (!notes.trim() && image == null) {
+    if (index >= 0) data.cable_metadata.splice(index, 1);
+    if (!data.cable_metadata?.length) delete data.cable_metadata;
+    return;
+  }
+  const row = { definition_id: definitionId, notes, image: image ?? null };
+  if (index >= 0) data.cable_metadata[index] = row;
+  else (data.cable_metadata ??= []).push(row);
 }
 
 export function references(data) {
   return new Set(
     [
       ...data.equipment.map((e) => e.image),
-      ...data.actions.map((a) => a.thumbnail),
+      ...data.actions.map((a) => a.image),
+      ...(data.cable_metadata ?? []).map((row) => row.image),
       ...data.gyms.map((g) => g.cover_image),
       ...workoutImages(data),
     ].filter((p) => p != null)
@@ -154,15 +146,17 @@ export function validate(data, media) {
     definitionIds.add(def.id);
     definitionNames.add(normalizeCableName(def.name));
   }
-  check(!Object.hasOwn(data, 'cable_notes') || Array.isArray(data.cable_notes), '线缆用法备注无效');
-  const cableNoteKeys = new Set();
-  for (const row of data.cable_notes ?? []) {
-    check(isRecord(row) && isCableStation(machines.get(row.equipment_id)) &&
-      definitionIds.has(row.definition_id) && isText(row.notes), '线缆用法备注关联无效');
-    const key = row.equipment_id + ':' + row.definition_id;
-    check(!cableNoteKeys.has(key), '线缆用法备注重复');
-    cableNoteKeys.add(key);
+  check(!Object.hasOwn(data, 'cable_notes') &&
+    (!Object.hasOwn(data, 'cable_metadata') || Array.isArray(data.cable_metadata)), '绳索动作资料无效');
+  const cableMetadataIds = new Set();
+  for (const row of data.cable_metadata ?? []) {
+    check(isRecord(row) && definitionIds.has(row.definition_id) && isText(row.notes) &&
+      (row.image === null || validPath(row.image)) && (row.notes.trim() || row.image) &&
+      Object.keys(row).length === 3, '绳索动作资料关联无效');
+    check(!cableMetadataIds.has(row.definition_id), '绳索动作资料重复');
+    cableMetadataIds.add(row.definition_id);
   }
+  check(!equipment.has(genericCableStation.id), '通用绳索站由应用内置');
   for (const e of data.equipment) {
     check(
       required(e.name) && optional(e.brand) && optional(e.model),
@@ -184,7 +178,8 @@ export function validate(data, media) {
   const covered = new Set(),
     variants = new Set();
   for (const a of data.actions) {
-    check(optional(a.notes) && optional(a.variant) && optional(a.name));
+    check(optional(a.notes) && optional(a.variant) && optional(a.name) &&
+      !Object.hasOwn(a, 'thumbnail'));
     check(!Object.hasOwn(a, 'archived') || typeof a.archived === 'boolean');
     check(
       Array.isArray(a.muscle_tags) &&
@@ -271,7 +266,6 @@ export function remove(data, kind, id) {
     data.gym_equipment = data.gym_equipment.filter((g) => g.gym_id !== id);
   } else if (kind === 'equipment') {
     data.equipment = data.equipment.filter((e) => e.id !== id);
-    if (data.cable_notes) data.cable_notes = data.cable_notes.filter((row) => row.equipment_id !== id);
     data.actions = data.actions.filter((a) => a.equipment_id !== id);
     data.gym_equipment = data.gym_equipment.filter((g) => g.equipment_id !== id);
   } else {

@@ -19,6 +19,10 @@ const definitions = [
 ];
 export const cableBuiltins = Object.freeze(definitions.map(([id, group, name, part]) =>
   Object.freeze({ id: 'cable-' + id, group, name, part })));
+export const genericCableStation = Object.freeze({
+  id: 'equipment-cable-station-unbranded', name: 'Generic Cable Station', type: 'cable',
+});
+export const catalogEquipment = (data) => [...data.equipment, genericCableStation];
 export const isCableStation = (equipment) => equipment?.type === 'cable';
 export const normalizeCableName = (name) => name.normalize('NFKC').trim().toLowerCase();
 export const cableDirectory = (data) => [
@@ -27,8 +31,7 @@ export const cableDirectory = (data) => [
 ];
 
 export function cableUses(data, equipment, directory = cableDirectory(data)) {
-  const notes = new Map((data.cable_notes ?? []).filter((row) => row.equipment_id === equipment.id)
-    .map((row) => [row.definition_id, row.notes]));
+  const metadata = new Map((data.cable_metadata ?? []).map((row) => [row.definition_id, row]));
   return directory.map(({ id, group, name, part }) => ({
     // Persisted action IDs cannot contain colons, so this projection is unambiguous.
     id: 'cable-use:' + equipment.id + ':' + id,
@@ -37,6 +40,7 @@ export function cableUses(data, equipment, directory = cableDirectory(data)) {
     variant: name,
     group,
     muscle_tags: [part],
-    notes: notes.get(id) ?? '',
+    notes: metadata.get(id)?.notes ?? '',
+    image: metadata.get(id)?.image ?? null,
   }));
 }

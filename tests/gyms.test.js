@@ -48,7 +48,7 @@ test('gym details use shared equipment query rows without inventing or mutating 
   assert.deepEqual(data, before);
 });
 
-test('frozen production V2 supplies unchanged references and media through local upgrade', async () => {
+test('synthetic production V2 fixture pairs preserve associations and media in the v8 tests', async () => {
   const [{ data, media, rawData }, expected] = await historical();
   assert.deepEqual(rawData, expected.data);
   assert.equal(data.version, version);

@@ -1,6 +1,8 @@
 import { el, sheet, button, input, field, hint, submit, confirmChange } from './ui.js';
 import { catalogTypes, equipmentTypes, standaloneTypes, displayVariant, remove, parts, newId, upsert } from './model.js';
-import { photoField } from './photo-field.js';
+import { typeIcon } from './catalog-row.js';
+import { photoURLs } from './photos.js';
+import { actionImage, photoField } from './photo-field.js';
 import { equipmentDetail } from './equipment-detail.js';
 import { equipmentGymAssociation } from './link-picker.js';
 
@@ -29,32 +31,37 @@ function actionCoreFields(action, { withClear = false, requireSelection = false 
   };
 }
 
-function actionFields(action, { free = false, requireUseName = false, withClear = false } = {}) {
+function actionFields(panel, action, existingFile, { free = false, requireUseName = false, withClear = false } = {}) {
   const label = free ? '动作名称' : requireUseName ? '用法名称' : '动作变式（可选）';
   const name = input(label, free ? action.name : action.variant);
   if (!free) name.placeholder = '如正握、对握';
-  if (requireUseName) name.required = true;
+  if (free || requireUseName) name.required = true;
   const core = actionCoreFields(action, { withClear });
+  const photo = actionPhotoField(panel, action.image, existingFile);
   return {
-    fields: [field(label, name), ...core.fields],
-    value() {
+    fields: [field(label, name), ...core.fields, photo.control],
+    value(media) {
       const fields = core.value();
-      if (withClear) {
-        // A note-only edit must not rewrite a name or materialize absent
-        // optional fields in a legacy backup just because the form shows them.
-        const next = { ...action };
-        if (name.value !== (action.variant ?? '')) next.variant = name.value.trim() || null;
-        if (fields.notes !== (action.notes ?? '')) next.notes = fields.notes;
-        if (fields.muscle_tags[0] !== action.muscle_tags[0]) next.muscle_tags = fields.muscle_tags;
-        return next;
-      }
-      return {
+      const picture = photo.save(media);
+      const next = {
         ...action,
         ...(free ? { name: name.value.trim() } : { variant: name.value.trim() || null }),
         ...fields,
       };
+      if (withClear) {
+        if (name.value === (action.variant ?? '') && !Object.hasOwn(action, 'variant')) delete next.variant;
+        if (fields.notes === (action.notes ?? '') && !Object.hasOwn(action, 'notes')) delete next.notes;
+      }
+      if (picture || Object.hasOwn(action, 'image')) next.image = picture;
+      return next;
     },
   };
+}
+
+function actionPhotoField(panel, current, existing) {
+  return photoField(panel, current, existing, '动作图片（可选）', '选择图片', {
+    styled: true, name: 'actionPhoto',
+  });
 }
 
 function equipmentFields(panel, eq, existingFile, creating = false) {
@@ -62,7 +69,7 @@ function equipmentFields(panel, eq, existingFile, creating = false) {
     name = input('器械名称', eq.name),
     model = input('型号', eq.model);
   if (creating) name.required = true;
-  const photo = photoField(panel, eq.image, existingFile, '器械图片（可选）', '选择图片', { equipment: true });
+  const photo = photoField(panel, eq.image, existingFile, '器械图片（可选）', '选择图片', { styled: true, name: 'equipmentPhoto' });
   return {
     fields: [
       field('器械名称', name),
@@ -115,7 +122,8 @@ export function editors({ current, commit, commitLinks }) {
       field('动作名称', freeName)
     );
     const core = actionCoreFields({}, { requireSelection: true });
-    const usualAction = el('fieldset', 'create-core', ...core.fields);
+    const photo = actionPhotoField(p);
+    const usualAction = el('fieldset', 'create-core', el('legend', '', '动作详情'), ...core.fields, photo.control);
     const prompt = hint('名称和主力部位为必填项。');
     let active = '';
 
@@ -140,7 +148,7 @@ export function editors({ current, commit, commitLinks }) {
         data.equipment.push({ ...hardwareForms.get(active).fields.value(media), type: 'cable' });
         return;
       }
-      const common = { id: actionId, ...core.value() };
+      const common = { id: actionId, ...core.value(), image: photo.save(media) };
       if (standaloneTypes.includes(active)) {
         data.actions.push({
           ...common, equipment_id: null, type: active, name: freeName.value.trim(),
@@ -161,12 +169,12 @@ export function editors({ current, commit, commitLinks }) {
 
   function actionForm(action) {
     const p = sheet('编辑动作');
-    const form = actionFields(action, { free: true });
+    const form = actionFields(p, action, current().media.get(action.image), { free: true });
     const type = input('类型', '', 'select');
     for (const key of standaloneTypes) type.add(new Option(catalogTypes[key], key));
     type.value = action.type;
     submit(p, [field('类型', type), ...form.fields], () =>
-      commit((data) => upsert(data.actions, { ...form.value(), type: type.value }))
+      commit((data, media) => upsert(data.actions, { ...form.value(media), type: type.value }))
     );
   }
 
@@ -202,10 +210,14 @@ export function editors({ current, commit, commitLinks }) {
       });
       return;
     }
+    const urls = photoURLs();
+    p.dialog.addEventListener('close', () => urls.release(), { once: true });
     const actionGroups = el('div', 'detail-actions');
     p.body.append(actionGroups);
     for (const a of actions) {
       const section = el('section', 'action', el('h3', '', catalogTypes[a.type] + ' · ' + parts[a.muscle_tags[0]]));
+      const src = urls.get(current().media.get(a.image)) || typeIcon(a.type);
+      if (src) section.append(actionImage(src));
       section.append(
         el('h4', '', '动作备注'),
         el('p', a.notes ? 'copy' : 'hint', a.notes || '暂无备注')

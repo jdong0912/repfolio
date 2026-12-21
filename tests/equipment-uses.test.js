@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { empty, equipmentUses, pinDefaultUse, remove, validate } from '../app/model.js';
+import { empty, equipmentUses, remove, validate } from '../app/model.js';
 import { query } from '../app/query.js';
 import { pack, unpack } from '../app/archive.js';
 
@@ -21,7 +21,6 @@ test('explicit default keeps its stable action ID through editing and archiving'
   assert.deepEqual(equipmentUses(data, eq).map((a) => a.id), ['primary', 'alternate']);
   const legacy = await unpack(await pack({ data, media }));
   assert.deepEqual(legacy.data, data);
-  assert.equal(pinDefaultUse(data, eq.id), primary.id);
   data.actions[1].variant = '夹胸';
   assert.equal(equipmentUses(data, eq)[0].id, primary.id);
   assert.throws(() => remove(data, 'actions', primary.id), /不能删除默认用法/);
@@ -55,6 +54,6 @@ test('reject dangling, retired and foreign defaults and missing defaults', () =>
   assert.throws(() => validate(data, new Map()), /器械必须有有效的默认用法/);
   delete eq.default_action_id;
   data.actions[1].variant = '正握';
-  assert.equal(equipmentUses(data, eq)[0].id, alternate.id);
+  assert.equal(eq.default_action_id, undefined, 'no inferred legacy default');
   assert.throws(() => validate(data, new Map()), /器械必须有有效的默认用法/);
 });

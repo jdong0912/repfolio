@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import Ajv from 'ajv';
 import { unzipSync } from 'fflate';
 import { pack, unpack } from '../app/archive.js';
-import { upgradeLocalCatalog } from '../app/catalog-upgrade.js';
 import { canImport, empty, references, remove, validate } from '../app/model.js';
 import { query } from '../app/query.js';
 import {
@@ -24,7 +23,7 @@ function scenario() {
       { id: 'a1', equipment_id: 'e0', variant: '对握', muscle_tags: ['chest'], notes: '对握备注' },
       { id: 'a2', equipment_id: null, type: 'other', name: '俯卧撑', muscle_tags: ['chest'] },
     ],
-    cable_notes: [{ equipment_id: 'e1', definition_id: 'cable-face-pull', notes: '面拉备注' }],
+    cable_metadata: [{ definition_id: 'cable-face-pull', notes: '面拉备注', image: null }],
     workouts: [],
   };
   const rows = query(data);
@@ -124,7 +123,7 @@ test('exact history uses equipment+definition for cable, checked rows only, newe
   assert.deepEqual([...data.workouts].sort(workoutOrder).map((w) => w.id), [current.id, w2.id, w1.id]);
   assert.deepEqual(workoutHistory(data, current.id, first).map((x) => x.sets.map((s) => s.weight)), [[14], [12]]);
   assert.equal(workoutNotes(data, first), '面拉备注');
-  assert.equal(workoutNotes(data, different), '');
+  assert.equal(workoutNotes(data, different), '面拉备注');
 });
 
 test('workout history filters by edited date, then same-day creation, with no future records', () => {
@@ -183,8 +182,7 @@ test('catalog deletion retains historical labels and attached media including a 
   await assert.rejects(pack({ data, media, manifest: { kind: 'seed' } }), /训练记录/);
 });
 
-test('V4 migration does not fabricate workouts; hierarchical invalid data and duplicates fail closed', () => {
-  assert.deepEqual(upgradeLocalCatalog({ ...empty(), version: 4 }, new Map()).data, empty());
+test('hierarchical invalid data and duplicates fail closed', () => {
   const { data, media, movement } = scenario();
   const a = movement('e0', '正握');
   data.workouts.push(build('2026-12-01', [a]));

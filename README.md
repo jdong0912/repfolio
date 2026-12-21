@@ -4,6 +4,8 @@
 
 After total loss, a user with an actually empty library must be able to select an intact full My Backup ZIP from any supported historical release, confirm once, recover every saved entity, stable ID, relationship, note and image, and continue editing and reopening the app. Compatibility is determined by the documented backup and data format versions and their migrations. An app build mismatch alone must never block recovery.
 
+**Supported baseline: catalog v8.** The owner authorized a one-time clean break from v1–v7 during greenfield development. Do not import pre-v8 ZIPs, silently convert or erase older installations. The incompatible-local-state screen offers an explicit, twice-confirmed reset only for recognized old schemas. A clean install can restore a v8 backup or load the new v8 seed; simply seeing the built-in Generic Cable Station does not count as local user data. This exception is not permission to drop backup compatibility again.
+
 Import initializes an empty library only. No merge, partial recovery, conflict comparison, automatic wipe or overwrite. Unsupported newer or damaged files must fail without writes. A successful full export must remain importable.
 
 **Every developer must preserve this contract.** Historical backup restoration through the real import UI is an automated release gate in Chromium and WebKit. Keep immutable synthetic backups from released exporters and extend migration coverage as formats evolve. Never replace a historical fixture with output from the code under test.

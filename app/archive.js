@@ -21,8 +21,8 @@ const cardioCount = (data) => data.cardio?.length ?? 0;
 const workoutCount = (data) => data.workouts?.length ?? 0;
 function verifySeed(manifest, data) {
   check(manifest.kind !== 'seed' || (customCount(data) === 0 &&
-    !(data.cable_notes?.length) && workoutCount(data) === 0 && cardioCount(data) === 0),
-  '初始资源包不能包含自建目录用法、器械备注或训练记录');
+    !(data.cable_metadata?.length) && workoutCount(data) === 0 && cardioCount(data) === 0),
+  '初始资源包不能包含自建目录用法、绳索动作资料或训练记录');
 }
 async function digest(bytes) {
   const sum = await crypto.subtle.digest('SHA-256', bytes);
@@ -50,8 +50,8 @@ export async function pack({ data, media, manifest = {} }) {
     complete: true,
     createdAt: new Date().toISOString(),
     schema: 'schema.json',
-    counts: { ...manifest.counts, ...counts(data, media), cable_definitions: customCount(data),
-      cable_notes: data.cable_notes?.length ?? 0, workouts: workoutCount(data), cardio: cardioCount(data) },
+    counts: { ...counts(data, media), cable_definitions: customCount(data),
+      cable_metadata: data.cable_metadata?.length ?? 0, workouts: workoutCount(data), cardio: cardioCount(data) },
     files: hashes,
   });
   const zip = zipSync(files, { level: 0 });
@@ -173,7 +173,7 @@ export async function unpack(file, verify = verifyPhoto) {
   check(manifest.counts.workouts === workoutCount(data), '训练记录数量不符');
   check(manifest.counts.cardio === cardioCount(data), '有氧记录数量不符');
   check(manifest.counts.cable_definitions === customCount(data) &&
-    manifest.counts.cable_notes === (data.cable_notes?.length ?? 0), '目录用法或备注数量不符');
+    manifest.counts.cable_metadata === (data.cable_metadata?.length ?? 0), '目录用法或动作资料数量不符');
   for (const [key, count] of Object.entries(counts(data, media))) {
     check(manifest.counts[key] === count, '备份数量不符');
   }
