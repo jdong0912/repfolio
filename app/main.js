@@ -24,10 +24,28 @@ function install() {
 
 function fitVisualViewport() {
   const viewport = window.visualViewport;
-  if (!viewport) return;
-  const root = document.documentElement.style;
+  const documentRoot = document.documentElement;
+  const root = documentRoot.style;
   const overrides = ['--visible-height', '--visible-top', '--visible-bottom'];
   const keyboardInputs = new Set(['text', 'search', 'email', 'url', 'tel', 'number', 'password']);
+  const keyboardDepth = 96;
+  let restingWidth = window.innerWidth, restingHeight = window.innerHeight;
+  let nativeReduced = false, rotation = null;
+  const restingHeights = new Map([[restingWidth, restingHeight]]);
+  const settledSize = (width, height) => {
+    restingWidth = width;
+    restingHeight = height;
+    restingHeights.set(width, height);
+  };
+  const measure = () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    const visibleHeight = viewport?.height ?? height;
+    return {
+      width, height, visibleHeight,
+      usable: !document.hidden && (viewport?.scale ?? 1) === 1 && visibleHeight > 0,
+      covered: height - visibleHeight,
+    };
+  };
   function fit() {
     const field = document.activeElement;
     const editing =
@@ -36,17 +54,51 @@ function fitVisualViewport() {
       !field.readOnly &&
       field.inputMode !== 'none' &&
       (field.tagName === 'TEXTAREA' || (field.tagName === 'INPUT' && keyboardInputs.has(field.type)));
-    const occluded = window.innerHeight - viewport.height;
-    // A small height/offset discrepancy can be system chrome or an iOS
-    // post-keyboard sample. Normal layout is owned by CSS, not that sample.
-    if (document.hidden || !editing || viewport.scale !== 1 || !(viewport.height > 0 && occluded >= 96)) {
-      for (const name of overrides) root.removeProperty(name);
-      return;
+    const { width, height, usable, visibleHeight, covered } = measure();
+    const overlay = usable && covered >= keyboardDepth;
+    if (usable && Math.abs(width - restingWidth) >= 8) {
+      const remembered = restingHeights.get(width);
+      if (editing && (nativeReduced || documentRoot.hasAttribute('data-soft-keyboard'))) {
+        // A rotation may deliver only the already keyboard-reduced size on
+        // both viewports. Never treat that first measurement as the baseline.
+        // Prefer a measured size from this orientation. Otherwise the old
+        // width estimates the rotated full height within normal chrome inset.
+        rotation = { lowest: height, estimated: remembered == null };
+        restingHeight = remembered ?? restingWidth;
+        restingWidth = width;
+      } else {
+        rotation = null;
+        if (overlay && remembered != null) {
+          restingWidth = width;
+          restingHeight = remembered;
+        } else settledSize(width, height);
+      }
     }
-    const top = Math.max(0, Math.min(occluded, viewport.offsetTop));
-    root.setProperty('--visible-height', viewport.height + 'px');
-    root.setProperty('--visible-top', top + 'px');
-    root.setProperty('--visible-bottom', occluded - top + 'px');
+    if (usable && rotation) {
+      rotation.lowest = Math.min(rotation.lowest, height);
+      const recoveryMargin = rotation.estimated ? keyboardDepth / 2 : keyboardDepth - 1;
+      if (!overlay && (height >= restingHeight - recoveryMargin || height - rotation.lowest >= keyboardDepth)) {
+        settledSize(width, height);
+        rotation = null;
+        nativeReduced = false;
+      }
+    }
+    if (usable && !editing && !overlay && !rotation &&
+        (!nativeReduced || restingHeight - height < keyboardDepth)) settledSize(width, height);
+    if (usable) nativeReduced = Boolean(rotation) || restingHeight - height >= keyboardDepth;
+    // A native resize is already reflected by normal layout; only an
+    // overlay needs CSS offsets. Focus release also clears the app controls
+    // even while the system animates the keyboard out.
+    if (editing && overlay) {
+      const top = Math.max(0, Math.min(covered, viewport.offsetTop));
+      root.setProperty('--visible-height', visibleHeight + 'px');
+      root.setProperty('--visible-top', top + 'px');
+      root.setProperty('--visible-bottom', covered - top + 'px');
+    } else {
+      for (const name of overrides) root.removeProperty(name);
+    }
+    documentRoot.toggleAttribute('data-soft-keyboard', Boolean(usable && editing && (overlay || nativeReduced)));
+    document.dispatchEvent(new Event('repfolio-viewport-fit'));
   }
   let frame = 0;
   function schedule() {
@@ -56,12 +108,20 @@ function fitVisualViewport() {
       fit();
     });
   }
-  viewport.addEventListener('resize', schedule);
-  viewport.addEventListener('scroll', schedule);
+  viewport?.addEventListener('resize', schedule);
+  viewport?.addEventListener('scroll', schedule);
   window.addEventListener('resize', schedule);
   window.addEventListener('pageshow', schedule);
   document.addEventListener('visibilitychange', schedule);
-  document.addEventListener('focusin', schedule);
+  document.addEventListener('focusin', () => {
+    // Capture the unoccluded layout before the native resize starts, without
+    // rebaselining while focus moves between fields and the keyboard is up.
+    const { width, height, usable, covered } = measure();
+    if (usable && covered < keyboardDepth && !nativeReduced && !rotation &&
+        !documentRoot.hasAttribute('data-soft-keyboard') &&
+        (Math.abs(width - restingWidth) >= 8 || height > restingHeight)) settledSize(width, height);
+    schedule();
+  });
   document.addEventListener('focusout', schedule);
   // Native dialog close doesn't bubble. A programmatically dismissed form
   // may stop owning focus without the expected editable focusout.

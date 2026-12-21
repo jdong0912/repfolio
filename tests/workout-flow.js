@@ -75,7 +75,7 @@ export async function workoutFlow({
     const actions = editor(p).locator('.workout-movement');
     assert.equal(await actions.count(), 3);
     const first = actions.first();
-    await first.getByLabel('重量单位', { exact: true }).selectOption('lb');
+    await first.getByRole('radio', { name: 'lb', exact: true }).check();
     await ready(p);
     await first.getByLabel('第 1 组重量', { exact: true }).fill('45');
     await first.getByLabel('第 1 组次数', { exact: true }).fill('8');
@@ -94,7 +94,7 @@ export async function workoutFlow({
     await click(p, '删除这组');
     await ready(p);
     assert.equal(await first.locator('.workout-set[data-set-id]').count(), 1);
-    await first.getByLabel('重量单位', { exact: true }).selectOption('kg');
+    await first.getByRole('radio', { name: 'kg', exact: true }).check();
     await ready(p);
     await click(first, '＋ 新增一组');
     await ready(p);
@@ -125,7 +125,7 @@ export async function workoutFlow({
     await click(body, '第 1 组完成');
     await ready(p);
     assert.equal(await button(body, '第 1 组完成').getAttribute('aria-pressed'), 'true');
-    await click(body, '俯卧撑动作选项');
+    assert.equal(await p.getByRole('button', { name: '调整动作顺序', exact: true }).count(), 1);
     await click(p, '调整动作顺序');
     await click(p, '调整俯卧撑的顺序');
     await click(p, '上移动作');
@@ -217,7 +217,14 @@ export async function workoutFlow({
     assert.equal(await p.locator('.workout-history-set').count(), 1);
     await p.getByText('45 lb × 8', { exact: true }).waitFor();
     await click(p, '关闭');
-    await click(p, 'A 测试器械0动作选项');
+    await click(p, '移除A 测试器械0 · 对握');
+    await p.getByRole('heading', { name: '确认移除动作', exact: true }).waitFor();
+    await p.getByText(/「A 测试器械0 · 对握」及其所有组，不影响动作库或其他训练/).waitFor();
+    assert.equal(await actions.count(), 1, 'opening the confirmation must not mutate the workout');
+    await click(p, '取消');
+    await noDialog(p);
+    assert.equal(await actions.count(), 1, 'cancel leaves the action and its sets unchanged');
+    await click(p, '移除A 测试器械0 · 对握');
     await click(p, '移除动作');
     await editor(p).getByText('还没有动作', { exact: true }).waitFor();
     await noDialog(p);
@@ -288,6 +295,29 @@ export async function workoutFlow({
 async function workoutScrollAndAlignment(runtime) {
   const { browser, options, open, openBackup, saved, pick, disconnect, connect, exportBackup } = runtime;
   const context = await browser.newContext({ ...options, viewport: { width: 390, height: 650 } });
+  // Playwright cannot drive a physical iOS keypad. Supply both its
+  // overlay-shaped VisualViewport readings and native layout resizes.
+  await context.addInitScript(() => {
+    if (localStorage.getItem('test:workout-native-only')) {
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: undefined });
+      return;
+    }
+    const viewport = new EventTarget();
+    let occlusion = 0, offset = 0, scale = 1;
+    Object.defineProperties(viewport, {
+      height: { get: () => Math.max(1, window.innerHeight - occlusion) },
+      offsetTop: { get: () => offset },
+      scale: { get: () => scale },
+    });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
+    window.workoutKeyboardSample = (height, top = 0, zoom = 1) => {
+      occlusion = height;
+      offset = top;
+      scale = zoom;
+      viewport.dispatchEvent(new Event('resize'));
+      viewport.dispatchEvent(new Event('scroll'));
+    };
+  });
   const p = await open(context);
   const click = (name) => p.getByRole('button', { name, exact: true }).last().click();
   const ready = () => p.locator('.workout-save-mark[data-state="idle"]').waitFor({ state: 'attached' });
@@ -329,6 +359,8 @@ async function workoutScrollAndAlignment(runtime) {
         icons: [...document.querySelectorAll('.workout-action-header > .workout-tool.accent')].map((b) => box(b).left),
         contentWidth: document.getElementById('content').scrollWidth,
         contentHeight: document.getElementById('content').scrollHeight,
+        weightHeader: box(document.querySelector('.workout-unit-picker')),
+        repsHeader: box(document.querySelector('.workout-reps-label')),
         weight: sets.map((s) => box(s.querySelector('input[name^="weight-"]'))),
         reps: sets.map((s) => box(s.querySelector('input[name^="reps-"]'))),
         unit: sets.map((s) => ({ ...box(s.querySelector('.workout-recorded-unit')), value: s.querySelector('.workout-recorded-unit').textContent })),
@@ -340,8 +372,11 @@ async function workoutScrollAndAlignment(runtime) {
     });
     assert(state.icons.length > 1 && new Set(state.icons).size === 1, 'info buttons align even on wrapped and thumbnail-less rows');
     assert(state.contentWidth <= width && state.contentHeight > 1300, 'no overflow and more than a screen of movements');
+    const center = (q) => (q.left + q.right) / 2;
     for (let i = 0; i < state.weight.length; i++) {
-      const { weight, reps, unit } = state;
+      const { weight, reps, unit, weightHeader, repsHeader } = state;
+      assert(Math.abs(center(weightHeader) - center(weight[i])) <= 1, 'unit toggle must center over weight value, not the outside unit slot');
+      assert(Math.abs(center(repsHeader) - center(reps[i])) <= 1, 'reps header and inputs share a vertical centerline');
       assert(Math.abs(weight[i].width - reps[i].width) <= 1 && weight[i].height === reps[i].height);
       assert.equal(weight[i].top, reps[i].top);
       assert(unit[i].left >= weight[i].right && unit[i].right < reps[i].left, 'unit must not overlap either numeric input');
@@ -353,13 +388,132 @@ async function workoutScrollAndAlignment(runtime) {
     assert.equal(state.imageBackground, 'rgba(0, 0, 0, 0)');
     assert.equal(state.imageBorder, '0px');
   }
-  async function retryWithoutShifting(width, nextReps) {
+  async function keyboardLayout(width) {
+    await p.setViewportSize({ width, height: 650 });
+    const first = movementRows.first();
+    const reps = first.getByLabel('第 3 组次数', { exact: true });
+    const weight = first.getByLabel('第 3 组重量', { exact: true });
+    const add = p.locator('.workout-add-action');
+    const marker = p.locator('html[data-soft-keyboard]');
+    const sample = (occluded, offset = 0, scale = 1) =>
+      p.evaluate(([h, y, z]) => window.workoutKeyboardSample(h, y, z), [occluded, offset, scale]);
+    const rowFits = () => p.evaluate(() => {
+      const row = document.activeElement.closest('.workout-set')?.getBoundingClientRect();
+      const scroller = document.getElementById('content').getBoundingClientRect();
+      return row && row.top >= scroller.top - 1 && row.bottom <= scroller.bottom + 1;
+    });
+
+    await reps.focus();
+    await sample(28); // Browser chrome or a physical keyboard, not the keypad.
+    await add.waitFor();
+    assert.equal(await marker.count(), 0, 'hardware keyboard or small toolbar change keeps normal UI');
+    await sample(310, 28);
+    await marker.waitFor({ state: 'attached' });
+    await add.waitFor({ state: 'hidden' });
+    assert(await rowFits(), 'focused numeric row must fit above the keypad');
+    assert(await first.locator('.workout-add-set').evaluate((b) => {
+      const row = b.getBoundingClientRect();
+      const port = document.getElementById('content').getBoundingClientRect();
+      return row.top >= port.top - 1 && row.bottom <= port.bottom + 1;
+    }), 'the last set keeps its own Add Set action in reach');
+    await weight.focus();
+    assert.equal(await add.isVisible(), false, 'moving to another numeric input does not bring back global Add');
+    const content = p.locator('#content');
+    const scrolled = await content.evaluate((node) => {
+      node.scrollTop += 220;
+      return node.scrollTop;
+    });
+    await sample(310, 28);
+    assert.equal(await content.evaluate((node) => node.scrollTop), scrolled, 'ordinary list scrolling is not pulled back to the active field');
+    await sample(0); // Typical keyboard Done can leave a field focused.
+    await marker.waitFor({ state: 'detached' });
+    await add.waitFor();
+    assert(await weight.evaluate((node) => document.activeElement === node));
+    await sample(305, 0, 1.2);
+    assert.equal(await marker.count(), 0, 'intentional pinch zoom is not treated as the keypad');
+    await sample(310);
+    await marker.waitFor({ state: 'attached' });
+    await p.setViewportSize({ width: 650, height: 400 });
+    await sample(175);
+    await marker.waitFor({ state: 'attached' });
+    await add.waitFor({ state: 'hidden' });
+    await weight.evaluate((node) => node.blur());
+    await marker.waitFor({ state: 'detached' });
+    await add.waitFor(); // A stale overlay sample cannot pin the footer.
+    await sample(0);
+    await p.setViewportSize({ width, height: 650 });
+    await p.waitForFunction((width) => Math.abs(window.innerHeight - 650) <= 1 &&
+      Math.abs(window.innerWidth - width) <= 1, width);
+    await p.evaluate(() => new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await content.evaluate((node) => { node.scrollTop = 0; });
+    await reps.focus();
+    await p.setViewportSize({ width, height: 400 });
+    await marker.waitFor({ state: 'attached' });
+    await add.waitFor({ state: 'hidden' });
+    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue('--visible-height')), '',
+      'native CSS resize must not add a second viewport offset');
+    await p.setViewportSize({ width, height: 650 });
+    await marker.waitFor({ state: 'detached' });
+    await add.waitFor();
+    await reps.evaluate((node) => node.blur());
+    await content.evaluate((node) => { node.scrollTop = 0; });
+  }
+  async function nativeRotation(width, height, reducedPortrait, reducedLandscape) {
+    const frame = () => p.evaluate(() => new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const fit = async (width, height) => {
+      await p.setViewportSize({ width, height });
+      await p.waitForFunction(([w, h]) => Math.abs(innerWidth - w) <= 1 &&
+        Math.abs(innerHeight - h) <= 1, [width, height]);
+      await frame();
+    };
+    const field = movementRows.first().getByLabel('第 1 组次数', { exact: true });
+    const add = p.locator('.workout-add-action');
+    const marker = p.locator('html[data-soft-keyboard]');
+    await fit(width, height);
+    await field.focus();
+    await fit(width, height - 35);
+    assert.equal(await marker.count(), 0, 'toolbar/hardware change does not look like a keypad');
+    assert(await add.isVisible());
+    await fit(width, reducedPortrait);
+    assert.equal(await marker.count(), 1);
+    assert.equal(await add.isVisible(), false);
+    assert(await field.evaluate((node) => document.activeElement === node));
+
+    // Neither layout nor VisualViewport passes through the full landscape
+    // height before the rotated native keyboard sample arrives.
+    await fit(height, reducedLandscape);
+    assert(await field.evaluate((node) => document.activeElement === node));
+    assert.equal(await marker.count(), 1, 'rotation must not forget an open native keypad');
+    assert.equal(await add.isVisible(), false, 'global Add remains out of the pointer path on rotation');
+    assert.equal(await p.evaluate(() => document.documentElement.style.getPropertyValue('--visible-height')), '');
+    await fit(width, reducedPortrait);
+    assert.equal(await marker.count(), 1, 'rapid reverse rotation keeps the same keypad active');
+    assert.equal(await add.isVisible(), false);
+    await fit(height, reducedLandscape);
+    assert.equal(await marker.count(), 1);
+    assert.equal(await add.isVisible(), false);
+    await fit(height, width);
+    assert.equal(await marker.count(), 0);
+    assert(await add.isVisible(), 'native keyboard dismissal restores the action even without blur');
+    assert(await field.evaluate((node) => document.activeElement === node));
+    await field.evaluate((node) => node.blur());
+    await fit(width, 650);
+  }
+  async function retryWithoutShifting(width, nextReps, keyboard = false) {
     await p.setViewportSize({ width, height: 520 });
     const field = movementRows.first().getByLabel('第 3 组次数', { exact: true });
     await field.scrollIntoViewIfNeeded();
+    if (keyboard) {
+      await field.focus();
+      await p.evaluate(() => window.workoutKeyboardSample(225, 12));
+      await p.locator('html[data-soft-keyboard]').waitFor({ state: 'attached' });
+      await p.locator('.workout-add-action').waitFor({ state: 'hidden' });
+    }
     const geometry = () => p.evaluate(() => {
       const content = document.getElementById('content');
-      const top = (selector) => document.querySelector(selector).getBoundingClientRect().top + content.scrollTop;
+      const top = (selector) => document.querySelector(selector).getBoundingClientRect().top - content.getBoundingClientRect().top + content.scrollTop;
       return [
         top('.workout-action-header') - top('.workout-session-tools'),
         top('.workout-movement:nth-child(8)'),
@@ -385,13 +539,18 @@ async function workoutScrollAndAlignment(runtime) {
     await p.getByText('无法打开本机资料，请检查版本和存储权限', { exact: true }).waitFor();
     assert(await controls.evaluate((node) => {
       const r = node.getBoundingClientRect();
-      return r.top >= 0 && r.bottom <= innerHeight + 1;
-    }), 'retry is visible at shorter viewport height');
+      const bottom = document.documentElement.hasAttribute('data-soft-keyboard')
+        ? window.visualViewport.offsetTop + window.visualViewport.height : innerHeight;
+      return r.top >= 0 && r.bottom <= bottom + 1;
+    }), 'retry is visible at shorter viewport height, even with numeric focus');
     assert.deepEqual(await geometry(), before, 'save failure must not shift the editor rows');
     await retry.click();
     await ready();
     assert.deepEqual(await geometry(), before, 'successful retry must not shift the editor rows');
+    if (keyboard) assert(await field.evaluate((node) => document.activeElement === node),
+      'retry should not dismiss keyboard or move the active numeric row before the click');
     workout.actions[0].sets[2].reps = nextReps;
+    if (keyboard) await p.evaluate(() => window.workoutKeyboardSample(0));
   }
   const coord = async (locator) => {
     const b = await locator.boundingBox();
@@ -401,7 +560,14 @@ async function workoutScrollAndAlignment(runtime) {
   const ids = (locator, attr) => locator.evaluateAll((rows, name) => rows.map((r) => r.dataset[name]), attr);
   const top = () => p.locator('#content').evaluate((n) => n.scrollTop);
   async function edgeDrag({ touch, cancel }) {
-    const grip = await coord(positions.first().locator('.workout-sort-grip'));
+    const firstGrip = positions.first().locator('.workout-sort-grip');
+    await firstGrip.scrollIntoViewIfNeeded();
+    await p.waitForFunction(() => {
+      const button = document.querySelector('.workout-sort-row:first-child .workout-sort-grip');
+      const box = button?.getBoundingClientRect();
+      return box && button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    });
+    const grip = await coord(firstGrip);
     const scroller = await p.locator('#content').boundingBox();
     const end = { x: grip.x, y: Math.floor(scroller.y + scroller.height - 8) };
     if (touch) {
@@ -448,11 +614,14 @@ async function workoutScrollAndAlignment(runtime) {
       await p.getByText('资料已导入', { exact: true }).waitFor({ state: 'hidden' });
     for (const width of [390, 320]) {
       await bounds(width);
+      await keyboardLayout(width);
       if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
         await p.screenshot({ path: process.env.REPFOLIO_POLISH_SCREENSHOTS + '/' + browser.browserType().name() + '-' + width + '.png' });
     }
+    await nativeRotation(320, 545, 305, 182);
+    await nativeRotation(390, 844, 472, 222);
     await retryWithoutShifting(390, 5);
-    await retryWithoutShifting(320, 6);
+    await retryWithoutShifting(320, 6, true);
     await p.setViewportSize({ width: 320, height: 650 });
     const first = movementRows.first();
     const empty = first.getByLabel('第 2 组重量', { exact: true });
@@ -461,6 +630,15 @@ async function workoutScrollAndAlignment(runtime) {
     assert.equal(await empty.getAttribute('placeholder'), '填重量');
     assert.equal(await zero.inputValue(), '0');
     assert.equal(await first.getByLabel('第 2 组次数').getAttribute('placeholder'), '填次数');
+    const picker = first.getByRole('radiogroup', { name: '重量单位', exact: true });
+    assert.equal(await picker.getByRole('radio', { name: 'kg', exact: true }).isChecked(), true);
+    await picker.getByRole('radio', { name: 'lb', exact: true }).check();
+    await ready();
+    assert.equal(await picker.getByRole('radio', { name: 'lb', exact: true }).isChecked(), true);
+    assert.equal(await zero.inputValue(), '0');
+    assert.equal(await first.locator('.workout-recorded-unit').nth(2).textContent(), 'kg', 'entered zero retains original unit');
+    await picker.getByRole('radio', { name: 'kg', exact: true }).check();
+    await ready();
     assert.equal(await p.locator('.workout-save-mark').textContent(), '');
     assert.equal(await p.locator('.workout-sort-grip').count(), 0);
     await first.locator('.row').click();
@@ -468,7 +646,7 @@ async function workoutScrollAndAlignment(runtime) {
     const x = await movementRows.locator('.workout-action-header > .workout-tool.accent')
       .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().left));
     assert.equal(new Set(x).size, 1);
-    await movementRows.first().getByRole('button', { name: /动作选项/ }).click();
+    assert.equal(await p.getByRole('button', { name: '调整动作顺序', exact: true }).count(), 1);
     await click('调整动作顺序');
     await positions.first().waitFor();
     if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
@@ -482,6 +660,21 @@ async function workoutScrollAndAlignment(runtime) {
         await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: to.x, y }] });
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await p.waitForFunction(() => document.getElementById('content').scrollTop > 80);
+      // A subsequent pointerdown must target a stationary grip, not race
+      // Chromium's compositor swipe momentum from the preceding gesture.
+      await p.evaluate(() => new Promise((resolve) => {
+        const content = document.getElementById('content');
+        let previous = content.scrollTop, since = performance.now();
+        function check(now) {
+          if (Math.abs(content.scrollTop - previous) > .1) {
+            previous = content.scrollTop;
+            since = now;
+          }
+          if (now - since >= 160) resolve();
+          else requestAnimationFrame(check);
+        }
+        requestAnimationFrame(check);
+      }));
     } else {
       // Mobile WPE Playwright does not expose a trusted swipe or Wheel API.
       await p.mouse.move(100, 434);
@@ -516,6 +709,12 @@ async function workoutScrollAndAlignment(runtime) {
     assert.deepEqual(result.actions.map((a) => a.id), after);
     const original = new Map(workout.actions.map((a) => [a.id, a]));
     for (const action of result.actions) assert.deepEqual(action, original.get(action.id), 'sorting cannot alter attached sets or metadata');
+    await p.evaluate(() => localStorage.setItem('test:workout-native-only', '1'));
+    await p.reload();
+    await p.locator('#open-records:enabled').waitFor();
+    await reopen();
+    assert.equal(await p.evaluate(() => typeof window.visualViewport), 'undefined');
+    await nativeRotation(320, 545, 305, 182);
   } finally {
     await connect(context);
     await context.close();

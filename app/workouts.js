@@ -19,6 +19,8 @@ const icons = {
   check: 'm5 12 4 4L19 7',
   chevron: 'm6 9 6 6 6-6',
   more: 'M4 12h.1m7.9 0h.1m7.9 0h.1',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7',
+  sort: 'M4 6h10M4 12h7M4 18h5m8-9v10m-3-3 3 3 3-3',
   grip: 'M9 5h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 19h.1m5.9 0h.1',
   strength: 'M3 8v8m4-10v12m10-12v12m4-10v8M7 12h10',
 };
@@ -353,10 +355,45 @@ export function mountWorkouts(root, { current, commit }) {
   let disposeOrder = null;
   let menuButton = null, disposeTypeMenu = null;
   let editorScroll = 0;
+  let revealedField = null, revealedHeight = 0;
+  // The shell owns the keyboard geometry. Only reveal the active field on
+  // focus or a height change; ordinary list scrolling must remain free.
+  document.addEventListener('repfolio-viewport-fit', () => {
+    const field = document.activeElement;
+    if (!document.documentElement.hasAttribute('data-soft-keyboard') ||
+        !field?.matches('.workout-number input') || !root.contains(field) ||
+        root.hidden || document.querySelector('dialog[open]')) {
+      revealedField = null;
+      return;
+    }
+    const content = document.getElementById('content');
+    const { height, top, bottom } = content.getBoundingClientRect();
+    if (field === revealedField && height === revealedHeight) return;
+    revealedField = field;
+    revealedHeight = height;
+    const footer = root.querySelector('.workout-footer');
+    const bottomLimit = (failure && footer ? Math.min(bottom, footer.getBoundingClientRect().top) : bottom) - 8;
+    const topLimit = top + 8;
+    const row = field.closest('.workout-set').getBoundingClientRect();
+    const addSet = field.closest('.workout-movement').querySelector('.workout-add-set')?.getBoundingClientRect();
+    const end = addSet && addSet.top <= row.bottom + 8 &&
+      addSet.bottom - row.top <= bottomLimit - topLimit ? addSet.bottom : row.bottom;
+    if (end > bottomLimit) content.scrollTop += end - bottomLimit;
+    else if (row.top < topLimit) content.scrollTop += row.top - topLimit;
+  });
   const problem = el('div', 'workout-problem');
   const status = el('p', 'hint');
   status.role = 'alert';
-  problem.append(status, button('重试保存', () => { failure = ''; drain(); }, 'accent'));
+  const retry = button('重试保存', () => { failure = ''; drain(); }, 'accent');
+  // Keep the recovery control under the finger between down and click:
+  // letting it blur the numeric input would dismiss the viewport override
+  // and move the sticky footer during the gesture on WebKit.
+  retry.addEventListener('pointerdown', (event) => {
+    const active = document.activeElement;
+    if (document.documentElement.hasAttribute('data-soft-keyboard') &&
+        root.contains(active) && active.matches('.workout-number input')) event.preventDefault();
+  });
+  problem.append(status, retry);
   const here = () => (current().data.workouts ?? []).find((w) => w.id === opened);
 
   function updateSaveState() {
@@ -568,23 +605,19 @@ export function mountWorkouts(root, { current, commit }) {
     );
   }
 
-  function movementMenu(entry) {
-    const p = sheet('动作选项');
-    p.body.append(
-      button('调整动作顺序', () => {
-        p.dialog.close();
-        editorScroll = document.getElementById('content').scrollTop;
-        reordering = true;
-        render({ top: true, focus: true });
-        root.querySelectorAll('.workout-sort-row').forEach((row) => {
-          if (row.dataset.sortAction === entry.id) row.scrollIntoView({ block: 'nearest' });
-        });
-      }, 'menu'),
-      button('移除动作', () => {
-        p.dialog.close();
-        edit((w) => { w.actions = w.actions.filter((item) => item.id !== entry.id); });
-      }, 'menu danger'),
-    );
+  function enterOrder() {
+    editorScroll = document.getElementById('content').scrollTop;
+    reordering = true;
+    render({ top: true, focus: true });
+  }
+
+  function removeMovement(entry) {
+    const label = [entry.name, entry.use].filter(Boolean).join(' · ');
+    confirmChange('将从本次训练移除「' + label + '」及其所有组，不影响动作库或其他训练。', '移除动作', async () => {
+      await edit((w) => { w.actions = w.actions.filter((item) => item.id !== entry.id); }, { sheetError: true });
+      expanded.delete(entry.id);
+      document.querySelector('dialog[open]')?.close();
+    });
   }
 
   function mutateAction(w, id, mutate) {
@@ -610,7 +643,7 @@ export function mountWorkouts(root, { current, commit }) {
       reordering = false;
       render();
       scroller.scrollTop = editorScroll;
-      root.querySelector('#records-heading')?.focus({ preventScroll: true });
+      root.querySelector('.workout-order-trigger')?.focus({ preventScroll: true });
     }, 'accent workout-order-done');
     done.setAttribute('aria-label', '完成排序');
     const heading = el('h1', '', '动作排序');
@@ -773,29 +806,39 @@ export function mountWorkouts(root, { current, commit }) {
     }
     const head = el('div', 'workout-action-header', row,
       tool('info', '查看' + entry.name + (entry.use ? ' · ' + entry.use : '') + '的详情', () => details(entry), 'accent'),
-      tool('more', entry.name + '动作选项', () => movementMenu(entry)));
+      tool('trash', '移除' + entry.name + (entry.use ? ' · ' + entry.use : ''), () => removeMovement(entry)));
     frame.append(head);
     if (!open) return frame;
-    const unit = input('重量单位', '', 'select');
-    unit.name = 'unit-' + entry.id;
-    for (const u of workoutUnits) {
-      const option = el('option', '', u);
-      option.value = u;
-      unit.append(option);
+    const units = el('span', 'workout-unit-picker');
+    units.setAttribute('role', 'radiogroup');
+    units.setAttribute('aria-label', '重量单位');
+    for (const unit of workoutUnits) {
+      const choice = el('input');
+      choice.type = 'radio';
+      choice.name = 'unit-' + entry.id;
+      choice.value = unit;
+      choice.checked = unit === entry.unit;
+      choice.onchange = () => {
+        if (!choice.checked) return;
+        edit((w) => mutateAction(w, entry.id, (item) => {
+          item.unit = unit;
+          for (const s of item.sets)
+            if (!s.done && s.weight === null) s.unit = unit;
+        }), { after: () => {
+          const restore = document.activeElement === choice;
+          render();
+          if (restore) {
+            const picker = root.querySelector('[data-workout-action="' + entry.id + '"] .workout-unit-picker');
+            picker?.querySelector('input:checked')?.focus({ preventScroll: true });
+          }
+        } });
+      };
+      units.append(el('label', '', choice, el('span', '', unit)));
     }
-    unit.value = entry.unit;
-    unit.onchange = () => {
-      const next = unit.value;
-      edit((w) => mutateAction(w, entry.id, (item) => {
-        item.unit = next;
-        for (const s of item.sets)
-          if (!s.done && s.weight === null) s.unit = next;
-      }));
-    };
     const labels = el('div', 'workout-set workout-set-labels',
       el('span', '', '组'),
-      el('span', 'workout-unit-label', '重量', el('span', 'workout-unit-picker', unit, icon('chevron'))),
-      el('span', '', '次数'), el('span', '', '完成'));
+      el('span', 'workout-unit-label', units),
+      el('span', 'workout-reps-label', '次数'), el('span', '', '完成'));
     const setList = el('div', 'workout-sets', labels);
     let rank = 0;
     entry.sets.forEach((s, i) => { if (!s.warmup) rank++; setList.append(buildSet(entry, { ...s }, i, rank)); });
@@ -858,11 +901,17 @@ export function mountWorkouts(root, { current, commit }) {
         edit((next) => toggleWorkoutTimer(next, now));
       }, 'workout-timer-toggle');
       timer.setAttribute('aria-label', running ? '停止训练计时' : '开始训练计时');
+      const sessionEnd = el('span', 'workout-session-end', saveMark);
+      if (w.actions.length > 1) {
+        const sort = button(el('span', '', icon('sort'), '排序'), enterOrder, 'workout-order-trigger');
+        sort.setAttribute('aria-label', '调整动作顺序');
+        sessionEnd.append(sort);
+      }
       const head = el('div', 'workout-page-head',
         el('div', 'workout-top', back, menu),
         el('div', 'workout-title', title, editName),
         meta,
-        el('div', 'workout-session-tools', el('span', 'workout-timer', icon('time'), time, timer), saveMark));
+        el('div', 'workout-session-tools', el('span', 'workout-timer', icon('time'), time, timer), sessionEnd));
       const items = el('div', 'workout-movements');
       if (!w.actions.length) {
         items.append(el('section', 'empty', el('h2', '', '还没有动作'), hint('从动作库选择这次训练的动作。')));
