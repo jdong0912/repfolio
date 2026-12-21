@@ -1,10 +1,11 @@
 import { el, button, sheet, hint } from './ui.js';
-import { query } from './query.js';
+import { catalogTypes, query } from './query.js';
 import { parts, gymTitle, canImport } from './model.js';
 import { catalogGroupHeading, catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
 const paths = {
+  type: 'M12 2 2 7l10 5 10-5-10-5ZM2 12l10 5 10-5M2 17l10 5 10-5',
   search: 'M17.9 10.4a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16l5 5',
   part: 'M2 17Q2 9 6 3Q7 2 9 3L13 4L11 8L8 7L7 13Q11 10 14 14C16 8 23 10 22 16Q20 24 3 19ZM14 14L13.5 15.4',
   gym: 'M12 22C9 19 4.5 14 4.5 9.5A7.5 7.5 0 1 1 19.5 9.5C19.5 14 15 19 12 22ZM9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5',
@@ -36,6 +37,7 @@ export function mountCatalog({
   }
   function options(key) {
     const data = current().data;
+    if (key === 'type') return Object.entries(catalogTypes);
     if (key === 'part') return Object.entries(parts);
     if (key === 'gym') return data.gyms.map((g) => [g.id, gymTitle(g)]);
     return [...new Set(data.equipment.map((e) => e.brand).filter(Boolean))]
@@ -62,6 +64,7 @@ export function mountCatalog({
   function renderFilters() {
     filters.replaceChildren();
     for (const [key, label] of [
+      ['type', '类型'],
       ['part', '部位'],
       ['gym', '健身房'],
       ['brand', '品牌'],
@@ -117,7 +120,11 @@ export function mountCatalog({
     }
     for (const row of result) {
       if (row.groupStart) rows.append(catalogGroupHeading(groupHeadingTag, row.group));
-      rows.append(showRow(row, media, urls));
+      if (row.freeWeight) {
+        for (const action of row.actions) rows.append(showRow({
+          ...row, actions: [action], directAction: true,
+        }, media, urls));
+      } else rows.append(showRow(row, media, urls));
     }
   }
   function searchChanged() {

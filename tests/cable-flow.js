@@ -48,7 +48,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await saved(p);
   };
   const addType = async (p) => {
-    await tap(p, '新建器械');
+    await tap(p, '新建');
     await panel(p).locator('.create-type').filter({ hasText: 'Cable Station' }).tap();
     assert.equal(await panel(p).getByRole('radio', { name: 'Cable Station' }).isChecked(), true);
   };
@@ -109,7 +109,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await create(p, { brand: 'A', photo: true });
     await addType(p);
     await input(p, '器械名称').fill('次设备');
-    await panel(p).locator('.create-type').filter({ hasText: '无器械' }).tap();
+    await panel(p).locator('.create-type').filter({ hasText: '动作' }).tap();
     await input(p, '动作名称').fill('未保存徒手草稿');
     await panel(p).locator('.create-type').filter({ hasText: 'Cable Station' }).tap();
     assert.equal(await input(p, '器械名称').inputValue(), '次设备');

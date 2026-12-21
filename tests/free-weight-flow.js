@@ -5,7 +5,7 @@ import { freeWeightFixture } from './free-weight-fixture.js';
 
 const names = ['fw-db', 'fw-bar', 'fw-ez', 'fw-land'];
 const bench = 'equipment-back-extension-bench';
-const bodyweightHeading = (scope) => scope.getByRole('heading', { name: '自重', exact: true });
+const bodyweightHeading = (scope) => scope.getByRole('heading', { name: '其他动作', exact: true });
 const exact = (scope, name) => scope.getByRole('button', { name, exact: true }).last();
 const label = (scope, name) => scope.getByLabel(name, { exact: true }).last();
 const ids = (scope) => scope.locator('.row[data-equipment-id]').evaluateAll((rows) => rows.map((row) => row.dataset.equipmentId));
@@ -26,10 +26,36 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await exact(p, '确认导入').tap();
     await saved(p);
     if (await p.locator('#open-library').isVisible()) await exact(p, '动作库').tap();
-    assert.deepEqual(await ids(library(p)), ['e0', 'e1', ...names, '', bench]);
     await group(library(p)).waitFor();
+    const filters = p.locator('#filters');
+    const flatNames = ['fw-db', ...names];
+    assert.deepEqual(await ids(library(p)), ['e0', 'e1', ...flatNames, '', bench]);
+    const chooseType = async (category) => {
+      await filters.getByRole('button', { name: /^类型(?:，|$)/ }).tap();
+      await exact(dialog(p), category).tap();
+    };
+    for (const width of [320, 390]) {
+      await p.setViewportSize({ width, height: width === 320 ? 545 : 844 });
+      await chooseType('固定器械');
+      assert.deepEqual(await ids(library(p)), ['e0', 'e1']);
+      await chooseType('自由重量');
+      assert.deepEqual(await ids(library(p)), flatNames);
+      await chooseType('其他动作');
+      assert.deepEqual(await ids(library(p)), ['', bench]);
+      const typeButton = filters.getByRole('button', { name: '类型，其他动作', exact: true });
+      assert.equal(await typeButton.locator('.clip').evaluate((node) => node.scrollWidth <= node.clientWidth), true);
+      const positions = await filters.locator(':scope > div').evaluateAll((nodes) => nodes.map((x) => x.getBoundingClientRect().top));
+      assert.equal(new Set(positions).size, 1, 'all four filters stay on one row');
+      assert.equal(await p.locator('#content').evaluate((node) => node.scrollWidth), width);
+      await chooseType('全部类型');
+    }
+    await chooseType('自由重量');
+    await searchLibrary(p).fill('哑铃肘伸展');
+    assert.deepEqual(await ids(library(p)), ['fw-db']);
+    assert.equal(await row(library(p), 'fw-db').getAttribute('data-action-ids'), 'fw-db-ext');
+    await exact(filters, '清除类型').tap();
     await searchLibrary(p).fill('自由重量');
-    assert.deepEqual(await ids(library(p)), names);
+    assert.deepEqual(await ids(library(p)), flatNames);
     if (process.env.REPFOLIO_FREE_WEIGHT_SCREENSHOTS) {
       await p.getByText('资料已导入', { exact: true }).waitFor({ state: 'hidden' });
       await searchLibrary(p).blur();
@@ -44,7 +70,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     }
 
     await p.setViewportSize({ width: 320, height: 545 });
-    await searchLibrary(p).fill('自重');
+    await searchLibrary(p).fill('其他动作');
     assert.deepEqual(await ids(library(p)), ['', bench]);
     assert.equal(await bodyweightHeading(library(p)).count(), 1);
     assert.equal(await group(library(p)).count(), 0);
@@ -63,14 +89,14 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     assert.deepEqual(await ids(library(p)), ['e1', bench]);
     assert.equal(await bodyweightHeading(library(p)).count(), 1);
     for (const [text, expected] of [
-      ['哑铃', ['e0', 'fw-db']], ['杠铃', ['fw-bar']], ['EZ杆', ['fw-ez']], ['地雷杆', ['fw-land']],
+      ['哑铃', ['e0', 'fw-db', 'fw-db']], ['杠铃', ['fw-bar']], ['EZ杆', ['fw-ez']], ['地雷杆', ['fw-land']],
     ]) {
       await searchLibrary(p).fill(text);
       assert.deepEqual(await ids(library(p)), expected);
       assert.equal(await group(library(p)).count(), 1);
     }
     await searchLibrary(p).fill('自由重量');
-    const filters = p.locator('#filters');
+    await chooseType('自由重量');
     await exact(filters, '品牌').tap();
     assert.equal(await exact(dialog(p), '自由重量').count(), 0);
     await exact(dialog(p), 'B').tap();
@@ -84,8 +110,8 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     assert.deepEqual(await ids(library(p)), ['fw-db']);
     assert.equal(await row(library(p), 'fw-db').getAttribute('data-action-ids'), 'fw-db-main');
     await row(library(p), 'fw-db').tap();
-    await p.getByRole('heading', { name: /^双臂卧推/ }).waitFor();
-    await p.getByRole('heading', { name: /^肘伸展/ }).waitFor();
+    await dialog(p).getByRole('heading', { name: 'A 哑铃双臂卧推', exact: true }).waitFor();
+    assert.equal(await dialog(p).getByRole('heading', { name: /^肘伸展/ }).count(), 0);
     await dialog(p).locator('summary').tap();
     await dialog(p).getByText('归类 · 自由重量 · 哑铃', { exact: true }).waitFor();
     await exact(dialog(p), '关闭').tap();
@@ -103,9 +129,9 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await dialog(p).locator('.inline-equipment-editor').waitFor({ state: 'detached' });
     await exact(dialog(p), '关闭').tap();
     await saved(p);
-    assert.deepEqual(await ids(library(p)), ['e0']);
+    assert.deepEqual(await ids(library(p)), ['e0', 'e0']);
     assert.equal(await group(library(p)).count(), 1);
-    await row(library(p), 'e0').tap();
+    await row(library(p), 'e0').first().tap();
     await exact(dialog(p), '编辑器械').tap();
     await label(dialog(p), '器械归类').selectOption('');
     await exact(dialog(p), '保存').tap();
@@ -120,7 +146,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     assert.equal(await label(dialog(p), '器械归类').isVisible(), true);
     await dialog(p).getByText('Cable Station', { exact: true }).tap();
     assert.equal(await label(dialog(p), '器械归类').isVisible(), false);
-    await dialog(p).getByText('无器械', { exact: true }).tap();
+    await dialog(p).getByText('动作', { exact: true }).tap();
     assert.equal(await label(dialog(p), '器械归类').isVisible(), false);
     await dialog(p).getByText('器械', { exact: true }).tap();
     assert.equal(await label(dialog(p), '器械归类').isVisible(), true);
@@ -143,7 +169,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     const picker = p.getByRole('dialog', { name: '添加动作', exact: true });
     const pickerSearch = label(picker, '搜索品牌、器械或动作');
     await pickerSearch.fill('自由重量');
-    assert.deepEqual(await ids(picker), names);
+    assert.deepEqual(await ids(picker), flatNames);
     await group(picker).waitFor();
     if (process.env.REPFOLIO_FREE_WEIGHT_SCREENSHOTS) {
       await pickerSearch.blur();
@@ -155,13 +181,21 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await exact(picker, '部位').tap();
     await exact(dialog(p), '三头').tap();
     assert.deepEqual(await ids(picker), ['fw-db']);
-    await row(picker, 'fw-db').tap();
-    await picker.getByRole('checkbox', { name: '肘伸展', exact: true }).check();
+    await exact(picker, '类型').tap();
+    await exact(dialog(p), '自由重量').tap();
+    const movement = row(picker, 'fw-db');
+    assert.match(await movement.innerText(), /哑铃肘伸展/);
+    await movement.tap();
+    assert.equal(await movement.getAttribute('aria-pressed'), 'true');
+    assert.equal(await picker.getByRole('checkbox').count(), 0);
+    await movement.tap();
+    assert.equal(await exact(picker, '添加动作').isDisabled(), true);
+    await movement.tap();
     await exact(picker, '添加 1 个动作').tap();
     await saved(p);
     await p.locator('.workout-movement').getByText('肘伸展', { exact: true }).waitFor();
     await exact(p, '添加动作').tap();
-    await pickerSearch.fill('自重');
+    await pickerSearch.fill('其他动作');
     assert.deepEqual(await ids(picker), ['', bench]);
     assert.equal(await bodyweightHeading(picker).count(), 1);
     if (process.env.REPFOLIO_BODYWEIGHT_SCREENSHOTS) {
@@ -207,8 +241,8 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await saved(p);
     if (await p.locator('#open-library').isVisible()) await exact(p, '动作库').tap();
     await searchLibrary(p).fill('自由重量');
-    assert.deepEqual(await ids(library(p)), names);
-    await searchLibrary(p).fill('自重');
+    assert.deepEqual(await ids(library(p)), ['fw-db', ...names]);
+    await searchLibrary(p).fill('其他动作');
     assert.deepEqual(await ids(library(p)), ['', bench]);
     const after = await exportBackup(p);
     assert.deepEqual(after.snapshot.data, exported.snapshot.data);

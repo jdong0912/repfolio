@@ -467,6 +467,14 @@ dialog.workout-picker:modal {
 }
 .workout-use-option input { accent-color: var(--blue); width: 19px; height: 19px; margin: 0; flex: none; }
 .workout-use-option.is-selected { background: #edf2ff; color: #1a3d9c; }
+.workout-picker .row .workout-direct-mark {
+  inline-size: 18px; block-size: 18px; transform: none; color: var(--blue);
+  border: 1px solid #acb7ce; border-radius: 6px;
+  font-style: normal; line-height: 16px; text-align: center; margin-inline-end: 0;
+}
+.workout-picker .row:is([aria-pressed="true"], :disabled) .workout-direct-mark {
+  background: #e2e9ff; border-color: transparent;
+}
 .workout-picked { display: block; color: var(--blue); font-size: .72rem; margin-top: 4px; }
 .workout-details .row .arrow { display: none; }
 .workout-detail-section { padding: 12px 0; border-top: 1px solid var(--line); }

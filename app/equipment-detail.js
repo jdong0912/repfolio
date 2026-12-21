@@ -2,6 +2,7 @@ import { el, button, hint, image } from './ui.js';
 import {
   check, displayVariant, equipmentUses, freeWeightTitle, freeWeightTypes, newId, parts, pinDefaultUse, remove, title, upsert,
 } from './model.js';
+import { freeWeightActionTitle } from './query.js';
 import { photoURLs } from './photos.js';
 import { isCableStation } from './cable-catalog.js';
 import { cableDetail } from './cable-detail.js';
@@ -9,7 +10,7 @@ import { cableDetail } from './cable-detail.js';
 const label = (action) => displayVariant(action.variant);
 const submitButton = (caption) => Object.assign(el('button', 'primary', caption), { type: 'submit' });
 
-export function equipmentDetail(panel, { id, current, commit, actionFields, equipmentFields, renderGyms, editable }) {
+export function equipmentDetail(panel, { id, focusActionId, current, commit, actionFields, equipmentFields, renderGyms, editable }) {
   panel.dialog.classList.add('equipment-detail');
   const urls = photoURLs();
   let lifetime = new AbortController();
@@ -80,9 +81,12 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     const { data, media } = current();
     const eq = data.equipment.find((e) => e.id === id);
     if (!eq) { panel.dialog.close(); return; }
+    const allUses = isCableStation(eq) ? [] : equipmentUses(data, eq);
+    const focusAction = focusActionId && eq.free_weight ? allUses.find((a) => a.id === focusActionId) : null;
+    if (focusActionId && eq.free_weight && !focusAction) { panel.dialog.close(); return; }
     const scroll = panel.dialog.scrollTop;
     const heading = panel.dialog.querySelector('.bar h2');
-    if (heading) heading.textContent = title(eq);
+    if (heading) heading.textContent = focusAction ? freeWeightActionTitle(title(eq), focusAction) : title(eq);
     urls.release();
     lifetime.abort();
     lifetime = new AbortController();
@@ -92,18 +96,18 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     if (isCableStation(eq)) {
       content.push(cableDetail(formPanel, { equipment: eq, current, commit, editable: editable && !mode }));
     } else {
-      const uses = equipmentUses(data, eq);
-      const multiple = uses.length > 1;
+      const uses = focusAction ? [focusAction] : allUses;
+      const multiple = !focusAction && uses.length > 1;
       const actions = el('div', 'detail-actions equipment-uses');
       if (multiple) actions.append(el('h3', 'uses-title', '用法'));
-      uses.forEach((action, i) => {
-        const isDefault = i === 0;
+      uses.forEach((action) => {
+        const isDefault = action.id === allUses[0]?.id;
         const named = label(action);
         const part = parts[action.muscle_tags[0]];
         const name = named || (multiple && isDefault ? '基础用法' : '主练 · ' + part);
-        const heading = el(multiple ? 'h4' : 'h3', 'use-title', name);
+        const heading = el(multiple ? 'h4' : 'h3', 'use-title', focusAction ? part : name);
         const labels = [];
-        if (named && part && !named.includes(part)) labels.push(part);
+        if (!focusAction && named && part && !named.includes(part)) labels.push(part);
         else if (!named && multiple && part) labels.push(part);
         if (multiple && isDefault) labels.push('默认');
         if (labels.length) heading.append(' ', el('span', 'use-context', labels.join(' · ')));

@@ -480,7 +480,7 @@ async function muscleFilterFlow() {
       assert.equal(await p.locator('#rows .row .part').count(), 0);
     };
     const boundary = p.locator('#rows .row.boundary');
-    const bodyweight = p.locator('#rows').getByRole('heading', { name: '自重', exact: true });
+    const bodyweight = p.locator('#rows').getByRole('heading', { name: '其他动作', exact: true });
     async function expectBodyweight() {
       assert.equal(await bodyweight.count(), 1);
       assert.match(await bodyweight.evaluate((heading) => heading.nextElementSibling.textContent), /独立肩部动作/);
@@ -1012,7 +1012,7 @@ async function createFlow() {
   const context = await testDevice(browser, options);
   const p = await open(context);
   const dialogs = p.locator('dialog[open]');
-  const toggle = p.getByRole('radio', {name:'无器械', exact:true});
+  const toggle = p.getByRole('radio', {name:'动作', exact:true});
   const chooseType = (label) => dialogs.locator('.create-type').filter({ hasText: label }).tap();
   const equipmentName = input(p, '器械名称');
   const freeName = input(p, '动作名称');
@@ -1036,11 +1036,11 @@ async function createFlow() {
   }
   assert.equal(await p.locator('#backup').count(), 1);
   assert.equal(await p.locator('#backup').isVisible(), false);
-  await click(p,'新建器械');
+  await click(p,'新建');
   await verifyForm();
   if (process.env.REPFOLIO_SCREENSHOTS) {
     await p.screenshot({path:process.env.REPFOLIO_SCREENSHOTS+'/create-equipment.png'});
-    await chooseType('无器械');
+    await chooseType('动作');
     await p.screenshot({path:process.env.REPFOLIO_SCREENSHOTS+'/create-free.png'});
     await chooseType(/^器械$/);
   }
@@ -1050,10 +1050,10 @@ async function createFlow() {
   await click(p,'保存');
   assert.equal(await equipmentName.evaluate(n=>n.validity.valueMissing),true);
   const createDialogId = await dialogs.getAttribute('aria-labelledby');
-  await chooseType('无器械');
+  await chooseType('动作');
   assert.equal(await dialogs.count(), 1);
   assert.equal(await dialogs.getAttribute('aria-labelledby'), createDialogId);
-  assert.equal(await p.getByRole('dialog', { name: '新建无器械动作', exact: true }).count(), 1);
+  assert.equal(await p.getByRole('dialog', { name: '新建动作', exact: true }).count(), 1);
   assert.equal(await equipmentName.isEnabled(),false);
   assert.equal(await equipmentName.isVisible(),false);
   await click(p,'保存');
@@ -1072,7 +1072,7 @@ async function createFlow() {
   await input(p,'型号').fill('X-1');
   await input(p,'选择图片').setInputFiles('dist/icon-192.png');
   await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
-  await chooseType('无器械');
+  await chooseType('动作');
   assert.equal(await freeName.inputValue(),'合成徒手草稿');
   assert.equal(await input(p,'主力部位').inputValue(),'core');
   assert.equal(await input(p,'动作备注').inputValue(),'共用备注\n第二行');
@@ -1098,14 +1098,14 @@ async function createFlow() {
   assert.equal(first.media.size,1);
   assert.equal(sha256(new Uint8Array(await first.media.values().next().value.arrayBuffer())),
     sha256(await readFile('dist/icon-192.png')));
-  await click(p,'新建器械');
+  await click(p,'新建');
   await verifyForm();
   // Blank required machine name must not block a free-action submission.
   await equipmentName.fill('');
   await input(p,'品牌').fill('不应入库');
   await input(p,'选择图片').setInputFiles('dist/icon-192.png');
   await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
-  await chooseType('无器械');
+  await chooseType('动作');
   await freeName.fill('合成徒手');
   await input(p,'动作备注').fill('独立备注');
   await input(p,'主力部位').selectOption('back');
@@ -1126,6 +1126,9 @@ async function createFlow() {
   assert.deepEqual(final.data.gym_equipment,[]);
   await p.reload();
   await p.waitForSelector('#search:enabled');
+  const other = p.locator('#rows').getByRole('heading', { name: '其他动作', exact: true });
+  await other.waitFor();
+  assert.equal(await other.evaluate((heading) => heading.nextElementSibling.querySelector('.title').textContent), '合成徒手');
   assert.deepEqual((await exportBackup(p)).snapshot.data,final.data);
   await context.close();
 }
@@ -1803,7 +1806,7 @@ async function equipmentUsesFlow() {
   const context = await testDevice(browser, options);
   try {
     const p = await open(context);
-    await click(p, '新建器械');
+    await click(p, '新建');
     await input(p, '器械名称').fill('Default Flow');
     await click(p, '保存');
     assert.equal(await input(p, '主力部位').evaluate((node) => node.validity.valueMissing), true);

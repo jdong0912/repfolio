@@ -166,7 +166,7 @@ function chooseMovements({ current, add, existing }) {
   );
   const catalog = mountCatalog({
     current, search, erase, filters: panelFilters, rows, summary, content, groupHeadingTag: 'h3',
-    empty: () => el('section', 'empty', el('h2', '', '动作库还没有动作'), hint('先在动作库添加器械或无器械动作。')),
+    empty: () => el('section', 'empty', el('h2', '', '动作库还没有动作'), hint('先在动作库新建器械或动作。')),
     selectOptions: (label, choices, selectedId, pick) => {
       const menu = el('div', 'workout-picker-options');
       const action = el('span');
@@ -187,6 +187,20 @@ function chooseMovements({ current, add, existing }) {
       panel.dialog.addEventListener('close', () => observer.disconnect(), { once: true });
     },
     showRow: (row, media, urls) => {
+      if (row.directAction) {
+        const action = row.actions[0];
+        const key = workoutActionKey(actionTarget(row, action));
+        const control = catalogRow(row, media, urls, () => {
+          if (selected.has(key)) selected.delete(key);
+          else selected.set(key, { row, action });
+          updateApply();
+          catalog.redraw();
+          [...rows.querySelectorAll('[data-picker-action]')]
+            .find((item) => item.dataset.pickerAction === key)?.focus({ preventScroll: true });
+        }, { direct: true, selected: selected.has(key), existing: existing.has(key) });
+        control.dataset.pickerAction = key;
+        return el('div', 'workout-choice', control);
+      }
       const group = row.equipment ? 'machine:' + row.equipment.id : 'action:' + row.actions[0].id;
       const open = expanded.has(group);
       const section = el('div', 'workout-choice');
