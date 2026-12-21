@@ -1,0 +1,37 @@
+.workout-calendar { padding-block: 4px 24px; }
+.workout-month-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.workout-month-title { font-size: 1.14rem; font-weight: 670; letter-spacing: -.016em; margin: 0; }
+.workout-month-nav { display: flex; }
+.workout-month-step {
+  display: grid; place-items: center; width: 44px; height: 44px; color: var(--blue);
+}
+.workout-month-step:disabled { opacity: .3; }
+.workout-month-caret { font-size: 1.45rem; font-weight: 400; line-height: 1; }
+.workout-month-grid { border-collapse: separate; border-spacing: 2px 3px; table-layout: fixed; width: 100%; }
+.workout-month-grid th {
+  color: var(--gray); font-size: .75rem; font-weight: 500; text-align: center; height: 26px;
+}
+.workout-month-grid td { padding: 0; vertical-align: top; }
+.workout-day,
+.workout-day-muted {
+  display: block; width: 100%; min-width: 0; height: 74px; border-radius: 10px; padding: 3px 1px;
+  font-size: .82rem; font-weight: 550; font-variant-numeric: tabular-nums; text-align: center;
+}
+.workout-day { display: flex; flex-direction: column; align-items: center; }
+.workout-day[aria-pressed="true"] { background: var(--workout-subtle); }
+.workout-day-number {
+  display: grid; place-items: center; height: 21px; min-width: 21px; border-radius: 50%;
+}
+.workout-day[aria-current="date"] .workout-day-number { background: var(--blue); color: #fff; }
+.workout-day-muted { color: #9da3ae; line-height: 21px; }
+.workout-day-summaries { display: grid; gap: 1px; width: 100%; min-width: 0; margin-top: 2px; }
+.workout-day-session {
+  display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding-inline: 2px; border-radius: 4px; background: #eff2f8; color: #394867;
+  font-size: .67rem; font-weight: 600; line-height: 13px;
+}
+.workout-day[aria-pressed="true"] .workout-day-session { background: #dce6ff; }
+.workout-day-more { color: var(--gray); font-size: .63rem; line-height: 10px; }
+.workout-day-results { margin-top: 13px; border-top: 1px solid var(--line); }
+.workout-day-heading { margin: 13px 0 2px; font-size: .92rem; font-weight: 670; }
+.workout-day-results .hint { margin: 14px 0; }

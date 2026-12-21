@@ -2,10 +2,11 @@ import { button, el, field, hint, input, sheet, submit, confirmChange } from './
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
+import { workoutCalendar } from './workout-calendar.js';
 import { gymTitle } from './model.js';
 import {
   actionTarget, workoutActionKey, workoutAction, createWorkout, createWorkoutSet,
-  workoutOrder, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
+  localWorkoutDate, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
   validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit,
 } from './workout-model.js';
 
@@ -347,6 +348,7 @@ function orderGesture({ list, header, scroller, place, announce }) {
 export function mountWorkouts(root, { current, commit }) {
   const urls = photoURLs();
   let opened = null, tick = null, reordering = false;
+  let selectedDate = null, landingScroll = 0;
   const expanded = new Set();
   const jobs = [];
   let writing = false, failure = '';
@@ -472,6 +474,10 @@ export function mountWorkouts(root, { current, commit }) {
   }
 
   function enter(w) {
+    // Pin the actually viewed date, even when the initial implicit 'today'
+    // changes at midnight while the editor is open.
+    selectedDate ??= root.querySelector('.workout-day[aria-pressed="true"]')?.dataset.date ?? localWorkoutDate();
+    landingScroll = document.getElementById('content').scrollTop;
     opened = w.id;
     expanded.clear();
     if (w.actions.length) expanded.add(w.actions[0].id);
@@ -482,7 +488,7 @@ export function mountWorkouts(root, { current, commit }) {
     opened = null;
     expanded.clear();
     reordering = false;
-    render({ top: true, focus: true });
+    render({ focus: true, restoreLanding: true });
   }
 
   function create(make) {
@@ -848,7 +854,7 @@ export function mountWorkouts(root, { current, commit }) {
     return frame;
   }
 
-  function render({ top = false, focus = false } = {}) {
+  function render({ top = false, focus = false, restoreLanding = false } = {}) {
     disposeTypeMenu?.();
     menuButton = disposeTypeMenu = null;
     if (tick !== null) clearInterval(tick);
@@ -863,21 +869,16 @@ export function mountWorkouts(root, { current, commit }) {
     if (!w) {
       opened = null;
       root.classList.remove('workout-open');
-      title = el('h1', '', '训练记录');
+      title = el('h1', '', '训练');
       const typePicker = workoutTypePicker(create);
       menuButton = typePicker.trigger;
       disposeTypeMenu = typePicker.dispose;
-      const rows = el('div', 'workout-records');
-      for (const session of [...(current().data.workouts ?? [])].sort(workoutOrder)) {
-        const meta = [showDate(session.date, true), session.gym_name].filter(Boolean).join(' · ');
-        const row = button(el('span', '', el('span', 'workout-record-name', session.name),
-          el('span', 'workout-record-date', meta)), () => enter(session), 'workout-record');
-        row.append(el('i', 'arrow'));
-        rows.append(row);
-      }
-      if (!rows.childElementCount) rows.append(el('section', 'empty',
-        el('h2', '', '还没有训练记录'), hint('从一次训练开始。')));
-      root.replaceChildren(el('header', '', el('div', 'heading', title, typePicker.host)), rows,
+      const today = localWorkoutDate();
+      const calendar = workoutCalendar({
+        today, selected: selectedDate ?? today, workouts: current().data.workouts ?? [],
+        onSelect: (date) => { selectedDate = date; }, onOpen: enter,
+      });
+      root.replaceChildren(el('header', '', el('div', 'heading', title, typePicker.host)), calendar,
         el('div', 'workout-footer workout-sort-footer', problem));
     } else if (reordering) {
       title = sortableView(w, scroller);
@@ -924,7 +925,7 @@ export function mountWorkouts(root, { current, commit }) {
     title.id = 'records-heading';
     title.tabIndex = -1;
     if (focus && !root.hidden) title.focus({ preventScroll: true });
-    if (!root.hidden) scroller.scrollTop = top ? 0 : previousScroll;
+    if (!root.hidden) scroller.scrollTop = restoreLanding ? landingScroll : top ? 0 : previousScroll;
     updateSaveState();
   }
 
@@ -940,6 +941,12 @@ export function mountWorkouts(root, { current, commit }) {
       }
     },
     ready: () => jobs.length === 0 && !failure,
-    reset: () => { opened = null; expanded.clear(); reordering = false; if (!root.hidden) render(); },
+    reset: () => {
+      opened = selectedDate = null;
+      landingScroll = 0;
+      expanded.clear();
+      reordering = false;
+      if (!root.hidden) render();
+    },
   };
 }

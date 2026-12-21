@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
+import { selectWorkoutDate, workoutCalendarFlow } from './workout-calendar-flow.js';
 import { workoutTypeFlow } from './workout-type-flow.js';
 import { query } from '../app/query.js';
 import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-model.js';
@@ -9,6 +10,7 @@ export async function workoutFlow({
   browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect,
 }) {
   await workoutTypeFlow({ browser, options, open, disconnect, connect });
+  await workoutCalendarFlow({ browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect });
   const context = await browser.newContext(options);
   const button = (p, name) => p.getByRole('button', { name, exact: true }).last();
   const click = (p, name) => button(p, name).click();
@@ -36,7 +38,7 @@ export async function workoutFlow({
     await pick(p, seedBytes);
     await click(p, '确认导入');
     await saved(p);
-    await click(p, '记录');
+    await click(p, '训练');
     await click(p, '新建训练');
     await click(p, '力量训练');
     await editor(p).waitFor();
@@ -170,7 +172,8 @@ export async function workoutFlow({
     await disconnect(context);
     await p.reload();
     await p.locator('#open-records:enabled').waitFor();
-    await click(p, '记录');
+    await click(p, '训练');
+    await selectWorkoutDate(p, '2026-12-01');
     await p.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     await editor(p).waitFor();
     await p.locator('.workout-time').filter({ hasNotText: '00:00' }).waitFor();
@@ -178,7 +181,8 @@ export async function workoutFlow({
     await ready(p);
     await p.reload();
     await p.locator('#open-records:enabled').waitFor();
-    await click(p, '记录');
+    await click(p, '训练');
+    await selectWorkoutDate(p, '2026-12-01');
     await p.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     await button(p, '开始训练计时').waitFor();
     await click(p, '返回训练记录');
@@ -237,7 +241,8 @@ export async function workoutFlow({
     await click(p, '删除这次训练');
     await click(p, '删除训练');
     await noDialog(p);
-    await p.getByRole('heading', { name: '训练记录', exact: true }).waitFor();
+    await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
+    await selectWorkoutDate(p, '2026-12-01');
     assert.equal(await p.locator('.workout-record').count(), 1);
 
     const exported = await exportBackup(p);
@@ -259,7 +264,8 @@ export async function workoutFlow({
     await pick(p, exported.bytes);
     await click(p, '确认导入');
     await saved(p);
-    await click(p, '记录');
+    await click(p, '训练');
+    await selectWorkoutDate(p, '2026-12-01');
     assert.equal(await p.locator('.workout-record').count(), 1);
     await p.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     await editor(p).waitFor();
@@ -271,7 +277,8 @@ export async function workoutFlow({
     // newer revision, must keep the unsaved draft visible, and must not merge.
     await connect(context);
     const stale = await open(context);
-    await click(stale, '记录');
+    await click(stale, '训练');
+    await selectWorkoutDate(stale, '2026-12-01');
     await stale.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     await stale.getByLabel('第 1 组重量', { exact: true }).fill('46');
     await ready(stale);
@@ -281,7 +288,8 @@ export async function workoutFlow({
     assert.equal(await first.getByLabel('第 1 组重量', { exact: true }).inputValue(), '49');
     await stale.reload();
     await stale.locator('#open-records:enabled').waitFor();
-    await click(stale, '记录');
+    await click(stale, '训练');
+    await selectWorkoutDate(stale, '2026-12-01');
     await stale.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     assert.equal(await stale.getByLabel('第 1 组重量', { exact: true }).inputValue(), '46');
     await stale.close();
@@ -343,7 +351,7 @@ async function workoutScrollAndAlignment(runtime) {
   workout.actions[0].sets.push(blank(), { ...blank(), weight: 0, reps: 4 });
   seed.data.workouts = [workout];
   async function reopen() {
-    await click('记录');
+    await click('训练');
     await p.locator('.workout-record').filter({ hasText: workout.name }).click();
     await ready();
   }
