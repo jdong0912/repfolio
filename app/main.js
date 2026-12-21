@@ -25,7 +25,11 @@ function install() {
 function fitVisualViewport() {
   const viewport = window.visualViewport;
   if (!viewport) return;
-  const root = document.documentElement.style;
+  const documentRoot = document.documentElement;
+  const root = documentRoot.style;
+  // Remember the layout's resting height for browsers that resize both
+  // viewports instead of reporting an overlay in VisualViewport.
+  let restingWidth = window.innerWidth, restingHeight = window.innerHeight;
   const overrides = ['--visible-height', '--visible-top', '--visible-bottom'];
   const keyboardInputs = new Set(['text', 'search', 'email', 'url', 'tel', 'number', 'password']);
   function fit() {
@@ -36,17 +40,27 @@ function fitVisualViewport() {
       !field.readOnly &&
       field.inputMode !== 'none' &&
       (field.tagName === 'TEXTAREA' || (field.tagName === 'INPUT' && keyboardInputs.has(field.type)));
-    const occluded = window.innerHeight - viewport.height;
-    // A small height/offset discrepancy can be system chrome or an iOS
-    // post-keyboard sample. Normal layout is owned by CSS, not that sample.
-    if (document.hidden || !editing || viewport.scale !== 1 || !(viewport.height > 0 && occluded >= 96)) {
-      for (const name of overrides) root.removeProperty(name);
-      return;
+    const { innerHeight, innerWidth } = window;
+    const normalScale = viewport.scale === 1;
+    const visible = !document.hidden && normalScale && viewport.height > 0;
+    const occluded = innerHeight - viewport.height;
+    const overlay = visible && editing && occluded >= 96;
+    if (visible && (!editing || Math.abs(innerWidth - restingWidth) >= 8)) {
+      restingWidth = innerWidth;
+      restingHeight = innerHeight;
     }
-    const top = Math.max(0, Math.min(occluded, viewport.offsetTop));
-    root.setProperty('--visible-height', viewport.height + 'px');
-    root.setProperty('--visible-top', top + 'px');
-    root.setProperty('--visible-bottom', occluded - top + 'px');
+    const resized = visible && editing && restingHeight - innerHeight >= 96;
+    // Normal layout owns native resizes. Only an overlay needs offsets.
+    if (overlay) {
+      const top = Math.max(0, Math.min(occluded, viewport.offsetTop));
+      root.setProperty('--visible-height', viewport.height + 'px');
+      root.setProperty('--visible-top', top + 'px');
+      root.setProperty('--visible-bottom', occluded - top + 'px');
+    } else {
+      for (const name of overrides) root.removeProperty(name);
+    }
+    documentRoot.toggleAttribute('data-soft-keyboard', overlay || resized);
+    document.dispatchEvent(new Event('repfolio-viewport-fit'));
   }
   let frame = 0;
   function schedule() {

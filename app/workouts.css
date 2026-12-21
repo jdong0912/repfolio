@@ -106,6 +106,9 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   background: linear-gradient(var(--soft),var(--soft)) center / 100% 26px no-repeat;
   border-radius: 15px;
 }
+.workout-session-end, .workout-order-trigger span { display: flex; align-items: center; gap: 6px; }
+.workout-order-trigger { min-height: 44px; min-width: 44px; padding: 0 3px 0 4px; color: var(--blue); font-size: .82rem; }
+.workout-order-trigger svg { width: 16px; height: 16px; }
 .workout-save-mark { gap: 4px; font-size: .74rem; color: var(--gray); }
 .workout-save-mark[data-state="failed"] { color: #84252d; }
 .workout-tool {
@@ -244,40 +247,50 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 }
 .workout-set:focus-within:not(.workout-set-labels) { box-shadow: inset 2px 0 #a9bcff; }
 .workout-set-labels { color: var(--gray); font-size: .8rem; min-height: 45px; border: 0; white-space: nowrap; }
-.workout-unit-label { grid-column: 2 / 4; display: flex; align-items: center; gap: 4px; }
+.workout-unit-label { grid-column: 2; display: grid; place-items: center; }
+.workout-reps-label { grid-column: 4; }
 .workout-unit-picker {
   position: relative;
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
 }
 .workout-unit-picker::before {
   content: '';
   position: absolute;
-  inset: 9px 0;
-  background: var(--workout-subtle);
+  inset: 8px 0;
+  background: #f1f3f7;
   border-radius: 8px;
 }
-.workout-unit-picker select {
-  -webkit-appearance: none;
-  appearance: none;
+.workout-unit-picker label {
   position: relative;
-  min-height: 44px;
-  width: 48px;
-  padding: 0 15px 0 6px;
-  border: 0;
-  color: #1942a9;
-  font-size: 16px;
-  background: transparent;
-  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
 }
-.workout-unit-picker svg {
+.workout-unit-picker input {
   position: absolute;
-  pointer-events: none;
-  inset-inline-end: 4px;
-  width: 10px;
-  height: 10px;
-  color: #4f6698;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
+.workout-unit-picker label span {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 24px;
+  border-radius: 6px;
+  color: #4d5c76;
+  font-size: .78rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+.workout-unit-picker :checked + span { color: #1745b4; background: white; box-shadow: 0 1px 3px #213c6b1f; }
+.workout-unit-picker :focus-visible + span { outline: 1px solid #a6b9ec; }
 .workout-load {
   grid-column: 2 / 4;
   display: grid;
@@ -371,6 +384,18 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 }
 .workout-footer > * { grid-area: 1 / 1; }
 .workout-footer:has(.workout-problem:not([hidden])) .workout-add-action { visibility: hidden; }
+/* When the software keyboard is present, the numeric row owns the screen.
+   Keep the footer in document flow to avoid jumping near the end of a list.
+   A failed write still has its visible, sticky recovery action. */
+html[data-soft-keyboard] #records-view:has(.workout-number input:focus) .workout-footer:not(:has(.workout-problem:not([hidden]))) {
+  position: static;
+  background: transparent;
+  pointer-events: none;
+}
+html[data-soft-keyboard] #records-view:has(.workout-number input:focus) .workout-add-action { visibility: hidden; }
+#content:has(#records-view.workout-open:not([hidden]) .workout-movements) {
+  scroll-padding-block: 8px calc(58px + env(safe-area-inset-bottom));
+}
 .workout-sort-footer:not(:has(.workout-problem:not([hidden]))) {
   position: static;
   background: transparent;
