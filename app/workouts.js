@@ -281,7 +281,7 @@ export function mountWorkouts(root, { current, commit }) {
       saveMark.textContent = state === 'failed' ? '未保存' : state === 'saving' ? '正在保存…' : '';
     }
     problem.hidden = !failure;
-    if (failure) status.textContent = failure + '。本页更改尚未保存，请不要关闭页面。';
+    if (failure) status.textContent = failure;
   }
 
   // Keep operations in user order; retry only the uncommitted head. A failure
@@ -577,7 +577,7 @@ export function mountWorkouts(root, { current, commit }) {
     }
     const gesture = orderGesture({ list, header, scroller, place, announce });
     disposeOrder = gesture.dispose;
-    root.replaceChildren(header, problem, list, live);
+    root.replaceChildren(header, list, el('div', 'workout-footer workout-sort-footer', problem), live);
     return heading;
   }
 
@@ -745,7 +745,8 @@ export function mountWorkouts(root, { current, commit }) {
       }
       if (!rows.childElementCount) rows.append(el('section', 'empty',
         el('h2', '', '还没有训练记录'), hint('从一次训练开始。')));
-      root.replaceChildren(el('header', '', el('div', 'heading', title, createButton)), problem, rows);
+      root.replaceChildren(el('header', '', el('div', 'heading', title, createButton)), rows,
+        el('div', 'workout-footer workout-sort-footer', problem));
     } else if (reordering) {
       title = sortableView(w, scroller);
     } else {
@@ -780,7 +781,7 @@ export function mountWorkouts(root, { current, commit }) {
       w.actions.forEach((entry) => items.append(movement(entry)));
       const add = button('＋ 添加动作', () => openPicker(w), 'workout-add-action');
       add.setAttribute('aria-label', '添加动作');
-      root.replaceChildren(head, problem, items, el('div', 'workout-footer', add));
+      root.replaceChildren(head, items, el('div', 'workout-footer', add, problem));
     }
     title.id = 'records-heading';
     title.tabIndex = -1;

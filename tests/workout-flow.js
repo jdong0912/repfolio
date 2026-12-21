@@ -349,6 +349,46 @@ async function workoutScrollAndAlignment(runtime) {
     assert.equal(state.imageBackground, 'rgba(0, 0, 0, 0)');
     assert.equal(state.imageBorder, '0px');
   }
+  async function retryWithoutShifting(width, nextReps) {
+    await p.setViewportSize({ width, height: 520 });
+    const field = movementRows.first().getByLabel('第 3 组次数', { exact: true });
+    await field.scrollIntoViewIfNeeded();
+    const geometry = () => p.evaluate(() => {
+      const content = document.getElementById('content');
+      const top = (selector) => document.querySelector(selector).getBoundingClientRect().top + content.scrollTop;
+      return [
+        top('.workout-action-header') - top('.workout-session-tools'),
+        top('.workout-movement:nth-child(8)'),
+        document.querySelector('.workout-footer').getBoundingClientRect().height,
+      ];
+    });
+    const before = await geometry();
+    await p.evaluate(() => {
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (...args) {
+        if (args[0] !== 'repfolio') return open.apply(this, args);
+        IDBFactory.prototype.open = open;
+        const request = { error: new DOMException('设备存储测试失败', 'QuotaExceededError') };
+        queueMicrotask(() => request.onerror());
+        return request;
+      };
+    });
+    await field.fill(String(nextReps));
+    await p.locator('.workout-save-mark[data-state="failed"]').waitFor({ state: 'attached' });
+    const retry = p.getByRole('button', { name: '重试保存', exact: true });
+    const controls = p.locator('.workout-footer');
+    await retry.waitFor();
+    await p.getByText('无法打开本机资料，请检查版本和存储权限', { exact: true }).waitFor();
+    assert(await controls.evaluate((node) => {
+      const r = node.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight + 1;
+    }), 'retry is visible at shorter viewport height');
+    assert.deepEqual(await geometry(), before, 'save failure must not shift the editor rows');
+    await retry.click();
+    await ready();
+    assert.deepEqual(await geometry(), before, 'successful retry must not shift the editor rows');
+    workout.actions[0].sets[2].reps = nextReps;
+  }
   const coord = async (locator) => {
     const b = await locator.boundingBox();
     assert(b, 'control has visible bounds');
@@ -407,6 +447,9 @@ async function workoutScrollAndAlignment(runtime) {
       if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
         await p.screenshot({ path: process.env.REPFOLIO_POLISH_SCREENSHOTS + '/' + browser.browserType().name() + '-' + width + '.png' });
     }
+    await retryWithoutShifting(390, 5);
+    await retryWithoutShifting(320, 6);
+    await p.setViewportSize({ width: 320, height: 650 });
     const first = movementRows.first();
     const empty = first.getByLabel('第 2 组重量', { exact: true });
     const zero = first.getByLabel('第 3 组重量', { exact: true });

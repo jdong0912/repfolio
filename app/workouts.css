@@ -79,17 +79,31 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 .workout-tool.accent { color: var(--blue); }
 .workout-tool svg { width: 17px; height: 17px; }
 .workout-muted { color: var(--gray); }
+/* Retries take the same reserved footer slot as the Add control. No edit
+   status inserts height into the movement list or shifts a numeric field. */
 .workout-problem {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  width: 100%;
+  height: 46px;
   background: #fdf0f1;
   border-radius: 9px;
-  padding: 3px 8px;
-  margin-block: 8px;
+  padding-inline: 9px;
 }
-.workout-problem .hint { color: #84252d; }
-.workout-problem button { flex: none; padding-inline: 4px; }
+.workout-problem .hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: #84252d;
+  line-height: 1.24;
+  font-size: .77rem;
+  margin: 0;
+}
+.workout-problem button { min-height: 44px; padding-inline: 4px; white-space: nowrap; font-size: .82rem; }
 .workout-movements { flex: 1; }
 .workout-movement { border-bottom: 1px solid var(--line); }
 .workout-action-header { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; }
@@ -308,11 +322,20 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 .workout-footer {
   position: sticky;
   bottom: 0;
+  height: calc(50px + max(8px, env(safe-area-inset-bottom)));
+  flex: none;
   padding: 4px 0 max(8px, env(safe-area-inset-bottom));
   display: grid;
   justify-items: center;
   background: white;
   z-index: 1;
+}
+.workout-footer > * { grid-area: 1 / 1; }
+.workout-footer:has(.workout-problem:not([hidden])) .workout-add-action { visibility: hidden; }
+.workout-sort-footer:not(:has(.workout-problem:not([hidden]))) {
+  position: static;
+  background: transparent;
+  pointer-events: none;
 }
 .workout-add-action {
   min-height: 46px;
