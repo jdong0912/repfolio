@@ -6,13 +6,13 @@ import { canImport, empty, validate, version } from '../app/model.js';
 import { createWorkout } from '../app/workout-model.js';
 import { pack, unpack } from '../app/archive.js';
 
-test('six stable cardio per-type shapes, seconds required, optional metrics omitted', () => {
-  assert.deepEqual(Object.keys(cardioTypes), ['incline', 'stairs', 'run', 'row', 'hike', 'ride']);
+test('seven stable cardio per-type shapes, seconds required, optional metrics omitted', () => {
+  assert.deepEqual(Object.keys(cardioTypes), ['incline', 'stairs', 'run', 'row', 'hike', 'ride', 'hiit']);
   const media = new Map();
   for (const [type, fields] of Object.entries({
     incline: ['slope_pct', 'distance_km'], stairs: ['speed_level', 'floors', 'steps'],
     run: ['distance_km', 'slope_pct'], row: ['distance_km'], hike: ['distance_km', 'elevation_m'],
-    ride: ['distance_km', 'power_w'],
+    ride: ['distance_km', 'power_w'], hiit: [],
   })) {
     assert.deepEqual(cardioTypes[type].fields, [...fields, 'avg_hr_bpm']);
     const r = createCardio(type);
@@ -46,6 +46,18 @@ test('derived metrics use exact stored distance and handle missing or zero dista
   assert.deepEqual(cardioDerived({ ...r, distance_km: 2, type: 'incline' }), ['平均速度', '23.9 km/h']);
   for (const value of [0, undefined]) assert.equal(cardioDerived({ ...r, type: 'run', distance_km: value }), null);
   assert.equal(cardioDerived({ ...r, type: 'stairs' }), null);
+  assert.equal(cardioDerived({ ...r, type: 'hiit' }), null);
+});
+
+test('HIIT only permits common metrics and remains a separate history type', () => {
+  const hiit = { ...createCardio('hiit'), duration_s: 1200 };
+  const run = { ...createCardio('run'), date: hiit.date, duration_s: 1200, distance_km: 2 };
+  const data = { ...empty(), cardio: [run, hiit] };
+  validate(data, new Map());
+  assert.deepEqual(cardioHistory(data, 'hiit'), [hiit]);
+  for (const key of ['distance_km', 'slope_pct', 'speed_level', 'floors', 'steps', 'elevation_m', 'power_w']) {
+    assert.throws(() => validate({ ...data, cardio: [{ ...hiit, [key]: 1 }] }, new Map()), /有氧指标无效/);
+  }
 });
 
 test('cross-brand history is type scoped, newest local dates first, stable within a day', () => {
@@ -66,11 +78,14 @@ test('mixed ZIP round trip preserves machine readings and unknown archive fields
   const media = new Map();
   const zip = await pack({ data, media });
   assert.deepEqual((await unpack(zip)).data, data);
-  assert.equal((await unpack(zip)).manifest.counts.cardio, 6);
+  assert.equal((await unpack(zip)).manifest.counts.cardio, 7);
   await assert.rejects(pack({ data: { ...data, workouts: [] }, media, manifest: { kind: 'seed' } }));
   const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
   const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-  manifest.counts.cardio = 5;
+  const schema = JSON.parse(new TextDecoder().decode(files['schema.json']));
+  assert.equal(schema.properties.version.const, version);
+  assert.ok(schema.properties.cardio.items.properties.type.enum.includes('hiit'));
+  manifest.counts.cardio -= 1;
   files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
   await assert.rejects(unpack(new Blob([zipSync(files, { level: 0 })])), /有氧记录数量/);
   // Simulate the previous writer's manifest and catalog. The reader verifies
