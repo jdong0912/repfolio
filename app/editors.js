@@ -102,7 +102,7 @@ export function editors({ current, commit, commitLinks }) {
     const typeGroup = el('fieldset', 'create-types', el('legend', 'create-type-title', '类型'));
     const typeRow = el('div', 'create-type-row');
     typeGroup.append(typeRow);
-    for (const [value, caption] of [['equipment', '器械'], ['cable', 'Cable Station'], ['free', '无器械']]) {
+    for (const [value, caption] of [['equipment', '器械'], ['cable', 'Cable Station'], ['free', '动作']]) {
       const radio = el('input');
       radio.type = 'radio';
       radio.name = 'equipmentType';
@@ -136,7 +136,7 @@ export function editors({ current, commit, commitLinks }) {
       active = next;
       if (active !== 'free') equipment.name.value = nameDrafts[active];
       const free = active === 'free', cable = active === 'cable';
-      p.heading.textContent = free ? '新建无器械动作' : cable ? '新建 Cable Station' : '新建器械';
+      p.heading.textContent = free ? '新建动作' : cable ? '新建 Cable Station' : '新建器械';
       prompt.textContent = cable ? '名称为必填项。' : '名称和主力部位为必填项。';
       equipment.categoryField.hidden = equipment.category.disabled = active !== 'equipment';
       equipmentGroup.hidden = equipmentGroup.disabled = free;

@@ -1,6 +1,6 @@
 import { el, button, sheet, hint } from './ui.js';
-import { query } from './query.js';
-import { parts, gymTitle, canImport } from './model.js';
+import { otherActionsTitle, query } from './query.js';
+import { freeWeightTitle, parts, gymTitle, canImport } from './model.js';
 import { catalogGroupHeading, catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
@@ -23,11 +23,28 @@ function icon(name) {
 
 // One catalog browser drives both library inspection and workout selection.
 export function mountCatalog({
-  current, search, filters, content, rows, summary, erase, empty, showRow, selectOptions, groupHeadingTag = 'h2',
+  current, search, filters, content, rows, summary, erase, empty, showRow, selectOptions, groupHeadingTag = 'h2', jumps,
 }) {
   const urls = photoURLs();
   let value = {},
     composing = false;
+  const jumpTargets = new Map();
+  const jumpButtons = new Map();
+  if (jumps) {
+    for (const label of [freeWeightTitle, otherActionsTitle]) {
+      const arrow = el('span', '', '↓');
+      arrow.setAttribute('aria-hidden', 'true');
+      const control = button(el('span', '', label), () => {
+        const heading = jumpTargets.get(label);
+        if (!heading) return;
+        heading.focus({ preventScroll: true });
+        heading.scrollIntoView({ block: 'start', inline: 'nearest' });
+      });
+      control.append(arrow);
+      jumpButtons.set(label, control);
+      jumps.append(control);
+    }
+  }
 
   function clear() {
     search.value = '';
@@ -103,6 +120,7 @@ export function mountCatalog({
     summary.firstElementChild.textContent = count + ' 个动作';
     erase.hidden = !search.value;
     rows.replaceChildren();
+    jumpTargets.clear();
     if (!data.actions.length && !data.equipment.length) {
       rows.append(empty());
     } else if (!count) {
@@ -116,8 +134,19 @@ export function mountCatalog({
       );
     }
     for (const row of result) {
-      if (row.groupStart) rows.append(catalogGroupHeading(groupHeadingTag, row.group));
+      if (row.groupStart) {
+        const heading = catalogGroupHeading(groupHeadingTag, row.group);
+        if (jumpButtons.has(row.group)) {
+          heading.tabIndex = -1;
+          jumpTargets.set(row.group, heading);
+        }
+        rows.append(heading);
+      }
       rows.append(showRow(row, media, urls));
+    }
+    if (jumps) {
+      jumps.hidden = !data.actions.length && !data.equipment.length;
+      for (const [label, control] of jumpButtons) control.disabled = !jumpTargets.has(label);
     }
   }
   function searchChanged() {
@@ -169,7 +198,7 @@ export function library({ current, detail, add }) {
   addButton.onclick = add;
   return mountCatalog({
     current, search: byId('search'), filters: byId('filters'), content: byId('content'),
-    rows: byId('rows'), summary: byId('summary'), erase: byId('erase'),
+    rows: byId('rows'), summary: byId('summary'), erase: byId('erase'), jumps: byId('catalog-jumps'),
     empty: () => el(
       'section', 'empty',
       el('h2', '', '建立你的动作库'),

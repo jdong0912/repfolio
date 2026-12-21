@@ -5,7 +5,7 @@ import { freeWeightFixture } from './free-weight-fixture.js';
 
 const names = ['fw-db', 'fw-bar', 'fw-ez', 'fw-land'];
 const bench = 'equipment-back-extension-bench';
-const bodyweightHeading = (scope) => scope.getByRole('heading', { name: '自重', exact: true });
+const bodyweightHeading = (scope) => scope.getByRole('heading', { name: '其他动作', exact: true });
 const exact = (scope, name) => scope.getByRole('button', { name, exact: true }).last();
 const label = (scope, name) => scope.getByLabel(name, { exact: true }).last();
 const ids = (scope) => scope.locator('.row[data-equipment-id]').evaluateAll((rows) => rows.map((row) => row.dataset.equipmentId));
@@ -28,7 +28,30 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     if (await p.locator('#open-library').isVisible()) await exact(p, '动作库').tap();
     assert.deepEqual(await ids(library(p)), ['e0', 'e1', ...names, '', bench]);
     await group(library(p)).waitFor();
+    const directory = p.getByRole('group', { name: '跳至分区', exact: true });
+    const jumpFree = exact(directory, '自由重量');
+    const jumpBody = exact(directory, '其他动作');
+    for (const [width, height] of [[320, 545], [390, 844]]) {
+      await p.setViewportSize({ width, height });
+      for (const [jump, target] of [[jumpFree, group(library(p))], [jumpBody, bodyweightHeading(library(p))]]) {
+        await p.locator('#content').evaluate((node) => { node.scrollTop = 0; });
+        const url = p.url();
+        await jump.tap();
+        assert.equal(p.url(), url, 'a section jump must not add route state');
+        assert.equal(await p.locator('dialog[open]').count(), 0);
+        assert.equal(await target.evaluate((node) => document.activeElement === node), true);
+        assert.equal(await target.evaluate((node) => {
+          const rect = node.getBoundingClientRect();
+          const port = document.getElementById('content').getBoundingClientRect();
+          return rect.top >= port.top && rect.bottom <= port.bottom;
+        }), true, 'section heading is fully in the scrollport');
+        assert.deepEqual(await ids(library(p)), ['e0', 'e1', ...names, '', bench]);
+        assert.equal(await p.locator('#content').evaluate((node) => node.scrollWidth), width);
+      }
+    }
     await searchLibrary(p).fill('自由重量');
+    assert.equal(await jumpFree.isEnabled(), true);
+    assert.equal(await jumpBody.isDisabled(), true);
     assert.deepEqual(await ids(library(p)), names);
     if (process.env.REPFOLIO_FREE_WEIGHT_SCREENSHOTS) {
       await p.getByText('资料已导入', { exact: true }).waitFor({ state: 'hidden' });
@@ -44,8 +67,10 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     }
 
     await p.setViewportSize({ width: 320, height: 545 });
-    await searchLibrary(p).fill('自重');
+    await searchLibrary(p).fill('其他动作');
     assert.deepEqual(await ids(library(p)), ['', bench]);
+    assert.equal(await jumpFree.isDisabled(), true);
+    assert.equal(await jumpBody.isEnabled(), true);
     assert.equal(await bodyweightHeading(library(p)).count(), 1);
     assert.equal(await group(library(p)).count(), 0);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 320);
@@ -80,6 +105,8 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await exact(dialog(p), '胸').tap();
     assert.equal(await p.getByRole('heading', { name: '没有匹配的动作', exact: true }).isVisible(), true);
     assert.equal(await group(library(p)).count(), 0);
+    assert.equal(await jumpFree.isDisabled(), true);
+    assert.equal(await jumpBody.isDisabled(), true);
     await exact(filters, '清除品牌').tap();
     assert.deepEqual(await ids(library(p)), ['fw-db']);
     assert.equal(await row(library(p), 'fw-db').getAttribute('data-action-ids'), 'fw-db-main');
@@ -120,7 +147,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     assert.equal(await label(dialog(p), '器械归类').isVisible(), true);
     await dialog(p).getByText('Cable Station', { exact: true }).tap();
     assert.equal(await label(dialog(p), '器械归类').isVisible(), false);
-    await dialog(p).getByText('无器械', { exact: true }).tap();
+    await dialog(p).getByText('动作', { exact: true }).tap();
     assert.equal(await label(dialog(p), '器械归类').isVisible(), false);
     await dialog(p).getByText('器械', { exact: true }).tap();
     assert.equal(await label(dialog(p), '器械归类').isVisible(), true);
@@ -161,7 +188,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await saved(p);
     await p.locator('.workout-movement').getByText('肘伸展', { exact: true }).waitFor();
     await exact(p, '添加动作').tap();
-    await pickerSearch.fill('自重');
+    await pickerSearch.fill('其他动作');
     assert.deepEqual(await ids(picker), ['', bench]);
     assert.equal(await bodyweightHeading(picker).count(), 1);
     if (process.env.REPFOLIO_BODYWEIGHT_SCREENSHOTS) {
@@ -208,7 +235,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     if (await p.locator('#open-library').isVisible()) await exact(p, '动作库').tap();
     await searchLibrary(p).fill('自由重量');
     assert.deepEqual(await ids(library(p)), names);
-    await searchLibrary(p).fill('自重');
+    await searchLibrary(p).fill('其他动作');
     assert.deepEqual(await ids(library(p)), ['', bench]);
     const after = await exportBackup(p);
     assert.deepEqual(after.snapshot.data, exported.snapshot.data);

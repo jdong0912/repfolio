@@ -44,19 +44,19 @@ test('bodyweight groups standalone actions and the stable bench identity without
   data.workouts = [{ ...createWorkout(), actions: [pending] }];
   assert.equal(pending.sets[0].weight, null);
   const before = structuredClone(data);
-  assert.deepEqual(ids(query(data, { text: '自重' })), ['solo-push', bench]);
+  assert.deepEqual(ids(query(data, { text: '其他动作' })), ['solo-push', bench]);
   assert.deepEqual(ids(query(data, { text: '俯卧撑' })), ['solo-push']);
   assert.deepEqual(ids(query(data, { text: '山羊挺身' })), ['e1', bench]);
   assert.equal(query(data).find((r) => r.equipment?.id === 'e1').group, null,
     'an unapproved similar name and a null recorded weight do not make a device bodyweight');
-  assert.deepEqual(ids(query(data, { text: '自重', part: 'chest' })), ['solo-push']);
-  assert.deepEqual(ids(query(data, { text: '自重', part: 'chest', gym: 'g' })), []);
-  assert.deepEqual(ids(query(data, { text: '自重', part: 'back', gym: 'g', brand: 'A' })), [bench]);
-  assert.deepEqual(ids(query(data, { text: '自重', brand: 'B' })), []);
-  assert.deepEqual(ids(query(data, { text: '自重', gym: 'g' })), [bench]);
+  assert.deepEqual(ids(query(data, { text: '其他动作', part: 'chest' })), ['solo-push']);
+  assert.deepEqual(ids(query(data, { text: '其他动作', part: 'chest', gym: 'g' })), []);
+  assert.deepEqual(ids(query(data, { text: '其他动作', part: 'back', gym: 'g', brand: 'A' })), [bench]);
+  assert.deepEqual(ids(query(data, { text: '其他动作', brand: 'B' })), []);
+  assert.deepEqual(ids(query(data, { text: '其他动作', gym: 'g' })), [bench]);
   assert.deepEqual(data, before);
   const legacy = migrate({ ...before, version: 4 });
-  assert.deepEqual(ids(query(legacy, { text: '自重' })), ['solo-push', bench]);
+  assert.deepEqual(ids(query(legacy, { text: '其他动作' })), ['solo-push', bench]);
 });
 
 test('optional equipment classification survives ZIP round trip and old catalogs stay unclassified by default', async () => {

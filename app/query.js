@@ -4,8 +4,8 @@ import { cableDirectory, cableUses, isCableStation } from './cable-catalog.js';
 const normalize = (value) => value.trim().normalize('NFC').toLowerCase();
 const order = Object.keys(parts);
 const freeWeightOrder = Object.keys(freeWeightTypes);
-const bodyweightTitle = '自重';
-const groupOrder = [null, freeWeightTitle, bodyweightTitle];
+export const otherActionsTitle = '其他动作';
+const groupOrder = [null, freeWeightTitle, otherActionsTitle];
 // Compatibility for the already-issued starter equipment. Group its view
 // without turning it into an equipment-free action or changing any links.
 const backExtensionBenchId = 'equipment-back-extension-bench';
@@ -58,7 +58,7 @@ export function query(data, { text = '', part = '', gym = '', brand = '' } = {})
     const label = equipment ? title(equipment) : candidates[0].name;
     const freeWeight = equipment?.free_weight;
     const group = freeWeight ? freeWeightTitle
-      : !equipment || equipment.id === backExtensionBenchId ? bodyweightTitle : null;
+      : !equipment || equipment.id === backExtensionBenchId ? otherActionsTitle : null;
     const categoryText = group === freeWeightTitle ? group + ' ' + freeWeightTypes[freeWeight] : group;
     const categoryMatch = categoryText && normalize(categoryText).replace(/\s+/g, '').includes(categoryNeedle);
     const actions = categoryMatch ? candidates : candidates.filter((a) =>

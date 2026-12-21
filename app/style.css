@@ -292,6 +292,23 @@ h1 {
   color: var(--blue);
   min-height: 40px;
 }
+#catalog-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  padding-inline: 2px;
+}
+#catalog-jumps button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 32px;
+  font-size: .85rem;
+  font-weight: 500;
+  color: #355184;
+}
+#catalog-jumps button:disabled { color: var(--gray); opacity: .65; }
+#rows .catalog-group-heading[tabindex] { scroll-margin-block-start: 10px; }
 .catalog-group-heading {
   margin: 14px 0 1px;
   padding: 9px 2px 0;
