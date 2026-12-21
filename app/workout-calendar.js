@@ -1,4 +1,4 @@
-import { button, el, hint } from './ui.js';
+import { button, el, field, hint, input, sheet, submit } from './ui.js';
 import { validWorkoutDate, workoutOrder } from './workout-model.js';
 
 const iso = (year, month, day) => [String(year).padStart(4, '0'), String(month).padStart(2, '0'),
@@ -58,7 +58,14 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
   let anchorDay = parts(selected)[2];
   const monthTitle = el('h2', 'workout-month-title');
   monthTitle.id = 'workout-month-title';
-  monthTitle.setAttribute('aria-live', 'polite');
+  const monthLabel = el('span');
+  monthLabel.setAttribute('aria-live', 'polite');
+  const monthChevron = el('span', 'workout-month-chevron');
+  monthChevron.setAttribute('aria-hidden', 'true');
+  const monthButton = button(monthLabel, chooseMonth, 'workout-month-jump');
+  monthButton.append(monthChevron);
+  monthButton.setAttribute('aria-haspopup', 'dialog');
+  monthTitle.append(monthButton);
   const step = (delta, text, name) => {
     const caret = el('span', 'workout-month-caret', text);
     caret.setAttribute('aria-hidden', 'true');
@@ -105,6 +112,41 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
     renderRows();
   }
 
+  function chooseMonth() {
+    const [currentYear, currentMonth] = parts(selected);
+    const [todayYear] = parts(today);
+    const yearSelect = input('年份', '', 'select');
+    const monthSelect = input('月份', '', 'select');
+    // Keep the native list short for everyday use, but include older/future
+    // archive dates and the year currently reached by the arrow controls.
+    let low = Math.max(1, Math.min(currentYear, todayYear - 10));
+    let high = Math.min(9999, Math.max(currentYear, todayYear + 10));
+    for (const date of entries.keys()) {
+      const [year] = parts(date);
+      low = Math.min(low, year);
+      high = Math.max(high, year);
+    }
+    const addOption = (control, value, suffix) => {
+      const option = el('option', '', value + ' ' + suffix);
+      option.value = value;
+      control.append(option);
+    };
+    for (let year = low; year <= high; year++) addOption(yearSelect, year, '年');
+    for (let month = 1; month <= 12; month++) addOption(monthSelect, month, '月');
+    yearSelect.value = currentYear;
+    monthSelect.value = currentMonth;
+    const panel = sheet('选择年月');
+    submit(panel, [
+      el('div', 'workout-month-fields', field('年份', yearSelect), field('月份', monthSelect)),
+    ], () => {
+      const delta = (Number(yearSelect.value) - currentYear) * 12 +
+        Number(monthSelect.value) - currentMonth;
+      const date = shiftWorkoutMonth(selected, delta, anchorDay);
+      panel.dialog.close();
+      if (date && date !== selected) select(date, true);
+    }, '跳转');
+  }
+
   function renderRows() {
     const sessions = entries.get(selected) ?? [];
     const shownDay = el('time', '', dateLabel(selected));
@@ -126,7 +168,8 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
 
   function renderMonth() {
     const [year, month] = parts(selected);
-    monthTitle.textContent = year + ' 年 ' + month + ' 月';
+    monthLabel.textContent = year + ' 年 ' + month + ' 月';
+    monthButton.setAttribute('aria-label', monthLabel.textContent + '，选择年月');
     cal.dataset.month = selected.slice(0, 7);
     prev.disabled = shiftWorkoutMonth(selected, -1) === null;
     next.disabled = shiftWorkoutMonth(selected, 1) === null;

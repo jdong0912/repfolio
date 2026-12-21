@@ -756,6 +756,11 @@ export function mountWorkouts(root, { current, commit }) {
       line.classList.toggle('is-done', done);
     }
     syncCheck(set.done);
+    const recordedUnit = el('small', 'workout-recorded-unit');
+    function syncRecordedUnit(row) {
+      recordedUnit.textContent = row.weight !== null && row.unit !== entry.unit ? row.unit : '';
+    }
+    syncRecordedUnit(set);
     function parse(raw) {
       const value = raw.normalize('NFKC').trim().replace(',', '.');
       return !value ? null : /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value) ? Number(value) : NaN;
@@ -773,13 +778,20 @@ export function mountWorkouts(root, { current, commit }) {
         const value = parse(control.value);
         if (!accepted(value)) return;
         const patch = (row, movement) => {
+          // A first weight uses the selected unit, even on a checked
+          // bodyweight set. Editing a recorded weight retains its unit.
+          if (kind === 'weight' && row.weight === null && value !== null)
+            row.unit = movement.unit;
           row[kind] = value;
           if (!canCompleteSet(movement, row)) row.done = false;
         };
         const key = set.id + ':' + kind;
         update(patch, { key, after: () => {
           const latest = here()?.actions.find((a) => a.id === entry.id)?.sets.find((s) => s.id === set.id);
-          if (latest) syncCheck(latest.done);
+          if (latest) {
+            syncCheck(latest.done);
+            syncRecordedUnit(latest);
+          }
         } });
       };
       control.onblur = () => {
@@ -795,7 +807,7 @@ export function mountWorkouts(root, { current, commit }) {
     const load = numeric('weight', '重量', validWeight);
     const reps = numeric('reps', '次数', validReps);
     line.append(rank, el('div', 'workout-load', el('div', 'workout-number', load),
-      el('small', 'workout-recorded-unit', set.unit)), el('div', 'workout-number', reps), mark);
+      recordedUnit), el('div', 'workout-number', reps), mark);
     return line;
   }
 

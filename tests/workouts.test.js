@@ -58,38 +58,50 @@ test('floating local dates and manual timer remain independent of tab edits or r
   assert.equal(elapsedWorkout(restored, 50200), 3801);
 });
 
-test('copy next set preserves decimal load and entered unit even when the preferred unit changes', () => {
+test('copy next set keeps reps and only copies load when the entered and selected units match', () => {
   const { movement } = scenario();
   const a = movement('e0', '正握');
-  assert.equal(createWorkoutSet(a).weight, null);
-  assert.equal(createWorkoutSet(a).reps, null);
+  const initial = createWorkoutSet(a);
+  assert.equal(initial.weight, null);
+  assert.equal(initial.reps, null);
+  assert.equal(initial.unit, 'kg');
   a.sets.push({ ...filled(a, 17.25, 13), warmup: true });
-  a.unit = 'lb';
-  const copied = createWorkoutSet(a);
-  assert.equal(copied.weight, 17.25);
-  assert.equal(copied.unit, 'kg');
-  assert.equal(copied.reps, 13);
-  assert.equal(copied.done, false);
-  assert.equal(copied.warmup, false);
-  assert.notEqual(copied.id, a.sets[0].id);
+  const same = createWorkoutSet(a);
+  assert.equal(same.weight, 17.25);
+  assert.equal(same.unit, 'kg');
+  assert.equal(same.reps, 13);
+  assert.equal(same.done, false);
+  assert.equal(same.warmup, false);
+  assert.notEqual(same.id, a.sets[0].id);
 
-  switchDraftSetUnit(copied, a.unit);
-  assert.equal(copied.weight, null);
-  assert.equal(copied.unit, 'lb');
-  assert.equal(copied.reps, 13);
+  a.unit = 'lb';
+  const different = createWorkoutSet(a);
+  assert.equal(different.weight, null);
+  assert.equal(different.unit, 'lb');
+  assert.equal(different.reps, 13);
+  assert.equal(a.sets[0].unit, 'kg');
+  assert.equal(a.sets[0].weight, 17.25);
+
+  // The manual change clears only the explicitly changed draft weight.
+  switchDraftSetUnit(same, a.unit);
+  assert.equal(same.weight, null);
+  assert.equal(same.unit, 'lb');
+  assert.equal(same.reps, 13);
   switchDraftSetUnit(a.sets[0], a.unit);
   assert.equal(a.sets[0].unit, 'kg');
   assert.equal(a.sets[0].weight, 17.25);
 
-  a.sets.push(copied);
-  const unweighted = createWorkoutSet(a);
-  assert.equal(unweighted.unit, 'lb');
-  assert.equal(unweighted.weight, null);
-  assert.equal(unweighted.reps, 13);
-  a.sets.push({ ...copied, weight: 0 });
-  a.unit = 'kg';
-  assert.equal(createWorkoutSet(a).unit, 'lb');
+  a.sets.push(different);
+  assert.equal(createWorkoutSet(a).weight, null);
+  a.sets.push({ ...different, weight: 0 });
   assert.equal(createWorkoutSet(a).weight, 0);
+  a.unit = 'kg';
+  const mixedZero = createWorkoutSet(a);
+  assert.equal(mixedZero.unit, 'kg');
+  assert.equal(mixedZero.weight, null);
+  assert.equal(mixedZero.reps, 13);
+  assert.equal(a.sets.at(-1).weight, 0);
+  assert.equal(a.sets.at(-1).unit, 'lb');
 });
 
 test('exact history uses equipment+definition for cable, checked rows only, newest dates first and all gyms', () => {

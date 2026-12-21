@@ -1,6 +1,13 @@
 .workout-calendar { padding-block: 4px 24px; }
 .workout-month-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .workout-month-title { font-size: 1.14rem; font-weight: 670; letter-spacing: -.016em; margin: 0; }
+.workout-month-jump { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-weight: inherit; text-align: left; }
+.workout-month-chevron {
+  width: 7px; height: 7px; margin-top: -3px; border: solid var(--gray); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.workout-month-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.workout-month-fields .field { min-width: 0; margin-top: 0; }
 .workout-month-nav { display: flex; }
 .workout-month-step {
   display: grid; place-items: center; width: 44px; height: 44px; color: var(--blue);

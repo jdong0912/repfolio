@@ -112,10 +112,10 @@ export function createWorkoutSet(entry) {
   const last = entry.sets.at(-1);
   return {
     id: newId(),
-    weight: last?.weight ?? null,
+    // Only copy weights expressed in the unit selected for the new set.
+    weight: last?.unit === entry.unit ? last.weight : null,
     reps: last?.reps ?? null,
-    // A copied weight is an entered number + unit, never a naked number.
-    unit: last?.weight != null ? last.unit : entry.unit,
+    unit: entry.unit,
     warmup: false,
     done: false,
   };

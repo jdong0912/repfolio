@@ -58,8 +58,13 @@ export async function workoutCalendarFlow({ browser, options, open, openBackup, 
       await pick(p, bytes);
       await btn(p, '确认导入').click();
       await saved(p);
+      const tabLabels = () => p.locator('.dock nav > :not([hidden])').allTextContents();
+      assert.deepEqual(await tabLabels(), ['训练', '动作库', '健身房', '计划', '更多']);
+      assert.equal(await p.locator('#library-current').isVisible(), true, 'tab order does not change startup view');
       await btn(p, '训练').tap();
       await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
+      assert.deepEqual(await tabLabels(), ['训练', '动作库', '健身房', '计划', '更多']);
+      assert.equal(await p.locator('#records-current').isVisible(), true);
       assert.equal(await selected(p).getAttribute('data-date'), today);
       assert.equal(await currentDay(p).getAttribute('data-date'), today);
       assert.deepEqual(await rowNames(p), width === 390 ? ['今天训练'] : []);
@@ -71,6 +76,48 @@ export async function workoutCalendarFlow({ browser, options, open, openBackup, 
         assert.equal(await currentDay(p).getAttribute('data-date'), '2028-02-03');
         await p.clock.setFixedTime(stamp);
       }
+
+      // A native month sheet must preview the current view, never write data,
+      // and preserve the same anchor day and overflow rules as the arrows.
+      await selectWorkoutDate(p, '2028-01-31');
+      const trigger = p.locator('.workout-month-jump');
+      const panel = p.getByRole('dialog', { name: '选择年月', exact: true });
+      const year = panel.getByLabel('年份', { exact: true });
+      const month = panel.getByLabel('月份', { exact: true });
+      await trigger.tap();
+      assert.equal(await year.inputValue(), '2028');
+      assert.equal(await month.inputValue(), '1');
+      const modalBounds = await panel.boundingBox();
+      assert(modalBounds && modalBounds.x >= 0 && modalBounds.x + modalBounds.width <= width + 1 &&
+        modalBounds.y >= 0 && modalBounds.y + modalBounds.height <= height + 1);
+      assert.equal(await panel.evaluate((dialog) => dialog.matches(':modal')), true);
+      await year.selectOption('2027');
+      await month.selectOption('2');
+      await btn(p, '取消').tap();
+      await panel.waitFor({ state: 'detached' });
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-01-31');
+      await trigger.tap();
+      assert.equal(await year.inputValue(), '2028', 'cancelled field values are not restored on reopening');
+      await year.selectOption('2027');
+      await month.selectOption('12');
+      await btn(p, '跳转').tap();
+      await panel.waitFor({ state: 'detached' });
+      assert.equal(await cal(p).getAttribute('data-month'), '2027-12');
+      assert.equal(await selected(p).getAttribute('data-date'), '2027-12-31');
+      await trigger.tap();
+      await year.selectOption('2028');
+      await month.selectOption('2');
+      await btn(p, '跳转').tap();
+      await panel.waitFor({ state: 'detached' });
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-02-29');
+      assert.deepEqual(await rowNames(p), ['闰日训练']);
+      await btn(p, '下个月').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-03-31');
+      await trigger.tap();
+      await month.selectOption('7');
+      await p.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached' });
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-03-31');
 
       await selectWorkoutDate(p, '2028-01-30');
       assert.deepEqual(await rowNames(p), ['单次训练']);
