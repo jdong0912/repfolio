@@ -15,6 +15,7 @@ import { mobileViewportFlow } from './viewport-flow.js';
 import { gymLinkFlow } from './link-flow.js';
 import { storageRecoveryFlow } from './storage-recovery-flow.js';
 import { cableFlow } from './cable-flow.js';
+import { horizontalFitFlow } from './horizontal-fit-flow.js';
 import { cardioFlow } from './cardio-flow.js';
 import { workoutFlow } from './workout-flow.js';
 import { pack, unpack } from '../app/archive.js';
@@ -1915,6 +1916,7 @@ try {
     });
   }
   if (!shard || shard === 'cardio') {
+    await horizontalFitFlow({ browser, options, open, openBackup, pick, saved });
     await cardioFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect, assertPeerOriginDisconnected,
       async connect(context) {

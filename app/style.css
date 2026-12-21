@@ -604,6 +604,35 @@ legend {
   min-height: 46px;
   resize: vertical;
 }
+/* Size the native controls to their field, independent of the localized value.
+   Keep the native picker; only style the collapsed face of the control. */
+.field input[type='date'],
+.field select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.field input[type='date'] {
+  text-align: start;
+}
+.field input[type='date']::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: start;
+}
+.field select {
+  /* WebKit's native menu face can extend its ancestor scrollable width even
+     when the select's own border box already fits. Ellipsize just that face;
+     the native dropdown, full option text and interaction remain unchanged. */
+  appearance: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-inline-end: 32px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--gray) 50%),
+    linear-gradient(135deg, var(--gray) 50%, transparent 50%);
+  background-position: right 17px center, right 12px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
 .field textarea {
   min-height: 115px;
   line-height: 1.55;

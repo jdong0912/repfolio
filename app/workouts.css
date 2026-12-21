@@ -62,8 +62,9 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   padding: 10px 2px;
   border-bottom: 1px solid var(--line);
 }
+.workout-record > span { min-inline-size: 0; }
 .workout-record-name { display: block; font-size: 1rem; overflow-wrap: anywhere; }
-.workout-record-date { display: block; color: var(--gray); font-size: .81rem; margin-top: 4px; }
+.workout-record-date { display: block; color: var(--gray); font-size: .81rem; margin-top: 4px; overflow-wrap: anywhere; }
 .workout-page-head {
   padding: calc(env(safe-area-inset-top) + 5px) 2px 4px;
   border-bottom: 1px solid var(--line);
