@@ -1,5 +1,6 @@
 import { el, sheet, button, input, field, hint, submit, confirmChange } from './ui.js';
-import { displayVariant, remove, parts, newId, upsert } from './model.js';
+import { displayVariant, freeWeightTitle, freeWeightTypes, remove, parts, newId, upsert } from './model.js';
+import { isCableStation } from './cable-catalog.js';
 import { photoField } from './photo-field.js';
 import { equipmentDetail } from './equipment-detail.js';
 import { equipmentGymAssociation } from './link-picker.js';
@@ -62,23 +63,34 @@ function equipmentFields(panel, eq, existingFile, creating = false) {
     name = input('器械名称', eq.name),
     model = input('型号', eq.model);
   if (creating) name.required = true;
+  const category = input('器械归类', '', 'select');
+  category.add(new Option('不归类', ''));
+  for (const [key, label] of Object.entries(freeWeightTypes))
+    category.add(new Option(freeWeightTitle + ' · ' + label, key));
+  category.value = eq.free_weight ?? '';
+  category.disabled = isCableStation(eq);
+  const categoryField = field('归类（可选）', category);
   const photo = photoField(panel, eq.image, existingFile, '器械图片（可选）', '选择图片', { equipment: true });
   return {
-    name,
+    name, category, categoryField,
     fields: [
       field('器械名称', name),
       field('品牌（可选）', brand),
       field('型号（可选）', model),
+      ...(!category.disabled ? [categoryField] : []),
       photo.control,
     ],
     value(media) {
-      return {
+      const next = {
         ...eq,
         brand: brand.value.trim(),
         name: name.value.trim(),
         model: model.value.trim(),
         image: photo.save(media),
       };
+      if (!category.disabled && category.value) next.free_weight = category.value;
+      else delete next.free_weight;
+      return next;
     },
   };
 }
@@ -126,6 +138,7 @@ export function editors({ current, commit, commitLinks }) {
       const free = active === 'free', cable = active === 'cable';
       p.heading.textContent = free ? '新建无器械动作' : cable ? '新建 Cable Station' : '新建器械';
       prompt.textContent = cable ? '名称为必填项。' : '名称和主力部位为必填项。';
+      equipment.categoryField.hidden = equipment.category.disabled = active !== 'equipment';
       equipmentGroup.hidden = equipmentGroup.disabled = free;
       freeGroup.hidden = freeGroup.disabled = !free;
       usualAction.hidden = usualAction.disabled = cable;

@@ -13,6 +13,13 @@ export const parts = Object.freeze({
   core: '核心',
   lower_body: '下肢',
 });
+export const freeWeightTitle = '自由重量';
+export const freeWeightTypes = Object.freeze({
+  dumbbell: '哑铃',
+  barbell: '杠铃',
+  ez_bar: 'EZ 杆',
+  landmine: '地雷杆',
+});
 export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
 export const version = 6;
 export const supportedVersions = Object.freeze([1, 2, 3, 4, 5, version]);
@@ -174,6 +181,9 @@ export function validate(data, media) {
       '请填写器械名称并检查品牌和型号'
     );
     check(!Object.hasOwn(e, 'cable_station') || typeof e.cable_station === 'boolean');
+    check(!Object.hasOwn(e, 'free_weight') || (
+      isText(e.free_weight) && Object.hasOwn(freeWeightTypes, e.free_weight) && !isCableStation(e)
+    ), '自由重量归类无效');
     if (isCableStation(e)) {
       check(!Object.hasOwn(e, 'default_action_id'), 'Cable Station 不设置默认用法');
     } else if (Object.hasOwn(e, 'default_action_id')) {

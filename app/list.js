@@ -1,7 +1,7 @@
 import { el, button, sheet, hint } from './ui.js';
 import { query } from './query.js';
 import { parts, gymTitle, canImport } from './model.js';
-import { catalogRow } from './catalog-row.js';
+import { catalogGroupHeading, catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
 const paths = {
@@ -23,7 +23,7 @@ function icon(name) {
 
 // One catalog browser drives both library inspection and workout selection.
 export function mountCatalog({
-  current, search, filters, content, rows, summary, erase, empty, showRow, selectOptions,
+  current, search, filters, content, rows, summary, erase, empty, showRow, selectOptions, groupHeadingTag = 'h2',
 }) {
   const urls = photoURLs();
   let value = {},
@@ -115,7 +115,10 @@ export function mountCatalog({
         )
       );
     }
-    for (const row of result) rows.append(showRow(row, media, urls));
+    for (const row of result) {
+      if (row.groupStart) rows.append(catalogGroupHeading(groupHeadingTag));
+      rows.append(showRow(row, media, urls));
+    }
   }
   function searchChanged() {
     value.text = search.value.trim();

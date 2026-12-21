@@ -4,7 +4,7 @@ import { linkPicker } from './link-picker.js';
 import { photoField } from './photo-field.js';
 import { photoURLs } from './photos.js';
 import { query } from './query.js';
-import { catalogRow } from './catalog-row.js';
+import { catalogGroupHeading, catalogRow } from './catalog-row.js';
 
 function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
@@ -122,11 +122,17 @@ function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
     equipmentHeading.textContent = '场馆器械 · ' + equipment.length;
     manage.textContent = equipment.length ? '管理器械' : '添加器械';
     if (equipment.length) {
-      const list = gymList('gym-list gym-equipment');
+      const content = [];
+      let list;
       for (const row of equipment) {
+        if (row.groupStart) content.push(catalogGroupHeading('h4'));
+        if (!list || row.groupStart) {
+          list = gymList('gym-list gym-equipment');
+          content.push(list);
+        }
         list.append(el('li', '', catalogRow(row, next.media, urls, openEquipment)));
       }
-      equipmentBody.replaceChildren(list);
+      equipmentBody.replaceChildren(...content);
     } else {
       equipmentBody.replaceChildren(hint('还没有关联器械。'));
     }

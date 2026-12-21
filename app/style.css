@@ -292,6 +292,15 @@ h1 {
   color: var(--blue);
   min-height: 40px;
 }
+.catalog-group-heading {
+  margin: 14px 0 1px;
+  padding: 9px 2px 0;
+  border-top: 1px solid var(--line);
+  color: var(--gray);
+  font-size: .82rem;
+  font-weight: 650;
+}
+.catalog-group-heading:first-child { margin-top: 3px; border-top: 0; }
 .row {
   display: grid;
   width: 100%;
