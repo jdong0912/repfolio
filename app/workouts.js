@@ -5,6 +5,7 @@ import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { workoutCalendar } from './workout-calendar.js';
 import { gymTitle } from './model.js';
+import { normalizeCableName } from './cable-catalog.js';
 import {
   actionTarget, workoutActionKey, workoutAction, createWorkout, createWorkoutSet,
   localWorkoutDate, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
@@ -214,6 +215,9 @@ function chooseMovements({ current, add, existing }) {
       header.dataset.pickerGroup = group;
       section.append(header);
       if (open) {
+        const stockCableNames = row.type === 'cable' ? new Set(
+          row.actions.filter((a) => a.group !== '其他').map((a) => normalizeCableName(a.variant))
+        ) : null;
         for (const action of row.actions) {
           const target = actionTarget(row, action);
           const key = workoutActionKey(target);
@@ -223,6 +227,9 @@ function chooseMovements({ current, add, existing }) {
           toggle.checked = selected.has(key) || existing.has(key);
           toggle.disabled = existing.has(key);
           const description = el('span', '', label);
+          if (stockCableNames && action.group === '其他' && stockCableNames.has(normalizeCableName(label))) {
+            description.append(el('small', 'workout-muted', ' 自建'));
+          }
           if (toggle.disabled) description.append(el('small', 'workout-muted', ' 已在本次训练'));
           const option = el('label', 'workout-use-option', description, toggle);
           if (action.image) {

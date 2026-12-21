@@ -1,6 +1,6 @@
 // Built-ins belong to the app shell, not IndexedDB or starter/backup definitions.
 // IDs are durable references: never reuse one for another movement.
-const definitions = [
+const original = [
   ['lat-wide-overhand', '高位下拉', '正握宽距高位下拉', 'back'],
   ['lat-narrow-underhand', '高位下拉', '反手窄距高位下拉', 'back'],
   ['lat-narrow-neutral', '高位下拉', '对握窄距高位下拉', 'back'],
@@ -17,18 +17,45 @@ const definitions = [
   ['fly-high', '胸部', '夹胸·上', 'chest'],
   ['fly-low', '胸部', '夹胸·下', 'chest'],
 ];
-export const cableBuiltins = Object.freeze(definitions.map(([id, group, name, part]) =>
-  Object.freeze({ id: 'cable-' + id, group, name, part })));
+const builtins = (definitions) => definitions.map(([id, group, name, part]) =>
+  Object.freeze({ id: 'cable-' + id, group, name, part }));
+// Only the original v8 built-ins were always reserved in stored data. Promoted
+// definitions are reserved for new writes, but never invalidate old backups.
+export const cableOriginalBuiltins = Object.freeze(builtins(original));
+const promoted = builtins([
+  ['custom-triceps-extension', '三头', '臂屈伸', 'triceps'],
+  ['custom-single-arm-triceps-extension', '三头', '单臂臂屈伸', 'triceps'],
+  ['custom-straight-bar-curl', '二头', '直杆弯举', 'biceps'],
+  ['custom-bayesian-curl', '二头', 'Bayesian Curl', 'biceps'],
+  ['custom-overhead-triceps-extension', '三头', '过头臂屈伸', 'triceps'],
+  ['custom-between-legs-front-raise', '肩部', '胯下前平举', 'shoulders'],
+]);
+export const cableBuiltins = Object.freeze([...cableOriginalBuiltins, ...promoted]);
 export const genericCableStation = Object.freeze({
   id: 'equipment-cable-station-unbranded', name: 'Generic Cable Station', type: 'cable',
 });
 export const catalogEquipment = (data) => [...data.equipment, genericCableStation];
 export const isCableStation = (equipment) => equipment?.type === 'cable';
 export const normalizeCableName = (name) => name.normalize('NFKC').trim().toLowerCase();
-export const cableDirectory = (data) => [
-  ...cableBuiltins,
-  ...(data.cable_definitions ?? []).map((definition) => ({ ...definition, group: '其他' })),
-];
+export function cableDirectory(data) {
+  const stored = data.cable_definitions ?? [];
+  if (!stored.length) return cableBuiltins;
+  const byId = new Map(stored.map((definition) => [definition.id, definition]));
+  const included = new Set();
+  const directory = [];
+  for (const preset of cableBuiltins) {
+    const existing = byId.get(preset.id);
+    // Never reassign a persisted ID to a movement with different semantics.
+    if (existing && (normalizeCableName(existing.name) !== normalizeCableName(preset.name) ||
+        existing.part !== preset.part)) continue;
+    directory.push(preset);
+    included.add(preset.id);
+  }
+  for (const definition of stored) {
+    if (!included.has(definition.id)) directory.push({ ...definition, group: '其他' });
+  }
+  return directory;
+}
 
 export function cableUses(data, equipment, directory = cableDirectory(data)) {
   const metadata = new Map((data.cable_metadata ?? []).map((row) => [row.definition_id, row]));

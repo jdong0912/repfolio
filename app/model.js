@@ -1,4 +1,4 @@
-import { cableBuiltins, cableDirectory, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
+import { cableBuiltins, cableDirectory, cableOriginalBuiltins, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
 import { validateCardio } from './cardio-model.js';
 import { validateWorkouts, workoutImages } from './workout-model.js';
 
@@ -91,7 +91,7 @@ export function addCableDefinition(data, { id, name, part }) {
   const label = name.trim();
   check(validId(id) && label.length > 0 && label.length <= 96 && Object.hasOwn(parts, part),
     '请填写用法名称和主力部位');
-  const entries = cableDirectory(data);
+  const entries = [...cableBuiltins, ...(data.cable_definitions ?? [])];
   check(!entries.some((entry) => entry.id === id || normalizeCableName(entry.name) === normalizeCableName(label)),
     '目录中已有同名用法');
   (data.cable_definitions ??= []).push({ id, name: label, part });
@@ -137,8 +137,8 @@ export function validate(data, media) {
   const byId = new Map(data.actions.map((a) => [a.id, a]));
   const machines = new Map(data.equipment.map((e) => [e.id, e]));
   check(!Object.hasOwn(data, 'cable_definitions') || Array.isArray(data.cable_definitions), '用法目录无效');
-  const definitionIds = new Set(cableBuiltins.map((entry) => entry.id));
-  const definitionNames = new Set(cableBuiltins.map((entry) => normalizeCableName(entry.name)));
+  const definitionIds = new Set(cableOriginalBuiltins.map((entry) => entry.id));
+  const definitionNames = new Set(cableOriginalBuiltins.map((entry) => normalizeCableName(entry.name)));
   for (const def of data.cable_definitions ?? []) {
     check(isRecord(def) && validId(def.id) && !definitionIds.has(def.id) && required(def.name) &&
       def.name.length <= 96 && isText(def.part) && Object.hasOwn(parts, def.part) && !definitionNames.has(normalizeCableName(def.name)),
@@ -146,6 +146,7 @@ export function validate(data, media) {
     definitionIds.add(def.id);
     definitionNames.add(normalizeCableName(def.name));
   }
+  for (const preset of cableBuiltins) definitionIds.add(preset.id);
   check(!Object.hasOwn(data, 'cable_notes') &&
     (!Object.hasOwn(data, 'cable_metadata') || Array.isArray(data.cable_metadata)), '绳索动作资料无效');
   const cableMetadataIds = new Set();

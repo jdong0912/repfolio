@@ -29,3 +29,8 @@ To reproduce locally: `npm ci && npm run build && npx playwright install --with-
 ## Catalog v8 clean baseline
 
 The owner authorized a one-time pre-v8 compatibility break. Keep the pre-v8 bytes for rejection tests. The checked-in catalog-v8-first backup and its expected JSON were captured from the first v8 candidate with synthetic catalog, gym, Cable metadata, action photo, app test image and three detached training entries. Both browsers must restore these exact frozen bytes via the user-facing restore path and preserve all entities and media. Do not regenerate the file to fix a failing test.
+
+
+### V8 Cable names promoted to built-ins
+
+`catalog-v8-cable-overlap.zip.b64` is a fictional, immutable archive from the unchanged v8 writer at `faf0515bddd94f53996ba75236543106455d40f1`. It uses app-generated PNG bytes, two fictional stations, two invented workouts and three synthetic custom definitions: a matching ID/name/muscle (normalized), the same name under another ID, and a different definition already owning a planned ID. Browser tests restore the original ZIP and separately reopen its original synthetic data installed at revision 41 in IndexedDB. They compare unchanged definitions, notes, workout snapshots and media bytes. Decoded ZIP SHA-256: `f7f2a7a393cc1782b8be40cc28eb205ccf9952f208a914950374758e3ddd467d`. Do not regenerate this using the post-promotion writer.
