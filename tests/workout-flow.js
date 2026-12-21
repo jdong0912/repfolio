@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
+import { query } from '../app/query.js';
+import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-model.js';
 
 export async function workoutFlow({
   browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect,
@@ -11,7 +13,7 @@ export async function workoutFlow({
   const field = (p, name) => p.getByLabel(name, { exact: true }).last();
   const row = (p, id) => p.locator('dialog[open] .row[data-equipment-id="' + id + '"]');
   const editor = (p) => p.locator('#records-view.workout-open');
-  const ready = (p) => p.locator('.workout-save-mark').getByText('已保存', { exact: true }).waitFor();
+  const ready = (p) => p.locator('.workout-save-mark[data-state="idle"]').waitFor({ state: 'attached' });
   const noDialog = async (p) => {
     try {
       await p.locator('dialog[open]').first().waitFor({ state: 'hidden' });
@@ -96,7 +98,7 @@ export async function workoutFlow({
     assert.equal(await first.getByLabel('第 1 组重量', { exact: true }).inputValue(), '45');
     assert.equal(await first.getByLabel('第 2 组重量', { exact: true }).inputValue(), '45');
     assert.equal(await first.getByLabel('第 2 组次数', { exact: true }).inputValue(), '8');
-    assert.equal(await first.locator('.workout-set[data-set-id]').nth(1).locator('.weight small').textContent(), 'lb');
+    assert.equal(await first.locator('.workout-set[data-set-id]').nth(1).locator('.workout-recorded-unit').textContent(), 'lb');
     assert.equal(await button(first, '第 2 组完成').getAttribute('aria-pressed'), 'false');
     await click(first, '第 1 组选项');
     assert.equal(await p.getByRole('button', { name: /改用/ }).count(), 0);
@@ -106,7 +108,7 @@ export async function workoutFlow({
     await ready(p);
     assert.equal(await first.getByLabel('第 2 组重量', { exact: true }).inputValue(), '');
     assert.equal(await first.getByLabel('第 2 组次数', { exact: true }).inputValue(), '8');
-    assert.equal(await first.locator('.workout-set[data-set-id]').nth(1).locator('.weight small').textContent(), 'kg');
+    assert.equal(await first.locator('.workout-set[data-set-id]').nth(1).locator('.workout-recorded-unit').textContent(), 'kg');
     assert.equal(await first.getByLabel('第 1 组重量', { exact: true }).inputValue(), '45');
     await click(first, '查看A 测试器械0 · 对握的详情');
     await p.getByText('另一个动作', { exact: true }).last().waitFor();
@@ -122,10 +124,12 @@ export async function workoutFlow({
     assert.equal(await button(body, '第 1 组完成').getAttribute('aria-pressed'), 'true');
     await click(body, '俯卧撑动作选项');
     await click(p, '调整动作顺序');
-    await click(body, '上移动作');
+    await click(p, '调整俯卧撑的顺序');
+    await click(p, '上移动作');
     await ready(p);
-    assert.equal((await actions.nth(1).innerText()).includes('俯卧撑'), true);
+    assert.equal((await p.locator('.workout-sort-row').nth(1).innerText()).includes('俯卧撑'), true);
     await click(p, '完成排序');
+    assert.equal((await actions.nth(1).innerText()).includes('俯卧撑'), true);
 
     // Fail an in-flight numeric write only after a picker confirmation is
     // queued behind it. The sheet must recover, and the editor must keep the
@@ -270,6 +274,244 @@ export async function workoutFlow({
     await stale.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     assert.equal(await stale.getByLabel('第 1 组重量', { exact: true }).inputValue(), '46');
     await stale.close();
+  } finally {
+    await connect(context);
+    await context.close();
+  }
+  await workoutScrollAndAlignment({ browser, options, open, openBackup, saved, pick, disconnect, connect, exportBackup });
+}
+
+async function workoutScrollAndAlignment(runtime) {
+  const { browser, options, open, openBackup, saved, pick, disconnect, connect, exportBackup } = runtime;
+  const context = await browser.newContext({ ...options, viewport: { width: 390, height: 650 } });
+  const p = await open(context);
+  const click = (name) => p.getByRole('button', { name, exact: true }).last().click();
+  const ready = () => p.locator('.workout-save-mark[data-state="idle"]').waitFor({ state: 'attached' });
+  const movementRows = p.locator('.workout-movement[data-workout-action]');
+  const positions = p.locator('.workout-sort-row');
+  const seed = fixture(20);
+  seed.data.equipment[0].name = '训练器械：非常容易换行的长名称，一定不能挤压右边的信息按钮';
+  seed.data.equipment[1].name = '短';
+  delete seed.data.equipment[1].image;
+  seed.data.actions.push({ id: 'polish-bodyweight', name: '无器械长名称测试俯卧撑', muscle_tags: ['chest'] });
+  const workout = createWorkout();
+  workout.name = '长列表布局验收';
+  const catalog = query(seed.data).sort((a,b) => Number(b.equipment?.id === 'e0') - Number(a.equipment?.id === 'e0'));
+  workout.actions = catalog.map((r) => workoutAction(r, r.actions[0]));
+  for (const [i, entry] of workout.actions.entries()) {
+    entry.sets.push({ ...createWorkoutSet(entry), weight: i + 1, reps: i + 1, done: true });
+  }
+  const exactSet = workout.actions[0].sets[0];
+  exactSet.weight = 45;
+  exactSet.unit = 'lb';
+  exactSet.warmup = true;
+  const blank = () => createWorkoutSet({ ...workout.actions[0], sets: [] });
+  workout.actions[0].sets.push(blank(), { ...blank(), weight: 0, reps: 4 });
+  seed.data.workouts = [workout];
+  async function reopen() {
+    await click('记录');
+    await p.locator('.workout-record').filter({ hasText: workout.name }).click();
+    await ready();
+  }
+  async function bounds(width) {
+    await p.setViewportSize({ width, height: 650 });
+    const state = await p.evaluate(() => {
+      const box = (node) => {
+        const r = node.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height };
+      };
+      const sets = [...document.querySelectorAll('.workout-movement:first-child [data-set-id]')];
+      return {
+        icons: [...document.querySelectorAll('.workout-action-header > .workout-tool.accent')].map((b) => box(b).left),
+        contentWidth: document.getElementById('content').scrollWidth,
+        contentHeight: document.getElementById('content').scrollHeight,
+        weight: sets.map((s) => box(s.querySelector('input[name^="weight-"]'))),
+        reps: sets.map((s) => box(s.querySelector('input[name^="reps-"]'))),
+        unit: sets.map((s) => ({ ...box(s.querySelector('.workout-recorded-unit')), value: s.querySelector('.workout-recorded-unit').textContent })),
+        alignment: sets.map((s) => getComputedStyle(s.querySelector('input[name^="reps-"]')).textAlign),
+        centeredPlaceholder: getComputedStyle(sets[1].querySelector('input[name^="reps-"]'), '::placeholder').textAlign,
+        imageBackground: getComputedStyle(document.querySelector('.workout-movement .thumb')).backgroundColor,
+        imageBorder: getComputedStyle(document.querySelector('.workout-movement .thumb img')).borderTopWidth,
+      };
+    });
+    assert(state.icons.length > 1 && new Set(state.icons).size === 1, 'info buttons align even on wrapped and thumbnail-less rows');
+    assert(state.contentWidth <= width && state.contentHeight > 1300, 'no overflow and more than a screen of movements');
+    for (let i = 0; i < state.weight.length; i++) {
+      const { weight, reps, unit } = state;
+      assert(Math.abs(weight[i].width - reps[i].width) <= 1 && weight[i].height === reps[i].height);
+      assert.equal(weight[i].top, reps[i].top);
+      assert(unit[i].left >= weight[i].right && unit[i].right < reps[i].left, 'unit must not overlap either numeric input');
+    }
+    assert.equal(state.unit[0].value, 'lb');
+    assert.equal(state.unit[1].value, 'kg');
+    assert(state.alignment.every((x) => x === 'center'));
+    assert.equal(state.centeredPlaceholder, 'center');
+    assert.equal(state.imageBackground, 'rgba(0, 0, 0, 0)');
+    assert.equal(state.imageBorder, '0px');
+  }
+  async function retryWithoutShifting(width, nextReps) {
+    await p.setViewportSize({ width, height: 520 });
+    const field = movementRows.first().getByLabel('第 3 组次数', { exact: true });
+    await field.scrollIntoViewIfNeeded();
+    const geometry = () => p.evaluate(() => {
+      const content = document.getElementById('content');
+      const top = (selector) => document.querySelector(selector).getBoundingClientRect().top + content.scrollTop;
+      return [
+        top('.workout-action-header') - top('.workout-session-tools'),
+        top('.workout-movement:nth-child(8)'),
+        document.querySelector('.workout-footer').getBoundingClientRect().height,
+      ];
+    });
+    const before = await geometry();
+    await p.evaluate(() => {
+      const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (...args) {
+        if (args[0] !== 'repfolio') return open.apply(this, args);
+        IDBFactory.prototype.open = open;
+        const request = { error: new DOMException('设备存储测试失败', 'QuotaExceededError') };
+        queueMicrotask(() => request.onerror());
+        return request;
+      };
+    });
+    await field.fill(String(nextReps));
+    await p.locator('.workout-save-mark[data-state="failed"]').waitFor({ state: 'attached' });
+    const retry = p.getByRole('button', { name: '重试保存', exact: true });
+    const controls = p.locator('.workout-footer');
+    await retry.waitFor();
+    await p.getByText('无法打开本机资料，请检查版本和存储权限', { exact: true }).waitFor();
+    assert(await controls.evaluate((node) => {
+      const r = node.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight + 1;
+    }), 'retry is visible at shorter viewport height');
+    assert.deepEqual(await geometry(), before, 'save failure must not shift the editor rows');
+    await retry.click();
+    await ready();
+    assert.deepEqual(await geometry(), before, 'successful retry must not shift the editor rows');
+    workout.actions[0].sets[2].reps = nextReps;
+  }
+  const coord = async (locator) => {
+    const b = await locator.boundingBox();
+    assert(b, 'control has visible bounds');
+    return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) };
+  };
+  const ids = (locator, attr) => locator.evaluateAll((rows, name) => rows.map((r) => r.dataset[name]), attr);
+  const top = () => p.locator('#content').evaluate((n) => n.scrollTop);
+  async function edgeDrag({ touch, cancel }) {
+    const grip = await coord(positions.first().locator('.workout-sort-grip'));
+    const scroller = await p.locator('#content').boundingBox();
+    const end = { x: grip.x, y: Math.floor(scroller.y + scroller.height - 8) };
+    if (touch) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [grip] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
+    } else {
+      await p.mouse.move(grip.x, grip.y);
+      await p.mouse.down();
+      await p.mouse.move(end.x, grip.y + 12);
+      await p.locator('.workout-sort-row.is-dragged').waitFor();
+      for (let y = grip.y + 75; y < end.y; y += 65) await p.mouse.move(end.x, y);
+      await p.mouse.move(end.x, end.y);
+    }
+    await p.locator('.workout-sort-row.is-dragged').waitFor();
+    try {
+      await p.waitForFunction(() => document.getElementById('content').scrollTop > 150);
+    } catch (error) {
+      const geometry = await p.evaluate(() => {
+        const content = document.getElementById('content');
+        const header = document.querySelector('.workout-order-header');
+        const drag = document.querySelector('.workout-sort-row.is-dragged');
+        return [content.scrollTop, content.scrollHeight, content.getBoundingClientRect().toJSON(),
+          header.getBoundingClientRect().toJSON(), drag?.style.cssText];
+      });
+      throw new Error('Edge drag did not scroll: ' + JSON.stringify({ grip, end, geometry }), { cause: error });
+    }
+    if (touch) {
+      await touch.send('Input.dispatchTouchEvent', { type: cancel ? 'touchCancel' : 'touchEnd', touchPoints: [] });
+    } else {
+      if (cancel) await p.keyboard.press('Escape');
+      await p.mouse.up();
+    }
+    assert.equal(await p.locator('.workout-sort-row.is-dragged').count(), 0);
+    await ready();
+  }
+  try {
+    await openBackup(p);
+    await pick(p, Buffer.from(await (await pack(seed)).arrayBuffer()));
+    await click('确认导入');
+    await saved(p);
+    await reopen();
+    const before = await ids(movementRows, 'workoutAction');
+    if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
+      await p.getByText('资料已导入', { exact: true }).waitFor({ state: 'hidden' });
+    for (const width of [390, 320]) {
+      await bounds(width);
+      if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
+        await p.screenshot({ path: process.env.REPFOLIO_POLISH_SCREENSHOTS + '/' + browser.browserType().name() + '-' + width + '.png' });
+    }
+    await retryWithoutShifting(390, 5);
+    await retryWithoutShifting(320, 6);
+    await p.setViewportSize({ width: 320, height: 650 });
+    const first = movementRows.first();
+    const empty = first.getByLabel('第 2 组重量', { exact: true });
+    const zero = first.getByLabel('第 3 组重量', { exact: true });
+    assert.equal(await empty.inputValue(), '');
+    assert.equal(await empty.getAttribute('placeholder'), '填重量');
+    assert.equal(await zero.inputValue(), '0');
+    assert.equal(await first.getByLabel('第 2 组次数').getAttribute('placeholder'), '填次数');
+    assert.equal(await p.locator('.workout-save-mark').textContent(), '');
+    assert.equal(await p.locator('.workout-sort-grip').count(), 0);
+    await first.locator('.row').click();
+    await movementRows.nth(1).locator('.row').click();
+    const x = await movementRows.locator('.workout-action-header > .workout-tool.accent')
+      .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().left));
+    assert.equal(new Set(x).size, 1);
+    await movementRows.first().getByRole('button', { name: /动作选项/ }).click();
+    await click('调整动作顺序');
+    await positions.first().waitFor();
+    if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
+      await p.screenshot({ path: process.env.REPFOLIO_POLISH_SCREENSHOTS + '/' + browser.browserType().name() + '-sort.png' });
+    assert.equal(await positions.count(), before.length);
+    const touch = browser.browserType().name() === 'chromium' ? await context.newCDPSession(p) : null;
+    if (touch) {
+      const from = { x: 100, y: 434 }, to = { x: 100, y: 194 };
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+      for (let y = from.y - 30; y >= to.y; y -= 30)
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: to.x, y }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await p.waitForFunction(() => document.getElementById('content').scrollTop > 80);
+    } else {
+      // Mobile WPE Playwright does not expose a trusted swipe or Wheel API.
+      await p.mouse.move(100, 434);
+      await p.mouse.down();
+      await p.mouse.move(100, 194, { steps: 5 });
+      await p.mouse.up();
+      await p.locator('#content').evaluate((node) => { node.scrollTop = 232; });
+      await p.waitForFunction(() => document.getElementById('content').scrollTop > 80);
+    }
+    assert.equal(await p.locator('.is-dragged').count(), 0, 'regular swipe/scroll cannot start dragging');
+    assert.deepEqual(await ids(positions, 'sortAction'), before);
+    await p.locator('#content').evaluate((n) => { n.scrollTop = 0; });
+    await edgeDrag({ touch, cancel: true });
+    assert.deepEqual(await ids(positions, 'sortAction'), before, 'cancel leaves order intact');
+    await p.locator('#content').evaluate((n) => { n.scrollTop = 0; });
+    await edgeDrag({ touch, cancel: false });
+    const after = await ids(positions, 'sortAction');
+    assert(after.indexOf(before[0]) >= 5, 'drop reaches offscreen list items');
+    assert.deepEqual(after.filter((id) => id !== before[0]), before.slice(1));
+    assert(await top() > 150);
+    await click('完成排序');
+    assert.deepEqual(await ids(movementRows, 'workoutAction'), after);
+    assert.equal(await p.locator('.workout-sort-grip').count(), 0);
+    await disconnect(context);
+    await p.reload();
+    await p.locator('#open-records:enabled').waitFor();
+    await reopen();
+    assert.deepEqual(await ids(movementRows, 'workoutAction'), after);
+    await click('返回训练记录');
+    const exported = await exportBackup(p);
+    const [result] = exported.snapshot.data.workouts;
+    assert.deepEqual(result.actions.map((a) => a.id), after);
+    const original = new Map(workout.actions.map((a) => [a.id, a]));
+    for (const action of result.actions) assert.deepEqual(action, original.get(action.id), 'sorting cannot alter attached sets or metadata');
   } finally {
     await connect(context);
     await context.close();

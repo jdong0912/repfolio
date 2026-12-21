@@ -19,6 +19,7 @@ const icons = {
   check: 'm5 12 4 4L19 7',
   chevron: 'm6 9 6 6 6-6',
   more: 'M4 12h.1m7.9 0h.1m7.9 0h.1',
+  grip: 'M9 5h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 19h.1m5.9 0h.1',
 };
 function icon(name) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -27,7 +28,7 @@ function icon(name) {
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
   path.setAttribute('d', icons[name]);
-  if (name === 'more') path.setAttribute('stroke-width', '2.8');
+  if (name === 'more' || name === 'grip') path.setAttribute('stroke-width', '2.8');
   svg.append(path);
   return svg;
 }
@@ -140,6 +141,123 @@ function chooseMovements({ current, add, existing }) {
   panel.dialog.addEventListener('close', catalog.release, { once: true });
 }
 
+// Drag by the grip only. The host's content track remains normally scrollable
+// from every other part of the row. A preview never changes DOM/storage order.
+function orderGesture({ list, header, scroller, place, announce }) {
+  let drag = null, raf = 0, suppressClick = false;
+  const listens = new AbortController();
+  const options = { signal: listens.signal };
+  const rect = () => scroller.getBoundingClientRect();
+  function verticalEdges() {
+    const box = rect();
+    return [Math.max(box.top, header.getBoundingClientRect().bottom), box.bottom];
+  }
+  function preview() {
+    const { row, y, y0, scroll0 } = drag;
+    const [top, bottom] = verticalEdges();
+    const position = Math.max(top, Math.min(bottom, y));
+    const remaining = [...list.children].filter((item) => item !== row);
+    const next = remaining.find((item) => {
+      const box = item.getBoundingClientRect();
+      return position < box.top + box.height / 2;
+    }) ?? null;
+    drag.next = next;
+    row.style.setProperty('--workout-drag-y', y - y0 + scroller.scrollTop - scroll0 + 'px');
+    const marker = next ? next.getBoundingClientRect().top : remaining.at(-1)?.getBoundingClientRect().bottom;
+    const show = row.nextElementSibling !== next && marker >= top && marker <= bottom;
+    list.classList.toggle('has-drop-marker', show);
+    if (show) list.style.setProperty('--workout-marker-y', marker - list.getBoundingClientRect().top + 'px');
+  }
+  function frame(time) {
+    if (!drag?.started) return;
+    const [top, bottom] = verticalEdges();
+    const zone = Math.min(68, Math.max(0, (bottom - top) / 3));
+    const { y } = drag;
+    if (zone) {
+      const speed = y < top + zone ? -Math.min(1, (top + zone - y) / zone)
+        : y > bottom - zone ? Math.min(1, (y - bottom + zone) / zone) : 0;
+      if (speed) {
+        const delta = Math.min(32, time - (drag.lastFrame ?? time));
+        scroller.scrollTop += speed * delta * .84;
+      }
+    }
+    drag.lastFrame = time;
+    preview();
+    raf = requestAnimationFrame(frame);
+  }
+  function finish(drop) {
+    if (!drag) return;
+    const { row, handle, id, next, started } = drag;
+    drag = null;
+    cancelAnimationFrame(raf);
+    row.classList.remove('is-dragged');
+    list.classList.remove('is-dragging', 'has-drop-marker');
+    row.style.removeProperty('--workout-drag-y');
+    list.style.removeProperty('--workout-marker-y');
+    try { if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id); } catch {}
+    if (started) {
+      suppressClick = true;
+      if (drop) place(row, next, handle, document.activeElement === handle);
+      else announce('已取消排序');
+    }
+  }
+  // WPE WebKit can promote even a button grip to native drag/drop after
+  // the first mouse move. That default steals the rest of the pointer stream.
+  list.addEventListener('dragstart', (event) => {
+    if (drag || event.target.closest('.workout-sort-grip')) event.preventDefault();
+  }, options);
+  list.addEventListener('pointerdown', (event) => {
+    if (drag || !event.isPrimary || event.button !== 0) return;
+    const handle = event.target.closest('.workout-sort-grip');
+    if (!handle) return;
+    suppressClick = false;
+    try { handle.setPointerCapture(event.pointerId); } catch { return; }
+    drag = { id: event.pointerId, handle, row: handle.parentElement, y0: event.clientY,
+      y: event.clientY, scroll0: scroller.scrollTop, next: handle.parentElement.nextElementSibling };
+  }, options);
+  document.addEventListener('pointermove', (event) => {
+    if (drag?.id !== event.pointerId) return;
+    drag.y = event.clientY;
+    if (!drag.started && Math.abs(drag.y - drag.y0) >= 5) {
+      drag.started = true;
+      drag.row.classList.add('is-dragged');
+      list.classList.add('is-dragging');
+      raf = requestAnimationFrame(frame);
+    }
+    if (drag.started) preview();
+  }, options);
+  document.addEventListener('pointerup', (event) => {
+    if (drag?.id !== event.pointerId) return;
+    const { left, right } = list.getBoundingClientRect();
+    const [top, bottom] = verticalEdges();
+    if (drag.started) {
+      drag.y = event.clientY;
+      preview();
+    }
+    finish(event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom);
+  }, options);
+  const cancelPointer = (event) => { if (drag?.id === event.pointerId) finish(false); };
+  for (const name of ['pointercancel', 'lostpointercapture']) document.addEventListener(name, cancelPointer, options);
+  document.addEventListener('keydown', (event) => {
+    if (!drag || event.key !== 'Escape') return;
+    event.preventDefault();
+    finish(false);
+  }, options);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) finish(false); }, options);
+  window.addEventListener('blur', () => finish(false), options);
+  return {
+    takeClick: () => {
+      const suppress = suppressClick;
+      suppressClick = false;
+      return suppress;
+    },
+    dispose: () => {
+      finish(false);
+      listens.abort();
+    },
+  };
+}
+
 export function mountWorkouts(root, { current, commit }) {
   const urls = photoURLs();
   let opened = null, tick = null, reordering = false;
@@ -147,6 +265,9 @@ export function mountWorkouts(root, { current, commit }) {
   const jobs = [];
   let writing = false, failure = '';
   const saveMark = el('span', 'workout-save-mark');
+  saveMark.role = 'status';
+  let disposeOrder = null;
+  let editorScroll = 0;
   const problem = el('div', 'workout-problem');
   const status = el('p', 'hint');
   status.role = 'alert';
@@ -154,11 +275,13 @@ export function mountWorkouts(root, { current, commit }) {
   const here = () => (current().data.workouts ?? []).find((w) => w.id === opened);
 
   function updateSaveState() {
-    saveMark.replaceChildren(
-      ...(failure ? ['未保存'] : writing || jobs.length ? ['正在保存…'] : [icon('check'), '已保存'])
-    );
+    const state = failure ? 'failed' : writing || jobs.length ? 'saving' : 'idle';
+    if (saveMark.dataset.state !== state) {
+      saveMark.dataset.state = state;
+      saveMark.textContent = state === 'failed' ? '未保存' : state === 'saving' ? '正在保存…' : '';
+    }
     problem.hidden = !failure;
-    if (failure) status.textContent = failure + '。本页更改尚未保存，请不要关闭页面。';
+    if (failure) status.textContent = failure;
   }
 
   // Keep operations in user order; retry only the uncommitted head. A failure
@@ -362,7 +485,15 @@ export function mountWorkouts(root, { current, commit }) {
   function movementMenu(entry) {
     const p = sheet('动作选项');
     p.body.append(
-      button('调整动作顺序', () => { p.dialog.close(); reordering = true; render(); }, 'menu'),
+      button('调整动作顺序', () => {
+        p.dialog.close();
+        editorScroll = document.getElementById('content').scrollTop;
+        reordering = true;
+        render({ top: true, focus: true });
+        root.querySelectorAll('.workout-sort-row').forEach((row) => {
+          if (row.dataset.sortAction === entry.id) row.scrollIntoView({ block: 'nearest' });
+        });
+      }, 'menu'),
       button('移除动作', () => {
         p.dialog.close();
         edit((w) => { w.actions = w.actions.filter((item) => item.id !== entry.id); });
@@ -376,12 +507,78 @@ export function mountWorkouts(root, { current, commit }) {
     mutate(entry);
   }
 
-  function move(id, step) {
+  function saveOrder(id, beforeId) {
     edit((w) => {
-      const old = w.actions.findIndex((a) => a.id === id), next = old + step;
-      if (old < 0 || next < 0 || next >= w.actions.length) return;
-      [w.actions[old], w.actions[next]] = [w.actions[next], w.actions[old]];
-    });
+      const old = w.actions.findIndex((entry) => entry.id === id);
+      if (old < 0 || (beforeId && !w.actions.some((entry) => entry.id === beforeId))) {
+        throw new Error('动作顺序已变化，请重试');
+      }
+      const [entry] = w.actions.splice(old, 1);
+      const position = beforeId ? w.actions.findIndex((other) => other.id === beforeId) : w.actions.length;
+      w.actions.splice(position, 0, entry);
+    }, { after: () => {} });
+  }
+
+  function sortableView(w, scroller) {
+    const done = button('完成', () => {
+      reordering = false;
+      render();
+      scroller.scrollTop = editorScroll;
+      root.querySelector('#records-heading')?.focus({ preventScroll: true });
+    }, 'accent workout-order-done');
+    done.setAttribute('aria-label', '完成排序');
+    const heading = el('h1', '', '动作排序');
+    const header = el('div', 'workout-order-header',
+      el('div', 'workout-order-top', saveMark, done), heading, hint('拖动右侧手柄调整顺序'));
+    const live = el('span', 'workout-sr');
+    live.role = 'status';
+    const list = el('div', 'workout-sort-list');
+    list.role = 'list';
+    function announce(message) { live.textContent = message; }
+    function place(row, next, handle, keepFocus) {
+      if (row.nextElementSibling === next) return;
+      if (typeof list.moveBefore === 'function') list.moveBefore(row, next);
+      else list.insertBefore(row, next);
+      saveOrder(row.dataset.sortAction, next?.dataset.sortAction ?? null);
+      const position = [...list.children].indexOf(row) + 1;
+      row.scrollIntoView({ block: 'nearest' });
+      if (keepFocus) handle.focus({ preventScroll: true });
+      announce(row.querySelector('.title').textContent + '，第 ' + position + ' 项');
+    }
+    function nudge(row, handle, step) {
+      const neighbor = step < 0 ? row.previousElementSibling : row.nextElementSibling;
+      if (neighbor) place(row, step < 0 ? neighbor : neighbor.nextElementSibling, handle, true);
+    }
+    function choices(row, handle) {
+      const panel = sheet('调整动作位置');
+      const up = button('上移动作', () => { panel.dialog.close(); nudge(row, handle, -1); }, 'menu');
+      const down = button('下移动作', () => { panel.dialog.close(); nudge(row, handle, 1); }, 'menu');
+      up.disabled = !row.previousElementSibling;
+      down.disabled = !row.nextElementSibling;
+      panel.body.append(up, down);
+    }
+    for (const entry of w.actions) {
+      const source = catalogRow(movementRow(entry), current().media, urls, () => {});
+      source.querySelector('.arrow').remove();
+      const caption = el('div', 'row workout-sort-caption', ...source.childNodes);
+      const row = el('div', 'workout-sort-row', caption);
+      row.role = 'listitem';
+      row.dataset.sortAction = entry.id;
+      const handle = tool('grip', '调整' + entry.name + (entry.use ? ' · ' + entry.use : '') + '的顺序',
+        () => { if (!gesture.takeClick()) choices(row, handle); }, 'workout-sort-grip');
+      handle.draggable = false;
+      handle.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        nudge(row, handle, event.key === 'ArrowUp' ? -1 : 1);
+      });
+      row.append(handle);
+      list.append(row);
+    }
+    const gesture = orderGesture({ list, header, scroller, place, announce });
+    disposeOrder = gesture.dispose;
+    root.replaceChildren(header, list, el('div', 'workout-footer workout-sort-footer', problem), live);
+    return heading;
   }
 
   function buildSet(entry, set, index, normalRank) {
@@ -389,7 +586,7 @@ export function mountWorkouts(root, { current, commit }) {
     line.dataset.setId = set.id;
     line.classList.toggle('is-done', set.done);
     const tag = set.warmup ? '热身' : String(normalRank).padStart(2, '0');
-    const rank = button(el('span', set.warmup ? 'warmup' : '', tag), () => {
+    const rank = button(el('span', 'workout-rank-chip' + (set.warmup ? ' warmup' : ''), tag, icon('chevron')), () => {
       const menu = sheet('第 ' + (index + 1) + ' 组选项');
       if (!set.done && set.unit !== entry.unit) {
         menu.body.append(button('改用 ' + entry.unit + '（清空重量）', () => {
@@ -441,7 +638,7 @@ export function mountWorkouts(root, { current, commit }) {
       control.enterKeyHint = 'done';
       control.maxLength = 12;
       control.autocomplete = 'off';
-      control.placeholder = '—';
+      control.placeholder = kind === 'weight' ? '填重量' : '填次数';
       control.oninput = () => {
         control.setCustomValidity('');
         const value = parse(control.value);
@@ -468,40 +665,29 @@ export function mountWorkouts(root, { current, commit }) {
     }
     const load = numeric('weight', '重量', validWeight);
     const reps = numeric('reps', '次数', validReps);
-    line.append(rank, el('div', 'workout-number weight', load, el('small', '', set.unit)),
-      el('div', 'workout-number', reps), mark);
+    line.append(rank, el('div', 'workout-load', el('div', 'workout-number', load),
+      el('small', 'workout-recorded-unit', set.unit)), el('div', 'workout-number', reps), mark);
     return line;
   }
 
-  function movement(entry, key, total) {
+  function movement(entry) {
     const frame = el('article', 'workout-movement');
     frame.dataset.workoutAction = entry.id;
-    const open = expanded.has(entry.id) && !reordering;
+    const open = expanded.has(entry.id);
     const row = catalogRow(movementRow(entry), current().media, urls, () => {
-      if (reordering) return;
       if (open) expanded.delete(entry.id); else expanded.add(entry.id);
       render();
       root.querySelector('[data-workout-action="' + entry.id + '"] .row')?.focus({ preventScroll: true });
     }, { expanded: open });
-    if (!open && !reordering && entry.sets.length) {
+    if (!open && entry.sets.length) {
       const caption = row.querySelector('.caption');
       const sub = caption.querySelector('.sub');
       if (sub) sub.append(' · ' + entry.sets.length + ' 组');
       else caption.append(el('span', 'sub', entry.sets.length + ' 组'));
     }
-    const head = el('div', 'workout-action-header', row);
-    if (reordering) {
-      const up = button('↑', () => move(entry.id, -1), 'workout-tool');
-      up.setAttribute('aria-label', '上移动作');
-      up.disabled = key === 0;
-      const down = button('↓', () => move(entry.id, 1), 'workout-tool');
-      down.setAttribute('aria-label', '下移动作');
-      down.disabled = key === total - 1;
-      head.append(up, down);
-    } else {
-      head.append(tool('info', '查看' + entry.name + (entry.use ? ' · ' + entry.use : '') + '的详情', () => details(entry), 'accent'),
-        tool('more', entry.name + '动作选项', () => movementMenu(entry)));
-    }
+    const head = el('div', 'workout-action-header', row,
+      tool('info', '查看' + entry.name + (entry.use ? ' · ' + entry.use : '') + '的详情', () => details(entry), 'accent'),
+      tool('more', entry.name + '动作选项', () => movementMenu(entry)));
     frame.append(head);
     if (!open) return frame;
     const unit = input('重量单位', '', 'select');
@@ -521,7 +707,8 @@ export function mountWorkouts(root, { current, commit }) {
       }));
     };
     const labels = el('div', 'workout-set workout-set-labels',
-      el('span', '', '组'), el('span', 'workout-unit-label', '重量', unit),
+      el('span', '', '组'),
+      el('span', 'workout-unit-label', '重量', el('span', 'workout-unit-picker', unit, icon('chevron'))),
       el('span', '', '次数'), el('span', '', '完成'));
     const setList = el('div', 'workout-sets', labels);
     let rank = 0;
@@ -535,10 +722,13 @@ export function mountWorkouts(root, { current, commit }) {
   function render({ top = false, focus = false } = {}) {
     if (tick !== null) clearInterval(tick);
     tick = null;
+    disposeOrder?.();
+    disposeOrder = null;
     urls.release();
     const w = here();
     let title;
-    const previousScroll = document.getElementById('content').scrollTop;
+    const scroller = document.getElementById('content');
+    const previousScroll = scroller.scrollTop;
     if (!w) {
       opened = null;
       root.classList.remove('workout-open');
@@ -555,7 +745,10 @@ export function mountWorkouts(root, { current, commit }) {
       }
       if (!rows.childElementCount) rows.append(el('section', 'empty',
         el('h2', '', '还没有训练记录'), hint('从一次训练开始。')));
-      root.replaceChildren(el('header', '', el('div', 'heading', title, createButton)), problem, rows);
+      root.replaceChildren(el('header', '', el('div', 'heading', title, createButton)), rows,
+        el('div', 'workout-footer workout-sort-footer', problem));
+    } else if (reordering) {
+      title = sortableView(w, scroller);
     } else {
       root.classList.add('workout-open');
       title = el('h1', '', w.name);
@@ -582,28 +775,31 @@ export function mountWorkouts(root, { current, commit }) {
         meta,
         el('div', 'workout-session-tools', el('span', 'workout-timer', icon('time'), time, timer), saveMark));
       const items = el('div', 'workout-movements');
-      if (reordering) items.append(el('div', 'workout-order-note', el('span', '', '调整动作顺序'),
-        button('完成排序', () => { reordering = false; render(); }, 'accent')));
       if (!w.actions.length) {
         items.append(el('section', 'empty', el('h2', '', '还没有动作'), hint('从动作库选择这次训练的动作。')));
       }
-      w.actions.forEach((entry, i) => items.append(movement(entry, i, w.actions.length)));
+      w.actions.forEach((entry) => items.append(movement(entry)));
       const add = button('＋ 添加动作', () => openPicker(w), 'workout-add-action');
       add.setAttribute('aria-label', '添加动作');
-      add.disabled = reordering;
-      root.replaceChildren(head, problem, items, el('div', 'workout-footer', add));
+      root.replaceChildren(head, items, el('div', 'workout-footer', add, problem));
     }
     title.id = 'records-heading';
     title.tabIndex = -1;
     if (focus && !root.hidden) title.focus({ preventScroll: true });
-    if (!root.hidden) document.getElementById('content').scrollTop = top ? 0 : previousScroll;
+    if (!root.hidden) scroller.scrollTop = top ? 0 : previousScroll;
     updateSaveState();
   }
 
   render();
   return {
     refresh: () => { if (!root.hidden) render(); },
-    transition: () => { if (!root.hidden) render(); else if (tick !== null) { clearInterval(tick); tick = null; } },
+    transition: () => {
+      if (!root.hidden) render();
+      else {
+        if (tick !== null) { clearInterval(tick); tick = null; }
+        disposeOrder?.();
+      }
+    },
     ready: () => jobs.length === 0 && !failure,
     reset: () => { opened = null; expanded.clear(); reordering = false; if (!root.hidden) render(); },
   };
