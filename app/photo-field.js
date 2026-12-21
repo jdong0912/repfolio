@@ -4,7 +4,8 @@ import { photoSelection, photoURLs } from './photos.js';
 export function photoField(panel, current, existingFile, label = '图片（可选）', pickerLabel = '选择图片', {
   renderPreview = (src) => src ? image(src) : '',
   removeLabel = '移除图片',
-  equipment = false,
+  styled = false,
+  name,
 } = {}) {
   const picker = input(pickerLabel);
   picker.id = 'photo-' + crypto.randomUUID();
@@ -14,11 +15,13 @@ export function photoField(panel, current, existingFile, label = '图片（可�
   if (panel.photoLifetime) panel.photoLifetime.addEventListener('abort', () => url.release(), { once: true });
   else panel.dialog.addEventListener('close', () => url.release(), { once: true });
   const preview = el('div', 'preview');
-  const choice = equipment ? el('label', 'equipment-photo-picker') : field(label, picker);
+  const choice = styled ? el('label', 'equipment-photo-picker') : field(label, picker);
   choice.htmlFor = picker.id;
-  if (equipment) {
+  if (styled) {
+    if (name === 'actionPhoto') picker.setAttribute('aria-labelledby', picker.id + '-title ' + picker.id + '-choice');
+    choice.id = picker.id + '-choice';
     picker.classList.add('equipment-photo-input');
-    picker.name = 'equipmentPhoto';
+    picker.name = name ?? label;
     picker.removeAttribute('aria-label');
   }
   let key = current,
@@ -31,15 +34,15 @@ export function photoField(panel, current, existingFile, label = '图片（可�
       picker.value = '';
       show();
     },
-    equipment ? 'equipment-photo-remove' : 'accent'
+    styled ? 'equipment-photo-remove' : 'accent'
   );
   function show(file) {
     const src = url.get(file);
-    preview.replaceChildren(equipment && !src
+    preview.replaceChildren(styled && !src
       ? el('span', 'equipment-photo-empty', current ? '保存后移除' : '未添加')
       : renderPreview(src));
     discard.hidden = !key;
-    if (equipment) choice.textContent = src ? '更换图片' : pickerLabel;
+    if (styled) choice.textContent = src ? '更换图片' : pickerLabel;
   }
   show(existingFile);
   picker.onchange = () =>
@@ -56,9 +59,9 @@ export function photoField(panel, current, existingFile, label = '图片（可�
         throw e;
       }
     });
-  const control = equipment
+  const control = styled
     ? el('div', 'equipment-photo',
-      el('span', 'equipment-photo-title', label),
+      Object.assign(el('span', 'equipment-photo-title', label), { id: picker.id + '-title' }),
       el('div', 'equipment-photo-panel', preview,
         el('div', 'equipment-photo-actions', picker, choice, discard))
     )
@@ -70,4 +73,8 @@ export function photoField(panel, current, existingFile, label = '图片（可�
       return key ?? null;
     },
   };
+}
+
+export function actionImage(src) {
+  return el('div', 'hero equipment-hero action-photo-display', image(src));
 }

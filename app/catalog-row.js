@@ -2,7 +2,11 @@ import { el, button, image } from './ui.js';
 import { displayVariant } from './model.js';
 import { isCableStation } from './cable-catalog.js';
 
-const typeIcons = Object.freeze({ dumbbell: './icon-dumbbell.svg', barbell: './icon-barbell.svg' });
+const typeIcons = Object.freeze({
+  dumbbell: './icon-dumbbell.svg', barbell: './icon-barbell.svg', smith: './icon-smith.svg',
+  cable: './icon-cable.svg', equipment: './icon-equipment.svg', other: './icon-other.svg',
+});
+export const typeIcon = type => typeIcons[type] ?? '';
 const glyphs = {
   empty: 'M3 10v4m4-7v10m10-10v10m4-7v4M7 12h10',
   note: 'M4 3h16v13l-5 5H4ZM14 21v-6h6M8 8h8m-8 4h4',
@@ -23,7 +27,7 @@ export const catalogGroupHeading = (tag, label) => el(tag, 'catalog-group-headin
 // Both views show the equipment image, regardless of which use matched the filters.
 export function catalogRow(row, media, urls, open, mode = null) {
   const { equipment, actions, label } = row;
-  const src = urls.get(media.get(row.snapshotImage ?? equipment?.image)) || typeIcons[row.type];
+  const src = urls.get(media.get(row.snapshotImage ?? (row.directAction ? actions[0]?.image : equipment?.image))) || typeIcon(row.type);
   const text = el('span', 'title', label);
   const caption = el('span', 'caption', text);
   const variants = actions.map((a) => displayVariant(a.variant)).filter(Boolean);

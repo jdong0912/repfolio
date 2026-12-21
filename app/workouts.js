@@ -52,10 +52,9 @@ function showElapsed(milliseconds) {
   return (m < 60 ? String(m).padStart(2, '0') : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0')) +
     ':' + String(t % 60).padStart(2, '0');
 }
-function movementRow(entry, data) {
+function movementRow(entry) {
   const label = entry.name, equipment = entry.equipment_id ? { id: entry.equipment_id, image: entry.image } : null;
-  const type = !equipment ? data.actions.find((action) => action.id === entry.action_id)?.type : undefined;
-  return { label, equipment, type, snapshotImage: entry.image,
+  return { label, equipment, type: entry.type, snapshotImage: entry.image,
     actions: [{ id: entry.action_id ?? entry.id, variant: entry.use }] };
 }
 
@@ -168,7 +167,6 @@ function chooseMovements({ current, add, existing }) {
   );
   const catalog = mountCatalog({
     current, search, erase, filters: panelFilters, rows, summary, content, groupHeadingTag: 'h3',
-    empty: () => el('section', 'empty', el('h2', '', '动作库还没有动作'), hint('先在动作库新建器械或动作。')),
     selectOptions: (label, choices, selectedId, pick) => {
       const menu = el('div', 'workout-picker-options');
       const action = el('span');
@@ -227,6 +225,14 @@ function chooseMovements({ current, add, existing }) {
           const description = el('span', '', label);
           if (toggle.disabled) description.append(el('small', 'workout-muted', ' 已在本次训练'));
           const option = el('label', 'workout-use-option', description, toggle);
+          if (action.image) {
+            const src = urls.get(media.get(action.image));
+            if (src) {
+              const preview = el('img', 'picker-action-photo');
+              preview.alt = ''; preview.src = src;
+              description.prepend(preview);
+            }
+          }
           function update() { option.classList.toggle('is-selected', toggle.checked && !toggle.disabled); }
           toggle.onchange = () => {
             if (toggle.checked) selected.set(key, { row, action });
@@ -588,7 +594,7 @@ export function mountWorkouts(root, { current, commit }) {
     panel.dialog.classList.add('workout-details');
     const detailURLs = photoURLs();
     panel.dialog.addEventListener('close', () => detailURLs.release(), { once: true });
-    panel.body.append(catalogRow(movementRow(entry, current().data), current().media, detailURLs, () => {}));
+    panel.body.append(catalogRow(movementRow(entry), current().media, detailURLs, () => {}));
     const box = panel.body.lastElementChild;
     const label = el('div', box.className);
     label.append(...box.childNodes);
@@ -724,7 +730,7 @@ export function mountWorkouts(root, { current, commit }) {
       panel.body.append(up, down);
     }
     for (const entry of w.actions) {
-      const source = catalogRow(movementRow(entry, current().data), current().media, urls, () => {});
+      const source = catalogRow(movementRow(entry), current().media, urls, () => {});
       source.querySelector('.arrow').remove();
       const caption = el('div', 'row workout-sort-caption', ...source.childNodes);
       const row = el('div', 'workout-sort-row', caption);
@@ -852,7 +858,7 @@ export function mountWorkouts(root, { current, commit }) {
     const frame = el('article', 'workout-movement');
     frame.dataset.workoutAction = entry.id;
     const open = expanded.has(entry.id);
-    const row = catalogRow(movementRow(entry, current().data), current().media, urls, () => {
+    const row = catalogRow(movementRow(entry), current().media, urls, () => {
       if (open) expanded.delete(entry.id); else expanded.add(entry.id);
       render();
       root.querySelector('[data-workout-action="' + entry.id + '"] .row')?.focus({ preventScroll: true });
@@ -898,6 +904,7 @@ export function mountWorkouts(root, { current, commit }) {
       el('span', '', '组'),
       el('span', 'workout-unit-label', units),
       el('span', 'workout-reps-label', '次数'), el('span', '', '完成'));
+    if (entry.type === 'dumbbell') labels.querySelector('.workout-unit-label').append(el('small', 'workout-per-dumbbell', '单只'));
     const setList = el('div', 'workout-sets', labels);
     let rank = 0;
     entry.sets.forEach((s, i) => { if (!s.warmup) rank++; setList.append(buildSet(entry, { ...s }, i, rank)); });

@@ -1,4 +1,4 @@
-import { load, save, edit, erase } from './storage.js';
+import { load, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
 import { library } from './list.js';
 import { mountGyms } from './gyms.js';
 import { mountWorkouts } from './workouts.js';
@@ -248,7 +248,29 @@ async function start() {
 }
 fitVisualViewport();
 install();
-start().catch(() => {
+start().catch((error) => {
+  if (error instanceof IncompatibleLocalData) {
+    const reset = () => {
+      const panel = sheet('抹掉旧版资料');
+      panel.body.append(
+        hint('新版不能使用旧格式。此操作会清除本机全部旧版 Repfolio 资料，并且无法撤销。文件中的旧备份不会被删除，但不能导入新版。'),
+        button('继续', () => confirmChange(
+          '确定抹掉旧版 Repfolio 的全部本机资料？',
+          '抹掉旧版资料',
+          async () => {
+            await eraseIncompatible(error);
+            location.reload();
+          }
+        ), 'primary')
+      );
+    };
+    document.querySelector('#rows').replaceChildren(
+      hint('新版 Repfolio 不能读取旧版资料。旧资料没有被更改。'),
+      button('抹掉旧版资料', reset, 'menu accent'),
+      button('重试', () => location.reload(), 'menu accent')
+    );
+    return;
+  }
   document.querySelector('#rows').replaceChildren(
     '无法读取资料。请检查存储权限、版本并关闭其他窗口。原资料未被重置。',
     button('重试', () => location.reload(), 'menu accent')

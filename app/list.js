@@ -1,7 +1,6 @@
-import { el, button, sheet, hint } from './ui.js';
+import { el, button, sheet } from './ui.js';
 import { query } from './query.js';
-import { catalogTypes } from './model.js';
-import { parts, gymTitle, canImport } from './model.js';
+import { catalogTypes, catalogTypeOrder, parts, gymTitle } from './model.js';
 import { catalogGroupHeading, catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
@@ -25,7 +24,7 @@ function icon(name) {
 
 // One catalog browser drives both library inspection and workout selection.
 export function mountCatalog({
-  current, search, filters, content, rows, summary, erase, empty, showRow, selectOptions, groupHeadingTag = 'h2',
+  current, search, filters, content, rows, summary, erase, showRow, selectOptions, groupHeadingTag = 'h2',
 }) {
   const urls = photoURLs();
   let value = {},
@@ -38,7 +37,7 @@ export function mountCatalog({
   }
   function options(key) {
     const data = current().data;
-    if (key === 'type') return Object.entries(catalogTypes);
+    if (key === 'type') return catalogTypeOrder.map(type => [type, catalogTypes[type]]);
     if (key === 'part') return Object.entries(parts);
     if (key === 'gym') return data.gyms.map((g) => [g.id, gymTitle(g)]);
     return [...new Set(data.equipment.map((e) => e.brand).filter(Boolean))]
@@ -107,9 +106,7 @@ export function mountCatalog({
     summary.firstElementChild.textContent = count + ' 个动作';
     erase.hidden = !search.value;
     rows.replaceChildren();
-    if (!data.actions.length && !data.equipment.length) {
-      rows.append(empty());
-    } else if (!count) {
+    if (!count) {
       rows.append(
         el(
           'section',
@@ -174,13 +171,6 @@ export function library({ current, detail, add }) {
   return mountCatalog({
     current, search: byId('search'), filters: byId('filters'), content: byId('content'),
     rows: byId('rows'), summary: byId('summary'), erase: byId('erase'),
-    empty: () => el(
-      'section', 'empty',
-      el('h2', '', '建立你的动作库'),
-      hint(canImport(current()) ? '添加第一个动作，或使用「更多」里的「备份与恢复」导入私人资料。'
-        : '添加第一个动作；完整资料可通过「更多」里的「备份与恢复」保存。'),
-      button('手动添加', add, 'primary')
-    ),
     showRow: (row, media, urls) => catalogRow(row, media, urls, detail),
   });
 }

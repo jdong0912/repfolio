@@ -1,16 +1,16 @@
+import { genericCableStation } from '../app/cable-catalog.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import Ajv from 'ajv';
 import { unzipSync, zipSync } from 'fflate';
 import { fixture } from './fixture.js';
 import { pack, unpack } from '../app/archive.js';
-import { upgradeLocalCatalog } from '../app/catalog-upgrade.js';
 import { query } from '../app/query.js';
 import { validate, remove, upsert, linkGyms, linkEquipment, collections, canImport, empty, displayVariant } from '../app/model.js';
 
 test('combine filters per action and group by equipment, recalculating boundaries', () => {
   const { data } = fixture();
-  assert.equal(query(data).length, 4);
+  assert.equal(query(data).length, 5);
   assert.equal(query(data, { gym: 'g' })[0].actions.length, 2);
   const result = query(data, { part: 'back', text: 'a 测试器械0 对握', brand: 'A', gym: 'g' });
   assert.deepEqual(
@@ -20,13 +20,13 @@ test('combine filters per action and group by equipment, recalculating boundarie
   assert.equal(query(data, { part: 'chest', text: '对握' }).length, 0);
   assert.deepEqual(
     query(data, { part: 'back' }).map((r) => r.boundary),
-    [false, false]
+    [false, false, false]
   );
   assert.deepEqual(
     query(data, { brand: 'A' }).map((r) => r.boundary),
     [false, true]
   );
-  assert.equal(query(data, { text: '  ' }).length, 4);
+  assert.equal(query(data, { text: '  ' }).length, 5);
 });
 
 test('Pec Deck matches the selected primary muscle through active uses, not the default', () => {
@@ -43,7 +43,7 @@ test('Pec Deck matches the selected primary muscle through active uses, not the 
   data.gym_equipment.push({ gym_id: 'gym', equipment_id: 'pec' });
   validate(data, new Map());
 
-  const rows = (filters) => query(data, filters).map(({ equipment, actions, part }) =>
+  const rows = (filters) => query(data, filters).filter(({ equipment }) => equipment !== genericCableStation).map(({ equipment, actions, part }) =>
     [equipment?.id ?? null, part, actions.map(({ id }) => id)]);
   assert.deepEqual(rows(), [
     ['pec', 'chest', ['fly', 'rear', 'rear-wide']], [null, 'shoulders', ['free']],
@@ -91,18 +91,7 @@ test('malformed references, missing media and unsupported versions fail closed',
     assert.throws(() => validate(data, media));
   }
   assert.throws(() => validate(fixture().data, new Map()));
-  assert.throws(() => upgradeLocalCatalog({ version: 99 }, new Map()));
-});
-test('migrate v1 retaining notes and extensions, default only missing fields', () => {
-  const { data, media } = fixture();
-  data.version = 1;
-  delete data.actions[0].notes;
-  const next = upgradeLocalCatalog(data, media).data;
-  validate(next, media);
-  assert.equal(next.actions[0].notes, undefined);
-  assert.equal(next.actions.at(-1).notes, '另一个动作');
-  assert.equal(data.version, 1);
-  assert.deepEqual(next.future, data.future);
+  assert.throws(() => validate({ ...fixture().data, version: 7 }, fixture().media));
 });
 test('independent ZIP, manifest and JSON schema check, larger snapshot with nested extensions', async () => {
   const source = fixture(400);
@@ -176,7 +165,7 @@ test('ZIP entry cap: exactly 4096 entries round trip; 4097 cannot be exported', 
     const thumbnail = 'media/m' + i + '.png';
     source.data.actions.push({
       id: 'action' + i, name: 'Synthetic ' + i, equipment_id: null, type: 'other',
-      muscle_tags: ['core'], thumbnail
+      muscle_tags: ['core'], image: thumbnail
     });
     source.media.set(thumbnail, sample);
   }
@@ -187,7 +176,7 @@ test('ZIP entry cap: exactly 4096 entries round trip; 4097 cannot be exported', 
   assert.deepEqual(restored.data, source.data);
   assert.equal(restored.media.size, 4088);
   source.data.actions.push({id:'overflow', name:'Synthetic overflow', equipment_id:null,type:'other',
-    muscle_tags:['core'], thumbnail:'media/overflow.png'});
+    muscle_tags:['core'], image:'media/overflow.png'});
   source.media.set('media/overflow.png',sample);
   await assert.rejects(pack(source), /图片数量过多/);
 });
@@ -204,11 +193,11 @@ test('matched primary part stays first, then normalized brand with stable ties',
     muscle_tags: ['chest'],
   });
   const rowKeys = (rows) => rows.map((row) => row.equipment?.id ?? 'standalone');
-  assert.deepEqual(rowKeys(query(data)), ['e2', 'e3', 'e1', 'e0', 'e4', 'e5', 'standalone']);
+  assert.deepEqual(rowKeys(query(data)), ['e2', 'e3', 'e1', 'e0', 'e4', 'e5', genericCableStation.id, 'standalone']);
   const matched = query(data, { text: 'shared', part: 'chest' });
   assert.deepEqual(rowKeys(matched), ['e2', 'e3', 'e1', 'e0', 'e4', 'standalone']);
   assert(matched.every((row) => !row.boundary));
-  assert.deepEqual(rowKeys(query(data, { part: 'back' })), ['e5', 'e0']);
+  assert.deepEqual(rowKeys(query(data, { part: 'back' })), ['e5', 'e0', genericCableStation.id]);
   assert.deepEqual(query(data).filter((row) => row.boundary).map((row) => row.equipment.id), ['e5']);
 });
 

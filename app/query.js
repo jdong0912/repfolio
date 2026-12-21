@@ -1,13 +1,12 @@
-import { catalogTypes, standaloneTypes, parts, title } from './model.js';
-import { cableDirectory, cableUses, isCableStation } from './cable-catalog.js';
+import { catalogTypes, catalogTypeOrder, parts, title } from './model.js';
+import { cableDirectory, cableUses, catalogEquipment, isCableStation } from './cable-catalog.js';
 
 const normalize = (value) => value.trim().normalize('NFC').toLowerCase();
 const order = Object.keys(parts);
-const groupOrder = [null, ...standaloneTypes.map((type) => catalogTypes[type])];
 const brandKey = (brand) => brand?.trim().normalize('NFKC').toLowerCase() || '';
 
 function compareRows(a, b) {
-  if (a.group !== b.group) return groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group);
+  if (a.type !== b.type) return catalogTypeOrder.indexOf(a.type) - catalogTypeOrder.indexOf(b.type);
   if (a.rank !== b.rank) return a.rank - b.rank;
   // Keep standalone actions first and unbranded equipment after named brands.
   if (!a.equipment || !b.equipment) return Number(Boolean(a.equipment)) - Number(Boolean(b.equipment));
@@ -37,7 +36,7 @@ export function query(data, { text = '', part = '', gym = '', brand = '', type =
     byMachine.get(action.equipment_id).push(action);
   }
   let directory;
-  for (const equipment of data.equipment) {
+  for (const equipment of catalogEquipment(data)) {
     if ((brand && equipment.brand !== brand) || (gym && !inGym.has(equipment.id))) continue;
     if (isCableStation(equipment)) {
       directory ??= cableDirectory(data);
@@ -49,7 +48,7 @@ export function query(data, { text = '', part = '', gym = '', brand = '', type =
     const label = equipment ? title(equipment) : candidates[0].name;
     const rowType = equipment?.type ?? candidates[0].type;
     if (type && rowType !== type) return;
-    const group = equipment ? null : catalogTypes[rowType];
+    const group = catalogTypes[rowType];
     const categoryMatch = normalize(catalogTypes[rowType]).replace(/\s+/g, '').includes(categoryNeedle);
     const actions = categoryMatch ? candidates : candidates.filter((a) =>
       normalize([label, a.variant].filter(Boolean).join(' ')).includes(needle)
@@ -60,7 +59,7 @@ export function query(data, { text = '', part = '', gym = '', brand = '', type =
   }
   rows.sort(compareRows);
   rows.forEach((row, i) => {
-    row.boundary = !row.group && i > 0 && row.part !== rows[i - 1].part;
+    row.boundary = row.type === 'equipment' && rows[i - 1]?.type === row.type && row.part !== rows[i - 1].part;
     row.groupStart = Boolean(row.group && row.group !== rows[i - 1]?.group);
   });
   return rows;

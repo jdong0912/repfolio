@@ -1,3 +1,4 @@
+import { genericCableStation } from './cable-catalog.js';
 import { cardioTypes, cardioMetrics, maxDuration } from './cardio-model.js';
 import { equipmentTypes, standaloneTypes, parts, version } from './model.js';
 
@@ -34,11 +35,11 @@ export const schema = {
       created_at: { type: 'integer', minimum: 0 }, gym_id: { anyOf: [id, { type: 'null' }] },
       gym_name: { type: 'string' }, elapsed_ms: { type: 'integer', minimum: 0 },
       running_since: { type: ['integer', 'null'], minimum: 0 },
-      actions: table(['id', 'equipment_id', 'action_id', 'cable_definition_id', 'name', 'use', 'image', 'unit', 'sets'], {
+      actions: table(['id', 'equipment_id', 'action_id', 'cable_definition_id', 'type', 'name', 'use', 'image', 'unit', 'sets'], {
         id,
         equipment_id: { anyOf: [id, { type: 'null' }] },
         action_id: { anyOf: [id, { type: 'null' }] },
-        cable_definition_id: { anyOf: [id, { type: 'null' }] },
+        cable_definition_id: { anyOf: [id, { type: 'null' }] }, type: { enum: [...equipmentTypes, ...standaloneTypes] },
         name: text, use: { type: 'string' }, image: photo,
         unit: { enum: ['kg', 'lb'] },
         sets: table(['id', 'weight', 'reps', 'unit', 'warmup', 'done'], {
@@ -49,7 +50,7 @@ export const schema = {
       }),
     }),
     equipment: table(['id', 'name', 'type'], {
-      id, name: text, type: { enum: equipmentTypes },
+      id: { ...id, not: { const: genericCableStation.id } }, name: text, type: { enum: equipmentTypes },
       brand: optional, model: optional, default_action_id: id, image: photo,
       cable_station: false, free_weight: false,
     }, {
@@ -60,7 +61,7 @@ export const schema = {
     actions: table(['id', 'equipment_id', 'muscle_tags'], {
       id, equipment_id: { anyOf: [id, { type: 'null' }] },
       type: { enum: standaloneTypes }, name: text, variant: optional,
-      archived: { type: 'boolean' }, notes: optional, thumbnail: photo,
+      archived: { type: 'boolean' }, notes: optional, image: photo, thumbnail: false,
       muscle_tags: { type: 'array', minItems: 1, maxItems: 1, items: { enum: Object.keys(parts) } },
     }, {
       if: { properties: { equipment_id: { type: 'null' } } },
@@ -78,28 +79,33 @@ export const schema = {
     cable_definitions: table(['id', 'name', 'part'], {
       id, name: { type: 'string', minLength: 1, maxLength: 96 }, part: { enum: Object.keys(parts) },
     }),
-    cable_notes: table(['equipment_id', 'definition_id', 'notes'], { equipment_id: id, definition_id: id, notes: text }),
+    cable_notes: false,
+    cable_metadata: table(['definition_id', 'notes', 'image'], {
+      definition_id: id, notes: { type: 'string' }, image: photo,
+    }, { additionalProperties: false, anyOf: [
+      { properties: { notes: text } }, { properties: { image: { type: 'string' } } },
+    ] }),
   },
 };
 
 export const readme = `Repfolio · 私人完整备份
-请仅保存在自己的文件夹。ZIP 使用 STORE 模式，打开 Repfolio 选择「备份与恢复」导入原包。
+请仅保存在自己的文件夹。仅支持当前数据版本。ZIP 使用 STORE 模式，打开 Repfolio 选择「备份与恢复」导入原包。
 manifest.json 指定容器版本、UTC 导出时间、数量、完整性、数据版本和文件 SHA-256。
 将 data/catalog.json 和 data/ 下四个文件按文件名合并成对象，对照 schema.json 校验。
-equipment 仅保存两种实体：type=equipment（器械）或 type=cable（Cable Station）。
+equipment 仅保存两种实体：type=equipment（器械）或 type=cable（绳索站）。
 两者 name 必填，可有 brand、model 和 image。普通器械必须有 default_action_id；
 其用法的 equipment_id 指向器械，variant 是变式，不重复存 type 或 name。
 Cable Station 不设置默认用法，各站自动继承同一动作目录，不为各站写入普通动作行。
 actions 中 equipment_id=null 代表独立动作，必须有 name 和 type；
 type 为 dumbbell（哑铃）、barbell（杠铃）、smith（史密斯）或 other（其他），
-不记录品牌、型号或变式。所有动作各有一个 muscle_tags 主力部位和可选 notes。
+不记录品牌、型号或变式。所有动作各有一个 muscle_tags 主力部位、可选 notes 和独立的 image。
 archived 仅用于停用的器械用法，仍保留 ID 和备注。
 gyms 为健身房，gym_equipment 关联健身房与实体器械，不关联独立动作。
-记录 ID 稳定且在对应表内唯一。image、thumbnail、cover_image 为 media/ 下原图的相对路径。
-未设图片时显示占位；原缩略图随备份保留。其余字段可包含来源资料或附加属性。
-data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_notes（器械 ID + 用法定义 ID 的独立备注）。
-内置用法由应用提供，不是用户记录。
-data/catalog.json 的 workouts 是私人的训练记录；旧版没有此字段，按无记录处理。
+记录 ID 稳定且在对应表内唯一。image、cover_image 为 media/ 下原图的相对路径。
+未设图片时显示占位；动作和器械图片各自随备份保留。其余字段可包含来源资料或附加属性。
+data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_metadata（按定义 ID 共用的备注与图片）。
+通用绳索站与预置用法均由应用提供，不是用户记录；绳索训练按站点与定义 ID 记录。
+data/catalog.json 的 workouts 是私人的训练记录。
 训练日期是本地日历日期（没有时区）；计时保存手动启停；每组原始重量和单位不转换。
 历史引用允许库中原器械、用法或场馆已删除，名称及图片作为快照保留。
 data/catalog.json 的 cardio 是有氧记录，type 是应用内置项目的稳定标识；

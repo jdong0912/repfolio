@@ -25,3 +25,7 @@ Why not use a private context for data durability? During the failed r2227 relea
 The original private-context cold-service-worker check and its separate validated disk peer-close test are retained as independent coverage, including original ZIP bytes, stale revisions and no cache warmup after peer disconnect. Their separation originated with the old r2227 [disk CacheStorage defect](https://github.com/microsoft/playwright/pull/41701); the new installed-device path checks disk CacheStorage and IndexedDB together. Real quota errors, stale writers and ambiguous commit acknowledgements must still fail visibly. No checks are skipped or retried.
 
 To reproduce locally: `npm ci && npm run build && npx playwright install --with-deps chromium webkit`, then `npm test`, `npm run test:browser` (Chromium) and `ENGINE=webkit npm run test:browser`. For the narrower durable-workout check, use `ENGINE=webkit REPFOLIO_WEBKIT_SHARD=workout npm run test:browser`. Never run these fixtures against a personal browser profile or live data.
+
+## Catalog v8 clean baseline
+
+The owner authorized a one-time pre-v8 compatibility break. Keep the pre-v8 bytes for rejection tests. The checked-in catalog-v8-first backup and its expected JSON were captured from the first v8 candidate with synthetic catalog, gym, Cable metadata, action photo, app test image and three detached training entries. Both browsers must restore these exact frozen bytes via the user-facing restore path and preserve all entities and media. Do not regenerate the file to fix a failing test.

@@ -1,5 +1,4 @@
-import { check, displayVariant, isRecord, newId, validPath } from './model.js';
-import { cableUses, isCableStation } from './cable-catalog.js';
+import { standaloneTypes, check, displayVariant, isRecord, newId, validPath } from './model.js';
 
 export const workoutUnits = ['kg', 'lb'];
 const workoutId = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(value);
@@ -67,10 +66,11 @@ export const workoutActionKey = (target) =>
 export function workoutAction(row, action) {
   return {
     ...actionTarget(row, action),
+    type: row.equipment?.type ?? action.type, // Immutable snapshot: labels and images survive catalog edits/deletions.
     id: newId(),
     name: row.label,
     use: displayVariant(action.variant),
-    image: row.equipment?.image ?? null,
+    image: action.image ?? row.equipment?.image ?? null,
     unit: 'kg',
     sets: [],
   };
@@ -78,10 +78,7 @@ export function workoutAction(row, action) {
 
 export function workoutNotes(data, entry) {
   if (entry.cable_definition_id !== null) {
-    const machine = data.equipment.find((e) => e.id === entry.equipment_id);
-    if (!isCableStation(machine)) return '';
-    return cableUses(data, machine).find((a) =>
-      a.cable_definition_id === entry.cable_definition_id)?.notes ?? '';
+    return data.cable_metadata?.find(row => row.definition_id === entry.cable_definition_id)?.notes ?? '';
   }
   return data.actions.find((a) => a.id === entry.action_id &&
     (a.equipment_id ?? null) === entry.equipment_id)?.notes ?? '';
@@ -155,7 +152,8 @@ export function validateWorkouts(data) {
     const entries = new Set();
     for (const a of w.actions) {
       unique(a, entries);
-      check(nullableId(a.equipment_id) && (
+      check((a.equipment_id === null ? standaloneTypes.includes(a.type) :
+        a.type === (a.cable_definition_id ? 'cable' : 'equipment')) && nullableId(a.equipment_id) && (
         (workoutId(a.action_id) && a.cable_definition_id === null) ||
         (a.action_id === null && workoutId(a.equipment_id) && workoutId(a.cable_definition_id))
       ) && label(a.name) && typeof a.use === 'string' && a.use.length <= 720 &&

@@ -1,9 +1,11 @@
 import { el, button, hint, image } from './ui.js';
 import {
-  check, displayVariant, equipmentUses, newId, parts, pinDefaultUse, remove, title, upsert,
+  check, displayVariant, equipmentUses, newId, parts, remove, title, upsert,
 } from './model.js';
+import { typeIcon } from './catalog-row.js';
 import { photoURLs } from './photos.js';
-import { isCableStation } from './cable-catalog.js';
+import { catalogEquipment, genericCableStation, isCableStation } from './cable-catalog.js';
+import { actionImage } from './photo-field.js';
 import { cableDetail } from './cable-detail.js';
 
 const label = (action) => displayVariant(action.variant);
@@ -78,8 +80,9 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
   function render() {
     if (!panel.dialog.open) return;
     const { data, media } = current();
-    const eq = data.equipment.find((e) => e.id === id);
+    const eq = catalogEquipment(data).find((e) => e.id === id);
     if (!eq) { panel.dialog.close(); return; }
+    const managed = editable && eq.id !== genericCableStation.id;
     const allUses = isCableStation(eq) ? [] : equipmentUses(data, eq);
     const scroll = panel.dialog.scrollTop;
     const heading = panel.dialog.querySelector('.bar h2');
@@ -89,7 +92,8 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     lifetime = new AbortController();
     const formPanel = { ...panel, photoLifetime: lifetime.signal };
     const content = [];
-    if (eq.image) content.push(el('div', 'hero equipment-hero', image(urls.get(media.get(eq.image)))));
+    const src = urls.get(media.get(eq.image)) || typeIcon(eq.type);
+    if (src) content.push(el('div', 'hero equipment-hero', image(src)));
     if (isCableStation(eq)) {
       content.push(cableDetail(formPanel, { equipment: eq, current, commit, editable: editable && !mode }));
     } else {
@@ -111,12 +115,12 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
         const header = el('div', 'use-line', heading);
         const row = el('section', 'action equipment-use', header);
         const editing = mode?.type === 'edit' && mode.id === action.id;
+        if (action.image && !editing) row.append(actionImage(urls.get(media.get(action.image))));
         if (action.notes?.trim() && !editing) row.append(el('p', 'copy use-note', action.notes));
         if (editing) {
-          const edit = actionFields(action, { requireUseName: !isDefault, withClear: true });
-          const form = inlineForm('编辑用法', edit.fields, () => save((draft) => {
-            pinDefaultUse(draft, id);
-            const next = edit.value();
+          const edit = actionFields(formPanel, action, media.get(action.image), { requireUseName: !isDefault, withClear: true });
+          const form = inlineForm('编辑用法', edit.fields, () => save((draft, assets) => {
+            const next = edit.value(assets);
             check(isDefault || label(next), '请填写用法名称');
             upsert(draft.actions, next);
           }));
@@ -146,10 +150,9 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
         actions.append(row);
       });
       if (mode?.type === 'add') {
-        const form = actionFields({ id: newId(), equipment_id: id, muscle_tags: uses[0].muscle_tags }, { requireUseName: true });
-        actions.append(inlineForm('添加用法', form.fields, () => save((draft) => {
-          pinDefaultUse(draft, id);
-          const next = form.value();
+        const form = actionFields(formPanel, { id: newId(), equipment_id: id, muscle_tags: uses[0].muscle_tags }, undefined, { requireUseName: true });
+        actions.append(inlineForm('添加用法', form.fields, () => save((draft, assets) => {
+          const next = form.value(assets);
           check(label(next), '请填写用法名称');
           draft.actions.push(next);
         })));
@@ -160,7 +163,7 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     }
     const secondary = el('div', 'equipment-secondary');
     if (!mode) {
-      if (renderGyms) secondary.append(renderGyms({ equipment: eq, data }));
+      if (renderGyms && eq.id !== genericCableStation.id) secondary.append(renderGyms({ equipment: eq, data }));
       if (eq.brand || eq.model) {
         const metaTitle = el('summary', 'equipment-meta-summary', el('span', '', '器械资料'));
         if (eq.model) metaTitle.append(el('span', 'equipment-model-summary', eq.model));
@@ -171,7 +174,7 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
         if (eq.model) metadata.append(hint('型号 · ' + eq.model));
         secondary.append(metadata);
       }
-      if (editable) {
+      if (managed) {
         secondary.append(el('div', 'tools equipment-management',
           trigger('编辑器械', 'equipment', () => change({ type: 'equipment' }, 'equipment'), 'accent'),
           trigger('删除器械', 'delete-equipment', () => change({ type: 'delete-equipment' }, 'delete-equipment'), 'danger')
