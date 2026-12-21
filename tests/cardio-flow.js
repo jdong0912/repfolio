@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { pack } from '../app/archive.js';
+import { createCardio } from '../app/cardio-model.js';
+import { createWorkout } from '../app/workout-model.js';
+import { fixture } from './fixture.js';
+import { testDevice, restartInstalledDevice } from './test-device.js';
+
+export async function cardioFlow({ browser, options, open, openBackup, exportBackup, pick, saved,
+  disconnect, connect, assertPeerOriginDisconnected }) {
+  const mobile = { ...options, timezoneId: 'UTC', viewport: { width: 320, height: 545 } };
+  let context = await testDevice(browser, mobile);
+  const base = fixture();
+  const localDate = '2028-02-02';
+  const prior = '2028-02-01';
+  const stamp = new Date('2028-02-02T12:00:00Z');
+  base.data.workouts = [{ ...createWorkout(stamp), date: localDate, name: '合成力量' }];
+  base.data.cardio = [
+    { ...createCardio('row', new Date(stamp - 86400000)), duration_s: 300, distance_km: .501, brand: 'Prior Brand', date: prior },
+    ...Array.from({ length: 16 }, (_, i) => ({
+      ...createCardio('hike', new Date(stamp.getTime() + i)),
+      duration_s: 1200 + i, date: prior, distance_km: i + 1,
+    })),
+  ];
+  const bytes = Buffer.from(await (await pack(base)).arrayBuffer());
+  const btn = (p, name) => p.getByRole('button', { name, exact: true }).last();
+  const click = (p, name) => btn(p, name).click();
+  const fill = (p, field, value) => p.locator('.cardio-form [name="' + field + '"]').fill(value);
+  const day = (p, date) => p.locator('.workout-day[data-date="' + date + '"]');
+  const title = (p, name) => p.getByRole('heading', { name, exact: true }).waitFor();
+  const create = async (p, type) => {
+    await click(p, '新建训练');
+    await click(p, '有氧');
+    await click(p, type);
+    await title(p, type);
+    assert.equal(await p.locator('dialog[open]').count(), 0);
+  };
+  const init = async (p) => {
+    await p.clock.setFixedTime(stamp);
+    await openBackup(p);
+    await pick(p, bytes);
+    await click(p, '确认导入');
+    await saved(p);
+    await click(p, '训练');
+  };
+  let exported;
+  try {
+    await context.addInitScript(() => {
+      const viewport = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
+      Object.defineProperty(window, 'visualViewport', { value: viewport });
+      window.cardioViewport = (loss) => {
+        viewport.height = innerHeight - loss;
+        viewport.dispatchEvent(new Event('resize'));
+      };
+    });
+    let p = await open(context);
+    await init(p);
+    await create(p, '划船');
+    const form = p.locator('.cardio-form');
+    await click(p, '保存');
+
+    assert.match(await form.locator('[name=minutes]').evaluate((n) => n.validationMessage), /大于 0/);
+    await fill(p, 'minutes', '8');
+    await fill(p, 'seconds', '60');
+    await click(p, '保存');
+    assert.match(await form.locator('[name=seconds]').evaluate((n) => n.validationMessage), /0–59/);
+    await fill(p, 'seconds', '9');
+    await fill(p, 'distance_km', '0.5011');
+    await click(p, '保存');
+    assert.match(await form.locator('[name=distance_km]').evaluate((n) => n.validationMessage), /3 位小数/);
+    await fill(p, 'distance_km', '0.501');
+    await fill(p, 'brand', 'New Brand');
+    await p.evaluate(() => window.cardioViewport(245));
+    await p.waitForFunction(() => {
+      const field = document.querySelector('.cardio-form [name=brand]').getBoundingClientRect();
+      const area = document.getElementById('content').getBoundingClientRect();
+      return document.documentElement.hasAttribute('data-soft-keyboard') && field.bottom < area.bottom;
+    });
+    await form.locator('[name=brand]').blur();
+    await p.waitForFunction(() => !document.documentElement.hasAttribute('data-soft-keyboard'));
+    await p.evaluate(() => window.cardioViewport(0));
+    await click(p, '历史');
+    await title(p, '划船历史');
+    await p.getByText('Prior Brand', { exact: true }).waitFor();
+    assert.equal(await p.locator('.cardio-history-row').count(), 1);
+    await click(p, '‹ 记录');
+    assert.equal(await form.locator('[name=brand]').inputValue(), 'New Brand');
+    assert.equal(await form.locator('[name=distance_km]').inputValue(), '0.501');
+    assert.equal(await form.locator('[name=date]').inputValue(), localDate);
+    assert.equal(await form.locator('[name=distance_km]').evaluate((n) => parseFloat(getComputedStyle(n).fontSize) >= 16), true);
+    await disconnect(context);
+    await click(p, '保存');
+    await title(p, '训练');
+    await p.locator('.workout-calendar').waitFor();
+    assert.deepEqual((await p.locator('.workout-record-name').allTextContents()).sort(), ['划船', '合成力量']);
+    assert.equal(await day(p, localDate).locator('[data-cardio]').count(), 1);
+
+    for (const [type, fields] of Object.entries({
+      '爬坡': ['slope_pct', 'distance_km'], '爬楼机': ['speed_level', 'floors', 'steps'],
+      '跑步': ['distance_km', 'slope_pct'], '徒步': ['distance_km', 'elevation_m'], '骑行': ['distance_km', 'power_w'],
+    })) {
+      await create(p, type);
+      assert.deepEqual(await form.locator('input').evaluateAll((nodes) => nodes.map((n) => n.name)),
+        ['minutes', 'seconds', ...fields, 'avg_hr_bpm', 'brand', 'date']);
+      if (type === '骑行') {
+        // Simulate a quick back before confirmation. No empty record may appear.
+        await click(p, '‹ 项目');
+        await click(p, '‹ 训练');
+      } else {
+        if (type === '爬坡') {
+          await fill(p, 'seconds', '59'); // blank minutes still records a valid sub-minute session
+          await fill(p, 'distance_km', '0.051');
+        } else await fill(p, 'minutes', '15');
+        await fill(p, 'date', prior);
+        await fill(p, fields[0], '2');
+        await click(p, '保存');
+        await title(p, '训练');
+      }
+    }
+
+    await click(p, '有氧历史');
+    assert.equal(await p.locator('.cardio-glyph svg').count(), 6);
+    await click(p, '徒步');
+    await p.locator('.cardio-history-row').last().scrollIntoViewIfNeeded();
+    assert.equal(await p.locator('.cardio-history-row').count(), 17);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await click(p, '‹ 有氧历史');
+    await click(p, '爬坡');
+    assert.deepEqual(await p.locator('.cardio-history-metrics span').allTextContents(),
+      ['0:59', '2 %', '0.051 km', '3.1 km/h']);
+    await click(p, '‹ 有氧历史');
+    await click(p, '骑行');
+    await p.getByText('还没有这项运动的历史。', { exact: true }).waitFor();
+    await click(p, '‹ 有氧历史');
+    await click(p, '划船');
+    assert.deepEqual(await p.locator('.cardio-tag').allTextContents(), ['New Brand', 'Prior Brand']);
+    await p.locator('.cardio-history-row').first().click();
+    await p.getByText('8:08 /500 m', { exact: true }).waitFor();
+    await click(p, '删除这次有氧');
+    await p.locator('dialog[open]').waitFor();
+    await click(p, '取消');
+    await saved(p);
+    await click(p, '编辑');
+    await fill(p, 'date', prior);
+    await click(p, '保存');
+    await title(p, '划船');
+    await click(p, '‹ 历史');
+    await click(p, '‹ 有氧历史');
+    await click(p, '‹ 训练');
+    await day(p, localDate).click();
+    assert.deepEqual(await p.locator('.workout-record-name').allTextContents(), ['合成力量']);
+
+    // Disk-backed WebKit peers keep already loaded tabs; unlike newer browser
+    // builds, pinned WebKit can have broken disk Cache Storage response metadata.
+    // The existing full suite checks cold offline app assets in memory WebKit.
+    if (browser.browserType().name() === 'chromium') {
+      await p.close();
+      p = await open(context);
+    } else {
+      await assertPeerOriginDisconnected();
+      await connect(context);
+      context = await restartInstalledDevice(context); // reopens real IndexedDB on disk
+      p = await open(context);
+      await disconnect(context);
+    }
+    await click(p, '训练');
+    await click(p, '有氧历史');
+    await click(p, '划船');
+    assert.deepEqual(await p.locator('.cardio-tag').allTextContents(), ['New Brand', 'Prior Brand']);
+    await p.locator('.cardio-history-row').last().click();
+    await click(p, '删除这次有氧');
+    await click(p, '删除有氧');
+    await saved(p);
+    await p.waitForFunction(() => document.querySelectorAll('.cardio-history-row').length === 1);
+    await click(p, '‹ 有氧历史');
+    await click(p, '‹ 训练');
+    exported = await exportBackup(p);
+    const r = exported.snapshot.data.cardio.find((item) => item.type === 'row');
+    assert.equal(r.date, prior);
+    assert.equal(r.distance_km, .501);
+    assert.equal(r.duration_s, 489);
+    assert.equal(r.brand, 'New Brand');
+    assert.equal('avg_hr_bpm' in r, false);
+    assert.equal('pace' in r, false);
+    assert.equal(exported.snapshot.data.cardio.find((item) => item.type === 'incline').duration_s, 59);
+    assert.equal(exported.snapshot.manifest.counts.cardio, 21);
+  } finally {
+    await connect(context);
+    await context.close();
+  }
+
+  const restore = await testDevice(browser, mobile);
+  try {
+    const p = await open(restore);
+    await disconnect(restore);
+    await openBackup(p);
+    await pick(p, exported.bytes);
+    await click(p, '确认导入');
+    await saved(p);
+    const restored = await exportBackup(p);
+    assert.deepEqual(restored.snapshot.data, exported.snapshot.data);
+    await click(p, '训练');
+    await click(p, '有氧历史');
+    await click(p, '划船');
+    await p.getByText('New Brand', { exact: true }).waitFor();
+  } finally {
+    await connect(restore);
+    await restore.close();
+  }
+}

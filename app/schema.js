@@ -1,3 +1,4 @@
+import { cardioTypes, cardioMetrics, maxDuration } from './cardio-model.js';
 import { parts, version } from './model.js';
 
 const id = { type: 'string', pattern: '^[A-Za-z0-9_-]{1,160}$' };
@@ -18,6 +19,16 @@ export const schema = {
   required: ['version', 'equipment', 'actions', 'gyms', 'gym_equipment'],
   properties: {
     version: { const: version },
+    cardio: table(['id', 'type', 'date', 'created_at', 'duration_s'], {
+      id, type: { enum: Object.keys(cardioTypes) },
+      date: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
+      created_at: { type: 'integer', minimum: 0 },
+      duration_s: { type: 'integer', minimum: 1, maximum: maxDuration },
+      brand: { ...text, maxLength: 80 }, gym_id: id, gym_name: text,
+      ...Object.fromEntries(Object.entries(cardioMetrics).map(([key, m]) => [key, {
+        type: m.decimals ? 'number' : 'integer', minimum: m.min ?? (m.negative ? -m.max : 0), maximum: m.max,
+      }])),
+    }),
     workouts: table(['id', 'name', 'date', 'created_at', 'gym_id', 'gym_name', 'elapsed_ms', 'running_since', 'actions'], {
       id, name: text, date: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
       created_at: { type: 'integer', minimum: 0 }, gym_id: { anyOf: [id, { type: 'null' }] },
@@ -88,5 +99,9 @@ data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_note
 data/catalog.json 的 workouts 是私人的训练记录；旧版没有此字段，按无记录处理。
 训练日期是本地日历日期（没有时区）；计时保存手动启停；每组原始重量和单位不转换。
 历史引用允许库中原器械、用法或场馆已删除，名称及图片作为快照保留。
+data/catalog.json 的 cardio 是有氧记录，type 是应用内置项目的稳定标识；
+duration_s 按秒保存。可选指标省略时表示未填写；距离 km、坡度 %，楼梯机速度档位是原始机读数，
+楼层/步数分别保存，累计爬升 m、平均功率 W、平均心率 bpm，配速和速度不写入备份。
+brand 是设备品牌原文，gym_id 和 gym_name 为可选的场馆及名称快照。
 训练记录只进入个人完整备份，不能进入初始资源包。包内没有账户凭据。
 校验和用于发现损坏，不能证明发送者身份。`;
