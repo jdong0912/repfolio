@@ -1,3 +1,4 @@
+import { testDevice, restartInstalledDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
@@ -7,11 +8,11 @@ import { query } from '../app/query.js';
 import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-model.js';
 
 export async function workoutFlow({
-  browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect,
+  browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect, assertPeerOriginDisconnected, catalogRevision,
 }) {
   await workoutTypeFlow({ browser, options, open, disconnect, connect });
   await workoutCalendarFlow({ browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect });
-  const context = await browser.newContext(options);
+  let context = await testDevice(browser, options);
   const button = (p, name) => p.getByRole('button', { name, exact: true }).last();
   const click = (p, name) => button(p, name).click();
   const field = (p, name) => p.getByLabel(name, { exact: true }).last();
@@ -27,7 +28,7 @@ export async function workoutFlow({
     }
   };
   try {
-    const p = await open(context);
+    let p = await open(context);
     const seed = fixture();
     seed.data.actions.push({ id: 'body', name: '俯卧撑', muscle_tags: ['chest'] });
     seed.data.equipment.push({ id: 'cs', name: 'Cable Station', brand: 'A', cable_station: true });
@@ -74,9 +75,9 @@ export async function workoutFlow({
     await p.getByRole('checkbox', { name: '俯卧撑', exact: true }).check();
     await click(p, '添加 3 个动作');
     await noDialog(p);
-    const actions = editor(p).locator('.workout-movement');
+    let actions = editor(p).locator('.workout-movement');
     assert.equal(await actions.count(), 3);
-    const first = actions.first();
+    let first = actions.first();
     await first.getByRole('radio', { name: 'lb', exact: true }).check();
     await ready(p);
     await first.getByLabel('第 1 组重量', { exact: true }).fill('45');
@@ -186,6 +187,34 @@ export async function workoutFlow({
     await p.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     await button(p, '开始训练计时').waitFor();
     await click(p, '返回训练记录');
+
+    if (browser.browserType().name() === 'webkit') {
+      // No origin or live process can supply this data: restart while still disconnected.
+      const beforeRestart = await exportBackup(p);
+      const revisionBefore = await catalogRevision(p);
+      await assertPeerOriginDisconnected();
+      context = await restartInstalledDevice(context);
+      p = await open(context);
+      await assertPeerOriginDisconnected();
+      assert.equal(await catalogRevision(p), revisionBefore);
+      const afterRestart = await exportBackup(p);
+      assert.deepEqual(afterRestart.snapshot.data, beforeRestart.snapshot.data);
+      assert.deepEqual([...afterRestart.snapshot.media.keys()].sort(), [...beforeRestart.snapshot.media.keys()].sort());
+      for (const [id, blob] of beforeRestart.snapshot.media) {
+        const restored = afterRestart.snapshot.media.get(id);
+        assert.equal(restored.type, blob.type);
+        assert.deepEqual(Buffer.from(await restored.arrayBuffer()), Buffer.from(await blob.arrayBuffer()));
+      }
+      await click(p, '训练');
+      await selectWorkoutDate(p, '2026-12-01');
+      await p.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
+      await editor(p).waitFor();
+      actions = editor(p).locator('.workout-movement');
+      first = actions.first();
+      assert.equal(await actions.count(), 3);
+      await p.locator('.workout-movement').first().locator('.thumb img').evaluate(img => img.decode());
+      await click(p, '返回训练记录');
+    }
 
     // A second workout uses precisely the same variation and reads only checked historical sets.
     await click(p, '新建训练');
@@ -302,7 +331,7 @@ export async function workoutFlow({
 
 async function workoutScrollAndAlignment(runtime) {
   const { browser, options, open, openBackup, saved, pick, disconnect, connect, exportBackup } = runtime;
-  const context = await browser.newContext({ ...options, viewport: { width: 390, height: 650 } });
+  const context = await testDevice(browser, { ...options, viewport: { width: 390, height: 650 } });
   // Playwright cannot drive a physical iOS keypad. Supply both its
   // overlay-shaped VisualViewport readings and native layout resizes.
   await context.addInitScript(() => {

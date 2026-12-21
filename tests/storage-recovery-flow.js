@@ -1,3 +1,4 @@
+import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -96,7 +97,7 @@ async function digestMedia(snapshot) {
     [key, blob.type, createHash('sha256').update(Buffer.from(await blob.arrayBuffer())).digest('hex')]));
 }
 export async function storageRecoveryFlow({ browser, options, open, openBackup, exportBackup, pick, saved, disconnect, connect }) {
-  const context = await browser.newContext({ ...options, viewport: { width: 320, height: 568 } });
+  const context = await testDevice(browser, { ...options, viewport: { width: 320, height: 568 } });
   const page = await open(context);
   const click = (p, title) => p.getByRole('button', { name: title, exact: true }).last().click();
   const rows = () => page.locator('#rows .row');
@@ -205,7 +206,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await context.close();
   }
 
-  const cleanContext=await browser.newContext(options);
+  const cleanContext=await testDevice(browser, options);
   try {
     const clean=await open(cleanContext);
     // A freshly opened schema has no current marker. Ordinary first-run still

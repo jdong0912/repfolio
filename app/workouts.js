@@ -662,10 +662,14 @@ export function mountWorkouts(root, { current, commit }) {
     function announce(message) { live.textContent = message; }
     function place(row, next, handle, keepFocus) {
       if (row.nextElementSibling === next) return;
+      // DOM reordering can scroll-anchor to a neighboring row. Keep the
+      // user's actual drop viewport before ensuring the moved row is visible.
+      const dropTop = scroller.scrollTop;
       if (typeof list.moveBefore === 'function') list.moveBefore(row, next);
       else list.insertBefore(row, next);
       saveOrder(row.dataset.sortAction, next?.dataset.sortAction ?? null);
       const position = [...list.children].indexOf(row) + 1;
+      scroller.scrollTop = dropTop;
       row.scrollIntoView({ block: 'nearest' });
       if (keepFocus) handle.focus({ preventScroll: true });
       announce(row.querySelector('.title').textContent + '，第 ' + position + ' 项');

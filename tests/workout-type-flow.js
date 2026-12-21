@@ -1,7 +1,8 @@
+import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 
 export async function workoutTypeFlow({ browser, options, open, disconnect, connect }) {
-  const context = await browser.newContext({ ...options, viewport: { width: 320, height: 545 } });
+  const context = await testDevice(browser, { ...options, viewport: { width: 320, height: 545 } });
   const name = (p, label) => p.getByRole('button', { name: label, exact: true });
   const plus = (p) => name(p, '新建训练');
   const strength = (p) => name(p, '力量训练');
@@ -98,7 +99,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
   }
 
   // Exercise older iOS engines that lack the native popover API as well.
-  const fallback = await browser.newContext({ ...options, viewport: { width: 320, height: 545 } });
+  const fallback = await testDevice(browser, { ...options, viewport: { width: 320, height: 545 } });
   try {
     await fallback.addInitScript(() => {
       Object.defineProperty(HTMLElement.prototype, 'showPopover', { configurable: true, value: undefined });

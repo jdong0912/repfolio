@@ -1,3 +1,4 @@
+import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { version } from '../app/model.js';
@@ -9,7 +10,7 @@ const snapshotV3 = async (kind) => Buffer.from(await readFile(
 export async function cableFlow({ browser, options, base, open, openBackup, exportBackup, pick, saved,
   persistedCatalogVersion, disconnect, connect }) {
   const small = { ...options, viewport: { width: 320, height: 568 } };
-  const context = await browser.newContext(small);
+  const context = await testDevice(browser, small);
   const old = JSON.parse(await readFile(new URL('production-bce4fe6.expected.json', frozen), 'utf8'));
   const btn = (target, name) => target.getByRole('button', { name, exact: true }).last();
   const tap = (target, name) => btn(target, name).tap();
@@ -164,7 +165,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await context.close();
   }
 
-  const installed = await browser.newContext(small);
+  const installed = await testDevice(browser, small);
   try {
     const carrier = await installed.newPage();
     await carrier.goto(base + 'legacy');

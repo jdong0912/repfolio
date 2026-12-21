@@ -1,3 +1,4 @@
+import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
@@ -8,7 +9,7 @@ const openSheet = 'dialog[open]';
 // Desktop browser automation cannot raise the iPhone keyboard. Drive the
 // measurements the app reads, and exercise the real controls and CSS layout.
 export async function mobileViewportFlow(browser, options, open) {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   try {
     await context.addInitScript(() => {
       const viewport = Object.assign(new EventTarget(), {

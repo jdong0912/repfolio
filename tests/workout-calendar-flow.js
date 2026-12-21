@@ -1,3 +1,4 @@
+import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
 import { createWorkout } from '../app/workout-model.js';
@@ -49,7 +50,7 @@ export async function workoutCalendarFlow({ browser, options, open, openBackup, 
     [320, 545, 'Pacific/Pago_Pago', '2028-01-31'],
     [390, 844, 'Pacific/Kiritimati', '2028-02-02'],
   ]) {
-    const ctx = await browser.newContext({ ...options, viewport: { width, height }, timezoneId: zone });
+    const ctx = await testDevice(browser, { ...options, viewport: { width, height }, timezoneId: zone });
     try {
       const p = await open(ctx);
       await p.clock.setFixedTime(stamp);

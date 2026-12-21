@@ -52,7 +52,7 @@ a:active {
 button:focus,
 a.primary:focus,
 :is(h1, h2)[tabindex="-1"]:focus {
-  outline: none;
+  outline: 0 none;
 }
 a:not(.primary):focus-visible,
 input:focus-visible,
