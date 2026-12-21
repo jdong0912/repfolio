@@ -172,6 +172,9 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Space the labels optically without growing the row when titles wrap. */
+.workout-action-header .title { transform: translateY(-1px); }
+.workout-action-header .sub { transform: translateY(1px); }
 .workout-action-header .row, .workout-sort-caption.row { min-height: 71px; }
 .workout-action-header .arrow.row-expanded, .workout-choice .arrow.row-expanded { transform: rotate(225deg); }
 .workout-action-header .arrow.row-collapsed, .workout-choice .arrow.row-collapsed { transform: rotate(45deg); }
@@ -245,6 +248,8 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   min-height: 51px;
   border-bottom: 1px solid #f0f1f4;
 }
+/* Keep the final set edge and the space taken up by each internal border. */
+.workout-sets > .workout-set[data-set-id]:not(:last-child) { border-bottom-color: transparent; }
 .workout-set:focus-within:not(.workout-set-labels) { box-shadow: inset 2px 0 #a9bcff; }
 .workout-set-labels { color: var(--gray); font-size: .8rem; min-height: 45px; border: 0; white-space: nowrap; }
 .workout-unit-label { grid-column: 2; display: grid; place-items: center; }

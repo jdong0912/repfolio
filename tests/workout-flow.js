@@ -355,7 +355,25 @@ async function workoutScrollAndAlignment(runtime) {
         return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height };
       };
       const sets = [...document.querySelectorAll('.workout-movement:first-child [data-set-id]')];
+      const first = sets[0].closest('.workout-movement');
+      const title = first.querySelector('.workout-action-header .title');
+      const subtitle = first.querySelector('.workout-action-header .sub');
+      const gap = subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
+      const rowHeight = first.querySelector('.workout-action-header').getBoundingClientRect().height;
+      title.style.transform = subtitle.style.transform = 'none';
+      const gapWithoutOffsets = subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
+      const rowHeightWithoutOffsets = first.querySelector('.workout-action-header').getBoundingClientRect().height;
+      title.style.removeProperty('transform');
+      subtitle.style.removeProperty('transform');
       return {
+        titleLines: box(title).height / parseFloat(getComputedStyle(title).lineHeight),
+        gapIncrease: gap - gapWithoutOffsets,
+        rowHeightPreserved: rowHeight === rowHeightWithoutOffsets,
+        setEdges: sets.map((s) => {
+          const { borderBottomColor, borderBottomWidth } = getComputedStyle(s);
+          return [borderBottomColor, borderBottomWidth];
+        }),
+        movementEdge: getComputedStyle(first).borderBottomColor,
         icons: [...document.querySelectorAll('.workout-action-header > .workout-tool.accent')].map((b) => box(b).left),
         contentWidth: document.getElementById('content').scrollWidth,
         contentHeight: document.getElementById('content').scrollHeight,
@@ -372,6 +390,14 @@ async function workoutScrollAndAlignment(runtime) {
     });
     assert(state.icons.length > 1 && new Set(state.icons).size === 1, 'info buttons align even on wrapped and thumbnail-less rows');
     assert(state.contentWidth <= width && state.contentHeight > 1300, 'no overflow and more than a screen of movements');
+    assert(state.titleLines >= 1.95 && Math.abs(state.gapIncrease - 2) < 0.1 && state.rowHeightPreserved,
+      'wrapped labels gain 2 CSS pixels of separation without growing the row');
+    assert.deepEqual(state.setEdges, [
+      ['rgba(0, 0, 0, 0)', '1px'],
+      ['rgba(0, 0, 0, 0)', '1px'],
+      ['rgb(240, 241, 244)', '1px'],
+    ], 'only borders between the completed warm-up, blank and zero-weight sets are transparent');
+    assert.notEqual(state.movementEdge, 'rgba(0, 0, 0, 0)', 'movement boundaries are still visible');
     const center = (q) => (q.left + q.right) / 2;
     for (let i = 0; i < state.weight.length; i++) {
       const { weight, reps, unit, weightHeader, repsHeader } = state;
