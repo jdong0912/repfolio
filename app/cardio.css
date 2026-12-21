@@ -58,9 +58,7 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
-/* The shell remains the only scroller. The form column must never inherit the
-   intrinsic inline size of a native control; vertical scroll/pinch stay native. */
-#content:has(.cardio-page) { overscroll-behavior-x: none; }
+/* Keep the form column independent of native controls’ intrinsic inline size. */
 .cardio-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
 .cardio-form .field { margin: 0; }
 .cardio-form input, .cardio-form select { min-width: 0; width: 100%; font-size: max(1rem, 1em); }
