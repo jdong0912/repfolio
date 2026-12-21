@@ -480,15 +480,21 @@ async function muscleFilterFlow() {
       assert.equal(await p.locator('#rows .row .part').count(), 0);
     };
     const boundary = p.locator('#rows .row.boundary');
+    const bodyweight = p.locator('#rows').getByRole('heading', { name: '自重', exact: true });
+    async function expectBodyweight() {
+      assert.equal(await bodyweight.count(), 1);
+      assert.match(await bodyweight.evaluate((heading) => heading.nextElementSibling.textContent), /独立肩部动作/);
+      assert.equal(await boundary.count(), 0, 'the semantic heading replaces the old standalone divider');
+    }
     await checkRow('夹胸 / 反向飞鸟');
-    assert.match(await boundary.innerText(), /独立肩部动作/);
+    await expectBodyweight();
     await choose('部位', '胸');
     await checkRow('夹胸');
+    assert.equal(await bodyweight.count(), 0);
     assert.equal(await boundary.count(), 0);
     await choose('部位，胸', '肩');
     await checkRow('反向飞鸟');
-    assert.equal(await p.getByText('独立肩部动作', { exact: true }).count(), 1);
-    assert.equal(await boundary.count(), 0);
+    await expectBodyweight();
 
     await row.tap();
     const detail = p.locator('dialog.equipment-detail[open]');
@@ -507,10 +513,11 @@ async function muscleFilterFlow() {
     assert.equal(await row.count(), 0);
     await click(p, '全部清除');
     await checkRow('夹胸 / 反向飞鸟');
-    assert.equal(await boundary.count(), 1);
+    await expectBodyweight();
 
     await choose('部位', '背');
     assert.equal(await row.count(), 0);
+    assert.equal(await bodyweight.count(), 0);
   } finally {
     await context.close();
   }

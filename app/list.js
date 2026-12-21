@@ -116,7 +116,7 @@ export function mountCatalog({
       );
     }
     for (const row of result) {
-      if (row.groupStart) rows.append(catalogGroupHeading(groupHeadingTag));
+      if (row.groupStart) rows.append(catalogGroupHeading(groupHeadingTag, row.group));
       rows.append(showRow(row, media, urls));
     }
   }

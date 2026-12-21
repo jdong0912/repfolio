@@ -125,7 +125,7 @@ function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
       const content = [];
       let list;
       for (const row of equipment) {
-        if (row.groupStart) content.push(catalogGroupHeading('h4'));
+        if (row.groupStart) content.push(catalogGroupHeading('h4', row.group));
         if (!list || row.groupStart) {
           list = gymList('gym-list gym-equipment');
           content.push(list);
