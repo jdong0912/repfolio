@@ -22,6 +22,7 @@ export const cardioTypes = Object.freeze(Object.fromEntries([
   ['ride', '骑行', ['distance_km', 'power_w']],
   ['hiit', 'HIIT', []],
   ['hyrox', 'HYROX', []],
+  ['kickboxing', '踢拳', []],
 ].map(([id, label, fields]) => [id, Object.freeze({ label, fields: Object.freeze([...fields, 'avg_hr_bpm']) })])));
 const validId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(v);
 export const maxDuration = 599999;

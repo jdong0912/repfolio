@@ -1,4 +1,4 @@
-// Repfolio · eight original cardio pictograms. Static, self-contained SVG markup.
+// Repfolio · nine original cardio pictograms. Static, self-contained SVG markup.
 // Example: button.innerHTML = cardioIcons.hike; set the button's CSS color/size.
 const shapes = {
   // Inclined treadmill: the moving deck is cut from the chassis.
@@ -17,6 +17,8 @@ const shapes = {
   hiit: `<path fill-rule="evenodd" d="M2.3 19.2 4.9 7.7q.16-.7.88-.94l3.18-1q.98-.3.76.7L7.04 19.9H3q-.87 0-.7-.7Zm4.2-9.85-.53 2.22 1.13-.3.53-2.24Zm2.12 9.81 1.4-5.93q.22-.94 1.18-.94h2.59q.83 0 .63.78l-1.63 6.83H9.26q-.82 0-.64-.74Zm5.77-.06 2.68-11.4q.16-.7.88-.94l3.18-1q.98-.3.76.7L19.21 19.9h-4.18q-.83 0-.64-.8Zm4.3-9.76-.53 2.23 1.14-.3.53-2.24Z"/>`,
   // A weighted sled with two upright push poles and a contrast cutout.
   hyrox: `<path fill-rule="evenodd" d="m2.3 17.6 12.9-3.3q.58-.15 1.12.04l5.28 2q.65.25.65.9v.95q0 .61-.64.79l-13.7 3.39q-.61.15-1.18-.06l-4.7-1.74q-.48-.18-.48-.69v-1.15q0-.92.75-1.13ZM8 20.1q-.44.11-.31.51.1.38.54.26l10.75-2.65q.41-.1.31-.49-.1-.38-.51-.28Z"/><path d="M4.05 7.8a.92.92 0 0 1 1.84 0v10.35l-1.84.49Zm3.4-2.25a.9.9 0 0 1 1.8 0v11.73l-1.8.45Z"/><path fill-rule="evenodd" d="M11.45 12.38a1.06 1.06 0 0 1 .82-.96l2.44-.6V9.46a.8.8 0 0 1 1.6 0v1.29q.59-.06 1.12.11l1.95.63q.69.23.69.74v2.68q0 .59-.91.86l-3.64 1.03q-.81.22-1.58-.03l-1.77-.58q-.72-.24-.72-.81Zm.74.9v.67l2.22.75q.55.18 1.13.01l3.8-1.08v-.7l-3.8 1.09q-.57.16-1.13-.02Z"/>`,
+  // A kickboxer with a high guard and an extended kicking leg.
+  kickboxing: `<path d="M7.65 5.2a1.87 1.87 0 1 1 3.74 0 1.87 1.87 0 0 1-3.74 0ZM7.87 8.17c.79-.42 1.45-.09 1.94.65l2.37 3.3 3.68-1.18 3.85-2.23.41-.85a1.08 1.08 0 0 1 1.95.92l-.65 1.35q-.21.43-.63.66l-4.1 2.44-4.97 1.73-1.57 2.81-.92 2.04.66.34a.97.97 0 0 1-.81 1.76l-2.22-.31q-.96-.21-.53-1.27l1.4-3.43 1.34-2.71-2.11-3.42c-.67-1.05-.2-2.11.91-2.6Z"/><path fill-rule="evenodd" d="M10.92 8.36l1.34-.56.11-.74q.11-1.13 1.29-1.32.94-.15 1.29.75.3.76-.25 1.46l-.39.54q-.23.3-.59.36l-1.9.83Zm2.07-.34.51-.09.46-.56-.44.02Z"/><path d="m6.84 8.41-.78.87-.88-.85.07-1.12q.08-.95-.86-1.11-.9-.15-1.14.73l-.38 1.38q-.14.53.24.92l2.02 2.18q.43.46.89.16l.33-.22a3.07 3.07 0 0 1 .49-2.94Z"/>`,
 };
 const wrap = (body) => '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">' + body + '</svg>';
 export const cardioIcons = Object.freeze(Object.fromEntries(Object.entries(shapes).map(([key, body]) => [key, wrap(body)])));

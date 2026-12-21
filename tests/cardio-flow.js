@@ -13,6 +13,7 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
   const localDate = '2028-02-02';
   const prior = '2028-02-01';
   const hiitDate = '2028-02-03';
+  const kickboxingDate = '2028-02-04';
   const stamp = new Date('2028-02-02T12:00:00Z');
   base.data.workouts = [{ ...createWorkout(stamp), date: localDate, name: '合成力量' }];
   base.data.cardio = [
@@ -43,7 +44,7 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     await saved(p);
     await click(p, '训练');
   };
-  let exported, hiitId, hyroxId;
+  let exported, hiitId, hyroxId, kickboxingId;
   try {
     await context.addInitScript(() => {
       const viewport = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1 });
@@ -175,8 +176,32 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     await title(p, '训练');
     await day(p, hiitDate).locator('[data-cardio]').filter({ hasText: /^HYROX$/ }).waitFor();
     assert.deepEqual((await p.locator('.workout-record-name').allTextContents()).sort(), ['HIIT', 'HYROX']);
+    await click(p, '新建训练');
+    await click(p, '有氧');
+    const kickboxingRow = btn(p, '踢拳');
+    await kickboxingRow.scrollIntoViewIfNeeded();
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const kickboxingGlyph = kickboxingRow.locator('svg');
+    assert.equal(await kickboxingGlyph.getAttribute('viewBox'), '0 0 24 24');
+    assert.equal(await kickboxingGlyph.getAttribute('aria-hidden'), 'true');
+    assert.ok((await kickboxingGlyph.locator('path').count()) > 0);
+    await kickboxingRow.click();
+    await title(p, '踢拳');
+    assert.deepEqual(await form.locator('input').evaluateAll((nodes) => nodes.map((n) => n.name)),
+      ['minutes', 'seconds', 'avg_hr_bpm', 'brand', 'date']);
+    await fill(p, 'minutes', '36');
+    await fill(p, 'avg_hr_bpm', '142');
+    await fill(p, 'date', kickboxingDate);
+    await click(p, '保存');
+    await title(p, '训练');
+    await day(p, kickboxingDate).locator('[data-cardio]').filter({ hasText: /^踢拳$/ }).waitFor();
     await click(p, '有氧历史');
-    assert.equal(await p.locator('.cardio-glyph svg').count(), 8);
+    assert.equal(await p.locator('.cardio-glyph svg').count(), 9);
+    await click(p, '踢拳');
+    await title(p, '踢拳历史');
+    assert.equal(await p.locator('.cardio-history-row').count(), 1);
+    assert.deepEqual(await p.locator('.cardio-history-metrics span').allTextContents(), ['36:00']);
+    await click(p, '‹ 有氧历史');
     await click(p, 'HYROX');
     await title(p, 'HYROX历史');
     assert.equal(await p.locator('.cardio-history-row').count(), 1);
@@ -261,7 +286,13 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     assert.equal(hyrox.date, hiitDate);
     assert.equal(hyrox.duration_s, 3720);
     assert.deepEqual(Object.keys(hyrox).sort(), ['created_at', 'date', 'duration_s', 'id', 'type']);
-    assert.equal(exported.snapshot.manifest.counts.cardio, 23);
+    const kickboxing = exported.snapshot.data.cardio.find((item) => item.type === 'kickboxing');
+    kickboxingId = kickboxing.id;
+    assert.equal(kickboxing.date, kickboxingDate);
+    assert.equal(kickboxing.duration_s, 2160);
+    assert.equal(kickboxing.avg_hr_bpm, 142);
+    assert.deepEqual(Object.keys(kickboxing).sort(), ['avg_hr_bpm', 'created_at', 'date', 'duration_s', 'id', 'type']);
+    assert.equal(exported.snapshot.manifest.counts.cardio, 24);
   } finally {
     await connect(context);
     await context.close();
@@ -279,8 +310,15 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     assert.deepEqual(restored.snapshot.data, exported.snapshot.data);
     assert.equal(restored.snapshot.data.cardio.find((item) => item.type === 'hiit').id, hiitId);
     assert.equal(restored.snapshot.data.cardio.find((item) => item.type === 'hyrox').id, hyroxId);
+    assert.equal(restored.snapshot.data.cardio.find((item) => item.type === 'kickboxing').id, kickboxingId);
     await click(p, '训练');
     await click(p, '有氧历史');
+    await click(p, '踢拳');
+    await p.locator('.cardio-history-row').click();
+    await p.locator('.cardio-metrics dd').filter({ hasText: /^142 bpm$/ }).waitFor();
+    assert.deepEqual(await p.locator('.cardio-metrics dd').allTextContents(), ['36:00', '142 bpm']);
+    await click(p, '‹ 历史');
+    await click(p, '‹ 有氧历史');
     await click(p, 'HYROX');
     await p.locator('.cardio-history-row').click();
     await p.locator('.cardio-metrics dd').filter({ hasText: /^62:00$/ }).waitFor();
