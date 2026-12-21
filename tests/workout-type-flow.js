@@ -7,6 +7,8 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
   const strength = (p) => name(p, '力量训练');
   const records = (p) => p.locator('.workout-record');
   const editor = (p) => p.locator('#records-view.workout-open');
+  // Native popovers are visible before their queued toggle handler moves focus.
+  const focused = (p, button) => button.and(p.locator(':focus')).waitFor({ timeout: 3000 });
   async function openRecords(p) {
     await name(p, '记录').click();
     await plus(p).waitFor();
@@ -40,10 +42,10 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await plus(p).focus();
     await plus(p).press('Enter');
     await strength(p).waitFor();
-    assert.equal(await strength(p).evaluate((node) => document.activeElement === node), true);
-    await strength(p).press('Escape');
+    await focused(p, strength(p));
+    await p.keyboard.press('Escape');
     await strength(p).waitFor({ state: 'hidden' });
-    assert.equal(await plus(p).evaluate((node) => document.activeElement === node), true);
+    await focused(p, plus(p));
     await count(p, 0);
 
     await plus(p).tap();
@@ -109,9 +111,10 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await strength(p).waitFor({ state: 'hidden' });
     await plus(p).press('Enter');
     await strength(p).waitFor();
-    await strength(p).press('Escape');
+    await focused(p, strength(p));
+    await p.keyboard.press('Escape');
     await strength(p).waitFor({ state: 'hidden' });
-    assert.equal(await plus(p).evaluate((node) => document.activeElement === node), true);
+    await focused(p, plus(p));
     await count(p, 0);
     await plus(p).tap();
     await strength(p).tap();
