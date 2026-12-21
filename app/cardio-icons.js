@@ -1,4 +1,4 @@
-// Repfolio · seven original cardio pictograms. Static, self-contained SVG markup.
+// Repfolio · eight original cardio pictograms. Static, self-contained SVG markup.
 // Example: button.innerHTML = cardioIcons.hike; set the button's CSS color/size.
 const shapes = {
   // Inclined treadmill: the moving deck is cut from the chassis.
@@ -15,6 +15,8 @@ const shapes = {
   ride: `<g transform="translate(.72 .72) scale(.94)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="1.7" d="M8.8 15.7a3.7 3.7 0 1 1-7.4 0 3.7 3.7 0 0 1 7.4 0Zm13.7 0a3.7 3.7 0 1 1-7.4 0 3.7 3.7 0 0 1 7.4 0Z"/><path stroke-width="1.55" d="m5.1 15.7 3.5-6.8 3.2 6.8H5.1l6.7.1L17 8.6l1.8 7.1m-10.2-7 7.8-.5m-7.9.6-.7-1.7m8.5.9-.6-2q-.3-.9.6-1h1.6q1.7 0 1.4 1.6"/><path stroke-width="2.05" d="m6.2 6.7 3.1-.2"/></g>`,
   // High–low–high pulses: work intervals separated by a lower recovery interval.
   hiit: `<path fill-rule="evenodd" d="M2.3 19.2 4.9 7.7q.16-.7.88-.94l3.18-1q.98-.3.76.7L7.04 19.9H3q-.87 0-.7-.7Zm4.2-9.85-.53 2.22 1.13-.3.53-2.24Zm2.12 9.81 1.4-5.93q.22-.94 1.18-.94h2.59q.83 0 .63.78l-1.63 6.83H9.26q-.82 0-.64-.74Zm5.77-.06 2.68-11.4q.16-.7.88-.94l3.18-1q.98-.3.76.7L19.21 19.9h-4.18q-.83 0-.64-.8Zm4.3-9.76-.53 2.23 1.14-.3.53-2.24Z"/>`,
+  // A weighted sled with two upright push poles and a contrast cutout.
+  hyrox: `<path fill-rule="evenodd" d="m2.3 17.6 12.9-3.3q.58-.15 1.12.04l5.28 2q.65.25.65.9v.95q0 .61-.64.79l-13.7 3.39q-.61.15-1.18-.06l-4.7-1.74q-.48-.18-.48-.69v-1.15q0-.92.75-1.13ZM8 20.1q-.44.11-.31.51.1.38.54.26l10.75-2.65q.41-.1.31-.49-.1-.38-.51-.28Z"/><path d="M4.05 7.8a.92.92 0 0 1 1.84 0v10.35l-1.84.49Zm3.4-2.25a.9.9 0 0 1 1.8 0v11.73l-1.8.45Z"/><path fill-rule="evenodd" d="M11.45 12.38a1.06 1.06 0 0 1 .82-.96l2.44-.6V9.46a.8.8 0 0 1 1.6 0v1.29q.59-.06 1.12.11l1.95.63q.69.23.69.74v2.68q0 .59-.91.86l-3.64 1.03q-.81.22-1.58-.03l-1.77-.58q-.72-.24-.72-.81Zm.74.9v.67l2.22.75q.55.18 1.13.01l3.8-1.08v-.7l-3.8 1.09q-.57.16-1.13-.02Z"/>`,
 };
 const wrap = (body) => '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">' + body + '</svg>';
 export const cardioIcons = Object.freeze(Object.fromEntries(Object.entries(shapes).map(([key, body]) => [key, wrap(body)])));
