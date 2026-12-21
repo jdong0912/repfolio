@@ -3,11 +3,9 @@ import {
   collections,
   isRecord,
   version,
-  supportedVersions,
   check,
   validPath,
   validate,
-  migrate,
   maxBytes,
 } from './model.js';
 import { types, verifyPhoto } from './photos.js';
@@ -132,8 +130,8 @@ export async function unpack(file, verify = verifyPhoto) {
     isRecord(manifest) &&
       manifest.format === 'repfolio' &&
       manifest.bundleVersion === 1 &&
-      supportedVersions.includes(manifest.dataVersion),
-    '备份版本不受支持，请更新应用'
+      manifest.dataVersion === version,
+    '不支持此备份版本，请使用新版 Repfolio 生成的资源包或备份'
   );
   check(
     typeof manifest.createdAt === 'string' &&
@@ -162,7 +160,7 @@ export async function unpack(file, verify = verifyPhoto) {
     check(!Object.hasOwn(raw, table));
     raw[table] = json('data/' + table + '.json');
   }
-  const data = migrate(raw),
+  const data = raw,
     media = new Map();
   for (const path of names) {
     if (!validPath(path)) continue;
@@ -172,11 +170,9 @@ export async function unpack(file, verify = verifyPhoto) {
   }
   validate(data, media);
   verifySeed(manifest, data);
-  check(raw.version >= 5 ? manifest.counts.workouts === workoutCount(data) : workoutCount(data) === 0,
-    '训练记录数量或版本不符');
-  check(raw.version >= 6 ? manifest.counts.cardio === cardioCount(data) : !Object.hasOwn(raw, 'cardio'),
-    '有氧记录数量或版本不符');
-  if (raw.version >= 4) check(manifest.counts.cable_definitions === customCount(data) &&
+  check(manifest.counts.workouts === workoutCount(data), '训练记录数量不符');
+  check(manifest.counts.cardio === cardioCount(data), '有氧记录数量不符');
+  check(manifest.counts.cable_definitions === customCount(data) &&
     manifest.counts.cable_notes === (data.cable_notes?.length ?? 0), '目录用法或备注数量不符');
   for (const [key, count] of Object.entries(counts(data, media))) {
     check(manifest.counts[key] === count, '备份数量不符');

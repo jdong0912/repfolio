@@ -1,5 +1,6 @@
 import { el, button, sheet, hint } from './ui.js';
-import { catalogTypes, query } from './query.js';
+import { query } from './query.js';
+import { catalogTypes } from './model.js';
 import { parts, gymTitle, canImport } from './model.js';
 import { catalogGroupHeading, catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
@@ -120,11 +121,7 @@ export function mountCatalog({
     }
     for (const row of result) {
       if (row.groupStart) rows.append(catalogGroupHeading(groupHeadingTag, row.group));
-      if (row.freeWeight) {
-        for (const action of row.actions) rows.append(showRow({
-          ...row, actions: [action], directAction: true,
-        }, media, urls));
-      } else rows.append(showRow(row, media, urls));
+      rows.append(showRow(row, media, urls));
     }
   }
   function searchChanged() {

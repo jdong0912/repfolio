@@ -4,8 +4,9 @@ import Ajv from 'ajv';
 import { unzipSync, zipSync } from 'fflate';
 import { fixture } from './fixture.js';
 import { pack, unpack } from '../app/archive.js';
+import { upgradeLocalCatalog } from '../app/catalog-upgrade.js';
 import { query } from '../app/query.js';
-import { validate, migrate, remove, upsert, linkGyms, linkEquipment, collections, canImport, empty, displayVariant } from '../app/model.js';
+import { validate, remove, upsert, linkGyms, linkEquipment, collections, canImport, empty, displayVariant } from '../app/model.js';
 
 test('combine filters per action and group by equipment, recalculating boundaries', () => {
   const { data } = fixture();
@@ -30,13 +31,13 @@ test('combine filters per action and group by equipment, recalculating boundarie
 
 test('Pec Deck matches the selected primary muscle through active uses, not the default', () => {
   const data = empty();
-  data.equipment.push({ id: 'pec', brand: 'Synthetic', name: 'Pec Deck', default_action_id: 'fly' });
+  data.equipment.push({ id: 'pec', type: 'equipment', brand: 'Synthetic', name: 'Pec Deck', default_action_id: 'fly' });
   data.actions.push(
     { id: 'fly', equipment_id: 'pec', variant: '夹胸', muscle_tags: ['chest'] },
     { id: 'rear', equipment_id: 'pec', variant: '反向飞鸟', muscle_tags: ['shoulders'] },
     { id: 'rear-wide', equipment_id: 'pec', variant: '宽握反向飞鸟', muscle_tags: ['shoulders'] },
     { id: 'old', equipment_id: 'pec', variant: '旧动作', muscle_tags: ['back'], archived: true },
-    { id: 'free', equipment_id: null, name: '独立肩部动作', muscle_tags: ['shoulders'] },
+    { id: 'free', equipment_id: null, type: 'other', name: '独立肩部动作', muscle_tags: ['shoulders'] },
   );
   data.gyms.push({ id: 'gym', name: '测试馆' });
   data.gym_equipment.push({ gym_id: 'gym', equipment_id: 'pec' });
@@ -90,15 +91,15 @@ test('malformed references, missing media and unsupported versions fail closed',
     assert.throws(() => validate(data, media));
   }
   assert.throws(() => validate(fixture().data, new Map()));
-  assert.throws(() => migrate({ version: 99 }));
+  assert.throws(() => upgradeLocalCatalog({ version: 99 }, new Map()));
 });
 test('migrate v1 retaining notes and extensions, default only missing fields', () => {
   const { data, media } = fixture();
   data.version = 1;
   delete data.actions[0].notes;
-  const next = migrate(data);
+  const next = upgradeLocalCatalog(data, media).data;
   validate(next, media);
-  assert.equal(next.actions[0].notes, '');
+  assert.equal(next.actions[0].notes, undefined);
   assert.equal(next.actions.at(-1).notes, '另一个动作');
   assert.equal(data.version, 1);
   assert.deepEqual(next.future, data.future);
@@ -174,7 +175,7 @@ test('ZIP entry cap: exactly 4096 entries round trip; 4097 cannot be exported', 
   for (let i = 0; i < 4088; i++) {
     const thumbnail = 'media/m' + i + '.png';
     source.data.actions.push({
-      id: 'action' + i, name: 'Synthetic ' + i, equipment_id: null,
+      id: 'action' + i, name: 'Synthetic ' + i, equipment_id: null, type: 'other',
       muscle_tags: ['core'], thumbnail
     });
     source.media.set(thumbnail, sample);
@@ -185,7 +186,7 @@ test('ZIP entry cap: exactly 4096 entries round trip; 4097 cannot be exported', 
   const restored = await unpack(blob, async () => {});
   assert.deepEqual(restored.data, source.data);
   assert.equal(restored.media.size, 4088);
-  source.data.actions.push({id:'overflow', name:'Synthetic overflow', equipment_id:null,
+  source.data.actions.push({id:'overflow', name:'Synthetic overflow', equipment_id:null,type:'other',
     muscle_tags:['core'], thumbnail:'media/overflow.png'});
   source.media.set('media/overflow.png',sample);
   await assert.rejects(pack(source), /图片数量过多/);
@@ -199,7 +200,7 @@ test('matched primary part stays first, then normalized brand with stable ties',
     data.actions[i].variant = 'shared';
   }
   data.actions.push({
-    id: 'standalone', equipment_id: null, name: 'shared',
+    id: 'standalone', equipment_id: null, type: 'other', name: 'shared',
     muscle_tags: ['chest'],
   });
   const rowKeys = (rows) => rows.map((row) => row.equipment?.id ?? 'standalone');
@@ -224,7 +225,7 @@ test('both link editors share equipment pairs and retain untouched records and e
   const { data, media } = fixture();
   const second = { id: 'second', name: '模拟场馆' };
   data.gyms.push(second);
-  data.actions.push({ id: 'free', equipment_id: null, name: '无器械动作', muscle_tags: ['core'] });
+  data.actions.push({ id: 'free', equipment_id: null, type: 'other', name: '无器械动作', muscle_tags: ['core'] });
   const actions = structuredClone(data.actions);
   const equipment = structuredClone(data.equipment);
   const original = data.gym_equipment.find((link) => link.equipment_id === 'e0');

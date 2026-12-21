@@ -34,8 +34,8 @@ export async function workoutFlow({
   try {
     let p = await open(context);
     const seed = fixture();
-    seed.data.actions.push({ id: 'body', name: '俯卧撑', muscle_tags: ['chest'] });
-    seed.data.equipment.push({ id: 'cs', name: 'Cable Station', brand: 'A', cable_station: true });
+    seed.data.actions.push({ id: 'body', equipment_id: null, type: 'other', name: '俯卧撑', muscle_tags: ['chest'] });
+    seed.data.equipment.push({ id: 'cs', name: 'Cable Station', brand: 'A', type: 'cable' });
     seed.data.gym_equipment.push({ equipment_id: 'cs', gym_id: 'g' });
     seed.data.cable_notes = [{ equipment_id: 'cs', definition_id: 'cable-face-pull', notes: '面拉用法备注' }];
     const seedBytes = Buffer.from(await (await pack(seed)).arrayBuffer());
@@ -76,7 +76,7 @@ export async function workoutFlow({
     await p.getByRole('checkbox', { name: '面拉', exact: true }).check();
     await field(p, '搜索品牌、器械或动作').fill('俯卧撑');
     await row(p, '').click();
-    await p.getByRole('checkbox', { name: '俯卧撑', exact: true }).check();
+    
     await click(p, '添加 3 个动作');
     await noDialog(p);
     let actions = editor(p).locator('.workout-movement');
@@ -406,7 +406,7 @@ async function workoutScrollAndAlignment(runtime) {
   seed.data.equipment[0].name = '训练器械：非常容易换行的长名称，一定不能挤压右边的信息按钮';
   seed.data.equipment[1].name = '短';
   delete seed.data.equipment[1].image;
-  seed.data.actions.push({ id: 'polish-bodyweight', name: '无器械长名称测试俯卧撑', muscle_tags: ['chest'] });
+  seed.data.actions.push({ id: 'polish-bodyweight', equipment_id: null, type: 'other', name: '无器械长名称测试俯卧撑', muscle_tags: ['chest'] });
   const workout = createWorkout();
   workout.name = '长列表布局验收';
   const catalog = query(seed.data).sort((a,b) => Number(b.equipment?.id === 'e0') - Number(a.equipment?.id === 'e0'));

@@ -998,7 +998,6 @@ fieldset {
 
 /* Three exclusive create modes. Each tile is a label for a native radio. */
 .create-types { margin: 0; }
-.create-type-title,
 .create-type input {
   position: absolute;
   inline-size: 1px;
@@ -1012,7 +1011,7 @@ fieldset {
 }
 .create-type-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
   padding: 4px;
   border-radius: 13px;

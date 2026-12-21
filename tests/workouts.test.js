@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import Ajv from 'ajv';
 import { unzipSync } from 'fflate';
 import { pack, unpack } from '../app/archive.js';
-import { canImport, empty, migrate, references, remove, validate } from '../app/model.js';
+import { upgradeLocalCatalog } from '../app/catalog-upgrade.js';
+import { canImport, empty, references, remove, validate } from '../app/model.js';
 import { query } from '../app/query.js';
 import {
   workoutAction, workoutHistory, workoutNotes, createWorkout, createWorkoutSet, elapsedWorkout,
@@ -14,14 +15,14 @@ function scenario() {
   const data = {
     ...empty(),
     equipment: [
-      { id: 'e0', name: '推胸', brand: 'Test', image: 'media/x.png' },
-      { id: 'e1', name: 'Cable Station', cable_station: true },
-      { id: 'e2', name: 'Cable Station', cable_station: true },
+      { id: 'e0', type: 'equipment', default_action_id: 'a0', name: '推胸', brand: 'Test', image: 'media/x.png' },
+      { id: 'e1', name: 'Cable Station', type: 'cable' },
+      { id: 'e2', name: 'Cable Station', type: 'cable' },
     ],
     actions: [
       { id: 'a0', equipment_id: 'e0', variant: '正握', muscle_tags: ['chest'], notes: '正握备注' },
       { id: 'a1', equipment_id: 'e0', variant: '对握', muscle_tags: ['chest'], notes: '对握备注' },
-      { id: 'a2', name: '俯卧撑', muscle_tags: ['chest'] },
+      { id: 'a2', equipment_id: null, type: 'other', name: '俯卧撑', muscle_tags: ['chest'] },
     ],
     cable_notes: [{ equipment_id: 'e1', definition_id: 'cable-face-pull', notes: '面拉备注' }],
     workouts: [],
@@ -183,7 +184,7 @@ test('catalog deletion retains historical labels and attached media including a 
 });
 
 test('V4 migration does not fabricate workouts; hierarchical invalid data and duplicates fail closed', () => {
-  assert.deepEqual(migrate({ ...empty(), version: 4 }), empty());
+  assert.deepEqual(upgradeLocalCatalog({ ...empty(), version: 4 }, new Map()).data, empty());
   const { data, media, movement } = scenario();
   const a = movement('e0', '正握');
   data.workouts.push(build('2026-12-01', [a]));

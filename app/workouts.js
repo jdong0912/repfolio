@@ -52,9 +52,11 @@ function showElapsed(milliseconds) {
   return (m < 60 ? String(m).padStart(2, '0') : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0')) +
     ':' + String(t % 60).padStart(2, '0');
 }
-function movementRow(entry) {
+function movementRow(entry, data) {
   const label = entry.name, equipment = entry.equipment_id ? { id: entry.equipment_id, image: entry.image } : null;
-  return { label, equipment, actions: [{ id: entry.action_id ?? entry.id, variant: entry.use }] };
+  const type = !equipment ? data.actions.find((action) => action.id === entry.action_id)?.type : undefined;
+  return { label, equipment, type, snapshotImage: entry.image,
+    actions: [{ id: entry.action_id ?? entry.id, variant: entry.use }] };
 }
 
 // A type is a creation command, not a draft or a stored field. Only a chosen
@@ -586,7 +588,7 @@ export function mountWorkouts(root, { current, commit }) {
     panel.dialog.classList.add('workout-details');
     const detailURLs = photoURLs();
     panel.dialog.addEventListener('close', () => detailURLs.release(), { once: true });
-    panel.body.append(catalogRow(movementRow(entry), current().media, detailURLs, () => {}));
+    panel.body.append(catalogRow(movementRow(entry, current().data), current().media, detailURLs, () => {}));
     const box = panel.body.lastElementChild;
     const label = el('div', box.className);
     label.append(...box.childNodes);
@@ -722,7 +724,7 @@ export function mountWorkouts(root, { current, commit }) {
       panel.body.append(up, down);
     }
     for (const entry of w.actions) {
-      const source = catalogRow(movementRow(entry), current().media, urls, () => {});
+      const source = catalogRow(movementRow(entry, current().data), current().media, urls, () => {});
       source.querySelector('.arrow').remove();
       const caption = el('div', 'row workout-sort-caption', ...source.childNodes);
       const row = el('div', 'workout-sort-row', caption);
@@ -850,7 +852,7 @@ export function mountWorkouts(root, { current, commit }) {
     const frame = el('article', 'workout-movement');
     frame.dataset.workoutAction = entry.id;
     const open = expanded.has(entry.id);
-    const row = catalogRow(movementRow(entry), current().media, urls, () => {
+    const row = catalogRow(movementRow(entry, current().data), current().media, urls, () => {
       if (open) expanded.delete(entry.id); else expanded.add(entry.id);
       render();
       root.querySelector('[data-workout-action="' + entry.id + '"] .row')?.focus({ preventScroll: true });

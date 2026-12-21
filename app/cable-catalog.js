@@ -19,7 +19,7 @@ const definitions = [
 ];
 export const cableBuiltins = Object.freeze(definitions.map(([id, group, name, part]) =>
   Object.freeze({ id: 'cable-' + id, group, name, part })));
-export const isCableStation = (equipment) => equipment?.cable_station === true;
+export const isCableStation = (equipment) => equipment?.type === 'cable';
 export const normalizeCableName = (name) => name.normalize('NFKC').trim().toLowerCase();
 export const cableDirectory = (data) => [
   ...cableBuiltins,

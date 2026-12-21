@@ -210,6 +210,8 @@ export async function horizontalFitFlow({ browser, options, open, openBackup, pi
         await click(p, '关闭');
       }
       await p.locator('#add').click();
+      await fit(p, width + ' catalog type chooser', 'dialog[open] .body', '.create-type');
+      await p.locator('dialog[open] .create-type').filter({ hasText: /^器械$/ }).tap();
       await fit(p, width + ' equipment editor', 'dialog[open] .body', '.field, .field input, .field select');
       await click(p, '取消');
       await openBackup(p);

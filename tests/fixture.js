@@ -12,7 +12,7 @@ export function fixture(size = 4) {
   for (let i = 0; i < size; i++) {
     const id = 'e' + i;
     data.equipment.push({
-      id,
+      id, type: 'equipment', default_action_id: 'a' + i,
       brand: i % 2 ? 'B' : 'A',
       name: '测试器械' + i,
       model: 'X',

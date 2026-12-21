@@ -125,8 +125,9 @@ export async function mobileViewportFlow(browser, options, open) {
 
     // New action starts normally, and still saves after a landscape resize.
     await button('新建').tap();
+    await page.locator('dialog[open] .create-type').filter({ hasText: /^器械$/ }).tap();
     panel = page.getByRole('dialog', { name: '新建器械', exact: true });
-    const machine = panel.getByLabel('器械名称', { exact: true });
+    const machine = panel.getByLabel('器械名称', { exact: true }).filter({ visible: true });
     await formFont(machine);
     await machine.fill('Viewport Machine');
     await panel.getByLabel('主力部位', { exact: true }).selectOption('chest');

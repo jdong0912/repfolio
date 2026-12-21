@@ -1,5 +1,5 @@
 import { cardioTypes, cardioMetrics, maxDuration } from './cardio-model.js';
-import { freeWeightTypes, parts, version } from './model.js';
+import { equipmentTypes, standaloneTypes, parts, version } from './model.js';
 
 const id = { type: 'string', pattern: '^[A-Za-z0-9_-]{1,160}$' };
 const text = { type: 'string', pattern: '\\S' };
@@ -48,27 +48,24 @@ export const schema = {
         }),
       }),
     }),
-    equipment: table(['id', 'name'], {
-      id,
-      name: text,
-      brand: optional,
-      model: optional,
-      default_action_id: id,
-      cable_station: { type: 'boolean' },
-      free_weight: { enum: Object.keys(freeWeightTypes) },
-      image: photo,
+    equipment: table(['id', 'name', 'type'], {
+      id, name: text, type: { enum: equipmentTypes },
+      brand: optional, model: optional, default_action_id: id, image: photo,
+      cable_station: false, free_weight: false,
     }, {
-      not: { required: ['cable_station', 'free_weight'], properties: { cable_station: { const: true } } },
+      if: { properties: { type: { const: 'equipment' } } },
+      then: { required: ['default_action_id'] },
+      else: { properties: { default_action_id: false } },
     }),
-    actions: table(['id', 'muscle_tags'], {
-      id,
-      equipment_id: { anyOf: [id, { type: 'null' }] },
-      name: optional,
-      variant: optional,
-      archived: { type: 'boolean' },
-      notes: optional,
-      thumbnail: photo,
+    actions: table(['id', 'equipment_id', 'muscle_tags'], {
+      id, equipment_id: { anyOf: [id, { type: 'null' }] },
+      type: { enum: standaloneTypes }, name: text, variant: optional,
+      archived: { type: 'boolean' }, notes: optional, thumbnail: photo,
       muscle_tags: { type: 'array', minItems: 1, maxItems: 1, items: { enum: Object.keys(parts) } },
+    }, {
+      if: { properties: { equipment_id: { type: 'null' } } },
+      then: { required: ['type', 'name'], properties: { variant: false, archived: false, brand: false, model: false } },
+      else: { properties: { name: false, type: false } },
     }),
     gyms: table(['id', 'name'], {
       id,
@@ -89,16 +86,17 @@ export const readme = `Repfolio · 私人完整备份
 请仅保存在自己的文件夹。ZIP 使用 STORE 模式，打开 Repfolio 选择「备份与恢复」导入原包。
 manifest.json 指定容器版本、UTC 导出时间、数量、完整性、数据版本和文件 SHA-256。
 将 data/catalog.json 和 data/ 下四个文件按文件名合并成对象，对照 schema.json 校验。
-equipment 为器械，name 必填，brand 和 model 可空。actions 为动作，equipment_id 关联器械，
-无器械时用独立的 name。variant 是具体用法，notes 是这个动作自己的原文备注。
-default_action_id 是该器械默认用法的动作 ID。旧备份可没有此字段。
-free_weight 是普通器械的可选归类：dumbbell（哑铃）、barbell（杠铃）、ez_bar（EZ 杆）、
-landmine（地雷杆）。省略表示不归类；不用于 Cable Station，也不表示器械品牌或场馆关联。
-archived 标记不再使用的器械用法，仍保留其 ID、备注和图片。
-muscle_tags 仅一个主力部位。gyms 为健身房，gym_equipment 为健身房与器械的关联。
+equipment 仅保存两种实体：type=equipment（器械）或 type=cable（Cable Station）。
+两者 name 必填，可有 brand、model 和 image。普通器械必须有 default_action_id；
+其用法的 equipment_id 指向器械，variant 是变式，不重复存 type 或 name。
+Cable Station 不设置默认用法，各站自动继承同一动作目录，不为各站写入普通动作行。
+actions 中 equipment_id=null 代表独立动作，必须有 name 和 type；
+type 为 dumbbell（哑铃）、barbell（杠铃）、smith（史密斯）或 other（其他），
+不记录品牌、型号或变式。所有动作各有一个 muscle_tags 主力部位和可选 notes。
+archived 仅用于停用的器械用法，仍保留 ID 和备注。
+gyms 为健身房，gym_equipment 关联健身房与实体器械，不关联独立动作。
 记录 ID 稳定且在对应表内唯一。image、thumbnail、cover_image 为 media/ 下原图的相对路径。
-未设图片时显示占位；旧缩略图随备份保留，但不再显示。其余字段可包含来源资料或附加属性。
-cable_station 标识 Cable Station，自动继承应用目录，不存为单独动作，也没有默认用法。
+未设图片时显示占位；原缩略图随备份保留。其余字段可包含来源资料或附加属性。
 data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_notes（器械 ID + 用法定义 ID 的独立备注）。
 内置用法由应用提供，不是用户记录。
 data/catalog.json 的 workouts 是私人的训练记录；旧版没有此字段，按无记录处理。

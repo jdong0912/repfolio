@@ -13,16 +13,19 @@ export const parts = Object.freeze({
   core: '核心',
   lower_body: '下肢',
 });
-export const freeWeightTitle = '自由重量';
-export const freeWeightTypes = Object.freeze({
+// The picker and filter share these exact identifiers and labels.
+export const catalogTypes = Object.freeze({
   dumbbell: '哑铃',
   barbell: '杠铃',
-  ez_bar: 'EZ 杆',
-  landmine: '地雷杆',
+  smith: '史密斯',
+  cable: 'Cable',
+  equipment: '器械',
+  other: '其他',
 });
+export const equipmentTypes = Object.freeze(['cable', 'equipment']);
+export const standaloneTypes = Object.freeze(Object.keys(catalogTypes).filter((type) => !equipmentTypes.includes(type)));
 export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
-export const version = 6;
-export const supportedVersions = Object.freeze([1, 2, 3, 4, 5, version]);
+export const version = 7;
 export const empty = () => ({ version, equipment: [], actions: [], gyms: [], gym_equipment: [] });
 // Import is deliberately initialization only; a past revision is not library content.
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
@@ -55,21 +58,6 @@ export const maxBytes = 64 * 1024 * 1024;
 
 export function check(condition, message = '数据格式或关联不正确，未写入') {
   if (!condition) throw new Error(message);
-}
-
-export function migrate(raw) {
-  check(isRecord(raw) && supportedVersions.includes(raw.version), '不支持此数据版本，请更新应用');
-  if (raw.version === version) return raw;
-  // Both versions already have the four base tables. No name-based conversion.
-  if (raw.version >= 2) return { ...raw, version };
-  // v1 lacks gym associations and optional notes. Preserve existing values and extensions.
-  return {
-    gyms: [],
-    gym_equipment: [],
-    ...raw,
-    version,
-    actions: raw.actions.map((a) => ({ notes: '', ...a })),
-  };
 }
 
 function ids(items) {
@@ -180,13 +168,11 @@ export function validate(data, media) {
       required(e.name) && optional(e.brand) && optional(e.model),
       '请填写器械名称并检查品牌和型号'
     );
-    check(!Object.hasOwn(e, 'cable_station') || typeof e.cable_station === 'boolean');
-    check(!Object.hasOwn(e, 'free_weight') || (
-      isText(e.free_weight) && Object.hasOwn(freeWeightTypes, e.free_weight) && !isCableStation(e)
-    ), '自由重量归类无效');
+    check(equipmentTypes.includes(e.type) && !Object.hasOwn(e, 'cable_station') &&
+      !Object.hasOwn(e, 'free_weight'), '器械类型无效');
     if (isCableStation(e)) {
       check(!Object.hasOwn(e, 'default_action_id'), 'Cable Station 不设置默认用法');
-    } else if (Object.hasOwn(e, 'default_action_id')) {
+    } else {
       const action = byId.get(e.default_action_id);
       check(validId(e.default_action_id) && action?.equipment_id === e.id && !action.archived,
         '器械必须有有效的默认用法');
@@ -208,10 +194,13 @@ export function validate(data, media) {
       '请选择一个主力部位'
     );
     check(!isCableStation(machines.get(a.equipment_id)), 'Cable Station 的用法由目录统一提供');
-    if (a.equipment_id == null) {
+    if (a.equipment_id === null) {
       check(required(a.name), '请填写动作名称');
-      check(!a.archived, '无器械动作不能归档为器械用法');
+      check(standaloneTypes.includes(a.type) && !Object.hasOwn(a, 'variant') &&
+        !Object.hasOwn(a, 'archived') && !Object.hasOwn(a, 'brand') &&
+        !Object.hasOwn(a, 'model'), '独立动作类型或字段无效');
     } else {
+      check(!Object.hasOwn(a, 'type') && !Object.hasOwn(a, 'name'), '器械用法沿用所属器械的类型');
       check(equipment.has(a.equipment_id), '关联的器械不存在');
       if (a.archived) continue;
       const key = a.equipment_id + ':' + (a.variant ?? '').trim();

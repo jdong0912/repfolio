@@ -8,12 +8,12 @@ const alternate = { id: 'alternate', equipment_id: 'equipment', variant: '反向
 const primary = { id: 'primary', equipment_id: 'equipment', variant: null, muscle_tags: ['chest'] };
 const make = () => {
   const data = empty();
-  data.equipment.push({ id: 'equipment', name: '训练器械' });
+  data.equipment.push({ id: 'equipment', name: '训练器械', type: 'equipment', default_action_id: 'primary' });
   data.actions.push({ ...alternate }, { ...primary });
   return data;
 };
 
-test('legacy projection prefers the unnamed action, never invents an ID, and pins on edit', async () => {
+test('explicit default keeps its stable action ID through editing and archiving', async () => {
   const data = make();
   const eq = data.equipment[0];
   const media = new Map();
@@ -38,7 +38,7 @@ test('legacy projection prefers the unnamed action, never invents an ID, and pin
   assert.equal(query(data, { text: '反向飞鸟' })[0].actions[0].id, 'replacement');
 });
 
-test('reject dangling, retired and foreign defaults and allow genuine legacy records', () => {
+test('reject dangling, retired and foreign defaults and missing defaults', () => {
   const data = make();
   const eq = data.equipment[0];
   for (const id of [null, 'absent', 42]) {
@@ -49,12 +49,12 @@ test('reject dangling, retired and foreign defaults and allow genuine legacy rec
   data.actions[0].archived = true;
   assert.throws(() => validate(data, new Map()), /器械必须有有效的默认用法/);
   data.actions[0].archived = false;
-  data.equipment.push({ id: 'other', name: '另一台' });
+  data.equipment.push({ id: 'other', name: '另一台', type: 'equipment', default_action_id: 'other-default' });
   data.actions.push({ id: 'other-default', equipment_id: 'other', muscle_tags: ['back'] });
   eq.default_action_id = 'other-default';
   assert.throws(() => validate(data, new Map()), /器械必须有有效的默认用法/);
   delete eq.default_action_id;
   data.actions[1].variant = '正握';
   assert.equal(equipmentUses(data, eq)[0].id, alternate.id);
-  validate(data, new Map());
+  assert.throws(() => validate(data, new Map()), /器械必须有有效的默认用法/);
 });

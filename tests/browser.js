@@ -1,3 +1,4 @@
+import { frozenCatalog, catalogZIP } from './frozen-catalog.js';
 import { testDevice, cleanupDevices } from './test-device.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -104,7 +105,8 @@ const options = {
 const failures = [];
 const button = (p, name) => p.getByRole('button', { name, exact: true }).last();
 const click = (p, name) => button(p, name).click();
-const input = (p, name) => p.getByLabel(name, { exact: true }).last();
+const input = (p, name) => p.getByLabel(name, { exact: true }).filter({ visible: true }).last();
+const chooseMachine = (p) => p.locator('dialog[open] .create-type').filter({ hasText: /^器械$/ }).tap();
 async function open(context, page) {
   const p = page ?? await context.newPage();
   p.setDefaultTimeout(10000);
@@ -317,7 +319,7 @@ async function migration() {
   });
   await legacy.close();
   const p = await open(context);
-  assert.equal(await persistedCatalogVersion(p), 1);
+  assert.equal(await persistedCatalogVersion(p), version);
   await p.locator('#rows .row').click();
   assert.equal(await p.locator('.copy').innerText(), '离线旧备注\n保留');
   await assertEquipmentManagement(p);
@@ -354,6 +356,7 @@ async function historicalRestore() {
   const bytes = Buffer.from(await readFile(new URL('production-6365c80.zip.b64', historicalDir), 'utf8'), 'base64');
   const expected = JSON.parse(await readFile(new URL('production-6365c80.expected.json', historicalDir), 'utf8'));
   assert.equal(sha256(bytes), expected.zipSha256);
+  const converted = await frozenCatalog(new URL('production-6365c80.zip.b64', historicalDir), expected);
   const original = unzipSync(bytes);
   const json = (files, name) => JSON.parse(Buffer.from(files[name]).toString('utf8'));
   const encode = value => Buffer.from(JSON.stringify(value));
@@ -390,10 +393,16 @@ async function historicalRestore() {
 
   await openBackup(p);
   await pick(p,bytes);
+  await p.getByText(/版本不兼容/).waitFor();
+  assert.equal(await button(p,'确认导入').count(),0);
+  await click(p,'关闭');
+  assert.deepEqual((await exportBackup(p)).snapshot.data,initial);
+  await openBackup(p);
+  await pick(p,await catalogZIP(converted));
   await click(p,'确认导入');
   await saved(p);
   assert.equal(await p.locator('#rows .row').count(),5);
-  await assertSnapshot(p,{ ...expected.data, version });
+  await assertSnapshot(p,converted.data);
   await openBackup(p);
   assert.equal(await input(p,'导入 ZIP').isEnabled(), false);
   await click(p,'关闭');
@@ -410,39 +419,14 @@ async function historicalRestore() {
   await p.close();
   await disconnect(context);
   p=await open(context);
-  const updated=structuredClone({ ...expected.data, version });
+  const updated=structuredClone(converted.data);
   updated.actions[0].notes=edited;
   updated.equipment.find((e) => e.id === 'e0').default_action_id = updated.actions[0].id;
   await assertSnapshot(p,updated);
   await context.close();
   networkDown=false;
 
-  // V1 contract fixture, not a previously shipped backup. Preserve historical
-  // images/IDs and simulate a v1 omission of notes with correct file hashes.
-  const v1=structuredClone(original);
-  const older=json(v1,'data/catalog.json');
-  older.version=1;
-  v1['data/catalog.json']=encode(older);
-  const actions=json(v1,'data/actions.json');
-  delete actions[0].notes;
-  v1['data/actions.json']=encode(actions);
-  const schema=json(v1,'schema.json');
-  schema.properties.version.const=1;
-  v1['schema.json']=encode(schema);
-  const olderManifest=json(v1,'manifest.json');
-  olderManifest.dataVersion=1;
-  for (const name of Object.keys(olderManifest.files)) olderManifest.files[name]=sha256(v1[name]);
-  v1['manifest.json']=encode(olderManifest);
-  const v1Context=await testDevice(browser, options);
-  const v1Page=await open(v1Context);
-  await openBackup(v1Page);
-  await pick(v1Page,Buffer.from(zipSync(v1,{level:0})));
-  await click(v1Page,'确认导入');
-  await saved(v1Page);
-  const migrated=structuredClone({ ...expected.data, version });
-  migrated.actions[0].notes='';
-  await assertSnapshot(v1Page,migrated);
-  await v1Context.close();
+
 }
 
 async function muscleFilterFlow() {
@@ -450,12 +434,12 @@ async function muscleFilterFlow() {
   try {
     const p = await open(context);
     const data = empty();
-    data.equipment.push({ id: 'pec', brand: 'Synthetic', name: 'Pec Deck', default_action_id: 'fly' });
+    data.equipment.push({ id: 'pec', type: 'equipment', brand: 'Synthetic', name: 'Pec Deck', default_action_id: 'fly' });
     data.actions.push(
       { id: 'fly', equipment_id: 'pec', variant: '夹胸', muscle_tags: ['chest'] },
       { id: 'rear', equipment_id: 'pec', variant: '反向飞鸟', muscle_tags: ['shoulders'] },
       { id: 'old', equipment_id: 'pec', variant: '旧划船', muscle_tags: ['back'], archived: true },
-      { id: 'free', equipment_id: null, name: '独立肩部动作', muscle_tags: ['shoulders'] },
+      { id: 'free', equipment_id: null, type: 'other', name: '独立肩部动作', muscle_tags: ['shoulders'] },
     );
     data.gyms.push({ id: 'gym', name: '测试馆' });
     data.gym_equipment.push({ gym_id: 'gym', equipment_id: 'pec' });
@@ -480,7 +464,7 @@ async function muscleFilterFlow() {
       assert.equal(await p.locator('#rows .row .part').count(), 0);
     };
     const boundary = p.locator('#rows .row.boundary');
-    const bodyweight = p.locator('#rows').getByRole('heading', { name: '其他动作', exact: true });
+    const bodyweight = p.locator('#rows').getByRole('heading', { name: '其他', exact: true });
     async function expectBodyweight() {
       assert.equal(await bodyweight.count(), 1);
       assert.match(await bodyweight.evaluate((heading) => heading.nextElementSibling.textContent), /独立肩部动作/);
@@ -654,8 +638,9 @@ async function dialogInitialFocus() {
   await checkSheet(button(p, '添加健身房'), '添加健身房', '取消');
   await toLibrary(p);
   await assertNoFocusRing(p.locator('#library-heading'));
-  await checkSheet(p.locator('#add'), '新建器械', '取消');
+  await checkSheet(p.locator('#add'), '新建动作', '取消');
   await p.locator('#add').tap();
+  await chooseMachine(p);
   const name = input(p, '器械名称');
   await name.focus();
   await p.keyboard.type('Synthetic42');
@@ -870,8 +855,9 @@ async function scrollIsolation() {
 async function eraseLibrary() {
   const context = await testDevice(browser, options);
   let p = await open(context);
-  const old = Buffer.from(await readFile(new URL('production-6365c80.zip.b64', historicalDir),'utf8'),'base64');
   const expected = JSON.parse(await readFile(new URL('production-6365c80.expected.json', historicalDir),'utf8'));
+  const converted = await frozenCatalog(new URL('production-6365c80.zip.b64', historicalDir), expected);
+  const old = await catalogZIP(converted);
   await openBackup(p);
   await pick(p, old);
   await click(p, '确认导入');
@@ -975,7 +961,7 @@ async function eraseLibrary() {
   await click(p, '确认导入');
   await saved(p);
   const restored = await exportBackup(p);
-  assert.deepEqual(restored.snapshot.data, { ...expected.data, version });
+  assert.deepEqual(restored.snapshot.data, converted.data);
   const zipped = unzipSync(restored.bytes);
   for (const [path, digest] of Object.entries(expected.media)) assert.equal(sha256(zipped[path]), digest);
   await context.close();
@@ -1009,128 +995,60 @@ async function gymOnlyShortcut() {
 }
 
 async function createFlow() {
-  const context = await testDevice(browser, options);
+  const context = await testDevice(browser, { ...options, viewport: { width: 320, height: 568 } });
   const p = await open(context);
-  const dialogs = p.locator('dialog[open]');
-  const toggle = p.getByRole('radio', {name:'动作', exact:true});
-  const chooseType = (label) => dialogs.locator('.create-type').filter({ hasText: label }).tap();
-  const equipmentName = input(p, '器械名称');
-  const freeName = input(p, '动作名称');
-  async function verifyForm() {
-    assert.equal(await dialogs.count(), 1);
-    assert.equal(await dialogs.getByRole('heading', {name:'新建器械', exact:true}).count(), 1);
-    assert.equal(await toggle.isChecked(), false);
-    assert.equal(await dialogs.locator('fieldset.create-types').evaluate((node) => node === node.form.elements[0]), true);
-    assert.equal(await p.getByRole('radio', { name: '器械', exact: true }).isChecked(), true);
-    assert.equal(await dialogs.locator('.bar h2').evaluate((node) => node === document.activeElement), true);
-    assert.equal(await equipmentName.isVisible(), true);
-    assert.equal(await freeName.isVisible(), false);
-    assert.equal(await freeName.isEnabled(), false);
-    assert.equal(await input(p, '动作变式（可选）').count(), 0);
-    const part = input(p, '主力部位');
-    assert.equal(await part.inputValue(), '');
-    assert.equal(await part.evaluate((node) => node.validity.valueMissing), true);
-    assert.equal(await dialogs.getByRole('button',{name:'备份与恢复',exact:true}).count(),0);
-    assert.equal(await dialogs.getByText('所属健身房',{exact:true}).count(),0);
-    assert.equal(await dialogs.getByText('新健身房名称',{exact:true}).count(),0);
-  }
-  assert.equal(await p.locator('#backup').count(), 1);
-  assert.equal(await p.locator('#backup').isVisible(), false);
-  await click(p,'新建');
-  await verifyForm();
-  if (process.env.REPFOLIO_SCREENSHOTS) {
-    await p.screenshot({path:process.env.REPFOLIO_SCREENSHOTS+'/create-equipment.png'});
-    await chooseType('动作');
-    await p.screenshot({path:process.env.REPFOLIO_SCREENSHOTS+'/create-free.png'});
-    await chooseType(/^器械$/);
-  }
-  await click(p,'取消');
-  await click(p,'手动添加');
-  await verifyForm();
-  await click(p,'保存');
-  assert.equal(await equipmentName.evaluate(n=>n.validity.valueMissing),true);
-  const createDialogId = await dialogs.getAttribute('aria-labelledby');
-  await chooseType('动作');
-  assert.equal(await dialogs.count(), 1);
-  assert.equal(await dialogs.getAttribute('aria-labelledby'), createDialogId);
-  assert.equal(await p.getByRole('dialog', { name: '新建动作', exact: true }).count(), 1);
-  assert.equal(await equipmentName.isEnabled(),false);
-  assert.equal(await equipmentName.isVisible(),false);
-  await click(p,'保存');
-  assert.equal(await freeName.evaluate(n=>n.validity.valueMissing),true);
-  await freeName.fill('合成徒手草稿');
-  await click(p, '保存');
-  assert.equal(await input(p,'主力部位').evaluate((node) => node.validity.valueMissing), true);
-  await input(p,'主力部位').selectOption('core');
-  await input(p,'动作备注').fill('共用备注\n第二行');
-  assert.equal(await dialogs.locator('.create-group:not([hidden]) input[type=file]').count(), 0);
-  await chooseType(/^器械$/);
-  assert.equal(await p.getByRole('dialog', { name: '新建器械', exact: true }).count(), 1);
-  assert.equal(await freeName.isEnabled(),false);
-  await equipmentName.fill('Cable Station');
-  await input(p,'品牌').fill('品牌草稿');
-  await input(p,'型号').fill('X-1');
-  await input(p,'选择图片').setInputFiles('dist/icon-192.png');
-  await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
-  await chooseType('动作');
-  assert.equal(await freeName.inputValue(),'合成徒手草稿');
-  assert.equal(await input(p,'主力部位').inputValue(),'core');
-  assert.equal(await input(p,'动作备注').inputValue(),'共用备注\n第二行');
-  assert.equal(await dialogs.locator('.create-group:not([hidden]) input[type=file]').count(), 0);
-  assert.equal(await dialogs.locator('.equipment-photo-input').isEnabled(), false);
-  await chooseType(/^器械$/);
-  assert.equal(await equipmentName.inputValue(),'Cable Station');
-  assert.equal(await input(p,'品牌').inputValue(),'品牌草稿');
-  await input(p,'品牌').fill('');
-  assert.equal(await input(p,'更换图片').evaluate(n=>n.files.length),1);
-  await click(p,'保存');
-  await saved(p);
-  const first=(await exportBackup(p)).snapshot;
-  assert.equal(first.data.equipment.length,1);
-  assert.equal(first.data.actions.length,1);
-  assert.equal(first.data.equipment[0].name,'Cable Station');
-  assert.equal(first.data.equipment[0].brand,'');
-  assert.equal(first.data.equipment[0].default_action_id,first.data.actions[0].id);
-  assert.equal(first.data.actions[0].equipment_id,first.data.equipment[0].id);
-  assert.equal(first.data.actions[0].notes,'共用备注\n第二行');
-  assert.deepEqual(first.data.actions[0].muscle_tags,['core']);
-  assert.equal(first.data.actions[0].variant,null);
-  assert.equal(first.media.size,1);
-  assert.equal(sha256(new Uint8Array(await first.media.values().next().value.arrayBuffer())),
-    sha256(await readFile('dist/icon-192.png')));
-  await click(p,'新建');
-  await verifyForm();
-  // Blank required machine name must not block a free-action submission.
-  await equipmentName.fill('');
-  await input(p,'品牌').fill('不应入库');
-  await input(p,'选择图片').setInputFiles('dist/icon-192.png');
-  await dialogs.locator('.create-group:not([hidden]) .preview img').waitFor();
-  await chooseType('动作');
-  await freeName.fill('合成徒手');
-  await input(p,'动作备注').fill('独立备注');
-  await input(p,'主力部位').selectOption('back');
-  assert.equal(await dialogs.locator('.create-group:not([hidden]) input[type=file]').count(), 0);
-  await click(p,'保存');
-  await saved(p);
-  const final=(await exportBackup(p)).snapshot;
-  assert.deepEqual(final.data.equipment,first.data.equipment);
-  assert.equal(final.data.actions.length,2);
-  const free=final.data.actions.find(a=>a.equipment_id===null);
-  assert.equal(free.name,'合成徒手');
-  assert.deepEqual(free.muscle_tags,['back']);
-  assert.equal(free.notes,'独立备注');
-  assert.equal(Object.hasOwn(free, 'thumbnail'), false);
-  assert.equal(final.media.size,1);
-  assert.deepEqual(final.data.equipment,first.data.equipment);
-  assert.deepEqual(final.data.gyms,[]);
-  assert.deepEqual(final.data.gym_equipment,[]);
-  await p.reload();
-  await p.waitForSelector('#search:enabled');
-  const other = p.locator('#rows').getByRole('heading', { name: '其他动作', exact: true });
-  await other.waitFor();
-  assert.equal(await other.evaluate((heading) => heading.nextElementSibling.querySelector('.title').textContent), '合成徒手');
-  assert.deepEqual((await exportBackup(p)).snapshot.data,final.data);
-  await context.close();
+  const panel = p.locator('dialog[open]').last();
+  const select = (type) => panel.locator('.create-type').filter({ hasText: new RegExp('^' + type + '$') }).tap();
+  const show = (label) => panel.getByLabel(label, { exact: true }).filter({ visible: true });
+  try {
+    await click(p, '手动添加');
+    assert.deepEqual(await panel.locator('.create-type span').allTextContents(),
+      ['哑铃', '杠铃', '史密斯', 'Cable', '器械', '其他']);
+    assert.equal(await panel.locator('input[type=radio]:checked').count(), 0);
+    assert.equal(await button(panel, '保存').isDisabled(), true);
+    for (const [i, caption] of ['哑铃', '杠铃', '史密斯', '其他'].entries()) {
+      if (i) await click(p, '新建');
+      await select(caption);
+      assert.equal(await show('品牌').count(), 0);
+      assert.equal(await show('型号').count(), 0);
+      assert.equal(await show('器械名称').count(), 0);
+      assert.equal(await panel.locator('fieldset:not([hidden]) input[type=file]').count(), 0);
+      await click(panel, '保存');
+      assert.equal(await show('动作名称').evaluate((input) => input.validity.valueMissing), true);
+      await show('动作名称').fill(caption + '合成动作');
+      await show('主力部位').selectOption('core');
+      await show('动作备注').fill('原文备注');
+      assert.equal(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth), true);
+      await click(panel, '保存');
+      await saved(p);
+    }
+    await click(p, '新建');
+    await select('器械');
+    await show('器械名称').fill('合成器械');
+    await show('品牌').fill('合成品牌');
+    await show('型号').fill('X-1');
+    await show('主力部位').selectOption('chest');
+    await select('Cable');
+    assert.equal(await show('器械名称').inputValue(), 'Cable Station');
+    assert.equal(await show('品牌').inputValue(), '');
+    assert.equal(await show('型号').inputValue(), '');
+    assert.equal(await show('主力部位').count(), 0);
+    await select('器械');
+    assert.equal(await show('器械名称').inputValue(), '合成器械');
+    await click(panel, '保存');
+    await saved(p);
+    const { snapshot } = await exportBackup(p);
+    assert.equal(snapshot.data.equipment.length, 1);
+    assert.equal(snapshot.data.equipment[0].type, 'equipment');
+    assert.equal(snapshot.data.equipment[0].brand, '合成品牌');
+    assert.equal(snapshot.data.actions.length, 5);
+    const defaults = snapshot.data.actions.find((a) => a.id === snapshot.data.equipment[0].default_action_id);
+    assert.equal(defaults.equipment_id, snapshot.data.equipment[0].id);
+    assert.equal(Object.hasOwn(defaults, 'type'), false);
+    assert.deepEqual(snapshot.data.actions.slice(0, 4).map((a) => a.type),
+      ['dumbbell', 'barbell', 'smith', 'other']);
+    assert(snapshot.data.actions.slice(0, 4).every((a) => a.notes === '原文备注' && a.equipment_id === null));
+  } finally { await context.close(); }
 }
 
 async function conflictsAndSeed() {
@@ -1323,8 +1241,9 @@ async function lifecycle() {
   await peer.close();
   await observedBrowserStep(p, 'save additional machine after closing same-profile tab', async () => {
     await p.locator('#library-view:not([hidden]) #add').click();
+    await chooseMachine(p);
     const editor = p.getByRole('dialog', { name: '新建器械', exact: true });
-    const name = editor.getByLabel('器械名称', { exact: true });
+    const name = editor.getByLabel('器械名称', { exact: true }).filter({ visible: true });
     await name.fill('额外器械');
     await editor.getByLabel('主力部位', { exact: true }).selectOption('chest');
     assert.equal(await name.inputValue(), '额外器械');
@@ -1400,7 +1319,7 @@ async function v2GymDatabaseUpgrade() {
     await p.locator('#open-gyms').click();
     const row = p.locator('[data-gym-id="gym-v2"]');
     await row.waitFor();
-    assert.equal(await persistedCatalogVersion(p), 2);
+    assert.equal(await persistedCatalogVersion(p), version);
     await row.click();
     await click(p, '编辑健身房');
     await input(p, '城市（可选）').fill('新城市');
@@ -1421,11 +1340,12 @@ async function gymTabFlow() {
   let p = await open(context);
   const goGyms = () => p.locator('#open-gyms').click();
   try {
-    // Restore immutable V2 bytes from the global Backup UI before editing any Gym.
-    const bytes = Buffer.from(await readFile(new URL('production-6365c80.zip.b64', historicalDir), 'utf8'), 'base64');
+    // Restore freshly packed v7 data from the global Backup UI.
     const expected = JSON.parse(await readFile(new URL('production-6365c80.expected.json', historicalDir), 'utf8'));
     const cover = await readFile('dist/icon-192.png');
-    const original = expected.data;
+    const converted = await frozenCatalog(new URL('production-6365c80.zip.b64', historicalDir), expected);
+    const original = converted.data;
+    const bytes = await catalogZIP(converted);
     await openBackup(p);
     await pick(p, bytes);
     await click(p, '确认导入');
@@ -1683,14 +1603,14 @@ async function equipmentPhotosFlow() {
     const p = await open(context);
     const data = empty();
     data.equipment.push(
-      { id: 'machine', name: '测试器械图', image: 'media/machine.png', default_action_id: 'front' },
-      { id: 'without-photo', name: '无图测试器械', default_action_id: 'without-use' },
+      { id: 'machine', type: 'equipment', name: '测试器械图', image: 'media/machine.png', default_action_id: 'front' },
+      { id: 'without-photo', type: 'equipment', name: '无图测试器械', default_action_id: 'without-use' },
     );
     data.actions.push(
       { id: 'front', equipment_id: 'machine', variant: '夹胸', muscle_tags: ['chest'], notes: '默认动作备注' },
       { id: 'rear', equipment_id: 'machine', variant: '反向飞鸟', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
       { id: 'without-use', equipment_id: 'without-photo', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
-      { id: 'free-photo', equipment_id: null, name: '旧版徒手动作', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
+      { id: 'free-photo', equipment_id: null, type: 'other', name: '旧版徒手动作', muscle_tags: ['shoulders'], thumbnail: 'media/legacy.png' },
     );
     const bytes = await readFile('dist/icon-192.png');
     const legacy = await readFile('dist/icon-512.png');
@@ -1807,6 +1727,7 @@ async function equipmentUsesFlow() {
   try {
     const p = await open(context);
     await click(p, '新建');
+    await chooseMachine(p);
     await input(p, '器械名称').fill('Default Flow');
     await click(p, '保存');
     assert.equal(await input(p, '主力部位').evaluate((node) => node.validity.valueMissing), true);

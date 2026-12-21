@@ -1,4 +1,5 @@
-import { empty, migrate, validate, references, check } from './model.js';
+import { empty, validate, references, check } from './model.js';
+import { upgradeLocalCatalog } from './catalog-upgrade.js';
 
 const DB = 'repfolio';
 const VERSION = 2;
@@ -83,8 +84,8 @@ async function usingDatabase(operation) {
   }
 }
 
-export function load() {
-  return usingDatabase((db, recovering) => new Promise((resolve, reject) => {
+export async function load() {
+  const before = await usingDatabase((db, recovering) => new Promise((resolve, reject) => {
     const tx = db.transaction(['state', 'media']);
     const current = tx.objectStore('state').get('current');
     const media = new Map();
@@ -100,15 +101,16 @@ export function load() {
         if (recovering && current.result === undefined) throw new Error(unavailable);
         const record =
           current.result === undefined ? { revision: 0, data: empty() } : current.result;
-        const data = migrate(record.data);
         check(Number.isSafeInteger(record.revision) && record.revision >= 0);
-        validate(data, media);
-        resolve({ ...record, data, media });
+        resolve({ ...record, media });
       } catch (e) {
         reject(e);
       }
     };
   }));
+  const { data, media } = upgradeLocalCatalog(before.data, before.media);
+  validate(data, media);
+  return data === before.data ? before : save(before, { ...before, data, media });
 }
 
 // Never await file reads mid-transaction. A revision check prevents lost writes across windows.
