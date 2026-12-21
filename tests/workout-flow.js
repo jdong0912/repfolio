@@ -146,6 +146,23 @@ export async function workoutFlow({
     await click(body, '第 1 组完成');
     await ready(p);
     assert.equal(await button(body, '第 1 组完成').getAttribute('aria-pressed'), 'true');
+    const bodyWeight = field(body, '第 1 组重量');
+    const bodyUnit = body.locator('.workout-recorded-unit');
+    await body.getByRole('radio', { name: 'lb', exact: true }).check();
+    await ready(p);
+    assert.equal(await bodyWeight.inputValue(), '');
+    assert.equal(await bodyUnit.textContent(), '');
+    await bodyWeight.fill('5');
+    await ready(p);
+    assert.equal(await bodyUnit.textContent(), '', 'first weight on a checked bodyweight set uses the selected unit');
+    assert.equal(await button(body, '第 1 组完成').getAttribute('aria-pressed'), 'true');
+    await body.getByRole('radio', { name: 'kg', exact: true }).check();
+    await ready(p);
+    assert.equal(await bodyUnit.textContent(), 'lb');
+    await bodyWeight.fill('6');
+    await ready(p);
+    assert.equal(await bodyUnit.textContent(), 'lb', 'editing a recorded weight keeps the original unit');
+    assert.equal(await button(body, '第 1 组完成').getAttribute('aria-pressed'), 'true');
     assert.equal(await p.getByRole('button', { name: '调整动作顺序', exact: true }).count(), 1);
     await click(p, '调整动作顺序');
     await click(p, '调整俯卧撑的顺序');
@@ -295,6 +312,9 @@ export async function workoutFlow({
     const exported = await exportBackup(p);
     assert.equal(exported.snapshot.data.workouts.length, 1);
     const record = exported.snapshot.data.workouts[0];
+    const [checkedBodyweight] = record.actions.find((entry) => entry.action_id === 'body').sets;
+    assert.deepEqual({ weight: checkedBodyweight.weight, unit: checkedBodyweight.unit, done: checkedBodyweight.done },
+      { weight: 6, unit: 'lb', done: true }, 'archived checked set keeps the explicitly recorded original unit');
     assert.equal(record.date, '2026-12-01');
     assert.equal(record.gym_id, 'g');
     assert.equal(record.running_since, null);

@@ -778,7 +778,9 @@ export function mountWorkouts(root, { current, commit }) {
         const value = parse(control.value);
         if (!accepted(value)) return;
         const patch = (row, movement) => {
-          if (kind === 'weight' && row.weight === null && value !== null && !row.done)
+          // A first weight uses the selected unit, even on a checked
+          // bodyweight set. Editing a recorded weight retains its unit.
+          if (kind === 'weight' && row.weight === null && value !== null)
             row.unit = movement.unit;
           row[kind] = value;
           if (!canCompleteSet(movement, row)) row.done = false;
