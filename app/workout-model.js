@@ -159,7 +159,7 @@ export function validateWorkouts(data) {
         (workoutId(a.action_id) && a.cable_definition_id === null) ||
         (a.action_id === null && workoutId(a.equipment_id) && workoutId(a.cable_definition_id))
       ) && label(a.name) && typeof a.use === 'string' && a.use.length <= 720 &&
-        (a.image === null || (a.equipment_id !== null && validPath(a.image))) &&
+        (a.image === null || validPath(a.image)) &&
         workoutUnits.includes(a.unit) && Array.isArray(a.sets), error);
       const sets = new Set();
       for (const s of a.sets) {

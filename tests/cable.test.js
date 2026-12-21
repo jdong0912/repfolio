@@ -12,8 +12,8 @@ const gym = { id: 'gym', name: '测试馆' };
 const fixture = () => ({
   data: {
     ...empty(), gyms: [gym], equipment: [
-      { id: 'a', name: 'Cable Station', brand: 'X', cable_station: true },
-      { id: 'b', name: 'Cable Station', cable_station: true },
+      { id: 'a', name: 'Cable Station', brand: 'X', type: 'cable' },
+      { id: 'b', name: 'Cable Station', type: 'cable' },
     ], gym_equipment: [{ gym_id: 'gym', equipment_id: 'a' }],
   }, media: new Map(),
 });
@@ -72,16 +72,9 @@ test('query projects a shared directory without materializing actions, defaults 
   assert.deepEqual(data.gym_equipment, []);
 });
 
-test('exact V3 backup and starter restore with no inferred type, and the current full backup round trips', async () => {
-  const expected = JSON.parse(await readFile(new URL('historical/production-bce4fe6.expected.json', import.meta.url), 'utf8'));
+test('old ZIP versions are explicitly rejected while v7 full backup round trips', async () => {
   for (const kind of ['backup', 'seed']) {
-    const restored = await unpack(await frozen(kind), async () => {});
-    assert.equal(restored.manifest.dataVersion, 3);
-    assert.deepEqual(restored.data, { ...expected, version });
-    assert.equal(restored.media.size, 1);
-    assert.equal(query(restored.data, { text: '面拉' }).length, 0);
-    assert.equal(restored.data.equipment[0].name, 'Cable Station');
-    assert.equal(Object.hasOwn(restored.data.equipment[0], 'cable_station'), false);
+    await assert.rejects(unpack(await frozen(kind), async () => {}), /不支持此备份版本/);
   }
   const source = fixture();
   addCableDefinition(source.data, { id: 'custom', name: '新目录用法', part: 'back' });

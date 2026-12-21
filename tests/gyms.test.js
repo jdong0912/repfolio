@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import Ajv from 'ajv';
 import { linkedEquipment, sortGyms } from '../app/gyms.js';
-import { empty, migrate, references, remove, upsert, validate, version } from '../app/model.js';
+import { empty, references, remove, upsert, validate, version } from '../app/model.js';
 import { pack, unpack } from '../app/archive.js';
+import { frozenCatalog } from './frozen-catalog.js';
 import { schema } from '../app/schema.js';
 
 const sha256 = (bytes) => createHash('sha256').update(new Uint8Array(bytes)).digest('hex');
@@ -18,7 +19,7 @@ async function historical() {
   assert.equal(sha256(source), expected.zipSha256);
   // Node here validates container bytes, digest and references. Browser suite
   // additionally exercises the real decoder through the restore UI.
-  return [await unpack(new Blob([source]), async () => {}), expected];
+  return [await frozenCatalog(zipSrc, expected), expected];
 }
 
 test('gym ordering uses city, name, then ID and places absent city after known cities', () => {
@@ -47,23 +48,16 @@ test('gym details use shared equipment query rows without inventing or mutating 
   assert.deepEqual(data, before);
 });
 
-test('frozen production V2 ZIP restores identically except version before editing', async () => {
-  const [{ data, media, manifest }, expected] = await historical();
-  assert.equal(manifest.bundleVersion, 1);
-  assert.equal(manifest.dataVersion, 2);
-  assert.equal(version, 6);
-  assert.deepEqual(data, { ...expected.data, version });
-  for (const [path, file] of media) {
-    assert.equal(sha256(await file.arrayBuffer()), expected.media[path]);
-  }
-  const v2Data = structuredClone(expected.data);
-  assert.deepEqual(migrate(v2Data), { ...expected.data, version });
-  assert.deepEqual(v2Data, expected.data);
-  const v1Data = { version: 1, equipment: [], actions: [{ id: 'a', name: '不带器械', muscle_tags: ['chest'] }] };
-  const v1 = migrate(v1Data);
-  assert.equal(v1.actions[0].notes, '');
-  assert.equal(v1.version, version);
-  validate(v1, new Map());
+test('frozen production V2 supplies unchanged references and media through local upgrade', async () => {
+  const [{ data, media, rawData }, expected] = await historical();
+  assert.deepEqual(rawData, expected.data);
+  assert.equal(data.version, version);
+  assert.deepEqual(data.gyms, rawData.gyms);
+  assert.deepEqual(data.gym_equipment, rawData.gym_equipment);
+  assert.deepEqual(data.actions, rawData.actions.map((a) => a.equipment_id === null ? { ...a, type: 'other' } : a));
+  assert(data.equipment.every((e) => e.type === 'equipment' && e.default_action_id));
+  for (const [path, file] of media) assert.equal(sha256(await file.arrayBuffer()), expected.media[path]);
+  validate(data, media);
 });
 
 test('Current whole-catalog cover round trip preserves bytes, unknown fields, notes and stable links', async () => {

@@ -1,22 +1,21 @@
+import { frozenCatalog, catalogZIP } from './frozen-catalog.js';
 import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { version } from '../app/model.js';
 
 const frozen = new URL('./historical/', import.meta.url);
-const snapshotV3 = async (kind) => Buffer.from(await readFile(
-  new URL('production-bce4fe6-' + kind + '.zip.b64', frozen), 'utf8'), 'base64');
-
 export async function cableFlow({ browser, options, base, open, openBackup, exportBackup, pick, saved,
   persistedCatalogVersion, disconnect, connect }) {
   const small = { ...options, viewport: { width: 320, height: 568 } };
   const context = await testDevice(browser, small);
   const old = JSON.parse(await readFile(new URL('production-bce4fe6.expected.json', frozen), 'utf8'));
+  const fixture = await frozenCatalog(new URL('production-bce4fe6-backup.zip.b64', frozen));
   const btn = (target, name) => target.getByRole('button', { name, exact: true }).last();
   const tap = (target, name) => btn(target, name).tap();
   const mark = (p, name) => p.locator('#rows .row').filter({ hasText: name });
   const panel = (p) => p.locator('dialog[open]').last();
-  const input = (p, name) => panel(p).getByLabel(name, { exact: true });
+  const input = (p, name) => panel(p).getByLabel(name, { exact: true }).filter({ visible: true });
   const use = (p, name) => panel(p).locator('.equipment-use').filter({ hasText: name });
   const close = (p) => tap(panel(p), '关闭');
   const groups = ['高位下拉', '坐姿划船', '肩部', '胸部'];
@@ -49,8 +48,8 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
   };
   const addType = async (p) => {
     await tap(p, '新建');
-    await panel(p).locator('.create-type').filter({ hasText: 'Cable Station' }).tap();
-    assert.equal(await panel(p).getByRole('radio', { name: 'Cable Station' }).isChecked(), true);
+    await panel(p).locator('.create-type').filter({ hasText: /^Cable$/ }).tap();
+    assert.equal(await panel(p).getByRole('radio', { name: 'Cable', exact: true }).isChecked(), true);
   };
   const create = async (p, { brand = '', name = 'Cable Station', photo = false } = {}) => {
     await addType(p);
@@ -82,16 +81,16 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
   };
   try {
     let p = await open(context);
-    await restore(p, await snapshotV3('backup'));
-    assert.deepEqual((await exportBackup(p)).snapshot.data, { ...old, version });
+    await restore(p, await catalogZIP(fixture));
+    assert.deepEqual((await exportBackup(p)).snapshot.data, fixture.data);
     await p.locator('#rows [data-equipment-id="e0"]').tap();
     assert.equal(await panel(p).locator('.cable-directory').count(), 0);
     assert.equal(await btn(panel(p), '＋ 添加用法').isVisible(), true);
     await close(p);
 
     await wipe(p);
-    await restore(p, await snapshotV3('seed'));
-    assert.deepEqual((await exportBackup(p)).snapshot.data, { ...old, version });
+    await restore(p, await catalogZIP({ ...fixture, manifest: { kind: 'seed' } }));
+    assert.deepEqual((await exportBackup(p)).snapshot.data, fixture.data);
     await wipe(p);
     await create(p);
     await mark(p, 'Cable Station').tap();
@@ -109,9 +108,9 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await create(p, { brand: 'A', photo: true });
     await addType(p);
     await input(p, '器械名称').fill('次设备');
-    await panel(p).locator('.create-type').filter({ hasText: '动作' }).tap();
+    await panel(p).locator('.create-type').filter({ hasText: /^其他$/ }).tap();
     await input(p, '动作名称').fill('未保存徒手草稿');
-    await panel(p).locator('.create-type').filter({ hasText: 'Cable Station' }).tap();
+    await panel(p).locator('.create-type').filter({ hasText: /^Cable$/ }).tap();
     assert.equal(await input(p, '器械名称').inputValue(), '次设备');
     await tap(panel(p), '保存');
     await saved(p);
@@ -149,7 +148,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     const { bytes, snapshot } = await exportBackup(p);
     assert.equal(snapshot.data.actions.length, 0);
     assert.equal(snapshot.data.equipment.length, 2);
-    assert.equal(snapshot.data.equipment.every((row) => row.cable_station && !Object.hasOwn(row, 'default_action_id')), true);
+    assert.equal(snapshot.data.equipment.every((row) => row.type === 'cable' && !Object.hasOwn(row, 'default_action_id')), true);
     assert.equal(snapshot.data.cable_definitions.length, 1);
     assert.equal(snapshot.data.cable_notes.length, 2);
     assert.equal(snapshot.media.size, 1);
@@ -190,9 +189,9 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     }), { catalog: old, bytes: [...await readFile('dist/icon-192.png')] });
     await carrier.close();
     const p = await open(installed);
-    assert.equal(await persistedCatalogVersion(p), 3);
-    assert.deepEqual((await exportBackup(p)).snapshot.data, { ...old, version });
-    assert.equal(await persistedCatalogVersion(p), 3);
+    assert.equal(await persistedCatalogVersion(p), version);
+    assert.deepEqual((await exportBackup(p)).snapshot.data, fixture.data);
+    assert.equal(await persistedCatalogVersion(p), version);
     await p.locator('#rows [data-equipment-id="e0"]').tap();
     await tap(panel(p), '编辑器械');
     await input(p, '器械名称').fill('旧设备仍可编辑');
@@ -201,7 +200,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     assert.equal(await persistedCatalogVersion(p), version);
     await close(p);
     const { snapshot } = await exportBackup(p);
-    assert.deepEqual(snapshot.data.actions, old.actions);
+    assert.deepEqual(snapshot.data.actions, fixture.data.actions);
     assert.deepEqual(snapshot.data.gym_equipment, old.gym_equipment);
     assert.equal(snapshot.media.size, 1);
   } finally {

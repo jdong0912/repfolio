@@ -102,10 +102,11 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
   const click = (p, title) => p.getByRole('button', { name: title, exact: true }).last().click();
   const rows = () => page.locator('#rows .row');
   const editor = () => page.getByRole('dialog', { name: '新建器械', exact: true });
-  const input = (label) => editor().getByLabel(label, { exact: true });
+  const input = (label) => editor().getByLabel(label, { exact: true }).filter({ visible: true });
   const pressSave = () => click(editor(), '保存');
   async function draft(name) {
     await page.locator('#library-view:not([hidden]) #add').click();
+    await page.locator('dialog[open] .create-type').filter({ hasText: /^器械$/ }).tap();
     await input('器械名称').fill(name);
     await input('主力部位').selectOption('chest');
   }
@@ -218,12 +219,13 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await installFaults(clean);
     await mode(clean,'recover');
     await clean.locator('#add').click();
+    await clean.locator('dialog[open] .create-type').filter({ hasText: /^器械$/ }).tap();
     const blank=clean.getByRole('dialog',{name:'新建器械',exact:true});
-    await blank.getByLabel('器械名称',{exact:true}).fill('空壳没有持久记录');
+    await blank.getByLabel('器械名称',{exact:true}).filter({visible:true}).fill('空壳没有持久记录');
     await blank.getByLabel('主力部位',{exact:true}).selectOption('chest');
     await click(blank,'保存');
     await blank.getByText(noOpen).waitFor();
-    assert.equal(await blank.getByLabel('器械名称',{exact:true}).inputValue(),'空壳没有持久记录');
+    assert.equal(await blank.getByLabel('器械名称',{exact:true}).filter({visible:true}).inputValue(),'空壳没有持久记录');
     await expectAttempts(clean,1,1,1);
     assert.equal(await clean.locator('#rows .row').count(),0);
     await click(blank,'取消');
@@ -237,8 +239,9 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     }));
     await mode(clean,'no-upgrade');
     await clean.locator('#library-view:not([hidden]) #add').click();
+    await clean.locator('dialog[open] .create-type').filter({ hasText: /^器械$/ }).tap();
     const form=clean.getByRole('dialog',{name:'新建器械',exact:true});
-    await form.getByLabel('器械名称',{exact:true}).fill('不能创建替代库');
+    await form.getByLabel('器械名称',{exact:true}).filter({visible:true}).fill('不能创建替代库');
     await form.getByLabel('主力部位',{exact:true}).selectOption('chest');
     await click(form,'保存');
     await form.getByText(noOpen).waitFor();

@@ -1,8 +1,8 @@
 import { el, button, image } from './ui.js';
-import { freeWeightActionTitle } from './query.js';
 import { displayVariant } from './model.js';
 import { isCableStation } from './cable-catalog.js';
 
+const typeIcons = Object.freeze({ dumbbell: './icon-dumbbell.svg', barbell: './icon-barbell.svg' });
 const glyphs = {
   empty: 'M3 10v4m4-7v10m10-10v10m4-7v4M7 12h10',
   note: 'M4 3h16v13l-5 5H4ZM14 21v-6h6M8 8h8m-8 4h4',
@@ -23,8 +23,8 @@ export const catalogGroupHeading = (tag, label) => el(tag, 'catalog-group-headin
 // Both views show the equipment image, regardless of which use matched the filters.
 export function catalogRow(row, media, urls, open, mode = null) {
   const { equipment, actions, label } = row;
-  const src = urls.get(media.get(equipment?.image));
-  const text = el('span', 'title', row.directAction ? freeWeightActionTitle(label, actions[0]) : label);
+  const src = urls.get(media.get(row.snapshotImage ?? equipment?.image)) || typeIcons[row.type];
+  const text = el('span', 'title', label);
   const caption = el('span', 'caption', text);
   const variants = actions.map((a) => displayVariant(a.variant)).filter(Boolean);
   if (variants.length && !row.directAction) {

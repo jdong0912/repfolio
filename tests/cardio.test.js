@@ -85,5 +85,5 @@ test('mixed ZIP round trip preserves machine readings and unknown archive fields
   const hash = await crypto.subtle.digest('SHA-256', old['data/catalog.json']);
   meta.files['data/catalog.json'] = Buffer.from(hash).toString('hex');
   old['manifest.json'] = new TextEncoder().encode(JSON.stringify(meta));
-  assert.deepEqual((await unpack(new Blob([zipSync(old, { level: 0 })]))).data, { ...catalog, ...empty(), version, workouts: data.workouts });
+  await assert.rejects(unpack(new Blob([zipSync(old, { level: 0 })])), /不支持此备份版本/);
 });
