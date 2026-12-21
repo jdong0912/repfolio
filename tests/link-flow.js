@@ -58,7 +58,7 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
       { id: 'g2', name: '第二测试馆', city: '市区', extension: 42 },
       { id: 'g3', name: '第三测试馆', city: '分区' }
     );
-    seed.data.actions.push({ id: 'free', name: '徒手合成动作', equipment_id: null, muscle_tags: ['core'] });
+    seed.data.actions.push({ id: 'free', name: '徒手合成动作', equipment_id: null, type: 'other', muscle_tags: ['core'] });
     seed.data.gym_equipment = [
       { gym_id: 'g', equipment_id: 'e0', extra: { note: 'keep with link' } },
       { gym_id: 'g2', equipment_id: 'e0' },
