@@ -24,6 +24,8 @@ const app = [
   'link-picker.js',
   'backup.js',
   'workout-model.js',
+  'workout-calendar.js',
+  'workout-calendar.css',
   'workouts.js',
   'workouts.css',
   'ui.js',

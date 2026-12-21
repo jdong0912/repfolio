@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { pack } from '../app/archive.js';
+import { createWorkout } from '../app/workout-model.js';
+import { fixture } from './fixture.js';
+
+const cal = (p) => p.locator('.workout-calendar');
+const day = (p, date) => p.locator('.workout-day[data-date="' + date + '"]');
+const btn = (p, name) => p.getByRole('button', { name, exact: true }).last();
+const selected = (p) => p.locator('.workout-day[aria-pressed="true"]');
+const currentDay = (p) => p.locator('.workout-day[aria-current="date"]');
+const rowNames = (p) => p.locator('.workout-record-name').allTextContents();
+const sortMonth = (ym) => {
+  const [year, month] = ym.split('-').map(Number);
+  return year * 12 + month;
+};
+
+export async function selectWorkoutDate(p, date) {
+  const target = date.slice(0, 7);
+  for (;;) {
+    const month = await cal(p).getAttribute('data-month');
+    const delta = sortMonth(target) - sortMonth(month);
+    if (delta === 0) break;
+    assert(Math.abs(delta) < 240, 'date fixture is too remote for ordinary month navigation');
+    await btn(p, delta < 0 ? '上个月' : '下个月').click();
+    assert.notEqual(await cal(p).getAttribute('data-month'), month);
+  }
+  await day(p, date).click();
+}
+
+export async function workoutCalendarFlow({ browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect }) {
+  const longTitle = 'Long Training Session with Equipment and Workout Detail 超过格子的描述示例';
+  const stamp = new Date('2028-02-01T10:30:00.000Z');
+  const snapshot = fixture();
+  const descriptions = [
+    ['2028-01-30', '单次训练', 10], ['2028-01-29', '训练一', 20], ['2028-01-29', '训练二', 30],
+    ['2028-01-29', '训练三', 40], ['2028-01-29', '训练四', 50], ['2028-01-29', longTitle, 60],
+    ['2028-02-29', '闰日训练', 70], ['2028-02-02', '今天训练', 80],
+  ];
+  for (const [date, name, ms] of descriptions) {
+    const w = createWorkout(new Date(ms));
+    Object.assign(w, {
+      date, name,
+      ...(ms === 60 ? { gym_id: 'g', gym_name: '测试馆' } : {}),
+    });
+    (snapshot.data.workouts ??= []).push(w);
+  }
+  const bytes = Buffer.from(await (await pack(snapshot)).arrayBuffer());
+  for (const [width, height, zone, today] of [
+    [320, 545, 'Pacific/Pago_Pago', '2028-01-31'],
+    [390, 844, 'Pacific/Kiritimati', '2028-02-02'],
+  ]) {
+    const ctx = await browser.newContext({ ...options, viewport: { width, height }, timezoneId: zone });
+    try {
+      const p = await open(ctx);
+      await p.clock.setFixedTime(stamp);
+      await openBackup(p);
+      await pick(p, bytes);
+      await btn(p, '确认导入').click();
+      await saved(p);
+      await btn(p, '训练').tap();
+      await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
+      assert.equal(await selected(p).getAttribute('data-date'), today);
+      assert.equal(await currentDay(p).getAttribute('data-date'), today);
+      assert.deepEqual(await rowNames(p), width === 390 ? ['今天训练'] : []);
+      if (width === 390) {
+        await p.locator('.workout-record').first().tap();
+        await p.clock.setFixedTime(new Date(stamp.getTime() + 86400000));
+        await btn(p, '返回训练记录').tap();
+        assert.equal(await selected(p).getAttribute('data-date'), '2028-02-02');
+        assert.equal(await currentDay(p).getAttribute('data-date'), '2028-02-03');
+        await p.clock.setFixedTime(stamp);
+      }
+
+      await selectWorkoutDate(p, '2028-01-30');
+      assert.deepEqual(await rowNames(p), ['单次训练']);
+      await day(p, '2028-01-30').locator('.workout-day-session').tap();
+      assert.deepEqual(await rowNames(p), ['单次训练']);
+      assert.equal(await p.locator('#records-view.workout-open').count(), 0, 'one workout still requires choosing its row');
+      await selectWorkoutDate(p, '2028-01-29');
+      assert.deepEqual(await rowNames(p), [longTitle, '训练四', '训练三', '训练二', '训练一']);
+      await p.locator('.workout-record').first().getByText('测试馆', { exact: true }).waitFor();
+      const crowded = day(p, '2028-01-29');
+      assert.deepEqual(await crowded.locator('.workout-day-session').allTextContents(), [longTitle, '训练四']);
+      assert.equal(await crowded.locator('.workout-day-more').textContent(), '+3');
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-01-29');
+      assert.equal(await currentDay(p).count(), width === 320 ? 1 : 0);
+      const geometry = await p.evaluate(() => {
+        const root = document.querySelector('#content');
+        const label = document.querySelector('[data-date="2028-01-29"] .workout-day-session');
+        const week = label.closest('tr');
+        return {
+          pageWidth: document.documentElement.scrollWidth,
+          contentWidth: root.clientWidth, contentScroll: root.scrollWidth,
+          labelWidth: label.clientWidth, labelScroll: label.scrollWidth,
+          columns: Array.from(week.children, (cell) => cell.getBoundingClientRect().width),
+          overflow: getComputedStyle(label).textOverflow,
+        };
+      });
+      assert.equal(geometry.pageWidth, width);
+      assert.equal(geometry.contentWidth, geometry.contentScroll);
+      assert.equal(geometry.columns.length, 7);
+      assert(Math.max(...geometry.columns) - Math.min(...geometry.columns) <= 1);
+      assert(geometry.labelScroll > geometry.labelWidth);
+      assert.equal(geometry.overflow, 'ellipsis');
+
+      await btn(p, '新建训练').tap();
+      await btn(p, '力量训练').waitFor();
+      await p.getByRole('heading', { name: '训练', exact: true }).tap();
+      await btn(p, '力量训练').waitFor({ state: 'hidden' });
+      const unchanged = await exportBackup(p);
+      assert.equal(unchanged.snapshot.data.workouts.length, 8);
+      await btn(p, '训练').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-01-29');
+
+      await disconnect(ctx);
+      await p.locator('.workout-record').first().tap();
+      await p.getByRole('heading', { name: longTitle, exact: true }).waitFor();
+      await btn(p, '返回训练记录').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-01-29');
+      await p.locator('.workout-record').first().tap();
+      await btn(p, '编辑日期与健身房').tap();
+      await p.getByLabel('日期', { exact: true }).fill('2028-02-29');
+      await btn(p, '保存').tap();
+      await p.locator('dialog[open]').waitFor({ state: 'hidden' });
+      await btn(p, '返回训练记录').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-01-29');
+      assert.deepEqual(await rowNames(p), ['训练四', '训练三', '训练二', '训练一']);
+      await selectWorkoutDate(p, '2028-02-29');
+      assert.deepEqual(await rowNames(p), ['闰日训练', longTitle]);
+      await p.locator('.workout-record').first().tap();
+      await btn(p, '训练选项').tap();
+      await btn(p, '删除这次训练').tap();
+      await btn(p, '删除训练').tap();
+      await p.locator('dialog[open]').waitFor({ state: 'hidden' });
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-02-29');
+      assert.deepEqual(await rowNames(p), [longTitle]);
+      await selectWorkoutDate(p, '2028-01-31');
+      await btn(p, '上个月').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), '2027-12-31');
+      await btn(p, '下个月').tap();
+      await btn(p, '下个月').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-02-29');
+      await btn(p, '下个月').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-03-31');
+      await selectWorkoutDate(p, '2028-02-03');
+      assert.equal(await p.getByText('这天没有训练记录。', { exact: true }).isVisible(), true);
+
+      await btn(p, '新建训练').tap();
+      await btn(p, '力量训练').tap();
+      await p.locator('#records-view.workout-open').waitFor();
+      await btn(p, '返回训练记录').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-02-03');
+      await p.reload();
+      await btn(p, '训练').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), today);
+      assert.deepEqual(await rowNames(p), width === 390 ? ['训练', '今天训练'] : ['训练']);
+      const final = await exportBackup(p);
+      assert.equal(final.snapshot.data.workouts.filter(({ name }) => name === '训练').at(0).date, today);
+      assert.equal(final.snapshot.data.workouts.some(({ name }) => name === '闰日训练'), false);
+      assert.equal(final.snapshot.data.workouts.find(({ name }) => name === longTitle).date, '2028-02-29');
+    } finally {
+      await connect(ctx);
+      await ctx.close();
+    }
+  }
+}

@@ -1,0 +1,168 @@
+import { button, el, hint } from './ui.js';
+import { validWorkoutDate, workoutOrder } from './workout-model.js';
+
+const iso = (year, month, day) => [String(year).padStart(4, '0'), String(month).padStart(2, '0'),
+  String(day).padStart(2, '0')].join('-');
+const parts = (date) => date.split('-').map(Number);
+const labels = ['一', '二', '三', '四', '五', '六', '日'];
+
+function monthDays(year, month) {
+  for (let day = 31; day > 27; day--) if (validWorkoutDate(iso(year, month, day))) return day;
+  return 0;
+}
+
+export function shiftWorkoutMonth(date, delta, day = parts(date)[2]) {
+  const [year, month] = parts(date);
+  const index = (year - 1) * 12 + month - 1 + delta;
+  if (index < 0 || index >= 9999 * 12) return null;
+  const nextYear = Math.floor(index / 12) + 1, nextMonth = index % 12 + 1;
+  return iso(nextYear, nextMonth, Math.min(day, monthDays(nextYear, nextMonth)));
+}
+
+export function workoutMonthWeeks(date) {
+  const [year, month] = parts(date);
+  // The saved date is a calendar day, not an instant. UTC is only used to
+  // calculate the weekday of the numeric Gregorian components.
+  const first = new Date(0);
+  first.setUTCFullYear(year, month - 1, 1);
+  const offset = (first.getUTCDay() + 6) % 7;
+  const last = monthDays(year, month);
+  const prior = shiftWorkoutMonth(date, -1);
+  const ahead = shiftWorkoutMonth(date, 1);
+  const priorLength = prior ? monthDays(...parts(prior)) : 0;
+  return Array.from({ length: Math.ceil((offset + last) / 7) }, (_, week) =>
+    Array.from({ length: 7 }, (_, slot) => {
+      const day = week * 7 + slot - offset + 1;
+      if (day < 1) return { day: priorLength ? priorLength + day : null };
+      if (day > last) return { day: ahead ? day - last : null };
+      return { day, date: iso(year, month, day) };
+    }));
+}
+
+export function groupWorkoutDates(workouts) {
+  const byDate = new Map();
+  for (const w of [...workouts].sort(workoutOrder)) {
+    if (!byDate.has(w.date)) byDate.set(w.date, []);
+    byDate.get(w.date).push(w);
+  }
+  return byDate;
+}
+
+function dateLabel(date) {
+  const [year, month, day] = parts(date);
+  return year + ' 年 ' + month + ' 月 ' + day + ' 日';
+}
+
+export function workoutCalendar({ selected, today, workouts, onSelect, onOpen }) {
+  const entries = groupWorkoutDates(workouts);
+  let anchorDay = parts(selected)[2];
+  const monthTitle = el('h2', 'workout-month-title');
+  monthTitle.id = 'workout-month-title';
+  monthTitle.setAttribute('aria-live', 'polite');
+  const step = (delta, text, name) => {
+    const caret = el('span', 'workout-month-caret', text);
+    caret.setAttribute('aria-hidden', 'true');
+    const control = button(caret, () => {
+      const next = shiftWorkoutMonth(selected, delta, anchorDay);
+      if (next) select(next, true);
+    }, 'workout-month-step');
+    control.setAttribute('aria-label', name);
+    return control;
+  };
+  const prev = step(-1, '‹', '上个月');
+  const next = step(1, '›', '下个月');
+  const heading = el('div', 'workout-month-heading', monthTitle,
+    el('div', 'workout-month-nav', prev, next));
+  const weekdays = el('tr');
+  for (const label of labels) {
+    const th = el('th', '', label);
+    th.scope = 'col';
+    weekdays.append(th);
+  }
+  const grid = el('table', 'workout-month-grid', el('thead', '', weekdays));
+  grid.setAttribute('aria-labelledby', monthTitle.id);
+  const days = el('tbody');
+  grid.append(days);
+  const listHeading = el('h2', 'workout-day-heading');
+  listHeading.id = 'workout-day-heading';
+  listHeading.setAttribute('aria-live', 'polite');
+  const rows = el('div', 'workout-records');
+  const results = el('section', 'workout-day-results', listHeading, rows);
+  results.setAttribute('aria-labelledby', listHeading.id);
+  const cal = el('div', 'workout-calendar', heading, grid, results);
+  let selectedControl;
+
+  function select(date, monthChange = false, control = null) {
+    selectedControl?.setAttribute('aria-pressed', 'false');
+    selected = date;
+    if (!monthChange) anchorDay = parts(date)[2];
+    onSelect(date);
+    if (monthChange) renderMonth();
+    else {
+      selectedControl = control;
+      selectedControl.setAttribute('aria-pressed', 'true');
+    }
+    renderRows();
+  }
+
+  function renderRows() {
+    const sessions = entries.get(selected) ?? [];
+    const shownDay = el('time', '', dateLabel(selected));
+    shownDay.dateTime = selected;
+    listHeading.replaceChildren(shownDay);
+    rows.replaceChildren();
+    if (!sessions.length) {
+      rows.append(hint('这天没有训练记录。'));
+      return;
+    }
+    for (const session of sessions) {
+      const meta = session.gym_name ? [el('span', 'workout-record-date', session.gym_name)] : [];
+      const row = button(el('span', '', el('span', 'workout-record-name', session.name), ...meta),
+        () => onOpen(session), 'workout-record');
+      row.append(el('i', 'arrow'));
+      rows.append(row);
+    }
+  }
+
+  function renderMonth() {
+    const [year, month] = parts(selected);
+    monthTitle.textContent = year + ' 年 ' + month + ' 月';
+    cal.dataset.month = selected.slice(0, 7);
+    prev.disabled = shiftWorkoutMonth(selected, -1) === null;
+    next.disabled = shiftWorkoutMonth(selected, 1) === null;
+    days.replaceChildren();
+    selectedControl = null;
+    for (const week of workoutMonthWeeks(selected)) {
+      const weekRow = el('tr');
+      for (const { day, date } of week) {
+        if (!date) {
+          const muted = el('span', 'workout-day-muted', day ?? '');
+          muted.setAttribute('aria-hidden', 'true');
+          weekRow.append(el('td', '', muted));
+          continue;
+        }
+        const sessions = entries.get(date) ?? [];
+        const number = el('time', 'workout-day-number', day);
+        number.dateTime = date;
+        const summary = el('span', 'workout-day-summaries');
+        summary.setAttribute('aria-hidden', 'true');
+        const shown = sessions.slice(0, 2);
+        for (const session of shown) summary.append(el('span', 'workout-day-session', session.name));
+        if (sessions.length > shown.length) summary.append(el('span', 'workout-day-more', '+' + (sessions.length - shown.length)));
+        const control = button(number, () => select(date, false, control), 'workout-day');
+        control.append(summary);
+        control.dataset.date = date;
+        control.setAttribute('aria-label', dateLabel(date) + (sessions.length ? '，' + sessions.length + ' 次训练' : ''));
+        control.setAttribute('aria-pressed', String(date === selected));
+        if (date === today) control.setAttribute('aria-current', 'date');
+        if (date === selected) selectedControl = control;
+        weekRow.append(el('td', '', control));
+      }
+      days.append(weekRow);
+    }
+  }
+
+  renderMonth();
+  renderRows();
+  return cal;
+}

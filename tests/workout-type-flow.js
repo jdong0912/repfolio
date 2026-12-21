@@ -10,7 +10,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
   // Native popovers are visible before their queued toggle handler moves focus.
   const focused = (p, button) => button.and(p.locator(':focus')).waitFor({ timeout: 3000 });
   async function openRecords(p) {
-    await name(p, '记录').click();
+    await name(p, '训练').click();
     await plus(p).waitFor();
   }
   async function count(p, quantity) {
@@ -35,7 +35,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     assert.equal(await plus(p).evaluate((node) => getComputedStyle(node).outlineStyle), 'none');
     await count(p, 0);
 
-    await p.getByRole('heading', { name: '训练记录', exact: true }).tap();
+    await p.getByRole('heading', { name: '训练', exact: true }).tap();
     await strength(p).waitFor({ state: 'hidden' });
     await count(p, 0);
 
@@ -107,7 +107,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await openRecords(p);
     await plus(p).tap();
     await strength(p).waitFor();
-    await p.getByRole('heading', { name: '训练记录', exact: true }).tap();
+    await p.getByRole('heading', { name: '训练', exact: true }).tap();
     await strength(p).waitFor({ state: 'hidden' });
     await plus(p).press('Enter');
     await strength(p).waitFor();
