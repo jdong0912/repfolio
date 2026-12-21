@@ -1,10 +1,11 @@
 import { el, button, sheet, hint } from './ui.js';
-import { otherActionsTitle, query } from './query.js';
-import { freeWeightTitle, parts, gymTitle, canImport } from './model.js';
+import { catalogTypes, query } from './query.js';
+import { parts, gymTitle, canImport } from './model.js';
 import { catalogGroupHeading, catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
 const paths = {
+  type: 'M12 2 2 7l10 5 10-5-10-5ZM2 12l10 5 10-5M2 17l10 5 10-5',
   search: 'M17.9 10.4a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16l5 5',
   part: 'M2 17Q2 9 6 3Q7 2 9 3L13 4L11 8L8 7L7 13Q11 10 14 14C16 8 23 10 22 16Q20 24 3 19ZM14 14L13.5 15.4',
   gym: 'M12 22C9 19 4.5 14 4.5 9.5A7.5 7.5 0 1 1 19.5 9.5C19.5 14 15 19 12 22ZM9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5',
@@ -23,28 +24,11 @@ function icon(name) {
 
 // One catalog browser drives both library inspection and workout selection.
 export function mountCatalog({
-  current, search, filters, content, rows, summary, erase, empty, showRow, selectOptions, groupHeadingTag = 'h2', jumps,
+  current, search, filters, content, rows, summary, erase, empty, showRow, selectOptions, groupHeadingTag = 'h2',
 }) {
   const urls = photoURLs();
   let value = {},
     composing = false;
-  const jumpTargets = new Map();
-  const jumpButtons = new Map();
-  if (jumps) {
-    for (const label of [freeWeightTitle, otherActionsTitle]) {
-      const arrow = el('span', '', '↓');
-      arrow.setAttribute('aria-hidden', 'true');
-      const control = button(el('span', '', label), () => {
-        const heading = jumpTargets.get(label);
-        if (!heading) return;
-        heading.focus({ preventScroll: true });
-        heading.scrollIntoView({ block: 'start', inline: 'nearest' });
-      });
-      control.append(arrow);
-      jumpButtons.set(label, control);
-      jumps.append(control);
-    }
-  }
 
   function clear() {
     search.value = '';
@@ -53,6 +37,7 @@ export function mountCatalog({
   }
   function options(key) {
     const data = current().data;
+    if (key === 'type') return Object.entries(catalogTypes);
     if (key === 'part') return Object.entries(parts);
     if (key === 'gym') return data.gyms.map((g) => [g.id, gymTitle(g)]);
     return [...new Set(data.equipment.map((e) => e.brand).filter(Boolean))]
@@ -79,6 +64,7 @@ export function mountCatalog({
   function renderFilters() {
     filters.replaceChildren();
     for (const [key, label] of [
+      ['type', '类型'],
       ['part', '部位'],
       ['gym', '健身房'],
       ['brand', '品牌'],
@@ -120,7 +106,6 @@ export function mountCatalog({
     summary.firstElementChild.textContent = count + ' 个动作';
     erase.hidden = !search.value;
     rows.replaceChildren();
-    jumpTargets.clear();
     if (!data.actions.length && !data.equipment.length) {
       rows.append(empty());
     } else if (!count) {
@@ -134,19 +119,12 @@ export function mountCatalog({
       );
     }
     for (const row of result) {
-      if (row.groupStart) {
-        const heading = catalogGroupHeading(groupHeadingTag, row.group);
-        if (jumpButtons.has(row.group)) {
-          heading.tabIndex = -1;
-          jumpTargets.set(row.group, heading);
-        }
-        rows.append(heading);
-      }
-      rows.append(showRow(row, media, urls));
-    }
-    if (jumps) {
-      jumps.hidden = !data.actions.length && !data.equipment.length;
-      for (const [label, control] of jumpButtons) control.disabled = !jumpTargets.has(label);
+      if (row.groupStart) rows.append(catalogGroupHeading(groupHeadingTag, row.group));
+      if (row.freeWeight) {
+        for (const action of row.actions) rows.append(showRow({
+          ...row, actions: [action], directAction: true,
+        }, media, urls));
+      } else rows.append(showRow(row, media, urls));
     }
   }
   function searchChanged() {
@@ -198,7 +176,7 @@ export function library({ current, detail, add }) {
   addButton.onclick = add;
   return mountCatalog({
     current, search: byId('search'), filters: byId('filters'), content: byId('content'),
-    rows: byId('rows'), summary: byId('summary'), erase: byId('erase'), jumps: byId('catalog-jumps'),
+    rows: byId('rows'), summary: byId('summary'), erase: byId('erase'),
     empty: () => el(
       'section', 'empty',
       el('h2', '', '建立你的动作库'),

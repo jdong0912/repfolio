@@ -199,11 +199,11 @@ export function editors({ current, commit, commitLinks }) {
     notes.focus({ preventScroll: true });
   }
 
-  function renderDetail({ equipment: eq, actions, label }, editable) {
+  function renderDetail({ equipment: eq, actions, label, directAction }, editable) {
     const p = sheet(label, '关闭');
     if (eq) {
       equipmentDetail(p, {
-        id: eq.id, current, commit, actionFields, equipmentFields, editable,
+        id: eq.id, focusActionId: directAction ? actions[0].id : undefined, current, commit, actionFields, equipmentFields, editable,
         renderGyms({ equipment }) {
           return equipmentGymAssociation(p, { current, commitLinks, equipmentId: equipment.id, editable });
         },
