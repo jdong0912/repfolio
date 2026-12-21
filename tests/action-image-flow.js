@@ -11,7 +11,7 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
     await tap(p, '新建');
     await panel(p).locator('.create-type').filter({ hasText: new RegExp('^' + label + '$') }).tap();
   };
-  const upload = async (target, name = 'actionPhoto', path = 'app/icon-192.png') => {
+  const upload = async (target, name = 'actionPhoto', path = 'dist/icon-192.png') => {
     const picker = target.locator('input[name="' + name + '"]:enabled');
     await picker.setInputFiles(path);
     await picker.locator('xpath=ancestor::div[contains(@class,"equipment-photo-panel")]').locator('img').waitFor();
@@ -47,7 +47,7 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
     await openCreate(p, '器械');
     await input(panel(p), '器械名称').fill('测试推胸机');
     await input(panel(p), '主力部位').selectOption('chest');
-    await upload(panel(p), 'equipmentPhoto', 'app/icon-512.png');
+    await upload(panel(p), 'equipmentPhoto', 'dist/icon-512.png');
     await upload(panel(p));
     await tap(panel(p), '保存');
     await saved(p);

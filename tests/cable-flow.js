@@ -57,7 +57,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await input(p, '器械名称').fill(name);
     if (brand) await input(p, '品牌').fill(brand);
     if (photo) {
-      await input(p, '选择图片').setInputFiles('app/icon-192.png');
+      await input(p, '选择图片').setInputFiles('dist/icon-192.png');
       await panel(p).locator('.equipment-photo-panel img').waitFor();
     }
     await tap(panel(p), '保存');
