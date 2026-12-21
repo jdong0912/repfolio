@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+
+export async function workoutTypeFlow({ browser, options, open, disconnect, connect }) {
+  const context = await browser.newContext({ ...options, viewport: { width: 320, height: 545 } });
+  const name = (p, label) => p.getByRole('button', { name: label, exact: true });
+  const plus = (p) => name(p, '新建训练');
+  const strength = (p) => name(p, '力量训练');
+  const records = (p) => p.locator('.workout-record');
+  const editor = (p) => p.locator('#records-view.workout-open');
+  async function openRecords(p) {
+    await name(p, '记录').click();
+    await plus(p).waitFor();
+  }
+  async function count(p, quantity) {
+    await p.waitForFunction((n) => document.querySelectorAll('.workout-record').length === n, quantity);
+  }
+
+  try {
+    const p = await open(context);
+    await openRecords(p);
+    await count(p, 0);
+
+    await plus(p).tap();
+    await strength(p).waitFor();
+    assert.equal(await plus(p).getAttribute('aria-expanded'), 'true');
+    assert.equal(await p.locator('.workout-type-menu button').count(), 1);
+    assert.equal(await p.locator('dialog[open]').count(), 0);
+    const trigger = await plus(p).boundingBox();
+    const menu = await p.locator('.workout-type-menu').boundingBox();
+    assert(menu.y >= trigger.y + trigger.height - 1 && menu.y < trigger.y + trigger.height + 14);
+    assert(menu.x >= 0 && menu.x + menu.width <= 320);
+    assert(Math.abs(menu.x + menu.width - trigger.x - trigger.width) <= 3);
+    assert.equal(await plus(p).evaluate((node) => getComputedStyle(node).outlineStyle), 'none');
+    await count(p, 0);
+
+    await p.getByRole('heading', { name: '训练记录', exact: true }).tap();
+    await strength(p).waitFor({ state: 'hidden' });
+    await count(p, 0);
+
+    await plus(p).focus();
+    await plus(p).press('Enter');
+    await strength(p).waitFor();
+    assert.equal(await strength(p).evaluate((node) => document.activeElement === node), true);
+    await strength(p).press('Escape');
+    await strength(p).waitFor({ state: 'hidden' });
+    assert.equal(await plus(p).evaluate((node) => document.activeElement === node), true);
+    await count(p, 0);
+
+    await plus(p).tap();
+    await strength(p).waitFor();
+    await plus(p).tap();
+    await strength(p).waitFor({ state: 'hidden' });
+    await plus(p).tap();
+    await strength(p).waitFor();
+    await name(p, '动作库').tap();
+    await strength(p).waitFor({ state: 'hidden' });
+    await openRecords(p);
+    await strength(p).waitFor({ state: 'hidden' });
+    await count(p, 0);
+    await p.reload();
+    await openRecords(p);
+    await count(p, 0); // Every way of dismissing the menu left the database empty.
+
+    const stale = await open(context);
+    await openRecords(stale);
+    await p.bringToFront();
+    await plus(p).tap();
+    await strength(p).waitFor();
+    await strength(p).evaluate((node) => { node.click(); node.click(); });
+    await editor(p).waitFor();
+    await name(p, '返回训练记录').tap();
+    await count(p, 1);
+
+    await stale.bringToFront();
+    await plus(stale).tap();
+    await strength(stale).tap();
+    await stale.getByText('资料已在其他窗口更新，请重新打开后再试', { exact: true }).waitFor();
+    await name(stale, '重试保存').waitFor();
+    assert.equal(await editor(stale).isVisible(), false);
+    assert.equal(await plus(stale).isEnabled(), false);
+    await stale.close();
+
+    await p.bringToFront();
+    await disconnect(context);
+    await plus(p).tap();
+    await strength(p).tap();
+    await editor(p).waitFor();
+    await name(p, '返回训练记录').tap();
+    await count(p, 2);
+    await p.reload();
+    await openRecords(p);
+    await count(p, 2);
+  } finally {
+    await connect(context);
+    await context.close();
+  }
+
+  // Exercise older iOS engines that lack the native popover API as well.
+  const fallback = await browser.newContext({ ...options, viewport: { width: 320, height: 545 } });
+  try {
+    await fallback.addInitScript(() => {
+      Object.defineProperty(HTMLElement.prototype, 'showPopover', { configurable: true, value: undefined });
+    });
+    const p = await open(fallback);
+    await openRecords(p);
+    await plus(p).tap();
+    await strength(p).waitFor();
+    await p.getByRole('heading', { name: '训练记录', exact: true }).tap();
+    await strength(p).waitFor({ state: 'hidden' });
+    await plus(p).press('Enter');
+    await strength(p).waitFor();
+    await strength(p).press('Escape');
+    await strength(p).waitFor({ state: 'hidden' });
+    assert.equal(await plus(p).evaluate((node) => document.activeElement === node), true);
+    await count(p, 0);
+    await plus(p).tap();
+    await strength(p).tap();
+    await editor(p).waitFor();
+    await name(p, '返回训练记录').tap();
+    assert.equal(await records(p).count(), 1);
+  } finally {
+    await fallback.close();
+  }
+}

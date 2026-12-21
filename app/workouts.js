@@ -20,6 +20,7 @@ const icons = {
   chevron: 'm6 9 6 6 6-6',
   more: 'M4 12h.1m7.9 0h.1m7.9 0h.1',
   grip: 'M9 5h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 19h.1m5.9 0h.1',
+  strength: 'M3 8v8m4-10v12m10-12v12m4-10v8M7 12h10',
 };
 function icon(name) {
   const ns = 'http://www.w3.org/2000/svg';
@@ -50,6 +51,89 @@ function showElapsed(milliseconds) {
 function movementRow(entry) {
   const label = entry.name, equipment = entry.equipment_id ? { id: entry.equipment_id, image: entry.image } : null;
   return { label, equipment, actions: [{ id: entry.action_id ?? entry.id, variant: entry.use }] };
+}
+
+// A type is a creation command, not a draft or a stored field. Only a chosen
+// command may enter the existing write queue.
+const workoutTypes = [{ name: '力量训练', glyph: 'strength', make: createWorkout }];
+function workoutTypePicker(choose) {
+  const trigger = button('＋', null, 'workout-create');
+  trigger.setAttribute('aria-label', '新建训练');
+  trigger.setAttribute('aria-expanded', 'false');
+  const panel = el('div', 'workout-type-menu');
+  panel.id = 'workout-type-menu';
+  trigger.setAttribute('aria-controls', panel.id);
+  const host = el('div', 'workout-type-anchor', trigger, panel);
+  const controller = new AbortController();
+  const opts = { signal: controller.signal };
+  const native = typeof panel.showPopover === 'function';
+  const anchored = native && CSS.supports('top', 'anchor(bottom)');
+  let keyboard = false;
+  function isOpen() {
+    return native ? panel.matches(':popover-open') : !panel.hidden;
+  }
+  function close() {
+    if (!isOpen()) return;
+    if (native) panel.hidePopover();
+    else panel.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+  }
+  function position() {
+    const bounds = trigger.getBoundingClientRect();
+    panel.style.setProperty('--workout-menu-top', Math.ceil(bounds.bottom) + 'px');
+    panel.style.setProperty('--workout-menu-end',
+      Math.max(8, Math.floor(document.documentElement.clientWidth - bounds.right)) + 'px');
+  }
+  function opened() {
+    trigger.setAttribute('aria-expanded', 'true');
+    if (keyboard) panel.querySelector('button')?.focus({ preventScroll: true });
+  }
+  for (const type of workoutTypes) {
+    const option = button(el('span', '', icon(type.glyph), type.name), () => {
+      if (!isOpen() || trigger.disabled) return;
+      close();
+      choose(type.make);
+    }, 'workout-type-option');
+    panel.append(option);
+  }
+  trigger.addEventListener('click', (event) => {
+    keyboard = event.detail === 0;
+    if (native) return; // The invoker toggles on click, Enter, and Space.
+    if (isOpen()) close();
+    else {
+      panel.hidden = false;
+      opened();
+    }
+  }, opts);
+  if (native) {
+    panel.setAttribute('popover', 'auto');
+    if ('commandForElement' in trigger) {
+      trigger.setAttribute('commandfor', panel.id);
+      trigger.setAttribute('command', 'toggle-popover');
+    } else trigger.setAttribute('popovertarget', panel.id);
+    panel.addEventListener('beforetoggle', (event) => {
+      if (event.newState === 'open' && !anchored) position();
+      trigger.setAttribute('aria-expanded', String(event.newState === 'open'));
+    }, opts);
+    panel.addEventListener('toggle', () => { if (isOpen()) opened(); }, opts);
+    if (!anchored) window.addEventListener('resize', () => { if (isOpen()) position(); }, opts);
+  } else {
+    panel.hidden = true;
+    document.addEventListener('pointerdown', (event) => {
+      if (!host.contains(event.target)) close();
+    }, { ...opts, capture: true });
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !isOpen()) return;
+      const restore = panel.contains(document.activeElement);
+      close();
+      if (restore) trigger.focus({ preventScroll: true });
+      event.preventDefault();
+    }, opts);
+  }
+  host.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !host.contains(event.relatedTarget)) close();
+  }, opts);
+  return { host, trigger, dispose() { close(); controller.abort(); } };
 }
 
 function chooseMovements({ current, add, existing }) {
@@ -267,6 +351,7 @@ export function mountWorkouts(root, { current, commit }) {
   const saveMark = el('span', 'workout-save-mark');
   saveMark.role = 'status';
   let disposeOrder = null;
+  let menuButton = null, disposeTypeMenu = null;
   let editorScroll = 0;
   const problem = el('div', 'workout-problem');
   const status = el('p', 'hint');
@@ -280,6 +365,7 @@ export function mountWorkouts(root, { current, commit }) {
       saveMark.dataset.state = state;
       saveMark.textContent = state === 'failed' ? '未保存' : state === 'saving' ? '正在保存…' : '';
     }
+    if (menuButton) menuButton.disabled = state !== 'idle';
     problem.hidden = !failure;
     if (failure) status.textContent = failure;
   }
@@ -362,9 +448,9 @@ export function mountWorkouts(root, { current, commit }) {
     render({ top: true, focus: true });
   }
 
-  function create() {
-    if (jobs.length) return;
-    const w = createWorkout();
+  function create(make) {
+    if (root.hidden || opened || jobs.length || failure) return;
+    const w = make();
     enqueue((data) => (data.workouts ??= []).push(w), { after: () => enter(w) });
   }
 
@@ -720,6 +806,8 @@ export function mountWorkouts(root, { current, commit }) {
   }
 
   function render({ top = false, focus = false } = {}) {
+    disposeTypeMenu?.();
+    menuButton = disposeTypeMenu = null;
     if (tick !== null) clearInterval(tick);
     tick = null;
     disposeOrder?.();
@@ -733,8 +821,9 @@ export function mountWorkouts(root, { current, commit }) {
       opened = null;
       root.classList.remove('workout-open');
       title = el('h1', '', '训练记录');
-      const createButton = button('＋', create, 'workout-create');
-      createButton.setAttribute('aria-label', '新建训练');
+      const typePicker = workoutTypePicker(create);
+      menuButton = typePicker.trigger;
+      disposeTypeMenu = typePicker.dispose;
       const rows = el('div', 'workout-records');
       for (const session of [...(current().data.workouts ?? [])].sort(workoutOrder)) {
         const meta = [showDate(session.date, true), session.gym_name].filter(Boolean).join(' · ');
@@ -745,7 +834,7 @@ export function mountWorkouts(root, { current, commit }) {
       }
       if (!rows.childElementCount) rows.append(el('section', 'empty',
         el('h2', '', '还没有训练记录'), hint('从一次训练开始。')));
-      root.replaceChildren(el('header', '', el('div', 'heading', title, createButton)), rows,
+      root.replaceChildren(el('header', '', el('div', 'heading', title, typePicker.host)), rows,
         el('div', 'workout-footer workout-sort-footer', problem));
     } else if (reordering) {
       title = sortableView(w, scroller);
@@ -797,6 +886,7 @@ export function mountWorkouts(root, { current, commit }) {
       if (!root.hidden) render();
       else {
         if (tick !== null) { clearInterval(tick); tick = null; }
+        disposeTypeMenu?.();
         disposeOrder?.();
       }
     },

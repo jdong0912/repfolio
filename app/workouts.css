@@ -12,6 +12,45 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   color: var(--blue);
   font-size: 1.5rem;
 }
+.workout-type-anchor { position: relative; }
+.workout-create[aria-expanded="true"] { background: var(--workout-subtle); border-radius: 14px; }
+.workout-type-menu {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  width: min(176px, calc(100vw - 28px));
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  color: inherit;
+  box-shadow: 0 7px 24px rgb(20 31 53 / 12%);
+}
+.workout-type-menu[popover] {
+  position: fixed;
+  inset: var(--workout-menu-top) var(--workout-menu-end) auto auto;
+  margin-top: 6px;
+}
+@supports (top: anchor(bottom)) {
+  .workout-create { anchor-name: --workout-create; }
+  .workout-type-menu[popover] {
+    position-anchor: --workout-create;
+    inset: anchor(bottom) anchor(right) auto auto;
+    position-try-fallbacks: flip-block;
+  }
+}
+.workout-type-option {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  text-align: start;
+  font-size: .93rem;
+  border-radius: 10px;
+}
+.workout-type-option:is(:hover, :focus-visible, :active) { background: var(--workout-subtle); }
+.workout-type-option > span { display: flex; align-items: center; gap: 8px; }
+.workout-type-option svg { width: 18px; height: 18px; color: var(--blue); }
 .workout-record {
   display: flex;
   justify-content: space-between;
