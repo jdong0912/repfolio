@@ -75,7 +75,18 @@ function fitVisualViewport() {
   window.addEventListener('resize', schedule);
   window.addEventListener('pageshow', schedule);
   document.addEventListener('visibilitychange', schedule);
-  document.addEventListener('focusin', schedule);
+  document.addEventListener('focusin', () => {
+    // Focus can follow rotation/restoration before the next animation frame.
+    // Sample the still-unoccluded layout before the native keyboard shrinks it.
+    // Do not rebaseline when moving between fields with the keyboard open.
+    if (!documentRoot.hasAttribute('data-soft-keyboard') && !document.hidden &&
+        viewport.scale === 1 && viewport.height > 0 && window.innerHeight - viewport.height < 96 &&
+        (Math.abs(window.innerWidth - restingWidth) >= 8 || window.innerHeight > restingHeight)) {
+      restingWidth = window.innerWidth;
+      restingHeight = window.innerHeight;
+    }
+    schedule();
+  });
   document.addEventListener('focusout', schedule);
   // Native dialog close doesn't bubble. A programmatically dismissed form
   // may stop owning focus without the expected editable focusout.

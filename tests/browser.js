@@ -759,6 +759,19 @@ async function scrollIsolation() {
     await cdp.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
     await p.waitForFunction(() => document.querySelector('#content').scrollTop > 0);
     await cdp.detach();
+    // A trusted CDP swipe may keep flinging after touchEnd. Capture the
+    // list position only after momentum, before testing dialog isolation.
+    await content.evaluate((node) => new Promise((resolve) => {
+      let previous = node.scrollTop, stableFrames = 0;
+      function settleSwipe() {
+        const top = node.scrollTop;
+        stableFrames = top === previous ? stableFrames + 1 : 0;
+        previous = top;
+        if (stableFrames >= 12) resolve();
+        else requestAnimationFrame(settleSwipe);
+      }
+      requestAnimationFrame(settleSwipe);
+    }));
   } else {
     // Playwright's mobile WebKit exposes taps but neither synthetic wheel nor swipe.
     await content.evaluate((node) => { node.scrollTop = 850; });

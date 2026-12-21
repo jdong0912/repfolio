@@ -438,7 +438,10 @@ async function workoutScrollAndAlignment(runtime) {
     await add.waitFor(); // A stale overlay sample cannot pin the footer.
     await sample(0);
     await p.setViewportSize({ width, height: 650 });
-    await p.waitForFunction(() => Math.abs(window.innerHeight - 650) <= 1);
+    await p.waitForFunction((width) => Math.abs(window.innerHeight - 650) <= 1 &&
+      Math.abs(window.innerWidth - width) <= 1, width);
+    await p.evaluate(() => new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await content.evaluate((node) => { node.scrollTop = 0; });
     await reps.focus();
     await p.setViewportSize({ width, height: 400 });
