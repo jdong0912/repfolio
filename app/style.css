@@ -107,6 +107,11 @@ body {
   padding: 6px max(17px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
     max(17px, env(safe-area-inset-left));
 }
+/* A raised software keyboard owns the bottom edge. Remove the dock's
+   layout row, not just its paint; focus alone does not set this attribute. */
+:root[data-soft-keyboard] .dock {
+  display: none;
+}
 /* Native modal inertness suppresses background interaction. Freeze the outer scrollports too. */
 body:has(dialog[open]) #content,
 dialog:modal:has(~ dialog[open]) {
