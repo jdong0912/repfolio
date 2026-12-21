@@ -1,10 +1,11 @@
+import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
 
 export async function gymLinkFlow({ browser, options, open, openBackup, exportBackup, pick, saved, disconnect, connect }) {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   let restoreContext;
   const inputSelector = 'input[name=selection]';
   const dialogs = (page) => page.locator('dialog[open]');
@@ -197,7 +198,7 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await offline.close();
 
     // Archive restores into a separate empty library with saved pairs and image bytes.
-    restoreContext = await browser.newContext(options);
+    restoreContext = await testDevice(browser, options);
     const restored = await open(restoreContext);
     await restore(restored, exported.bytes);
     const restoredBackup = (await exportBackup(restored)).snapshot;

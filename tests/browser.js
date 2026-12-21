@@ -1,3 +1,4 @@
+import { testDevice, cleanupDevices } from './test-device.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
@@ -279,7 +280,7 @@ async function persistedCatalogVersion(p) {
   }));
 }
 async function migration() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   const legacy = await context.newPage();
   await legacy.goto(base + 'legacy');
   await legacy.evaluate(async () => {
@@ -363,7 +364,7 @@ async function historicalRestore() {
     assert.deepEqual(paths, Object.keys(expected.media).sort());
     for (const path of paths) assert.equal(sha256(exported[path]), expected.media[path]);
   }
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   let p = await open(context);
   const initial = (await exportBackup(p)).snapshot.data;
   assert.deepEqual(initial, empty());
@@ -430,7 +431,7 @@ async function historicalRestore() {
   olderManifest.dataVersion=1;
   for (const name of Object.keys(olderManifest.files)) olderManifest.files[name]=sha256(v1[name]);
   v1['manifest.json']=encode(olderManifest);
-  const v1Context=await browser.newContext(options);
+  const v1Context=await testDevice(browser, options);
   const v1Page=await open(v1Context);
   await openBackup(v1Page);
   await pick(v1Page,Buffer.from(zipSync(v1,{level:0})));
@@ -443,7 +444,7 @@ async function historicalRestore() {
 }
 
 async function muscleFilterFlow() {
-  const context = await browser.newContext({ ...options, viewport: { width: 320, height: 568 } });
+  const context = await testDevice(browser, { ...options, viewport: { width: 320, height: 568 } });
   try {
     const p = await open(context);
     const data = empty();
@@ -514,7 +515,7 @@ async function muscleFilterFlow() {
 }
 
 async function currentLibraryTab() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   const p = await open(context);
   await openBackup(p);
   await pick(p, Buffer.from(await (await pack(fixture(40))).arrayBuffer()));
@@ -573,7 +574,7 @@ async function currentLibraryTab() {
 }
 
 async function dialogInitialFocus() {
-  const context = await browser.newContext({ ...options, viewport: { width: 320, height: 568 } });
+  const context = await testDevice(browser, { ...options, viewport: { width: 320, height: 568 } });
   const p = await open(context);
   const source = fixture();
   source.data.equipment[0].name = 'Extra Long Synthetic Dual Pectoral Fly / Rear Deltoid';
@@ -688,7 +689,7 @@ async function dialogInitialFocus() {
 }
 
 async function scrollIsolation() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   const p = await open(context);
   const source = fixture(56);
   source.data.equipment[0].name = '超长器械标题'.repeat(40);
@@ -779,10 +780,19 @@ async function scrollIsolation() {
   }
   assert.deepEqual(await dock.boundingBox(), startDock);
   const row = p.locator('#rows .row').nth(12);
-  await row.scrollIntoViewIfNeeded();
+  // An intersecting row can be hidden behind the sticky filters. locator.tap()
+  // would scroll it a second time, before pointerdown, invalidating a snapshot
+  // taken before the actual gesture. Tap an explicitly visible hit target.
+  const hit = await row.evaluate((node) => {
+    node.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const rect = node.getBoundingClientRect();
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    return { x, y, visible: node.contains(document.elementFromPoint(x, y)) };
+  });
+  assert(hit.visible, 'scroll isolation requires an unobscured row');
   const before = await offset();
   assert(before > 200);
-  await row.tap();
+  await p.touchscreen.tap(hit.x, hit.y);
   await assertSheet();
   const parent = top();
   const parentElement = await parent.elementHandle();
@@ -849,7 +859,7 @@ async function scrollIsolation() {
 }
 
 async function eraseLibrary() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   let p = await open(context);
   const old = Buffer.from(await readFile(new URL('production-6365c80.zip.b64', historicalDir),'utf8'),'base64');
   const expected = JSON.parse(await readFile(new URL('production-6365c80.expected.json', historicalDir),'utf8'));
@@ -964,7 +974,7 @@ async function eraseLibrary() {
 }
 
 async function gymOnlyShortcut() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   const p = await open(context);
   const source = { data: { version, equipment: [], actions: [],
     gyms: [{ id: 'g-only', name: '合成场馆' }], gym_equipment: [] }, media: new Map() };
@@ -990,7 +1000,7 @@ async function gymOnlyShortcut() {
 }
 
 async function createFlow() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   const p = await open(context);
   const dialogs = p.locator('dialog[open]');
   const toggle = p.getByRole('radio', {name:'无器械', exact:true});
@@ -1112,7 +1122,7 @@ async function createFlow() {
 }
 
 async function conflictsAndSeed() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   const p = await open(context);
   const source = fixture();
   source.manifest.kind = 'seed';
@@ -1148,6 +1158,7 @@ async function conflictsAndSeed() {
   await context.close();
 }
 async function lifecycle() {
+  // Explicit private-cache leg; the installed-device test exercises disk CacheStorage.
   const context = await browser.newContext(options);
   let p = await open(context);
   const manifest = await (await context.request.get(base + 'manifest.webmanifest')).json();
@@ -1347,7 +1358,7 @@ async function lifecycle() {
   networkDown = false;
 }
 async function v2GymDatabaseUpgrade() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   try {
     const legacy = await context.newPage();
     await legacy.goto(base + 'legacy');
@@ -1394,7 +1405,7 @@ async function v2GymDatabaseUpgrade() {
   }
 }
 async function gymTabFlow() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   let p = await open(context);
   const goGyms = () => p.locator('#open-gyms').click();
   try {
@@ -1572,7 +1583,7 @@ async function gymTabFlow() {
 }
 
 async function photoDecodeFallback() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   try {
     const p = await open(context);
     const result = await p.evaluate(async () => {
@@ -1655,7 +1666,7 @@ async function photoDecodeFallback() {
 
 
 async function equipmentPhotosFlow() {
-  const context = await browser.newContext({ ...options, viewport: { width: 320, height: 568 } });
+  const context = await testDevice(browser, { ...options, viewport: { width: 320, height: 568 } });
   try {
     const p = await open(context);
     const data = empty();
@@ -1780,7 +1791,7 @@ async function equipmentPhotosFlow() {
 }
 
 async function equipmentUsesFlow() {
-  const context = await browser.newContext(options);
+  const context = await testDevice(browser, options);
   try {
     const p = await open(context);
     await click(p, '新建器械');
@@ -1895,7 +1906,7 @@ try {
   }
   if (!shard || shard === 'workout') {
     await workoutFlow({
-      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
+      assertPeerOriginDisconnected, catalogRevision, browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {
         networkDown = false;
         if (engine === chromium) await context.setOffline(false);
@@ -1917,6 +1928,7 @@ try {
       }
     }
   } finally {
+    await cleanupDevices();
     await browser.close();
     server.close();
   }
