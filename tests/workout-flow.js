@@ -704,7 +704,11 @@ async function workoutScrollAndAlignment(runtime) {
       if (cancel) await p.keyboard.press('Escape');
       await p.mouse.up();
     }
-    assert.equal(await p.locator('.workout-sort-row.is-dragged').count(), 0);
+    // A trusted CDP touch command can return before Chromium delivers its
+    // terminal pointer event to the page. Wait for observable drag cleanup;
+    // the caller still checks both the cancelled and committed sort order.
+    await p.locator('.workout-sort-row.is-dragged').waitFor({ state: 'detached', timeout: 3000 });
+    assert.equal(await p.locator('.workout-sort-list.is-dragging, .workout-sort-list.has-drop-marker').count(), 0);
     await ready();
   }
   try {
