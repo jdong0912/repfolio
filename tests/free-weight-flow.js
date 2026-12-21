@@ -64,6 +64,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     assert.equal(await picker.locator('input[type=checkbox]').count(), 0);
     await exact(p, '添加 1 个动作').tap();
     await p.locator('.workout-movement').getByText('哑铃双臂卧推', { exact: true }).waitFor();
+    await exact(p, '返回训练记录').tap();
     const { snapshot } = await exportBackup(p);
     const movement = snapshot.data.workouts[0].actions[0];
     assert.equal(movement.action_id, 'fw-db');
