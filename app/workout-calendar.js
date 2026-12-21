@@ -1,5 +1,5 @@
 import { button, el, field, hint, input, sheet, submit } from './ui.js';
-import { validWorkoutDate, workoutOrder } from './workout-model.js';
+import { localWorkoutDate, validWorkoutDate, workoutOrder } from './workout-model.js';
 
 const iso = (year, month, day) => [String(year).padStart(4, '0'), String(month).padStart(2, '0'),
   String(day).padStart(2, '0')].join('-');
@@ -136,8 +136,16 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
     yearSelect.value = currentYear;
     monthSelect.value = currentMonth;
     const panel = sheet('选择年月');
-    submit(panel, [
+    const thisMonth = button('回到本月', () => {
+      // Read the local date at the tap, not when the view or sheet opened.
+      today = localWorkoutDate();
+      anchorDay = parts(today)[2];
+      panel.dialog.close();
+      select(today, true);
+    }, 'workout-month-home');
+    const form = submit(panel, [
       el('div', 'workout-month-fields', field('年份', yearSelect), field('月份', monthSelect)),
+      thisMonth,
     ], () => {
       const delta = (Number(yearSelect.value) - currentYear) * 12 +
         Number(monthSelect.value) - currentMonth;
@@ -145,6 +153,7 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
       panel.dialog.close();
       if (date && date !== selected) select(date, true);
     }, '跳转');
+    form.classList.add('workout-month-form');
   }
 
   function renderRows() {
