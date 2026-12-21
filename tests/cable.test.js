@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { workoutHistory } from '../app/workout-model.js';
 import Ajv from 'ajv';
 import { unzipSync } from 'fflate';
 import { pack, unpack } from '../app/archive.js';
@@ -27,9 +29,10 @@ test('built-ins are app-only, exact and do not block empty initialization', () =
     '正握宽距高位下拉', '反手窄距高位下拉', '对握窄距高位下拉', '对握宽距高位下拉',
     '窄距对握坐姿划船', '宽距对握坐姿划船', '窄距正握坐姿划船', '宽距正握坐姿划船', '单臂坐姿划船',
     '侧平举', '后束飞鸟', '面拉', '夹胸·中', '夹胸·上', '夹胸·下',
+    '臂屈伸', '单臂臂屈伸', '直杆弯举', 'Bayesian Curl', '过头臂屈伸', '胯下前平举',
   ]);
-  assert.deepEqual([...new Set(cableBuiltins.map(({ group }) => group))], ['高位下拉', '坐姿划船', '肩部', '胸部']);
-  assert.equal(cableDirectory(data).length, 15);
+  assert.deepEqual([...new Set(cableBuiltins.map(({ group }) => group))], ['高位下拉', '坐姿划船', '肩部', '胸部', '三头', '二头']);
+  assert.equal(cableDirectory(data).length, 21);
   assert.deepEqual(catalogEquipment(data), [genericCableStation]);
   assert.equal(genericCableStation.name, 'Generic Cable Station');
   assert.equal(data.equipment.length, 0);
@@ -63,8 +66,8 @@ test('query projects a shared directory without materializing actions; notes and
   assert.equal(new Set([a.id, b.id, generic.id]).size, 3);
   assert.notEqual(a.id, b.id);
   assert.equal(a.id, cableUses(data, { ...data.equipment[0], name: '改名' }).find((u) => u.variant === '面拉').id);
-  assert.equal(cableUses(data, data.equipment[0]).length, 16);
-  assert.equal(cableUses(data, data.equipment[1]).length, 16);
+  assert.equal(cableUses(data, data.equipment[0]).length, 22);
+  assert.equal(cableUses(data, data.equipment[1]).length, 22);
   assert.deepEqual(query(data, { part: 'shoulders', text: '离线新用法' }).map((r) => [r.equipment.id, r.actions.length]),
     [['a', 1], ['b', 1], [genericCableStation.id, 1]]);
   assert.deepEqual(query(data, { part: 'back', text: '面拉' }), []);
@@ -90,7 +93,7 @@ test('query projects a shared directory without materializing actions; notes and
   media.delete(image);
   validate(data, media);
   assert.equal(data.cable_metadata.length, 1);
-  assert.equal(cableDirectory(data).length, 16);
+  assert.equal(cableDirectory(data).length, 22);
   assert.deepEqual(data.gym_equipment, []);
 });
 
@@ -119,4 +122,58 @@ test('old ZIP versions are explicitly rejected while v8 full backup round trips'
   assert.equal(await restored.media.get(image).text(), 'cable action picture');
   assert.equal(cableUses(restored.data, genericCableStation).find((u) => u.variant === '新目录用法').image, image);
   await assert.rejects(pack({ ...source, manifest: { kind: 'seed' } }), /初始资源包/);
+});
+
+test('old v8 Cable overlaps restore without renaming, merging, dropping, or rewriting personal records', async () => {
+  const binary = Buffer.from(await readFile(new URL('historical/catalog-v8-cable-overlap.zip.b64', import.meta.url), 'utf8'), 'base64');
+  assert.equal(createHash('sha256').update(binary).digest('hex'),
+    'f7f2a7a393cc1782b8be40cc28eb205ccf9952f208a914950374758e3ddd467d');
+  const { data, media } = await unpack(new Blob([binary]), async () => {});
+  const directory = cableDirectory(data);
+  const exact = 'cable-custom-bayesian-curl';
+  const collision = 'cable-custom-straight-bar-curl';
+  const stock = 'cable-custom-triceps-extension';
+  const old = 'synthetic-cable-triceps';
+  assert.deepEqual(directory.filter(({ id }) => id === exact),
+    [{ id: exact, group: '二头', name: 'Bayesian Curl', part: 'biceps' }]);
+  assert.deepEqual(directory.filter(({ id }) => id === collision),
+    [{ id: collision, group: '其他', name: '合成旧冲突动作', part: 'back' }]);
+  assert.deepEqual(directory.filter(({ name }) => name === '臂屈伸').map(({ id, group }) => [id, group]),
+    [[stock, '三头'], [old, '其他']]);
+  assert.equal(new Set(directory.map(({ id }) => id)).size, directory.length);
+
+  for (const station of [...data.equipment, genericCableStation]) {
+    const uses = cableUses(data, station);
+    assert.equal(uses.find((a) => a.cable_definition_id === exact).notes, '合成同一 ID 备注');
+    assert.equal(uses.find((a) => a.cable_definition_id === old).notes, '合成旧同名备注');
+    assert.equal(uses.find((a) => a.cable_definition_id === collision).variant, '合成旧冲突动作');
+    assert.equal(uses.find((a) => a.cable_definition_id === stock).notes, '');
+    assert.equal(uses.find((a) => a.cable_definition_id === exact).image, 'media/synthetic-cable.png');
+  }
+  const [older, current] = data.workouts;
+  const original = current.actions.find((a) => a.cable_definition_id === exact);
+  assert.equal(original.use, 'Ｂａｙｅｓｉａｎ Ｃｕｒｌ');
+  const sameStation = workoutHistory(data, current.id, original);
+  assert.deepEqual(sameStation.map(({ workout, sets }) => [workout.id, ...sets.map((s) => s.weight)]),
+    [[older.id, 20]]);
+  assert.deepEqual(workoutHistory(data, current.id, { ...original, equipment_id: data.equipment[1].id })
+    .map(({ sets }) => sets[0].weight), [100]);
+  const oldTriceps = current.actions.find((a) => a.cable_definition_id === old);
+  assert.equal(workoutHistory(data, current.id, oldTriceps)[0].sets[0].weight, 21);
+  assert.deepEqual(workoutHistory(data, current.id, { ...oldTriceps, cable_definition_id: stock }), []);
+  assert.throws(() => addCableDefinition(data, { id: 'new-id', name: '直杆弯举', part: 'biceps' }), /同名/);
+  assert.throws(() => addCableDefinition(data, { id: collision, name: '新名字', part: 'biceps' }), /同名/);
+  assert.throws(() => addCableDefinition(data, { id: 'new-id', name: ' Bayesian Curl ', part: 'biceps' }), /同名/);
+
+  const repacked = await unpack(await pack({ data, media }), async () => {});
+  assert.deepEqual(repacked.data, data);
+  assert.deepEqual(new Uint8Array(await repacked.media.get('media/synthetic-cable.png').arrayBuffer()),
+    new Uint8Array(await media.get('media/synthetic-cable.png').arrayBuffer()));
+  setCableMetadata(data, old, { notes: '只改旧备注', image: null });
+  setCableMetadata(data, old, { notes: '', image: null });
+  const afterEdit = await unpack(await pack({ data, media }), async () => {});
+  assert.deepEqual(afterEdit.data.cable_definitions, repacked.data.cable_definitions);
+  assert.deepEqual(afterEdit.data.workouts, repacked.data.workouts);
+  assert.equal(afterEdit.data.cable_metadata.some((row) => row.definition_id === old), false);
+  assert.ok(afterEdit.media.has('media/synthetic-cable.png'));
 });
