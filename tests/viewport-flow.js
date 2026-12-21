@@ -31,7 +31,7 @@ export async function mobileViewportFlow(browser, options, open) {
       }, { loss, top, scale, event });
     const focused = (control) =>
       control.evaluate((element) => document.activeElement === element);
-    const geometry = (loss = 0, top = 0) => page.waitForFunction(([loss, top]) => {
+    const geometry = (loss = 0, top = 0, nativeResize = false) => page.waitForFunction(([loss, top, nativeResize]) => {
       const close = (actual, expected) => Math.abs(actual - expected) <= 1;
       const inline = document.documentElement.style;
       const app = document.querySelector('#app').getBoundingClientRect();
@@ -44,10 +44,12 @@ export async function mobileViewportFlow(browser, options, open) {
         ? close((rect.top + rect.bottom) / 2, (top + bottom) / 2)
         : close(rect.bottom, bottom));
       const anchored = close(app.top, top) && close(app.bottom, bottom) &&
-        (sheet ? panelAnchor : close(dock.bottom, bottom));
+        (sheet ? panelAnchor : loss || nativeResize
+          ? dock.height === 0 && close(document.querySelector('#content').getBoundingClientRect().bottom, bottom)
+          : dock.height > 0 && close(dock.bottom, bottom));
       const properties = ['--visible-height', '--visible-top', '--visible-bottom'];
       return anchored && properties.every((property) => Boolean(inline.getPropertyValue(property)) === Boolean(loss));
-    }, [loss, top]);
+    }, [loss, top, nativeResize]);
     const button = (label, scope = page) => scope.getByRole('button', { name: label, exact: true });
     const dismissField = async (field) => {
       // Model the iOS focus loss without claiming Playwright opens its IME.
@@ -115,7 +117,33 @@ export async function mobileViewportFlow(browser, options, open) {
     await page.locator('#open-library').tap();
     const search = page.locator('#search');
     await formFont(search);
+    await screen(0);
     await search.tap();
+    await search.fill('测试');
+    await geometry(); // Focus with hardware keyboard: navigation stays available.
+    const position = () => page.locator('#content').evaluate((node) => node.scrollTop);
+    await page.locator('#content').evaluate((node) => { node.scrollTop = 80; });
+    const beforeTyping = await position();
+    assert(beforeTyping > 0);
+    await screen(249, 16);
+    await geometry(249, 16); // Overlay: no tab bar or reserved gap above the keyboard.
+    assert(await focused(search));
+    assert.equal(await search.inputValue(), '测试');
+    await screen(0); // iOS Done can dismiss the keyboard without blurring.
+    await geometry();
+    assert(await focused(search));
+    assert.equal(await position(), beforeTyping);
+    // A host that resizes both viewports (rather than overlaying) also frees the row.
+    await page.setViewportSize({ ...options.viewport, height: options.viewport.height - 240 });
+    await screen(0);
+    await geometry(0, 0, true);
+    await page.setViewportSize(options.viewport);
+    await screen(0);
+    await geometry();
+    assert(await focused(search));
+    assert.equal(await search.inputValue(), '测试');
+    await search.fill('');
+    await screen(249, 16);
     await geometry(249, 16);
     await screen(310, 62, 1.25, 'scroll');
     await geometry();
