@@ -4,6 +4,8 @@ import { testDevice } from './test-device.js';
 import { freeWeightFixture } from './free-weight-fixture.js';
 
 const names = ['fw-db', 'fw-bar', 'fw-ez', 'fw-land'];
+const bench = 'equipment-back-extension-bench';
+const bodyweightHeading = (scope) => scope.getByRole('heading', { name: '自重', exact: true });
 const exact = (scope, name) => scope.getByRole('button', { name, exact: true }).last();
 const label = (scope, name) => scope.getByLabel(name, { exact: true }).last();
 const ids = (scope) => scope.locator('.row[data-equipment-id]').evaluateAll((rows) => rows.map((row) => row.dataset.equipmentId));
@@ -24,7 +26,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await exact(p, '确认导入').tap();
     await saved(p);
     if (await p.locator('#open-library').isVisible()) await exact(p, '动作库').tap();
-    assert.deepEqual(await ids(library(p)), ['', 'e0', 'e1', ...names]);
+    assert.deepEqual(await ids(library(p)), ['e0', 'e1', ...names, '', bench]);
     await group(library(p)).waitFor();
     await searchLibrary(p).fill('自由重量');
     assert.deepEqual(await ids(library(p)), names);
@@ -41,6 +43,25 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
         await p.screenshot({ path: process.env.REPFOLIO_FREE_WEIGHT_SCREENSHOTS + '/' + browser.browserType().name() + '-library-' + width + '.png' });
     }
 
+    await p.setViewportSize({ width: 320, height: 545 });
+    await searchLibrary(p).fill('自重');
+    assert.deepEqual(await ids(library(p)), ['', bench]);
+    assert.equal(await bodyweightHeading(library(p)).count(), 1);
+    assert.equal(await group(library(p)).count(), 0);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 320);
+    if (process.env.REPFOLIO_BODYWEIGHT_SCREENSHOTS) {
+      await p.getByText('资料已导入', { exact: true }).waitFor({ state: 'hidden' });
+      await searchLibrary(p).blur();
+      await p.screenshot({ path: process.env.REPFOLIO_BODYWEIGHT_SCREENSHOTS + '/' + browser.browserType().name() + '-library-320.png' });
+    }
+    await row(library(p), '').tap();
+    await dialog(p).getByRole('heading', { name: '地面俯卧撑', exact: true }).waitFor();
+    await exact(dialog(p), '关闭').tap();
+    await saved(p);
+    await p.setViewportSize({ width: 390, height: 844 });
+    await searchLibrary(p).fill('山羊挺身');
+    assert.deepEqual(await ids(library(p)), ['e1', bench]);
+    assert.equal(await bodyweightHeading(library(p)).count(), 1);
     for (const [text, expected] of [
       ['哑铃', ['e0', 'fw-db']], ['杠铃', ['fw-bar']], ['EZ杆', ['fw-ez']], ['地雷杆', ['fw-land']],
     ]) {
@@ -108,8 +129,10 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
 
     await exact(p, '健身房').tap();
     await p.locator('#gyms-view .row[data-gym-id="g"]').tap();
-    assert.deepEqual(await ids(dialog(p)), ['e0', 'e1', 'fw-db', 'fw-ez']);
+    assert.deepEqual(await ids(dialog(p)), ['e0', 'e1', 'fw-db', 'fw-ez', bench]);
     assert.equal(await group(dialog(p)).count(), 1);
+    assert.equal(await bodyweightHeading(dialog(p)).count(), 1);
+    assert.equal(await row(dialog(p), '').count(), 0, 'a standalone action is not gym equipment');
     await exact(dialog(p), '关闭').tap();
     await saved(p);
 
@@ -137,14 +160,40 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await exact(picker, '添加 1 个动作').tap();
     await saved(p);
     await p.locator('.workout-movement').getByText('肘伸展', { exact: true }).waitFor();
+    await exact(p, '添加动作').tap();
+    await pickerSearch.fill('自重');
+    assert.deepEqual(await ids(picker), ['', bench]);
+    assert.equal(await bodyweightHeading(picker).count(), 1);
+    if (process.env.REPFOLIO_BODYWEIGHT_SCREENSHOTS) {
+      await pickerSearch.blur();
+      await p.screenshot({ path: process.env.REPFOLIO_BODYWEIGHT_SCREENSHOTS + '/' + browser.browserType().name() + '-picker-390.png' });
+    }
+    await exact(picker, '健身房').tap();
+    await exact(dialog(p), '测试馆 · 北区').tap();
+    await exact(picker, '品牌').tap();
+    await exact(dialog(p), 'A').tap();
+    await exact(picker, '部位').tap();
+    await exact(dialog(p), '胸').tap();
+    assert.equal(await bodyweightHeading(picker).count(), 0);
+    await exact(picker, '清除部位').tap();
+    assert.deepEqual(await ids(picker), [bench]);
+    await row(picker, bench).tap();
+    await picker.getByRole('checkbox', { name: '后链伸展', exact: true }).check();
+    await exact(picker, '清除品牌').tap();
+    await exact(picker, '清除健身房').tap();
+    assert.deepEqual(await ids(picker), ['', bench]);
+    await row(picker, '').tap();
+    await picker.getByRole('checkbox', { name: '地面俯卧撑', exact: true }).check();
+    await exact(picker, '添加 2 个动作').tap();
+    await saved(p);
     await exact(p, '返回训练记录').tap();
     exported = await exportBackup(p);
     assert.deepEqual(exported.snapshot.data.equipment, source.data.equipment);
     assert.deepEqual(exported.snapshot.data.actions, source.data.actions);
     assert.deepEqual(exported.snapshot.data.gym_equipment, source.data.gym_equipment);
-    const [movement] = exported.snapshot.data.workouts[0].actions;
-    assert.equal(movement.equipment_id, 'fw-db');
-    assert.equal(movement.action_id, 'fw-db-ext');
+    assert.deepEqual(exported.snapshot.data.workouts[0].actions.map((m) => [m.equipment_id, m.action_id]), [
+      ['fw-db', 'fw-db-ext'], [bench, 'action-back-extension-bench-default'], [null, 'solo-push'],
+    ]);
   } finally {
     await ctx.close();
   }
@@ -159,6 +208,8 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     if (await p.locator('#open-library').isVisible()) await exact(p, '动作库').tap();
     await searchLibrary(p).fill('自由重量');
     assert.deepEqual(await ids(library(p)), names);
+    await searchLibrary(p).fill('自重');
+    assert.deepEqual(await ids(library(p)), ['', bench]);
     const after = await exportBackup(p);
     assert.deepEqual(after.snapshot.data, exported.snapshot.data);
     assert.deepEqual([...after.snapshot.media.keys()], [...exported.snapshot.media.keys()]);

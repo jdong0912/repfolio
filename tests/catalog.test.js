@@ -49,7 +49,7 @@ test('Pec Deck matches the selected primary muscle through active uses, not the 
   ]);
   assert.deepEqual(rows({ part: 'chest' }), [['pec', 'chest', ['fly']]]);
   assert.deepEqual(rows({ part: 'shoulders' }), [
-    [null, 'shoulders', ['free']], ['pec', 'shoulders', ['rear', 'rear-wide']],
+    ['pec', 'shoulders', ['rear', 'rear-wide']], [null, 'shoulders', ['free']],
   ]);
   const compound = { part: 'shoulders', gym: 'gym', brand: 'Synthetic' };
   assert.deepEqual(rows({ ...compound, text: 'pec deck' }), [['pec', 'shoulders', ['rear', 'rear-wide']]]);
@@ -203,9 +203,9 @@ test('matched primary part stays first, then normalized brand with stable ties',
     muscle_tags: ['chest'],
   });
   const rowKeys = (rows) => rows.map((row) => row.equipment?.id ?? 'standalone');
-  assert.deepEqual(rowKeys(query(data)), ['standalone', 'e2', 'e3', 'e1', 'e0', 'e4', 'e5']);
+  assert.deepEqual(rowKeys(query(data)), ['e2', 'e3', 'e1', 'e0', 'e4', 'e5', 'standalone']);
   const matched = query(data, { text: 'shared', part: 'chest' });
-  assert.deepEqual(rowKeys(matched), ['standalone', 'e2', 'e3', 'e1', 'e0', 'e4']);
+  assert.deepEqual(rowKeys(matched), ['e2', 'e3', 'e1', 'e0', 'e4', 'standalone']);
   assert(matched.every((row) => !row.boundary));
   assert.deepEqual(rowKeys(query(data, { part: 'back' })), ['e5', 'e0']);
   assert.deepEqual(query(data).filter((row) => row.boundary).map((row) => row.equipment.id), ['e5']);

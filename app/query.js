@@ -4,11 +4,16 @@ import { cableDirectory, cableUses, isCableStation } from './cable-catalog.js';
 const normalize = (value) => value.trim().normalize('NFC').toLowerCase();
 const order = Object.keys(parts);
 const freeWeightOrder = Object.keys(freeWeightTypes);
+const bodyweightTitle = '自重';
+const groupOrder = [null, freeWeightTitle, bodyweightTitle];
+// Compatibility for the already-issued starter equipment. Group its view
+// without turning it into an equipment-free action or changing any links.
+const backExtensionBenchId = 'equipment-back-extension-bench';
 const brandKey = (brand) => brand?.trim().normalize('NFKC').toLowerCase() || '';
 
 function compareRows(a, b) {
-  if (a.freeWeight || b.freeWeight) {
-    if (!a.freeWeight || !b.freeWeight) return Number(Boolean(a.freeWeight)) - Number(Boolean(b.freeWeight));
+  if (a.group !== b.group) return groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group);
+  if (a.group === freeWeightTitle) {
     const byKind = freeWeightOrder.indexOf(a.freeWeight) - freeWeightOrder.indexOf(b.freeWeight);
     if (byKind) return byKind;
   }
@@ -52,19 +57,21 @@ export function query(data, { text = '', part = '', gym = '', brand = '' } = {})
     if (!candidates.length) return;
     const label = equipment ? title(equipment) : candidates[0].name;
     const freeWeight = equipment?.free_weight;
-    const categoryMatch = freeWeight &&
-      normalize(freeWeightTitle + ' ' + freeWeightTypes[freeWeight]).replace(/\s+/g, '').includes(categoryNeedle);
+    const group = freeWeight ? freeWeightTitle
+      : !equipment || equipment.id === backExtensionBenchId ? bodyweightTitle : null;
+    const categoryText = group === freeWeightTitle ? group + ' ' + freeWeightTypes[freeWeight] : group;
+    const categoryMatch = categoryText && normalize(categoryText).replace(/\s+/g, '').includes(categoryNeedle);
     const actions = categoryMatch ? candidates : candidates.filter((a) =>
       normalize([label, a.variant].filter(Boolean).join(' ')).includes(needle)
     );
     if (!actions.length) return;
     const rank = order.findIndex((key) => actions.some((a) => a.muscle_tags[0] === key));
-    rows.push({ equipment, actions, label, rank, part: order[rank], brand: brandKey(equipment?.brand), freeWeight });
+    rows.push({ equipment, actions, label, rank, part: order[rank], brand: brandKey(equipment?.brand), freeWeight, group });
   }
   rows.sort(compareRows);
   rows.forEach((row, i) => {
-    row.boundary = !row.freeWeight && i > 0 && row.part !== rows[i - 1].part;
-    row.groupStart = Boolean(row.freeWeight && !rows[i - 1]?.freeWeight);
+    row.boundary = !row.group && i > 0 && row.part !== rows[i - 1].part;
+    row.groupStart = Boolean(row.group && row.group !== rows[i - 1]?.group);
   });
   return rows;
 }

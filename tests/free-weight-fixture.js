@@ -4,7 +4,17 @@ export function freeWeightFixture() {
   const snapshot = fixture(2);
   const { data } = snapshot;
   data.equipment[0].name = '旧款哑铃训练器';
+  data.equipment[1].name = '另一台山羊挺身凳';
   data.actions.push({ id: 'solo-push', name: '地面俯卧撑', muscle_tags: ['chest'] });
+  data.equipment.push({
+    id: 'equipment-back-extension-bench', name: '山羊挺身凳', brand: 'A',
+    default_action_id: 'action-back-extension-bench-default',
+  });
+  data.actions.push({
+    id: 'action-back-extension-bench-default', equipment_id: 'equipment-back-extension-bench',
+    variant: '后链伸展', muscle_tags: ['back'],
+  });
+  data.gym_equipment.push({ gym_id: 'g', equipment_id: 'equipment-back-extension-bench' });
   // Deliberately reverse the source order. Only two devices are linked to g.
   for (const [id, name, free_weight, brand, variant, part] of [
     ['fw-land', '地雷杆', 'landmine', '', '斜推', 'shoulders'],
