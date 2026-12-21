@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
+import { workoutTypeFlow } from './workout-type-flow.js';
 import { query } from '../app/query.js';
 import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-model.js';
 
 export async function workoutFlow({
   browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect,
 }) {
+  await workoutTypeFlow({ browser, options, open, disconnect, connect });
   const context = await browser.newContext(options);
   const button = (p, name) => p.getByRole('button', { name, exact: true }).last();
   const click = (p, name) => button(p, name).click();
@@ -36,6 +38,7 @@ export async function workoutFlow({
     await saved(p);
     await click(p, '记录');
     await click(p, '新建训练');
+    await click(p, '力量训练');
     await editor(p).waitFor();
     await ready(p);
     assert.equal(await editor(p).locator('.workout-time').textContent(), '00:00');
@@ -182,6 +185,7 @@ export async function workoutFlow({
 
     // A second workout uses precisely the same variation and reads only checked historical sets.
     await click(p, '新建训练');
+    await click(p, '力量训练');
     await editor(p).waitFor();
     await click(p, '添加动作');
     await field(p, '搜索品牌、器械或动作').fill('对握');
