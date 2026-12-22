@@ -15,6 +15,7 @@ import {
 const icons = {
   info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 11v6m0-10v.1',
   back: 'm15 5-7 7 7 7',
+  forward: 'm9 5 7 7-7 7',
   edit: 'm14 6 4 4M5 19l4-.9L20 7l-4-4L5 14.5Z',
   time: 'M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm0-8 3-2m-6-9h6m-3 3V3',
   calendar: 'M3 6h18v15H3Zm0 4h18M7 3v5m10-5v5',
@@ -406,11 +407,13 @@ function orderGesture({ list, header, scroller, place, announce }) {
   };
 }
 
-export function mountWorkouts(root, { current, commit }) {
+export function mountWorkouts(root, { current, commit, showRecords }) {
   const urls = photoURLs();
   let opened = null, tick = null, reordering = false;
   let selectedDate = null, landingScroll = 0;
   const expanded = new Set();
+  const resumeViews = new Map();
+  let recentRunning = null;
   const jobs = [];
   let writing = false, failure = '';
   const saveMark = el('span', 'workout-save-mark');
@@ -467,6 +470,70 @@ export function mountWorkouts(root, { current, commit }) {
       render({ focus: true, restoreLanding: true });
     },
   });
+  const miniTitle = el('span', 'workout-mini-title');
+  const miniTime = el('span', 'workout-mini-time');
+  miniTime.setAttribute('aria-hidden', 'true');
+  const miniDot = el('span', 'workout-mini-dot');
+  miniDot.setAttribute('aria-hidden', 'true');
+  const mini = button(miniDot, resumeWorkout, 'workout-mini');
+  mini.hidden = true;
+  mini.append(miniTitle, miniTime, icon('forward'));
+  document.querySelector('.dock').prepend(mini);
+  let miniTick = null, miniWorkout = null;
+
+  function runningTarget(running) {
+    // A backup can contain parallel timers. Keep all of them walking, follow
+    // the last visited one in this app instance, or the latest-started on boot.
+    return running.get(recentRunning) ?? [...running.values()].reduce((latest, w) =>
+      !latest || w.running_since > latest.running_since ||
+      (w.running_since === latest.running_since && (w.created_at > latest.created_at ||
+        (w.created_at === latest.created_at && w.id < latest.id))) ? w : latest, null);
+  }
+
+  function paintMiniTime() {
+    if (miniWorkout) {
+      const time = showElapsed(elapsedWorkout(miniWorkout));
+      if (time !== miniTime.textContent) miniTime.textContent = time;
+    }
+  }
+
+  function syncMini() {
+    const running = new Map((current().data.workouts ?? []).filter(w => w.running_since !== null).map(w => [w.id,w]));
+    if (!running.has(recentRunning)) recentRunning = null;
+    if (!writing) for (const id of resumeViews.keys()) if (!running.has(id)) resumeViews.delete(id);
+    // The cardio stack may hold a draft; only its own navigation can leave it.
+    const target = (cardio.active() || (!root.hidden && here())) ? null : runningTarget(running);
+    miniWorkout = target;
+    mini.hidden = !target;
+    if (target) {
+      if (miniTitle.textContent !== target.name) {
+        miniTitle.textContent = target.name;
+        mini.setAttribute('aria-label', '返回计时中的训练：' + target.name);
+      }
+      paintMiniTime();
+    }
+    if ((!target || document.hidden) && miniTick !== null) {
+      clearInterval(miniTick);
+      miniTick = null;
+    } else if (target && !document.hidden && miniTick === null) {
+      miniTick = setInterval(paintMiniTime, 500);
+    }
+  }
+
+  function resumeWorkout() {
+    const target = miniWorkout && (current().data.workouts ?? []).find(w => w.id === miniWorkout.id);
+    if (mini.hidden || !target || target.running_since === null || cardio.active() ||
+        document.querySelector('dialog[open], .workout-create[aria-expanded="true"]') ||
+        document.documentElement.hasAttribute('data-soft-keyboard')) return;
+    // Do not replace another editor owning pending operations, especially a retry.
+    if (opened !== target.id && opened && (failure || writing || jobs.length)) return;
+    showRecords();
+    if (opened !== target.id) enter(target, { resume: true });
+  }
+
+  document.addEventListener('visibilitychange', syncMini);
+  window.addEventListener('pageshow', syncMini);
+
   function enterCardio(open) {
     if (failure || writing || jobs.length) return;
     landingScroll = document.getElementById('content').scrollTop;
@@ -474,6 +541,7 @@ export function mountWorkouts(root, { current, commit }) {
     disposeTypeMenu = null;
     menuButton = null;
     open();
+    syncMini();
   }
 
   function updateSaveState() {
@@ -486,6 +554,7 @@ export function mountWorkouts(root, { current, commit }) {
     if (menuButton) menuButton.disabled = state !== 'idle';
     problem.hidden = !failure;
     if (failure) status.textContent = failure;
+    syncMini();
   }
 
   // Keep operations in user order; retry only the uncommitted head. A failure
@@ -552,17 +621,31 @@ export function mountWorkouts(root, { current, commit }) {
     }, { after, key, sheetError });
   }
 
-  function enter(w) {
+  function enter(w, { resume = false } = {}) {
     // Pin the actually viewed date, even when the initial implicit 'today'
     // changes at midnight while the editor is open.
     selectedDate ??= root.querySelector('.workout-day[aria-pressed="true"]')?.dataset.date ?? localWorkoutDate();
     landingScroll = document.getElementById('content').scrollTop;
     opened = w.id;
+    if (w.running_since !== null) recentRunning = w.id;
+    const remembered = resume ? resumeViews.get(w.id) : null;
+    resumeViews.delete(w.id);
     expanded.clear();
+    if (remembered) {
+      for (const { id } of w.actions) if (remembered.expanded.has(id)) expanded.add(id);
+    }
     reordering = false;
     render({ top: true, focus: true });
+    if (remembered) document.getElementById('content').scrollTop = remembered.scroll;
   }
   function leave() {
+    const w = here();
+    // Retain the view even if the user leaves before a timer start commits.
+    if (w && (w.running_since !== null || writing)) {
+      const scroll = reordering ? editorScroll : document.getElementById('content').scrollTop;
+      resumeViews.set(w.id, { scroll, expanded: new Set(expanded) });
+      if (w.running_since !== null) recentRunning = w.id;
+    }
     opened = null;
     expanded.clear();
     reordering = false;
@@ -975,7 +1058,7 @@ export function mountWorkouts(root, { current, commit }) {
     disposeOrder?.();
     disposeOrder = null;
     urls.release();
-    if (cardio.active()) { cardio.render(); return; }
+    if (cardio.active()) { cardio.render(); syncMini(); return; }
     const w = here();
     let title;
     const scroller = document.getElementById('content');
@@ -1020,7 +1103,11 @@ export function mountWorkouts(root, { current, commit }) {
       }
       const timer = button(running ? '■ 停止' : '▶ 开始', () => {
         const now = Date.now();
-        edit((next) => toggleWorkoutTimer(next, now));
+        edit((next) => toggleWorkoutTimer(next, now), { after: () => {
+          if ((current().data.workouts ?? []).some(record => record.id === w.id && record.running_since !== null))
+            recentRunning = w.id;
+          render();
+        } });
       }, 'workout-timer-toggle');
       timer.setAttribute('aria-label', running ? '停止训练计时' : '开始训练计时');
       const sessionEnd = el('span', 'workout-session-end', saveMark);
@@ -1029,8 +1116,10 @@ export function mountWorkouts(root, { current, commit }) {
         sort.setAttribute('aria-label', '调整动作顺序');
         sessionEnd.append(sort);
       }
+      const controls = el('div', 'workout-top', back, menu);
+      const toolbar = running ? el('div', 'workout-running-toolbar', controls) : null;
       const head = el('div', 'workout-page-head',
-        el('div', 'workout-top', back, menu),
+        running ? '' : controls,
         el('div', 'workout-title', title, editName),
         meta,
         el('div', 'workout-session-tools', el('span', 'workout-timer', icon('time'), time, timer), sessionEnd));
@@ -1041,7 +1130,7 @@ export function mountWorkouts(root, { current, commit }) {
       w.actions.forEach((entry) => items.append(movement(entry)));
       const add = button('＋ 添加动作', () => openPicker(w), 'workout-add-action');
       add.setAttribute('aria-label', '添加动作');
-      root.replaceChildren(head, items, el('div', 'workout-footer', add, problem));
+      root.replaceChildren(...(toolbar ? [toolbar] : []), head, items, el('div', 'workout-footer', add, problem));
     }
     title.id = 'records-heading';
     title.tabIndex = -1;
@@ -1059,6 +1148,7 @@ export function mountWorkouts(root, { current, commit }) {
         if (tick !== null) { clearInterval(tick); tick = null; }
         disposeTypeMenu?.();
         disposeOrder?.();
+        syncMini();
       }
     },
     ready: () => jobs.length === 0 && !failure,
@@ -1067,8 +1157,11 @@ export function mountWorkouts(root, { current, commit }) {
       opened = selectedDate = null;
       landingScroll = 0;
       expanded.clear();
+      recentRunning = null;
+      resumeViews.clear();
       reordering = false;
       if (!root.hidden) render();
+      else syncMini();
     },
   };
 }
