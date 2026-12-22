@@ -110,21 +110,23 @@ export function editors({ current, commit, commitLinks }) {
 
     const eq = { id: newId() };
     const actionId = newId();
+    // Separate mode drafts keep their controls, but inactive controls must
+    // not take focus or participate in the current form's native validation.
+    const modeFields = (...fields) => {
+      const group = el('fieldset', 'create-mode-fields', ...fields);
+      group.setAttribute('role', 'presentation');
+      return group;
+    };
     const hardwareForms = new Map(equipmentTypes.map((type) => {
       const fields = equipmentFields(p, { ...eq, name: type === 'cable' ? 'Cable Station' : '' }, undefined, true);
-      const group = el('fieldset', 'create-group',
-        el('legend', '', '器械资料'), ...fields.fields);
-      return [type, { group, fields }];
+      return [type, { group: modeFields(...fields.fields), fields }];
     }));
     const freeName = input('动作名称');
     freeName.required = true;
-    const freeGroup = el('fieldset', 'create-group',
-      el('legend', '', '动作资料'),
-      field('动作名称', freeName)
-    );
+    const freeGroup = modeFields(field('动作名称', freeName));
     const core = actionCoreFields({}, { requireSelection: true });
     const photo = actionPhotoField(p);
-    const usualAction = el('fieldset', 'create-core', el('legend', '', '动作详情'), ...core.fields, photo.control);
+    const usualAction = modeFields(...core.fields, photo.control);
     const prompt = hint('名称和主力部位为必填项。');
     let active = '';
 
@@ -139,6 +141,7 @@ export function editors({ current, commit, commitLinks }) {
       for (const [type, { group }] of hardwareForms) group.hidden = group.disabled = type !== active;
       freeGroup.hidden = freeGroup.disabled = !action;
       usualAction.hidden = usualAction.disabled = !action && active !== 'equipment';
+      usualAction.classList.toggle('create-initial-use', active === 'equipment');
       p.dialog.querySelector('form button.primary').disabled = !active;
       p.dialog.querySelector('.error').textContent = '';
     }
