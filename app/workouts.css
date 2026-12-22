@@ -167,6 +167,15 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 .workout-movement-reference { overflow: hidden; text-overflow: ellipsis; }
 .workout-movement-dot { flex: none; margin-inline: .3em; }
 .workout-movement-count { flex: none; }
+/* At narrow widths reserve a line for both subtotals rather than clipping
+   a count or making a movement reference disappear. */
+@media (max-width: 365px) {
+  .workout-action-header .workout-movement-subtitle.has-mixed-count,
+  .has-mixed-count .workout-movement-reference,
+  .has-mixed-count .workout-movement-count { display: block; }
+  .has-mixed-count .workout-movement-count { white-space: normal; }
+  .has-mixed-count .workout-movement-dot { display: none; }
+}
 .workout-action-header .title { transform: translateY(-1px); }
 .workout-action-header .sub { transform: translateY(1px); }
 .workout-action-header .row, .workout-sort-caption.row { min-height: 71px; }

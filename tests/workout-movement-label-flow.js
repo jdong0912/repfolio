@@ -43,9 +43,9 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
     {kind:'historical_orphan',id:'archive-demo',name:'器械划船',source_label:'器械划船 1',sets:[]},
     action('long-cable',lat),
   ];
-  for (const entry of current.actions) {
-    entry.sets = Array.from({ length:3 }, (_, i) => ({ id:'fixture-set-' + i, unit:'kg',
-      weight:30, reps:10, warmup:false, done:false }));
+  for (const [index, entry] of current.actions.entries()) {
+    entry.sets = Array.from({ length:index === 3 ? 0 : 3 }, (_, i) => ({ id:'fixture-set-' + i, unit:'kg',
+      weight:30, reps:10, warmup:index === 1 || ([7, 9, 10].includes(index) && i === 0), done:i === 0 }));
   }
   const historySamples = [[action('a-cable',lat),51],[action('equipment-cable-station-unbranded',lat),42],[action('a-cable',row),73]];
   const prior = {...createWorkout(date(older)),date:older,name:'有历史记录的训练',actions:historySamples.map(([entry,weight]) => {
@@ -73,18 +73,22 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       assert.deepEqual(await headers.locator('.title').allTextContents(),
         ['哑铃上斜卧推','杠铃平板卧推','深蹲','负重健步蹲',lat,lat,row,
           'PRIME Seated Row','Panatta Hack Squat','器械划船',lat]);
+      const formal = '3 正式组', mixed = '2 正式组 · 1 热身组';
       assert.deepEqual(await headers.locator('.sub').allTextContents(),
-        ['哑铃 · 3 组','杠铃 · 3 组','史密斯 · 3 组','3 组',
-          station+' · 3 组','Generic Cable Station · 3 组',station+' · 3 组',
-          '双手对握划船 · 3 组','3 组','3 组',longStation+' · 3 组']);
-      assert.equal(await headers.locator('.workout-movement-count').count(),current.actions.length);
+        ['哑铃 · '+formal,'杠铃 · 3 热身组','史密斯 · '+formal,
+          station+' · '+formal,'Generic Cable Station · '+formal,station+' · '+formal,
+          '双手对握划船 · '+mixed,formal,mixed,longStation+' · '+mixed]);
+      assert.equal(await headers.nth(3).locator('.sub').count(),0,'zero sets do not add a subtitle');
+      assert.equal(await headers.locator('.workout-movement-count').count(),current.actions.length - 1);
       const count = headers.last().locator('.workout-movement-count');
-      const visibleCount = await count.evaluate(n => {
+      const caption = await count.evaluate(n => {
         const box=n.getBoundingClientRect(), ref=n.parentNode.firstElementChild;
-        return n.scrollWidth <= n.clientWidth && box.right <= n.parentNode.getBoundingClientRect().right + 1 &&
-          ref.scrollWidth > ref.clientWidth;
+        return { countFits:n.scrollWidth <= n.clientWidth && box.right <= n.parentNode.getBoundingClientRect().right + 1,
+          referenceFits:ref.clientWidth > 0, ellipsized:ref.scrollWidth > ref.clientWidth,
+          sameLine:Math.abs(box.top - ref.getBoundingClientRect().top) < 1 };
       });
-      assert(visibleCount,'long station can ellipsize without hiding the trailing set count');
+      assert.deepEqual(caption,{countFits:true,referenceFits:true,ellipsized:true,sameLine:width === 390},
+        'long station can ellipsize without hiding either count at '+width+'px');
       const layout = await headers.evaluateAll(nodes=>nodes.map(n=>[
         n.querySelector('.caption').getBoundingClientRect().left,
         n.lastElementChild.getBoundingClientRect().left,
@@ -121,7 +125,7 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
         assert.deepEqual(await dialog.locator('.workout-history-set b').allTextContents(),[weight+' kg × 8']);
         await button(p,'关闭').tap();
         await toggle.tap();
-        assert.equal(await card.locator('.sub').textContent(),sub+' · 3 组');
+        assert.equal(await card.locator('.sub').textContent(),sub+' · '+formal);
       }
       await button(p,'返回训练记录').tap();
       const backup = await exportBackup(p);

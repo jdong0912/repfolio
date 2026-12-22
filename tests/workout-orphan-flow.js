@@ -42,7 +42,7 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
     const regular = p.locator('[data-workout-action="' + older.id + '"]');
     const theHeader = movement.locator('button.row');
     assert.equal(await theHeader.getAttribute('aria-expanded'), 'false');
-    assert.equal(await movement.locator('.workout-movement-count').textContent(), '3 组');
+    assert.equal(await movement.locator('.workout-movement-count').textContent(), '2 正式组 · 1 热身组');
     await regular.locator('button.row').tap();
     await theHeader.focus();
     await p.keyboard.press('Enter');
