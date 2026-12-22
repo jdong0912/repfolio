@@ -1,0 +1,34 @@
+name: CI performance
+run-name: CI performance for run ${{ github.event.workflow_run.id }} (attempt ${{ github.event.workflow_run.run_attempt }})
+
+on:
+  workflow_run:
+    workflows: [Pages release smoke test]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      # workflow_run runs on the default branch. Never check out the source PR,
+      # restore its caches, or download its artifacts.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /package.json
+            /scripts/ci-performance.js
+          sparse-checkout-cone-mode: false
+      - name: Report CI budgets and trends
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: node scripts/ci-performance.js "$SOURCE_ID" "$ATTEMPT"
