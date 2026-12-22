@@ -3,6 +3,7 @@ import { button, el, field, hint, input, sheet, submit, confirmChange } from './
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
+import { historyDate as showDate, historyList } from './action-history.js';
 import { workoutCalendar } from './workout-calendar.js';
 import { catalogTypes, gymTitle } from './model.js';
 import { normalizeCableName } from './cable-catalog.js';
@@ -43,10 +44,6 @@ function tool(name, label, action, cls = '') {
   node.setAttribute('aria-label', label);
   return node;
 }
-const showDate = (date, withYear = false) => {
-  const [year, month, day] = date.split('-').map(Number);
-  return (withYear ? year + ' 年 ' : '') + month + ' 月 ' + day + ' 日';
-};
 function showElapsed(milliseconds) {
   const t = Math.floor(milliseconds / 1000);
   const m = Math.floor(t / 60);
@@ -637,20 +634,7 @@ export function mountWorkouts(root, { current, commit }) {
     const section = (title, child) => el('section', 'workout-detail-section', el('h3', '', title), child);
     const data = current().data;
     panel.body.append(section('用法备注', el('p', 'workout-note', workoutNotes(data, entry) || '暂无备注')));
-    const items = el('div', 'workout-history-list');
-    for (const { workout, sets } of workoutHistory(data, opened, entry)) {
-      let rank = 0;
-      const groups = sets.map((s) => el('div', 'workout-history-set',
-        el('small', s.warmup ? 'warmup' : '', s.warmup ? '热身' : String(++rank)),
-        el('b', '', s.weight === null ? s.reps + ' 次' : s.weight + ' ' + s.unit + ' × ' + s.reps)
-      ));
-      items.append(el('article', 'workout-history-item',
-        el('div', 'workout-history-heading', el('b', '', showDate(workout.date, true)),
-          workout.gym_name ? el('span', 'workout-gym-badge', workout.gym_name) : ''),
-        el('div', 'workout-history-sets', ...groups)
-      ));
-    }
-    panel.body.append(section('动作历史', items.childElementCount ? items : hint('还没有已完成的历史组。')));
+    panel.body.append(section('动作历史', historyList(workoutHistory(data, opened, entry))));
   }
 
   function openPicker(w) {

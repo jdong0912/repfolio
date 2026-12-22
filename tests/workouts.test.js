@@ -6,7 +6,7 @@ import { pack, unpack } from '../app/archive.js';
 import { canImport, empty, references, remove, validate } from '../app/model.js';
 import { query } from '../app/query.js';
 import {
-  workoutAction, workoutHistory, workoutNotes, createWorkout, createWorkoutSet, elapsedWorkout,
+  workoutAction, workoutHistory, catalogHistory, workoutNotes, createWorkout, createWorkoutSet, elapsedWorkout,
   toggleWorkoutTimer, validWorkoutDate, workoutOrder, switchDraftSetUnit,
 } from '../app/workout-model.js';
 
@@ -239,4 +239,21 @@ test('history-only entries retain provenance and sets without catalog linkage', 
     assert.throws(() => validate(invalid, media), /训练记录/);
     assert.equal(checkSchema(invalid), false);
   }
+});
+
+test('catalog history includes latest completed sets without a fake current session, never by title', () => {
+  const { data, movement } = scenario();
+  const a = movement('e1', '面拉'), b = movement('e2', '面拉'), fixed = movement('e0','正握');
+  a.sets.push(filled(a,12.5,9), filled(a,77,8,false)); b.sets.push(filled(b,40,5));
+  fixed.sets.push(filled(fixed,55,8));
+  const first = build('2026-10-01', [a,b,fixed]), latest = build('2026-12-01',[a]);
+  const orphan = { kind:'historical_orphan', name:'面拉', id:'orphan', sets:[filled(a,99,5)] };
+  first.actions.push(orphan);
+  data.workouts = [first, latest];
+  assert.deepEqual(catalogHistory(data,a).map(e=>[e.workout.id,e.sets.map(s=>s.weight)]),
+    [[latest.id,[12.5]],[first.id,[12.5]]]);
+  assert.deepEqual(catalogHistory(data,b).map(e=>e.sets[0].weight),[40]);
+  assert.deepEqual(catalogHistory(data,orphan),[]);
+  assert.deepEqual(workoutHistory(data,latest.id,a).map(e=>e.workout.id),[first.id]);
+  assert.deepEqual(data.workouts.map(w=>w.id),[first.id,latest.id]);
 });

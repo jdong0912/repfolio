@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import { pack } from '../app/archive.js';
+import { fixture } from './fixture.js';
+import { query } from '../app/query.js';
+import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-model.js';
+
+export async function catalogHistoryFlow({browser,options,open,openBackup,pick,saved,exportBackup}) {
+  const snapshot = fixture(2), data = snapshot.data;
+  const note = '这一条是共享的动作备注。'.repeat(45);
+  data.cable_metadata = [{definition_id:'cable-face-pull',notes:note,image:null}];
+  data.equipment.push({id:'s1',type:'cable',name:'测试绳索站'},{id:'s2',type:'cable',name:'隔壁绳索站'});
+  data.actions.push({id:'d0',type:'dumbbell',equipment_id:null,name:'测试弯举',muscle_tags:['biceps'],notes:''});
+  const cat = query(data);
+  function move(id,variant, values) {
+    const row=cat.find(r=>(r.equipment?.id ?? r.actions[0].id)===id);
+    const a=workoutAction(row,variant ? row.actions.find(a=>a.variant===variant) : row.actions[0]);
+    a.sets=values.map(([weight,unit,reps,warmup=false,done=true])=>({...createWorkoutSet(a),weight,unit,reps,warmup,done}));
+    return a;
+  }
+  const sessions=[
+    ['2025-12-18',[move('s1','面拉',[[11,'kg',9]]),move('e0','正握',[[31,'kg',7]])]],
+    ['2026-12-19',[move('s1','面拉',[[12.5,'kg',12,true],[102.5,'lb',9],[15,'kg',8],[17.5,'kg',6],[45,'kg',4,false,false]]),
+      move('s2','面拉',[[41,'kg',7]]),move('e0','正握',[[36,'lb',7]]),move('e0','对握',[[26,'kg',8]]),
+      move('d0',null,[[null,'kg',14]]),{kind:'historical_orphan',id:'orphan-h',name:'面拉',source_label:'面拉',sets:[]}]]];
+  data.workouts=sessions.map(([date,actions])=>({...createWorkout(new Date(date+'T12:00:00Z')),date,actions}));
+  const bytes=Buffer.from(await (await pack(snapshot)).arrayBuffer());
+  for (const width of [320,390]) {
+    const ctx=await browser.newContext({...options,viewport:{width,height:740}});
+    try {
+      const p=await open(ctx), dialog=p.locator('dialog[open]').last();
+      const btn=(name)=>dialog.getByRole('button',{name,exact:true});
+      await openBackup(p); await pick(p,bytes); await btn('确认导入').tap(); await saved(p);
+      if(await p.locator('#open-library').isVisible()) await p.locator('#open-library').tap();
+      async function openMachine(id, search) {
+        await p.locator('#search').fill(search);
+        await p.locator('#rows .row[data-equipment-id="'+id+'"]').tap();
+      }
+      async function history(name) { await btn('查看'+name+'的历史与备注').tap();
+        await dialog.locator('.catalog-action-history').waitFor(); assert.equal(await p.locator('dialog[open]').count(),1); }
+      async function back() { await btn('返回').tap(); await dialog.locator('.catalog-action-history').waitFor({state:'detached'}); }
+      const weights=()=>dialog.locator('.history-result').allTextContents();
+      await openMachine('s1','绳索站');
+      const opener=btn('查看面拉的历史与备注'); await opener.scrollIntoViewIfNeeded();
+      const priorScroll=await dialog.evaluate(n=>n.scrollTop);
+      await history('面拉');
+      assert.deepEqual(await weights(),['12.5 kg × 12','102.5 lb × 9','15 kg × 8','17.5 kg × 6','11 kg × 9']);
+      assert.equal(await dialog.locator('.warmup').count(),1);
+      assert.equal(await dialog.locator('.workout-history-set small:not(.warmup)').count(),0);
+      assert.deepEqual(await dialog.locator('.workout-history-heading b').allTextContents(),['2026 年 12 月 19 日','2025 年 12 月 18 日']);
+      assert.equal(await dialog.locator('.workout-note').textContent(),note);
+      await btn('展开备注').tap(); await btn('收起备注').tap();
+      const boxes=await dialog.locator('.workout-history-set').evaluateAll(ns=>ns.map(n=>{const b=n.getBoundingClientRect();return [Math.round(b.left),Math.round(b.width),n.scrollWidth-n.clientWidth]}));
+      assert.deepEqual(boxes[0],boxes[3]); assert.deepEqual(boxes[0],boxes[4]); assert(boxes.every(b=>b[2]<=1));
+      assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
+      if(process.env.REPFOLIO_HISTORY_SCREENSHOTS) await p.screenshot({path:process.env.REPFOLIO_HISTORY_SCREENSHOTS+'/history-'+browser.browserType().name()+'-'+width+'.png'});
+      await back(); assert(Math.abs(await dialog.evaluate(n=>n.scrollTop)-priorScroll)<2);
+      assert.equal(await opener.evaluate(n=>n===document.activeElement),true);
+      await btn('关闭').tap(); assert.equal(await p.locator('#search').inputValue(),'绳索站');
+      await openMachine('s2','绳索站'); await history('面拉');
+      assert.deepEqual(await weights(),['41 kg × 7']); assert.equal(await dialog.locator('.workout-note').textContent(),note);
+      await p.keyboard.press('Escape'); await dialog.locator('.catalog-action-history').waitFor({state:'detached'}); await btn('关闭').tap();
+      await openMachine('equipment-cable-station-unbranded','Generic'); await history('面拉');
+      await dialog.getByText('还没有已完成的历史组。').waitFor(); await back(); await btn('关闭').tap();
+      await openMachine('e0','测试器械0'); await history('正握'); assert.deepEqual(await weights(),['36 lb × 7','31 kg × 7']);
+      await back(); await history('对握'); assert.deepEqual(await weights(),['26 kg × 8']); await back();
+      const use=dialog.locator('.equipment-use').filter({has:p.getByRole('heading',{name:/^对握/})});
+      await use.getByRole('button',{name:'编辑用法'}).tap();
+      await dialog.getByLabel('用法名称').fill('仅测试草稿'); assert.equal(await dialog.locator('.history-action-link').count(),0);
+      await btn('取消').tap(); await btn('关闭').tap();
+      await p.locator('#search').fill('测试弯举'); await p.locator('#rows .row[data-action-ids="d0"]').tap();
+      await history('测试弯举'); assert.deepEqual(await weights(),['14 次']);
+      await dialog.getByText('暂无备注',{exact:true}).waitFor(); await back(); await btn('关闭').tap();
+      const actual=(await exportBackup(p)).snapshot.data;
+      assert.deepEqual(actual.workouts,data.workouts); assert.deepEqual(actual.actions,data.actions);
+      assert.deepEqual(actual.cable_metadata,data.cable_metadata);
+    } finally { await ctx.close(); }
+  }
+  console.log('catalog history: real detail routes, station and use isolation, date order, no writes, back/focus, note disclosure and fixed grid at 320/390');
+}

@@ -70,7 +70,7 @@ export function sheet(title, close = '取消') {
   }
   // Replace the sheet's content, not its top-layer node. The parent detail's
   // controls and scroll position survive both cancel and a successful save.
-  function replace(nextTitle, content, action, invoker) {
+  function replace(nextTitle, content, action, invoker, options = {}) {
     const previous = [...body.childNodes];
     const scroll = dialog.scrollTop;
     const previousError = error.textContent;
@@ -78,7 +78,7 @@ export function sheet(title, close = '取消') {
     const previousClose = cancel.textContent;
     function back() {
       restore = null;
-      action.remove();
+      action?.remove();
       h.textContent = previousTitle;
       cancel.textContent = previousClose;
       body.replaceChildren(...previous);
@@ -88,9 +88,9 @@ export function sheet(title, close = '取消') {
     }
     restore = back;
     h.textContent = nextTitle;
-    cancel.textContent = '取消';
+    cancel.textContent = options.backLabel || '取消';
     error.textContent = '';
-    controls.append(action);
+    if (action) controls.append(action);
     body.replaceChildren(content);
     h.focus({ preventScroll: true });
     dialog.scrollTop = 0;
