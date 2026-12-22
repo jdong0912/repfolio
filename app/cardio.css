@@ -80,18 +80,6 @@
 }
 .cardio-metrics dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cardio-delete { min-height: 44px; padding-inline: 0; }
-.workout-record .cardio-glyph { inline-size: 2rem; block-size: 2rem; }
-.workout-record .cardio-glyph svg { inline-size: 19px; block-size: 19px; }
-.workout-day-session[data-cardio] { color: #2857b8; background: #f1f5fc; }
-.workout-record:has(.cardio-glyph) > span:first-child {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: .15rem .65rem;
-}
-.workout-record .cardio-glyph { grid-row: span 2; }
-.workout-record:has(.cardio-glyph) .workout-record-date { margin-top: 0; }
-
 .cardio-history-copy .cardio-history-metrics {
   display: flex;
   flex-wrap: wrap;

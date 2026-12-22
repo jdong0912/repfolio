@@ -341,6 +341,8 @@ export async function workoutFlow({
     await p.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     await editor(p).waitFor();
     assert.equal(await actions.count(), 3);
+    assert.equal(await first.locator('.row').getAttribute('aria-expanded'), 'false');
+    await first.locator('.row').click();
     assert.equal(await first.getByLabel('第 1 组重量', { exact: true }).inputValue(), '45');
     await first.locator('.thumb img').evaluate((img) => img.decode());
 
@@ -351,6 +353,7 @@ export async function workoutFlow({
     await click(stale, '训练');
     await selectWorkoutDate(stale, '2026-12-01');
     await stale.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
+    await stale.locator('.workout-action-header .row').first().click();
     await stale.getByLabel('第 1 组重量', { exact: true }).fill('46');
     await ready(stale);
     await first.getByLabel('第 1 组重量', { exact: true }).fill('49');
@@ -362,6 +365,7 @@ export async function workoutFlow({
     await click(stale, '训练');
     await selectWorkoutDate(stale, '2026-12-01');
     await stale.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
+    await stale.locator('.workout-action-header .row').first().click();
     assert.equal(await stale.getByLabel('第 1 组重量', { exact: true }).inputValue(), '46');
     await stale.close();
   } finally {
@@ -427,6 +431,8 @@ async function workoutScrollAndAlignment(runtime) {
   async function reopen() {
     await click('训练');
     await p.locator('.workout-record').filter({ hasText: workout.name }).click();
+    assert.equal(await p.locator('.workout-action-header .row[aria-expanded="true"]').count(), 0);
+    await p.locator('.workout-action-header .row').first().tap();
     await ready();
   }
   async function bounds(width) {

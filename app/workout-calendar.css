@@ -1,4 +1,8 @@
-.workout-calendar { padding-block: 4px 24px; }
+.workout-calendar {
+  --strength-badge-fill: #dce5ff; --strength-badge-selected: #c6d6ff;
+  --cardio-badge-fill: #e5f4ee; --cardio-badge-selected: #cdebdc;
+  padding-block: 4px 24px;
+}
 .workout-month-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .workout-month-title { font-size: 1.14rem; font-weight: 670; letter-spacing: -.016em; margin: 0; }
 .workout-month-jump { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-weight: inherit; text-align: left; }
@@ -22,7 +26,7 @@
 }
 .workout-month-step:disabled { opacity: .3; }
 .workout-month-caret { font-size: 1.45rem; font-weight: 400; line-height: 1; }
-.workout-month-grid { border-collapse: separate; border-spacing: 2px 3px; table-layout: fixed; width: 100%; }
+.workout-month-grid { touch-action: pan-y pinch-zoom; border-collapse: separate; border-spacing: 2px 3px; table-layout: fixed; width: 100%; }
 .workout-month-grid th {
   color: var(--gray); font-size: .75rem; font-weight: 500; text-align: center; height: 26px;
 }
@@ -42,11 +46,31 @@
 .workout-day-summaries { display: grid; gap: 1px; width: 100%; min-width: 0; margin-top: 2px; }
 .workout-day-session {
   display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding-inline: 2px; border-radius: 4px; background: #eff2f8; color: #394867;
+  padding-inline: 2px; border-radius: 4px; background: var(--strength-badge-fill); color: #394867;
   font-size: .67rem; font-weight: 600; line-height: 13px;
 }
-.workout-day[aria-pressed="true"] .workout-day-session { background: #dce6ff; }
+.workout-day-session[data-cardio] { background: var(--cardio-badge-fill); color: #2857b8; }
+.workout-day[aria-pressed="true"] .workout-day-session { background: var(--strength-badge-selected); }
+.workout-day[aria-pressed="true"] .workout-day-session[data-cardio] { background: var(--cardio-badge-selected); }
 .workout-day-more { color: var(--gray); font-size: .63rem; line-height: 10px; }
 .workout-day-results { margin-top: 13px; border-top: 1px solid var(--line); }
 .workout-day-heading { margin: 13px 0 2px; font-size: .92rem; font-weight: 670; }
 .workout-day-results .hint { margin: 14px 0; }
+
+.workout-record {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center;
+  gap: 11px; min-height: 60px; width: 100%; text-align: start; padding: 8px 3px;
+  border-bottom: 1px solid var(--line);
+}
+.workout-record :is(.strength-glyph, .cardio-glyph) {
+  display: grid; place-items: center; inline-size: 34px; block-size: 34px;
+  border-radius: 10px;
+}
+.workout-record .strength-glyph { background: #f1f5fc; color: #2857b8; }
+.workout-record svg { display: block; inline-size: 20px; block-size: 20px; }
+.workout-record-copy { min-width: 0; }
+.workout-record-name { display: block; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
+.workout-record-facts {
+  display: block; margin-top: 3px; color: var(--gray); font-size: .78rem; font-weight: 450;
+  line-height: 1.35; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { shiftWorkoutMonth, workoutMonthWeeks, groupWorkoutDates } from '../app/workout-calendar.js';
+import { shiftWorkoutMonth, workoutMonthWeeks, groupWorkoutDates, recordFacts } from '../app/workout-calendar.js';
 
 test('calendar month navigation clamps days across leap years and years, within the schema range', () => {
   assert.equal(shiftWorkoutMonth('2027-12-31', 1), '2028-01-31');
@@ -35,4 +35,14 @@ test('calendar groups use the existing created-at order and stable id tie-breake
   assert.deepEqual(days.get('2028-02-02').map(({ id }) => id), ['b', 'd', 'a']);
   assert.deepEqual(days.get('2028-02-03').map(({ id }) => id), ['c']);
   assert.deepEqual(source.map(({ id }) => id), ['d', 'a', 'b', 'c']);
+});
+
+test('read-only facts count finished sets, including historical warmups, and prefer one recorded cardio metric', () => {
+  const r = { elapsed_ms: 240000, actions: [{ sets: [{done:true}, {done:false}] },
+    {kind:'historical_orphan', sets:[{warmup:true, done:true}]}] };
+  assert.deepEqual(recordFacts(r), ['2 组已完成', '4 分钟']);
+  assert.deepEqual(recordFacts({elapsed_ms:0, running_since:100, actions:[]}), []);
+  assert.deepEqual(recordFacts({cardio:true, type:'stairs', duration_s:56, floors:12, steps:320}), ['56 秒', '12 层']);
+  assert.deepEqual(recordFacts({cardio:true, type:'hiit', duration_s:900, distance_km:40}), ['15 分钟']);
+  assert.deepEqual(recordFacts({cardio:true, type:'run', duration_s:1500, distance_km:3.2}), ['25 分钟', '3.2 km']);
 });
