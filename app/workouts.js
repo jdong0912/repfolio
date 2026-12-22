@@ -531,7 +531,6 @@ export function mountWorkouts(root, { current, commit }) {
     landingScroll = document.getElementById('content').scrollTop;
     opened = w.id;
     expanded.clear();
-    if (w.actions.length) expanded.add(w.actions[0].id);
     reordering = false;
     render({ top: true, focus: true });
   }
