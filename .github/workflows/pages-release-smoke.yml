@@ -21,7 +21,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: repfolio-pages-${{ github.event_name == 'workflow_dispatch' && 'release' || github.ref }}
+  # Branch rehearsals must not replace a pending main release.
+  group: repfolio-pages-${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'release' || github.ref }}
   # Supersede only stale PR commits. Never interrupt a release.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
