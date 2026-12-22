@@ -390,13 +390,6 @@ h1 {
   font-weight: 400;
   letter-spacing: normal;
 }
-.note svg {
-  width: 14px;
-  height: 14px;
-  margin-left: 4px;
-  color: var(--blue);
-  vertical-align: -1px;
-}
 nav {
   margin-inline: auto;
   background: #fafbfde8;

@@ -21,6 +21,11 @@ export async function workoutFlow({
   const click = (p, name) => button(p, name).click();
   const field = (p, name) => p.getByLabel(name, { exact: true }).last();
   const row = (p, id) => p.locator('dialog[open] .row[data-equipment-id="' + id + '"]');
+  const noteMarker = '.title .note, [aria-label="有备注"]';
+  const expectNoNoteMarker = async (row, kind) => {
+    await row.waitFor();
+    assert.equal(await row.locator(noteMarker).count(), 0, kind + ' picker row has no note marker');
+  };
   const editor = (p) => p.locator('#records-view.workout-open');
   const ready = (p) => p.locator('.workout-save-mark[data-state="idle"]').waitFor({ state: 'attached' });
   const noDialog = async (p) => {
@@ -34,7 +39,9 @@ export async function workoutFlow({
   try {
     let p = await open(context);
     const seed = fixture();
-    seed.data.actions.push({ id: 'body', equipment_id: null, type: 'other', name: '俯卧撑', muscle_tags: ['chest'] });
+    seed.data.actions.push({
+      id: 'body', equipment_id: null, type: 'other', name: '俯卧撑', muscle_tags: ['chest'], notes: '独立动作备注',
+    });
     seed.data.equipment.push({ id: 'cs', name: 'Cable Station', brand: 'A', type: 'cable' });
     seed.data.gym_equipment.push({ equipment_id: 'cs', gym_id: 'g' });
     seed.data.cable_metadata = [{ definition_id: 'cable-face-pull', notes: '面拉用法备注', image: null }];
@@ -68,19 +75,23 @@ export async function workoutFlow({
     await click(p, 'A');
     await field(p, '搜索品牌、器械或动作').fill('测试器械0 对握');
     assert.equal(await p.locator('dialog[open] .workout-choice').count(), 1);
+    await expectNoNoteMarker(row(p, 'e0'), 'Equipment');
     await row(p, 'e0').click();
     await p.getByRole('checkbox', { name: '对握', exact: true }).check();
     await click(p, '清空搜索和筛选');
     await field(p, '搜索品牌、器械或动作').fill('面拉');
+    await expectNoNoteMarker(row(p, 'cs'), 'Cable');
     await row(p, 'cs').click();
     await p.getByRole('checkbox', { name: '面拉', exact: true }).check();
     await field(p, '搜索品牌、器械或动作').fill('俯卧撑');
+    await expectNoNoteMarker(row(p, ''), 'Standalone action');
     await row(p, '').click();
     
     await click(p, '添加 3 个动作');
     await noDialog(p);
     let actions = editor(p).locator('.workout-movement');
     assert.equal(await actions.count(), 3);
+    assert.equal(await actions.locator(noteMarker).count(), 0);
     let first = actions.first();
     await first.getByRole('radio', { name: 'lb', exact: true }).check();
     await ready(p);
@@ -153,6 +164,9 @@ export async function workoutFlow({
     await click(p, '关闭');
 
     const body = actions.filter({ hasText: '俯卧撑' });
+    await click(body, '查看俯卧撑的详情');
+    await p.locator('.workout-details[open]').getByText('独立动作备注', { exact: true }).waitFor();
+    await click(p, '关闭');
     await body.locator('.row').click();
     await field(body, '第 1 组次数').fill('10');
     await ready(p);
