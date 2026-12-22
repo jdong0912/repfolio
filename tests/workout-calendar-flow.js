@@ -109,6 +109,20 @@ export async function workoutCalendarFlow({
       const boxes = await p.locator('.workout-record-name').evaluateAll(nodes => nodes.map(n=>n.getBoundingClientRect().x));
       assert.equal(new Set(boxes).size, 1);
       assert.equal(await p.locator('.workout-record svg').count(), 3);
+      const colors = async cell => cell.locator('.workout-day-session').evaluateAll(nodes => nodes.map(node => {
+        const style = getComputedStyle(node);
+        const luminance = value => value.match(/\d+/g).map(x => Number(x) / 255)
+          .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+          .reduce((sum, v, i) => sum + v * [.2126,.7152,.0722][i], 0);
+        const fill = luminance(style.backgroundColor);
+        return {fill, contrast:(fill + .05) / (luminance(style.color) + .05), weight:Number(style.fontWeight)};
+      }));
+      for (const [strengthColor, cardioColor] of [await colors(day(p, '2028-02-04')), await colors(badge)]) {
+        assert(strengthColor.fill < cardioColor.fill && strengthColor.weight > cardioColor.weight,
+          'strength chips get more ink and a stronger tint in ordinary and selected states');
+        assert(strengthColor.contrast >= 4.5 && cardioColor.contrast >= 4.5);
+      }
+
       if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
         // Keep real CSS width, allow a full-height comparison without scrolling past the month.
         await p.setViewportSize({width,height:width === 390 ? 844 : 780});
@@ -125,6 +139,23 @@ export async function workoutCalendarFlow({
       await p.locator('.workout-record').first().tap();
       assert.equal(await action.getAttribute('aria-expanded'), 'false');
       await btn(p, '返回训练记录').tap();
+      // Eventually Today and the selected date can be the same mixed day.
+      await p.clock.setFixedTime(new Date(await p.evaluate(() => new Date(2028, 1, 18, 12).toISOString())));
+      await p.locator('.workout-month-jump').tap();
+      await btn(p, '回到本月').tap();
+      assert.equal(await badge.getAttribute('aria-current'), 'date');
+      assert.equal(await badge.getAttribute('aria-pressed'), 'true');
+      const [todayStrength, todayCardio] = await colors(badge);
+      assert(todayStrength.fill < todayCardio.fill && todayStrength.contrast >= 4.5 && todayCardio.contrast >= 4.5);
+      if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
+        await p.setViewportSize({width,height:width === 390 ? 844 : 780});
+        await p.screenshot({path: process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/strength-emphasis-' +
+          browser.browserType().name() + '-' + width + '.png'});
+        await p.setViewportSize({width,height});
+      }
+      await p.clock.setFixedTime(stamp);
+      await p.locator('.workout-month-jump').tap();
+      await btn(p, '回到本月').tap();
 
       await selectWorkoutDate(p, '2027-12-31');
       const revisionBeforeSwipe = await catalogRevision(p);
@@ -149,21 +180,6 @@ export async function workoutCalendarFlow({
       }
       await day(p,'2028-01-28').tap();
       assert.equal(await selected(p).getAttribute('data-date'), '2028-01-28', 'a fresh real tap still selects a date');
-      if (browser.browserType().name() === 'chromium') {
-        // Trusted touch packets exercise hit testing on actual date buttons and compatibility clicks.
-        const client = await ctx.newCDPSession(p);
-        const bounds = await p.locator('.workout-month-grid').boundingBox();
-        const y = Math.round(bounds.y + 100);
-        const touch = (type, x) => client.send('Input.dispatchTouchEvent', {type,
-          touchPoints: x === null ? [] : [{x,y,id:1}]});
-        await touch('touchStart', 230);
-        await touch('touchMove', 186);
-        await touch('touchMove', 120);
-        await touch('touchEnd', null);
-        await p.locator('[data-month="2028-02"]').waitFor();
-        assert.equal(await selected(p).getAttribute('data-date'), '2028-02-28');
-        // Keep this input session alive with its owning page/context.
-      }
       assert.equal(await catalogRevision(p), revisionBeforeSwipe);
 
       // A native month sheet must preview the current view, never write data,
@@ -346,6 +362,23 @@ export async function workoutCalendarFlow({
       assert.equal(final.snapshot.data.workouts.filter(({ name }) => name === '训练').at(0).date, today);
       assert.equal(final.snapshot.data.workouts.some(({ name }) => name === '闰日训练'), false);
       assert.equal(final.snapshot.data.workouts.find(({ name }) => name === longTitle).date, '2028-02-29');
+      if (browser.browserType().name() === 'chromium') {
+        await btn(p, '训练').tap();
+        await selectWorkoutDate(p, '2028-01-28');
+        // Trusted touch packets exercise hit testing on actual date buttons and compatibility clicks.
+        const client = await ctx.newCDPSession(p);
+        const bounds = await p.locator('.workout-month-grid').boundingBox();
+        const y = Math.round(bounds.y + 100);
+        const touch = (type, x) => client.send('Input.dispatchTouchEvent', {type,
+          touchPoints: x === null ? [] : [{x,y,id:1}]});
+        await touch('touchStart', 230);
+        await touch('touchMove', 186);
+        await touch('touchMove', 120);
+        await touch('touchEnd', null);
+        await p.locator('[data-month="2028-02"]').waitFor();
+        assert.equal(await selected(p).getAttribute('data-date'), '2028-02-28');
+        // Keep this input session alive with its owning page/context.
+      }
     } finally {
       await connect(ctx);
       await ctx.close();
