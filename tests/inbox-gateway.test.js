@@ -23,6 +23,23 @@ test('inbox cookie is HttpOnly host-only path-scoped; original cookies, origins 
   const remove=await gateway.fetch(make('pair','DELETE',h),env); assert.equal(remove.status,204);assert.match(remove.headers.get('Set-Cookie'),/Max-Age=0/);
   assert.equal(calls.length,3);
 });
+test('only a validated relay version yields a same-origin detail receipt',async()=>{
+  const id=randomUUID(), cookie='__Secure-repfolio_inbox_receiver='+randomBytes(32).toString('hex');
+  const good='"'+'a'.repeat(64)+'"';
+  const client={...h,Cookie:cookie,'X-Repfolio-Receipt':'incoming-must-not-be-used'};
+  for (const etag of [null,'W/'+good,'bad',good]) {
+    const env={EQUIPMENT_INBOX:{fetch:async r=>{
+      assert.equal(r.headers.has('X-Repfolio-Receipt'),false);
+      return new Response('{}',{headers:{'X-Repfolio-Receipt':'upstream-must-not-be-used',...(etag?{ETag:etag}:{})}});
+    }}};
+    const detail=await gateway.fetch(make('v1/items/'+id,'GET',client),env);
+    assert.equal(detail.status,etag===good?200:502);
+    assert.equal(detail.headers.get('X-Repfolio-Receipt'),etag===good?good:null);
+    if (etag===good) {assert.equal(detail.headers.get('ETag'),good);assert.match(detail.headers.get('Cache-Control'),/no-transform/);}
+    const list=await gateway.fetch(make('v1/items','GET',client),env);
+    assert.equal(list.headers.has('X-Repfolio-Receipt'),false);
+  }
+});
 test('gateway fails closed on missing binding, bad/ambiguous authentication, cross-origin and irrelevant requests',async()=>{
   const key=randomBytes(32).toString('hex'), cookie='__Secure-repfolio_inbox_receiver='+key;
   const denied=[];

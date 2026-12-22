@@ -60,7 +60,7 @@ try {
   const report=[];
   function check(label,res,status) {
     assert.equal(res.status,status,label+' returned unexpected HTTP status');
-    assert.equal(res.headers['cache-control'],'no-store, private');
+    assert.match(res.headers['cache-control'],/^no-store, private(?:, no-transform)?$/);
     assert.equal(res.headers.location,undefined,'no redirects');
     report.push({case:label,status,input:res.headers['x-synthetic-input']});
     return res;
@@ -80,6 +80,22 @@ try {
   assert.match(chunkedData.headers['x-synthetic-input'],/transfer:chunked/);assert.equal(chunkedData.headers['set-cookie'],undefined);
   const list=check('GET with paired cookie through real service binding',await call('GET','v1/items',{Cookie:cookie}),200);
   assert.deepEqual(JSON.parse(list.body),{items:[]});
+  // Preload a single synthetic row to exercise the authenticated detail round-trip
+  // through BOTH Workers and D1 without requiring a deployed sender/receiver.
+  const id='00000000-0000-4000-8000-000000000123', now=Date.now();
+  const payload=JSON.stringify({version:1,id,name:'Synthetic detail',brand:'Test',model:'one',actions:[{name:'row',muscle:'back'}]});
+  const hash=createHash('sha256').update(payload).digest('hex'), expected='"'+hash+'"';
+  await db.prepare('INSERT INTO inbox (id,createdAt,expiresAt,name,brand,model,payload,hash) VALUES (?,?,?,?,?,?,?,?)')
+    .bind(id,now,now+60000,'Synthetic detail','Test','one',payload,hash).run();
+  const path='v1/items/'+id, paired={Cookie:cookie};
+  const detail=check('detail receipt',await call('GET',path,paired),200);
+  assert.equal(detail.body,payload);assert.equal(detail.headers['x-repfolio-receipt'],expected);
+  assert.equal(detail.headers.etag,expected);assert.match(detail.headers['cache-control'],/no-transform/);
+  check('weak receipt rejected',await call('DELETE',path,{...paired,'If-Match':'W/'+expected}),428);
+  check('stale receipt rejected',await call('DELETE',path,{...paired,'If-Match':'"'+wrongToken+'"'}),412);
+  check('candidate survives rejected receipts',await call('GET',path,paired),200);
+  check('exact application receipt acknowledged',await call('DELETE',path,{...paired,'If-Match':detail.headers['x-repfolio-receipt']}),204);
+  check('acknowledged candidate gone',await call('GET',path,paired),404);
   const bad=check('GET dummy cookie',await call('GET','v1/items',{Cookie:COOKIE+'='+wrongToken}),401);
   assert.equal(bad.headers['set-cookie'],undefined);
   const denied=check('GET no cookie',await call('GET','v1/items'),401);
