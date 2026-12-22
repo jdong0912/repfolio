@@ -22,6 +22,7 @@ const app = [
   'icon-other.svg',
   'list.js',
   'list-order.js',
+  'gym-filters.js',
   'gyms.js',
   'gym-order.js',
   'gyms.css',

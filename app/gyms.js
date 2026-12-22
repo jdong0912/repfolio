@@ -8,6 +8,7 @@ import { query } from './query.js';
 import { catalogRow } from './catalog-row.js';
 import { orderGesture, sortIcon } from './list-order.js';
 import { gymDisplayOrder } from './gym-order.js';
+import { mountGymFilters } from './gym-filters.js';
 
 function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
@@ -297,7 +298,12 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
   const top = el('div', 'gym-view-top', el('div', 'heading', heading, controls), instructions, problem, live);
   const list = gymList('gym-list gym-locations');
   const empty = el('div', 'gym-empty', el('h2', '', '还没有健身房'), hint('添加一家健身房开始。'));
-  const panel = el('section', 'gym-view', top, list, empty);
+  const noMatches = el('div', 'gym-empty', el('h2', '', '没有匹配的健身房'), hint('试试减少筛选条件。'));
+  const filters = mountGymFilters(() => {
+    render();
+    scroller.scrollTop = 0;
+  });
+  const panel = el('section', 'gym-view', top, filters.element, list, empty, noMatches);
   container.append(panel);
   const urls = photoURLs();
   const scroller = document.getElementById('content');
@@ -316,7 +322,7 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
   let sorting = false, saving = false, gesture = null, announcement = 0;
 
   function setSorting(active, returnFocus = true) {
-    if (sorting === active || (saving && returnFocus)) return;
+    if (sorting === active || (active && filters.active) || (saving && returnFocus)) return;
     sorting = active;
     if (!active) {
       clearTimeout(announcement);
@@ -393,15 +399,18 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
     const days = strengthDaysByGym(renderedWorkouts);
     if (gyms.length < 2) sorting = false;
     panel.classList.toggle('is-sorting', sorting);
+    const visible = filters.select(data, gyms);
+    filters.show(visible.length, sorting || !gyms.length);
     add.hidden = sorting;
-    sort.hidden = sorting || gyms.length < 2;
+    sort.hidden = sorting || filters.active || gyms.length < 2;
     done.hidden = !sorting;
     done.disabled = saving;
     instructions.hidden = !sorting;
-    list.hidden = gyms.length === 0;
+    list.hidden = visible.length === 0;
     empty.hidden = gyms.length > 0;
+    noMatches.hidden = !gyms.length || visible.length > 0;
 
-    list.replaceChildren(...gyms.map(gym => {
+    list.replaceChildren(...visible.map(gym => {
       const src = urls.get(media.get(gym.cover_image));
       const thumb = el('span', 'thumb', gymCover(src));
       const caption = el('span', 'caption', el('span', 'title', gym.name));

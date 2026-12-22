@@ -12,7 +12,7 @@ const paths = {
   gym: 'M12 22C9 19 4.5 14 4.5 9.5A7.5 7.5 0 1 1 19.5 9.5C19.5 14 15 19 12 22ZM9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5',
   brand: 'M3 5Q3 3 5 3H12L22 13L13 22L3 12ZM7 7A1 1 0 1 0 9 7A1 1 0 1 0 7 7',
 };
-function icon(name) {
+export function catalogFilterIcon(name) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg'),
     path = document.createElementNS(ns, 'path');
@@ -88,7 +88,7 @@ export function mountCatalog({
         remove.setAttribute('aria-label', '清除' + label);
         box.append(open, remove);
       } else {
-        open.prepend(icon(key));
+        open.prepend(catalogFilterIcon(key));
         open.append(el('i', 'arrow'));
         box.append(open);
       }
@@ -192,6 +192,6 @@ export function catalogSearch() {
   search.autocomplete = 'off';
   const erase = button('×', null, 'catalog-erase');
   erase.setAttribute('aria-label', '清空搜索');
-  const svg = icon('search');
+  const svg = catalogFilterIcon('search');
   return { search, erase, view: el('search', 'search', svg, search, erase) };
 }

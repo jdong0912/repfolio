@@ -1,0 +1,166 @@
+import { button, el, field, hint, input, sheet } from './ui.js';
+import { catalogFilterIcon } from './list.js';
+import { title } from './model.js';
+
+const fold = text => (text ?? '').normalize('NFKC').trim().toLowerCase();
+const cityKey = gym => fold(gym.city);
+const collator = new Intl.Collator('zh-Hans-u-co-pinyin', { sensitivity:'base', numeric:true });
+const byName = (a, b) => collator.compare(a.label, b.label) || collator.compare(a.detail || '', b.detail || '') ||
+  (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export function gymFilterOptions(data) {
+  const cities = new Map();
+  for (const gym of data.gyms) {
+    const id = cityKey(gym);
+    if (!cities.has(id)) cities.set(id, {id, label:gym.city?.trim() || '未填写城市'});
+  }
+  return {
+    cities:[...cities.values()].sort((a, b) => Number(!a.id) - Number(!b.id) || byName(a, b)),
+    // Catalog equipment records are entities that can be linked to a gym.
+    // Standalone actions and the built-in generic cable station are not entities.
+    equipment:data.equipment.map(item => ({id:item.id, label:title(item), detail:item.model})).sort(byName),
+  };
+}
+
+export function matchingGyms(data, ordered, cities, equipment) {
+  if (!cities.size && !equipment.size) return ordered;
+  const matches = new Map();
+  if (equipment.size) {
+    for (const link of data.gym_equipment) {
+      if (!equipment.has(link.equipment_id)) continue;
+      if (!matches.has(link.gym_id)) matches.set(link.gym_id, new Set());
+      matches.get(link.gym_id).add(link.equipment_id);
+    }
+  }
+  return ordered.filter(gym => (!cities.size || cities.has(cityKey(gym))) &&
+    (!equipment.size || matches.get(gym.id)?.size === equipment.size));
+}
+
+function chooseFilter({ label, searchable, options, selected, invoker, apply }) {
+  const p = sheet('选择' + label, '取消', 'picker');
+  p.dialog.classList.add('gym-filter-picker');
+  const draft = new Set(selected);
+  const done = button('完成', () => { p.dialog.close(); apply(draft); }, 'link-picker-done');
+  p.dialog.querySelector('.bar-tools').append(done);
+  p.dialog.addEventListener('close', () => {
+    if (invoker.isConnected && !invoker.closest('[hidden]')) invoker.focus({preventScroll:true});
+  }, {once:true});
+  const prompt = hint(searchable ? '多选时，只显示拥有全部所选器械的健身房。' : '多选时，显示任一所选城市的健身房。');
+  const count = el('p', 'gym-filter-pick-count');
+  count.setAttribute('role', 'status');
+  function showCount() { count.textContent = '已选 ' + draft.size + ' 项'; }
+  const rows = el('div', 'link-choices');
+  rows.setAttribute('role', 'group');
+  rows.setAttribute('aria-label', label + '选项');
+  const search = searchable ? input('搜索品牌、器械或型号', '', 'input') : null;
+  if (search) {
+    search.type = 'search';
+    search.autocomplete = 'off';
+    search.autocapitalize = 'none';
+    search.setAttribute('autocorrect', 'off');
+    search.spellcheck = false;
+    search.enterKeyHint = 'search';
+  }
+  p.body.append(el('div', 'link-picker gym-filter-picker-body',
+    ...(search ? [field('搜索品牌、器械或型号', search)] : []), prompt, count, rows));
+
+  const entries = options.map(option => ({...option, keywords:fold([option.label, option.detail].filter(Boolean).join(' '))}));
+  function updateChoices() {
+    const terms = fold(search?.value).split(/\s+/);
+    const hits = entries.filter(entry => terms.every(term => entry.keywords.includes(term)));
+    rows.replaceChildren(...hits.map(({id, label, detail}) => {
+      const box = el('input');
+      box.type = 'checkbox';
+      box.value = id;
+      box.checked = draft.has(id);
+      box.onchange = () => {
+        if (box.checked) draft.add(id);
+        else draft.delete(id);
+        showCount();
+      };
+      const caption = el('span', '', label);
+      if (detail) caption.append(el('small', 'link-choice-detail', detail));
+      return el('label', 'check link-choice', box, caption);
+    }));
+    if (!hits.length) rows.append(hint(entries.length ? '没有匹配的器械。' : '动作库里还没有可选器械。'));
+  }
+  if (search) {
+    let composing = false;
+    search.addEventListener('compositionstart', () => { composing = true; });
+    search.addEventListener('compositionend', () => { composing = false; updateChoices(); });
+    search.oninput = event => { if (!composing && !event.isComposing) updateChoices(); };
+    search.onkeydown = event => {
+      if (event.key === 'Enter' && !composing && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        search.blur();
+      }
+    };
+  }
+  showCount();
+  updateChoices();
+}
+
+export function mountGymFilters(onChange) {
+  let options = {cities:[], equipment:[]};
+  let selection = {cities:new Set(), equipment:new Set()};
+  const bar = el('div', 'catalog-filters gym-filter-bar');
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', '筛选健身房');
+  const status = el('span');
+  status.setAttribute('role', 'status');
+  const clear = button('全部清除', () => {
+    selection = {cities:new Set(), equipment:new Set()};
+    onChange();
+    controls[0].open.focus({preventScroll:true});
+  }, 'accent');
+  const summary = el('div', 'catalog-summary gym-filter-summary', status, clear);
+  const element = el('div', 'gym-filters', bar, summary);
+  const controls = [['cities', '城市', 'gym'], ['equipment', '器械', 'type']].map(([key, label, icon]) => {
+    const caption = el('span', 'clip', label);
+    const glyph = catalogFilterIcon(icon);
+    const arrow = el('i', 'arrow');
+    arrow.setAttribute('aria-hidden', 'true');
+    const open = button('', () => chooseFilter({
+      label, searchable:key === 'equipment', options:options[key], selected:selection[key], invoker:open,
+      apply:next => { selection[key] = next; onChange(); },
+    }));
+    open.setAttribute('aria-haspopup', 'dialog');
+    open.append(glyph, caption, arrow);
+    const remove = button('×', () => {
+      selection[key].clear();
+      onChange();
+      open.focus({preventScroll:true});
+    }, 'reset');
+    remove.setAttribute('aria-label', '清除' + label);
+    const pill = el('div', '', open, remove);
+    bar.append(pill);
+    return {key, label, caption, glyph, arrow, open, remove, pill};
+  });
+
+  return {
+    element,
+    select(data, ordered) {
+      if (!ordered.length) selection = {cities:new Set(), equipment:new Set()};
+      options = gymFilterOptions(data);
+      for (const control of controls) {
+        const {key, label, caption, glyph, arrow, open, remove, pill} = control;
+        const names = options[key].filter(({id}) => selection[key].has(id));
+        selection[key] = new Set(names.map(({id}) => id));
+        const size = names.length;
+        caption.textContent = size === 0 ? label : size === 1 ? names[0].label : label + ' · ' + size;
+        open.setAttribute('aria-label', size === 0 ? label : size === 1 ? label + '，' + names[0].label : label + '，已选 ' + size + ' 项');
+        glyph.toggleAttribute('hidden', size > 0);
+        arrow.hidden = size > 0;
+        remove.hidden = size === 0;
+        pill.classList.toggle('selected', size > 0);
+      }
+      return matchingGyms(data, ordered, selection.cities, selection.equipment);
+    },
+    get active() { return selection.cities.size + selection.equipment.size > 0; },
+    show(count, hidden) {
+      element.hidden = hidden;
+      summary.hidden = !this.active;
+      status.textContent = count + ' 家健身房';
+    },
+  };
+}

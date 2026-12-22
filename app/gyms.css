@@ -188,3 +188,15 @@
   position: relative; z-index: 2; translate: 0 var(--list-drag-y, 0px);
   background: #fff; border-radius: 9px; box-shadow: 0 4px 14px #1d34551f;
 }
+
+.gym-filters { margin-block: 8px 5px; }
+.gym-filter-bar {
+  --filter-columns: repeat(2, minmax(0, 1fr));
+  --filter-selected-columns: var(--filter-columns);
+}
+.gym-filter-bar .reset { width: 44px; }
+.gym-filter-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gym-filter-summary button { min-height: 44px; }
+.gym-filter-picker-body .hint { margin-block: 9px; }
+.gym-filter-pick-count { color: var(--gray); font-size: .8rem; margin: 8px 0 4px; }
+.gym-filter-picker-body .link-choice > span { min-width: 0; overflow-wrap: anywhere; }
