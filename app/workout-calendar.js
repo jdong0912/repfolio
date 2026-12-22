@@ -212,7 +212,7 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
     for (let month = 1; month <= 12; month++) addOption(monthSelect, month, '月');
     yearSelect.value = currentYear;
     monthSelect.value = currentMonth;
-    const panel = sheet('选择年月');
+    const panel = sheet('选择年月', '取消', 'picker');
     const thisMonth = button('回到本月', () => {
       // Read the local date at the tap, not when the view or sheet opened.
       today = localWorkoutDate();

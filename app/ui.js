@@ -23,7 +23,38 @@ export const field = (label, control) => el('label', 'field', label, control);
 export const hint = (text) => el('p', 'hint', text);
 export const image = (src) => Object.assign(el('img'), { src, alt: '', decoding: 'async' });
 
-export function sheet(title, close = '取消') {
+// Dismiss only on the completed click, while its original overlay is still
+// present. A pointerup close would expose whatever sits underneath to click.
+export function outsideTap(node, { active, outside, dismiss, signal }) {
+  let tap = null;
+  const listen = (type, fn) => node.addEventListener(type, fn, { capture: true, signal });
+  const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  listen('pointerdown', e => {
+    if (!active()) { tap = null; return; }
+    if (!e.isPrimary) { if (tap) tap.valid = false; return; }
+    tap = null;
+    if (e.button !== 0 || !outside(e)) return;
+    tap = { id: e.pointerId, x: e.clientX, y: e.clientY, valid: true, up: false };
+    block(e); // In particular don't focus a control behind a non-modal popover.
+  });
+  function track(e) {
+    if (!tap || e.pointerId !== tap.id) return false;
+    if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8 || !outside(e)) tap.valid = false;
+    return true;
+  }
+  listen('pointermove', track);
+  listen('pointerup', e => { if (track(e)) { tap.up = true; block(e); } });
+  listen('pointercancel', () => { tap = null; });
+  listen('click', e => {
+    const ended = tap;
+    tap = null;
+    if (!active() || e.detail === 0 || (!ended && !outside(e))) return;
+    block(e);
+    if (ended?.valid && ended.up && outside(e)) dismiss();
+  });
+}
+
+export function sheet(title, close = '取消', backdrop = 'protected') {
   const dialog = el('dialog');
   const h = el('h2', '', title);
   h.id = 'dialog-' + crypto.randomUUID();
@@ -48,6 +79,22 @@ export function sheet(title, close = '取消') {
   dialog.append(el('div', 'bar', h, controls), error, body);
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove());
+  // A sheet may swap views without replacing its native dialog. Use one
+  // cancel path for a backdrop tap and its visible cancel/back button.
+  // Opt-in; unclassified/new surfaces remain protected, including busy work.
+  outsideTap(dialog, {
+    active: () => dialog.open,
+    outside: e => {
+      if (e.target !== dialog) return false;
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom;
+    },
+    dismiss: () => {
+      if (dialog.ariaBusy === 'true') return;
+      if (backdrop === 'menu' || backdrop === 'picker' ||
+          (backdrop === 'view' && !body.querySelector('form, [data-protect-dismiss]'))) dismiss();
+    },
+  });
   dialog.showModal();
   if (document.activeElement !== h) h.focus({ preventScroll: true });
   dialog.scrollTop = 0;
@@ -70,15 +117,18 @@ export function sheet(title, close = '取消') {
   }
   // Replace the sheet's content, not its top-layer node. The parent detail's
   // controls and scroll position survive both cancel and a successful save.
-  function replace(nextTitle, content, action, invoker) {
+  function replace(nextTitle, content, action, invoker, { backLabel = '取消', backdrop: nextBackdrop = 'protected' } = {}) {
+    const previousPolicy = backdrop;
+    backdrop = nextBackdrop;
     const previous = [...body.childNodes];
     const scroll = dialog.scrollTop;
     const previousError = error.textContent;
     const previousTitle = h.textContent;
     const previousClose = cancel.textContent;
     function back() {
+      backdrop = previousPolicy;
       restore = null;
-      action.remove();
+      action?.remove();
       h.textContent = previousTitle;
       cancel.textContent = previousClose;
       body.replaceChildren(...previous);
@@ -88,9 +138,9 @@ export function sheet(title, close = '取消') {
     }
     restore = back;
     h.textContent = nextTitle;
-    cancel.textContent = '取消';
+    cancel.textContent = backLabel;
     error.textContent = '';
-    controls.append(action);
+    if (action) controls.append(action);
     body.replaceChildren(content);
     h.focus({ preventScroll: true });
     dialog.scrollTop = 0;

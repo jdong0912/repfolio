@@ -1818,6 +1818,8 @@ try {
   }
   if (!shard || shard === 'workout') {
     await workoutMovementLabelFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
+    const { overlayFlow } = await import('./overlay-flow.js');
+    await overlayFlow({ browser, options, open, openBackup, saved, pick });
     await workoutOrphanFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
     console.log('history-only movement: restore, display, isolation, and round trip passed');
     await workoutFlow({

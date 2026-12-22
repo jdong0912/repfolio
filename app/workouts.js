@@ -1,5 +1,5 @@
 import { mountCardio, cardioDisplayName } from './cardio.js';
-import { button, el, field, hint, input, sheet, submit, confirmChange } from './ui.js';
+import { button, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
@@ -143,7 +143,7 @@ function workoutTypePicker(choose, createCardio) {
     }
   }, opts);
   if (native) {
-    panel.setAttribute('popover', 'auto');
+    panel.setAttribute('popover', 'manual');
     if ('commandForElement' in trigger) {
       trigger.setAttribute('commandfor', panel.id);
       trigger.setAttribute('command', 'toggle-popover');
@@ -156,17 +156,26 @@ function workoutTypePicker(choose, createCardio) {
     if (!anchored) window.addEventListener('resize', () => { if (isOpen()) position(); }, opts);
   } else {
     panel.hidden = true;
-    document.addEventListener('pointerdown', (event) => {
-      if (!host.contains(event.target)) close();
-    }, { ...opts, capture: true });
-    document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || !isOpen()) return;
-      const restore = panel.contains(document.activeElement);
-      close();
-      if (restore) trigger.focus({ preventScroll: true });
-      event.preventDefault();
-    }, opts);
   }
+  // Manual popover keeps native layering/positioning without firing controls
+  // behind it on a dismissing tap. Fallback follows exactly the same policy.
+  outsideTap(document, {
+    active: () => isOpen() && !document.querySelector('dialog[open]'),
+    outside: event => !host.contains(event.target) &&
+      ![trigger, panel].some(node => {
+        const r = node.getBoundingClientRect();
+        return event.clientX >= r.left && event.clientX < r.right &&
+          event.clientY >= r.top && event.clientY < r.bottom;
+      }),
+    dismiss: close, signal: controller.signal,
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !isOpen() || document.querySelector('dialog[open]')) return;
+    const restore = panel.contains(document.activeElement);
+    close();
+    if (restore) trigger.focus({ preventScroll: true });
+    event.preventDefault();
+  }, opts);
   host.addEventListener('focusout', (event) => {
     if (event.relatedTarget && !host.contains(event.relatedTarget)) close();
   }, opts);
@@ -174,7 +183,7 @@ function workoutTypePicker(choose, createCardio) {
 }
 
 function chooseMovements({ current, add, existing }) {
-  const panel = sheet('添加动作');
+  const panel = sheet('添加动作', '取消', 'picker');
   panel.dialog.classList.add('workout-picker');
   const { search, erase, view } = catalogSearch();
   const panelFilters = el('div', 'catalog-filters');
@@ -201,7 +210,7 @@ function chooseMovements({ current, add, existing }) {
       const menu = el('div', 'workout-picker-options');
       const action = el('span');
       const invoker = document.activeElement;
-      const back = panel.replace('选择' + label, menu, action, invoker);
+      const back = panel.replace('选择' + label, menu, action, invoker, { backdrop: 'picker' });
       panel.dialog.classList.add('workout-picker-filtering');
       const finalize = () => panel.dialog.classList.remove('workout-picker-filtering');
       for (const [id, name] of choices) {
@@ -625,7 +634,7 @@ export function mountWorkouts(root, { current, commit }) {
   }
 
   function details(entry) {
-    const panel = sheet('历史与备注', '关闭');
+    const panel = sheet('历史与备注', '关闭', 'view');
     panel.dialog.classList.add('workout-details');
     const detailURLs = photoURLs();
     panel.dialog.addEventListener('close', () => detailURLs.release(), { once: true });
@@ -675,7 +684,7 @@ export function mountWorkouts(root, { current, commit }) {
   }
 
   function workoutMenu(w) {
-    const panel = sheet('训练选项');
+    const panel = sheet('训练选项', '取消', 'menu');
     panel.body.append(
       button('编辑日期与健身房', () => { panel.dialog.close(); metadata(w, 'meta'); }, 'menu'),
       button('删除这次训练', () => {
@@ -757,7 +766,7 @@ export function mountWorkouts(root, { current, commit }) {
       if (neighbor) place(row, step < 0 ? neighbor : neighbor.nextElementSibling, handle, true);
     }
     function choices(row, handle) {
-      const panel = sheet('调整动作位置');
+      const panel = sheet('调整动作位置', '取消', 'menu');
       const up = button('上移动作', () => { panel.dialog.close(); nudge(row, handle, -1); }, 'menu');
       const down = button('下移动作', () => { panel.dialog.close(); nudge(row, handle, 1); }, 'menu');
       up.disabled = !row.previousElementSibling;
@@ -794,7 +803,7 @@ export function mountWorkouts(root, { current, commit }) {
     line.classList.toggle('is-done', set.done);
     const tag = set.warmup ? '热身' : String(normalRank).padStart(2, '0');
     const rank = button(el('span', 'workout-rank-chip' + (set.warmup ? ' warmup' : ''), tag, icon('chevron')), () => {
-      const menu = sheet('第 ' + (index + 1) + ' 组选项');
+      const menu = sheet('第 ' + (index + 1) + ' 组选项', '取消', 'menu');
       if (!set.done && set.unit !== entry.unit) {
         menu.body.append(button('改用 ' + entry.unit + '（清空重量）', () => {
           menu.dialog.close();
