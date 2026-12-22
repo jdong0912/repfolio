@@ -31,7 +31,8 @@ test('built-ins are app-only, exact and do not block empty initialization', () =
     '侧平举', '后束飞鸟', '面拉', '夹胸·中', '夹胸·上', '夹胸·下',
     '臂屈伸', '单臂臂屈伸', '直杆弯举', 'Bayesian Curl', '过头臂屈伸', '胯下前平举',
   ]);
-  assert.deepEqual([...new Set(cableBuiltins.map(({ group }) => group))], ['高位下拉', '坐姿划船', '肩部', '胸部', '三头', '二头']);
+  assert.deepEqual([...new Set(cableBuiltins.map(({ part }) => part))], ['back', 'shoulders', 'chest', 'triceps', 'biceps']);
+  assert(cableBuiltins.every(def => def.isPreset && !Object.hasOwn(def, 'group')));
   assert.equal(cableDirectory(data).length, 21);
   assert.deepEqual(catalogEquipment(data), [genericCableStation]);
   assert.equal(genericCableStation.name, 'Generic Cable Station');
@@ -51,6 +52,10 @@ test('query projects a shared directory without materializing actions; notes are
   const { data, media } = fixture();
   validate(data, media);
   addCableDefinition(data, { id: 'custom', name: '离线新用法', part: 'shoulders' });
+  const custom = cableUses(data, genericCableStation).find(a => a.cable_definition_id === 'custom');
+  assert.deepEqual(custom.muscle_tags, ['shoulders']);
+  assert.equal(custom.isPreset, false);
+  assert.equal(Object.hasOwn(data.cable_definitions[0], 'isPreset'), false);
   const image = 'media/cable-image.png';
   media.set(image, new Blob(['test'], { type: 'image/png' }));
   data.cable_metadata = [{ definition_id:'cable-face-pull', notes:'共享备注', image }];
@@ -135,11 +140,11 @@ test('old v8 Cable overlaps restore without renaming, merging, dropping, or rewr
   const stock = 'cable-custom-triceps-extension';
   const old = 'synthetic-cable-triceps';
   assert.deepEqual(directory.filter(({ id }) => id === exact),
-    [{ id: exact, group: '二头', name: 'Bayesian Curl', part: 'biceps' }]);
+    [{ id: exact, name: 'Bayesian Curl', part: 'biceps', isPreset: true }]);
   assert.deepEqual(directory.filter(({ id }) => id === collision),
-    [{ id: collision, group: '其他', name: '合成旧冲突动作', part: 'back' }]);
-  assert.deepEqual(directory.filter(({ name }) => name === '臂屈伸').map(({ id, group }) => [id, group]),
-    [[stock, '三头'], [old, '其他']]);
+    [{ id: collision, name: '合成旧冲突动作', part: 'back', isPreset: false }]);
+  assert.deepEqual(directory.filter(({ name }) => name === '臂屈伸').map(({ id, part, isPreset }) => [id, part, isPreset]),
+    [[stock, 'triceps', true], [old, 'triceps', false]]);
   assert.equal(new Set(directory.map(({ id }) => id)).size, directory.length);
 
   for (const station of [...data.equipment, genericCableStation]) {

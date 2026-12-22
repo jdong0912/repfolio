@@ -18,14 +18,25 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
   const input = (p, name) => panel(p).getByLabel(name, { exact: true }).filter({ visible: true });
   const use = (p, name) => panel(p).locator('.equipment-use').filter({ hasText: name });
   const close = (p) => tap(panel(p), '关闭');
-  const groups = ['高位下拉', '坐姿划船', '肩部', '胸部', '三头', '二头'];
-  const expectGroups = async (p, count) => {
+  const groups = ['胸', '肩', '背', '二头', '三头'];
+  const defaultBackActions = [
+    '正握宽距高位下拉', '反手窄距高位下拉', '对握窄距高位下拉', '对握宽距高位下拉',
+    '窄距对握坐姿划船', '宽距对握坐姿划船', '窄距正握坐姿划船', '宽距正握坐姿划船', '单臂坐姿划船',
+  ];
+  const partSection = (p, part) => panel(p).locator('.cable-section').filter({
+    has: p.getByRole('heading', { name: part, exact: true, level: 3 }),
+  });
+  const partActions = (p, part) => partSection(p, part).getByRole('heading', { level: 4 }).allTextContents();
+  const expectGroups = async (p, count, extraGroups = []) => {
     const station = panel(p);
     await station.locator('.cable-directory').waitFor();
     const countInDom = await station.locator('.equipment-use').count();
     assert.equal(countInDom, count);
     assert.equal(await station.locator('.equipment-use:not([hidden])').count(), count);
-    assert.deepEqual(await station.locator('.cable-group-title').allTextContents(), count === 21 ? groups : [...groups, '其他']);
+    assert.deepEqual(await station.locator('.cable-group-title').allTextContents(), [...groups, ...extraGroups]);
+    assert.equal(await station.locator('.use-context').count(), 0, 'ordinary action rows have no repeated part label');
+    assert.deepEqual((await partActions(p, '背')).slice(0, 9), defaultBackActions);
+    assert.equal(await station.locator('.cable-group-title').evaluateAll(nodes => nodes.every(n => n.tagName === 'H3')), true);
     assert.equal(await station.getByText('默认', { exact: true }).count(), 0);
     assert.equal(await station.locator('details.cable-section, input[type=checkbox]').count(), 0);
     assert.equal(await station.locator('.cable-directory').evaluate((node) =>
@@ -64,13 +75,13 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await tap(panel(p), '保存');
     await saved(p);
   };
-  const addShared = async (p, name) => {
+  const addShared = async (p, name, part = 'shoulders') => {
     await tap(panel(p), '添加动作');
     assert.equal(await p.locator('dialog[open]').count(), 1);
     await input(p, '用法名称').fill(name);
-    await input(p, '主力部位').selectOption('shoulders');
+    await input(p, '主力部位').selectOption(part);
     await tap(panel(p), '加入目录');
-    await panel(p).getByRole('heading', { name: name + ' 肩', exact: true }).waitFor();
+    await panel(p).getByRole('heading', { name, exact: true, level: 4 }).waitFor();
   };
   const note = async (p, action, value) => {
     await tap(use(p, action), '编辑动作');
@@ -123,13 +134,20 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
       has: page.getByRole('heading', { name: group, exact: true }),
     }).locator('.equipment-use').filter({ has: page.getByRole('heading', { name: heading, exact: true }) });
     await mark(p, '合成绳索 A').tap();
-    assert.equal(await under(p, '二头', 'Bayesian Curl 二头').count(), 1);
-    assert.equal(await under(p, '其他', '合成旧冲突动作 背').count(), 1);
-    assert.equal(await panel(p).getByRole('heading', { name: '直杆弯举 二头', exact: true }).count(), 0);
-    const oldUse = under(p, '其他', '臂屈伸 三头');
-    const stockUse = under(p, '三头', '臂屈伸 三头');
+    assert.equal(await under(p, '二头', 'Bayesian Curl').count(), 1);
+    assert.equal(await under(p, '背', '合成旧冲突动作').count(), 1);
+    assert.equal(await panel(p).getByRole('heading', { name: '直杆弯举', exact: true }).count(), 0);
+    const oldUse = under(p, '三头', '臂屈伸 自建');
+    const stockUse = under(p, '三头', '臂屈伸');
     assert.equal(await oldUse.getByText('合成旧同名备注', { exact: true }).count(), 1);
     assert.equal(await stockUse.getByText('合成旧同名备注', { exact: true }).count(), 0);
+    await tap(oldUse, '查看臂屈伸（自建）的历史与备注');
+    await panel(p).getByText('合成旧同名备注', { exact: true }).waitFor();
+    assert((await panel(p).locator('.history-result').allTextContents()).some(text => /^21\s/.test(text)));
+    await tap(panel(p), '返回');
+    await tap(stockUse, '查看臂屈伸的历史与备注');
+    await panel(p).getByText('还没有已完成的历史组。', { exact: true }).waitFor();
+    await tap(panel(p), '返回');
     await tap(oldUse, '编辑动作');
     await input(p, '动作备注').fill('');
     assert.equal(await oldUse.locator('input[type=file]').count(), 0);
@@ -222,10 +240,30 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await input(p, '动作备注').fill('不应保存');
     await tap(use(p, '面拉'), '取消');
     assert.equal(await use(p, '面拉').getByText('A 台肩部备注', { exact: true }).count(), 1);
+    await addShared(p, '合成直臂下压', 'back');
+    await addShared(p, '合成站姿转体', 'core');
+    await expectGroups(p, 24, ['核心']);
+    assert.deepEqual(await partActions(p, '背'), [...defaultBackActions, '合成直臂下压']);
+    assert.deepEqual(await partActions(p, '核心'), ['合成站姿转体']);
     await close(p);
 
     await mark(p, '次设备').tap();
-    await expectGroups(p, 22);
+    await expectGroups(p, 24, ['核心']);
+    assert.deepEqual(await partActions(p, '背'), [...defaultBackActions, '合成直臂下压']);
+    assert.deepEqual(await partActions(p, '核心'), ['合成站姿转体']);
+    if (process.env.REPFOLIO_CABLE_PART_SHOTS && browser.browserType().name() === 'chromium') {
+      for (const width of [320,390]) {
+        await p.setViewportSize({ width, height: 844 });
+        await partSection(p, '胸').locator('.cable-group-title')
+          .evaluate(heading => heading.scrollIntoView({ block:'start' }));
+        await p.screenshot({path: process.env.REPFOLIO_CABLE_PART_SHOTS + '/repfolio-cable-parts-' + width + '.png'});
+        if (width === 390) {
+          await partSection(p, '核心').evaluate(section => section.scrollIntoView({ block:'end' }));
+          await p.screenshot({path: process.env.REPFOLIO_CABLE_PART_SHOTS + '/repfolio-cable-parts-custom-390.png'});
+        }
+      }
+      await p.setViewportSize(small.viewport);
+    }
     assert.equal(await use(p, '面拉').getByText('A 台肩部备注', { exact: true }).count(), 1);
     await note(p, '面拉', 'B 台更新的共享备注');
     await close(p);
@@ -241,7 +279,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await disconnect(context);
     p = await open(context);
     await mark(p, 'A Cable Station').tap();
-    await expectGroups(p, 22);
+    await expectGroups(p, 24, ['核心']);
     assert.equal(await use(p, '面拉').getByText('B 台更新的共享备注', { exact: true }).count(), 1);
     await close(p);
     await connect(context);
@@ -249,13 +287,20 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     assert.equal(snapshot.data.actions.length, 0);
     assert.equal(snapshot.data.equipment.length, 2);
     assert.equal(snapshot.data.equipment.every((row) => row.type === 'cable' && !Object.hasOwn(row, 'default_action_id')), true);
-    assert.equal(snapshot.data.cable_definitions.length, 1);
+    assert.equal(snapshot.data.cable_definitions.length, 3);
+    assert.deepEqual(snapshot.data.cable_definitions.map(({name,part}) => [name,part]), [
+      ['离线自建动作','shoulders'], ['合成直臂下压','back'], ['合成站姿转体','core'],
+    ]);
+    assert(snapshot.data.cable_definitions.every(def => !Object.hasOwn(def,'isPreset') && !Object.hasOwn(def,'group')));
     assert.equal(snapshot.data.cable_metadata.length, 1);
     assert.equal(snapshot.media.size, 1);
     await wipe(p);
     await restore(p, bytes);
     assert.deepEqual((await exportBackup(p)).snapshot.data, snapshot.data);
     await mark(p, '次设备').tap();
+    await expectGroups(p, 24, ['核心']);
+    assert.deepEqual(await partActions(p, '核心'), ['合成站姿转体']);
+    console.log('Cable parts: stable order, shared custom creation and notes, legacy exact history, unchanged restore (' + browser.browserType().name() + ')');
     assert.equal(await use(p, '面拉').getByText('B 台更新的共享备注', { exact: true }).count(), 1);
     assert.equal(await use(p, '面拉').getByText('A 台肩部备注', { exact: true }).count(), 0);
     await close(p);

@@ -1861,6 +1861,13 @@ try {
     await equipmentUsesFlow();
     await equipmentPhotosFlow();
     await conflictsAndSeed();
+    const { gymNotesFlow } = await import('./gym-notes-flow.js');
+    await gymNotesFlow({ browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
     const { gymOrderFlow } = await import('./gym-order-flow.js');
     await gymOrderFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
