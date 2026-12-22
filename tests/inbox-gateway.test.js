@@ -19,7 +19,7 @@ test('inbox cookie is HttpOnly host-only path-scoped; original cookies, origins 
   assert.equal(read.status,200); assert.deepEqual(await read.json(),{items:[]}); assert.equal(read.headers.get('X-Untrusted'),null);
   assert.equal((await gateway.fetch(make('v1/items/'+id,'DELETE',{...h,Cookie:cookies,'If-Match':tag}),env)).status,204);
   assert.deepEqual(calls.map(r=>[r.url,r.method]),[[app+'/v1/items','GET'],[app+'/v1/items','GET'],[app+'/v1/items/'+id,'DELETE']]);
-  for(const r of calls){assert.deepEqual(Array.from(r.headers.keys()),r.method==='DELETE' ? ['authorization','if-match'] : ['authorization']);if(r.method==='DELETE')assert.equal(r.headers.get('If-Match'),tag);assert.equal(r.headers.get('authorization'),'Bearer '+key);assert.equal(r.body,null);assert.equal(r.redirect,'error');}
+  for(const r of calls){assert.deepEqual(Array.from(r.headers.keys()),r.method==='DELETE' ? ['authorization','if-match'] : ['authorization']);if(r.method==='DELETE')assert.equal(r.headers.get('If-Match'),tag);assert.equal(r.headers.get('authorization'),'Bearer '+key);assert.equal(r.body,null);assert.equal(r.redirect,'manual');}
   const remove=await gateway.fetch(make('pair','DELETE',h),env); assert.equal(remove.status,204);assert.match(remove.headers.get('Set-Cookie'),/Max-Age=0/);
   assert.equal(calls.length,3);
 });
@@ -50,4 +50,40 @@ test('release artifact routes only scoped inbox paths; no SW precache or CSP cha
   assert.equal(await readFile('dist/_worker.js','utf8'),await readFile('edge/inbox-gateway.js','utf8'));
   const sw=await readFile('dist/sw.js','utf8');assert(!sw.includes('/api/equipment-inbox')&&!sw.includes('_worker.js')&&!sw.includes('_routes.json'));
   const headers=await readFile('dist/_headers','utf8');assert.match(headers,/connect-src 'self';/);
+});
+
+test('gateway distinguishes an EOF stream from payload without forwarding bytes',async()=>{
+  const key=randomBytes(32).toString('hex'), headers={...h, Authorization:'Bearer '+key};
+  const calls=[];
+  const stub={EQUIPMENT_INBOX:{fetch(r){calls.push(r);return new Response('{}');}}};
+  const req=(stream,extra={})=>new Request(app+prefix+'pair',{method:'POST',headers:{...headers,...extra},body:stream,duplex:'half'});
+  for (const extra of [{},{'Content-Length':'0'}]) {
+    const stream=new ReadableStream({start(c){c.close();}});
+    assert.equal((await gateway.fetch(req(stream,extra),stub)).status,204);
+  }
+  let stalledCancelled=false;
+  const inputs=[
+    req(new Uint8Array([1]),{'Content-Length':'0'}),
+    req(new Uint8Array(),{'Content-Length':'1'}),
+    req(new Uint8Array(),{'Transfer-Encoding':'chunked'}),
+    req(new ReadableStream({start(c){c.error(new Error('synthetic read failure'));}})),
+    req(new ReadableStream({cancel(){stalledCancelled=true;} })),
+  ];
+  for (const input of inputs) {
+    const res=await gateway.fetch(input,stub);
+    assert.equal(res.status,400);assert.equal(res.headers.has('Set-Cookie'),false);
+  }
+  assert(stalledCancelled);assert.equal(calls.length,2);
+  assert(calls.every(r=>r.body===null && r.method==='GET' && r.redirect==='manual'));
+});
+test('service redirects are never followed, exposed to the client, or accepted as a pairing',async()=>{
+  const key=randomBytes(32).toString('hex');
+  for(const status of [301,302,303,307,308]){
+    let n=0;
+    const env={EQUIPMENT_INBOX:{fetch(r){n++;assert.equal(r.redirect,'manual');
+      assert.equal(r.url,app+'/v1/items');return Response.redirect('https://example.invalid/unused',status);}}};
+    const res=await gateway.fetch(make('pair','POST',{...h,Authorization:'Bearer '+key}),env);
+    assert.equal(n,1);assert.equal(res.status,502);
+    assert.equal(res.headers.has('Location'),false);assert.equal(res.headers.has('Set-Cookie'),false);
+  }
 });

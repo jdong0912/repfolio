@@ -12,6 +12,26 @@ const reply = (status, headers = {}) => new Response(null, {status, headers:{...
 const cookie = (value, maxAge) => COOKIE + '=' + value +
   '; Path=' + BASE + '; Max-Age=' + maxAge + '; HttpOnly; Secure; SameSite=Strict';
 
+// HTTP ingress can represent a zero-byte POST/DELETE with a non-null EOF stream.
+// Never trust Content-Length alone. Accept only immediate EOF; do not buffer any upload.
+async function emptyBody(req) {
+  if (req.headers.has('Transfer-Encoding') ||
+      (req.headers.has('Content-Length') && req.headers.get('Content-Length') !== '0')) return false;
+  if (!req.body) return true;
+  let reader, timeout;
+  try {
+    reader = req.body.getReader();
+    const read = await Promise.race([reader.read(), new Promise(resolve => {
+      timeout = setTimeout(() => resolve(null), 1000);
+    })]);
+    return read?.done === true;
+  } catch { return false; }
+  finally {
+    clearTimeout(timeout);
+    if (reader) { reader.cancel().catch(()=>{}); reader.releaseLock(); }
+  }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -22,7 +42,7 @@ export default {
       return reply(403);
     // Only explicit same-origin non-simple requests. No cross-origin preflight, cookies from
     // another path, URL credentials, redirects, public relay, or caller-supplied fetch targets.
-    if (req.body || req.headers.get('Content-Length') && req.headers.get('Content-Length') !== '0') return reply(400);
+    if (!(await emptyBody(req))) return reply(400);
     const path = url.pathname.slice(BASE.length), pair = path === 'pair';
     if (pair && req.method === 'DELETE') return reply(204, {'Set-Cookie':cookie('', 0)});
     const list = path === 'v1/items';
@@ -38,8 +58,9 @@ export default {
     if (!env.EQUIPMENT_INBOX) return reply(503);
     try {
       const res = await env.EQUIPMENT_INBOX.fetch(new Request(APP + '/' + (pair ? 'v1/items' : path), {
-        method:pair ? 'GET' : req.method, headers:{Authorization:'Bearer '+key, ...(one && req.method === 'DELETE' ? {'If-Match':expectedTag} : {})}, redirect:'error'
+        method:pair ? 'GET' : req.method, headers:{Authorization:'Bearer '+key, ...(one && req.method === 'DELETE' ? {'If-Match':expectedTag} : {})}, redirect:'manual'
       }));
+      // Older Workers do not support redirect:error. Never follow or expose a redirect.
       if (!res.ok) return reply([401,403,404,409,410,412,428,429,503].includes(res.status) ? res.status : 502);
       if (pair) {
         await res.body?.cancel();
