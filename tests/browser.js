@@ -997,12 +997,32 @@ async function gymOnlyShortcut() {
   await context.close();
 }
 
-async function createFlow() {
-  const context = await testDevice(browser, { ...options, viewport: { width: 320, height: 568 } });
+async function createFlow(width = 320) {
+  const context = await testDevice(browser, { ...options, viewport: { width, height: 844 } });
   const p = await open(context);
   const panel = p.locator('dialog[open]').last();
   const select = (type) => panel.locator('.create-type').filter({ hasText: new RegExp('^' + type + '$') }).tap();
   const show = (label) => panel.getByLabel(label, { exact: true }).filter({ visible: true });
+  const noHeadings = (view = panel) => view.getByText(/^(动作资料|器械资料|动作详情|用法)$/).count();
+  async function fields(expected, gapLimit = 38) {
+    assert.equal(await noHeadings(), 0);
+    const used = panel.locator('fieldset:not([hidden]) :is(input:not([type=radio]):not([type=file]),select,textarea)');
+    assert.deepEqual(await used.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))), expected);
+    assert.equal(await panel.locator('fieldset[hidden]:not([disabled])').count(), 0);
+    assert.equal(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1), true);
+    const gap = await panel.evaluate(n=>n.querySelector('fieldset:not([hidden]) .field').getBoundingClientRect().top
+      - n.querySelector('.create-type-row').getBoundingClientRect().bottom);
+    assert(gap>=8 && gap<=gapLimit, 'unheaded first field gap: '+gap);
+    const dividers = await panel.locator('.create-mode-fields:not([hidden])').evaluateAll(groups =>
+      groups.map(node=>parseFloat(getComputedStyle(node).borderBlockStartWidth)).filter(Boolean));
+    assert.deepEqual(dividers, expected.includes('器械名称') && expected.includes('主力部位') ? [1] : []);
+  }
+  async function shot(label, lower = false) {
+    if (!process.env.REPFOLIO_CREATE_SHOTS) return;
+    await panel.evaluate((n,lower)=>{ n.scrollTop=lower ? n.scrollHeight : 0; },lower);
+    await p.locator('#message:empty').waitFor({state:'attached'});
+    await p.screenshot({path:process.env.REPFOLIO_CREATE_SHOTS+'/'+label+'-'+browser.browserType().name()+'-'+width+'.png'});
+  }
   try {
     await click(p, '新建');
     assert.deepEqual(await panel.locator('.create-type span').allTextContents(),
@@ -1012,6 +1032,17 @@ async function createFlow() {
     for (const [i, caption] of ['哑铃', '杠铃', '史密斯', '其他'].entries()) {
       if (i) await click(p, '新建');
       await select(caption);
+      await fields(['动作名称','主力部位','动作备注']);
+      if (!i) {
+        await shot('dumbbell-new');
+        await show('动作名称').focus();
+        assert.equal(await show('动作名称').evaluate(n=>document.activeElement===n), true);
+        await p.keyboard.insertText('键盘暂存');
+        assert.equal(await show('动作名称').inputValue(),'键盘暂存');
+        await show('动作名称').fill('');
+        await p.touchscreen.tap(8,12);
+        assert.equal(await panel.count(), 1, 'only explicit Cancel can close this form');
+      }
       assert.equal(await show('品牌').count(), 0);
       assert.equal(await show('型号').count(), 0);
       assert.equal(await show('器械名称').count(), 0);
@@ -1027,12 +1058,17 @@ async function createFlow() {
     }
     await click(p, '新建');
     await select('器械');
+    await fields(['器械名称','品牌','型号','主力部位','动作备注']);
+    await shot('equipment-new-top');
+    await shot('equipment-new-fields',true);
     await show('器械名称').fill('合成器械');
     await show('品牌').fill('合成品牌');
     await show('型号').fill('X-1');
     await show('主力部位').selectOption('chest');
     await select('绳索');
     await panel.getByRole('heading', {name:'新建 Cable Station', exact:true}).waitFor();
+    await fields(['器械名称','品牌','型号']);
+    await shot('cable-new');
     assert.equal(await show('器械名称').inputValue(), 'Cable Station');
     assert.equal(await show('品牌').inputValue(), '');
     assert.equal(await show('型号').inputValue(), '');
@@ -1052,6 +1088,39 @@ async function createFlow() {
     assert.deepEqual(snapshot.data.actions.slice(0, 4).map((a) => a.type),
       ['dumbbell', 'barbell', 'smith', 'other']);
     assert(snapshot.data.actions.slice(0, 4).every((a) => a.notes === '原文备注' && a.equipment_id === null));
+    const machine = p.locator('#rows [data-equipment-id="' + snapshot.data.equipment[0].id + '"]');
+    await machine.tap();
+    await panel.getByText('器械资料',{exact:true}).waitFor();
+    await click(p,'编辑器械');
+    await panel.getByRole('heading',{name:'编辑器械',exact:true}).waitFor();
+    assert.equal(await noHeadings(panel.locator('.equipment-identity-editor')),0);
+    await show('器械名称').fill('未保存器械名');
+    await p.touchscreen.tap(8,12);
+    assert.equal(await show('器械名称').inputValue(),'未保存器械名');
+    await click(p,'取消');
+    await panel.getByText('器械资料',{exact:true}).waitFor();
+    await click(p,'关闭');
+    await p.locator('#rows .row').filter({hasText:'哑铃合成动作'}).tap();
+    await click(p,'编辑动作');
+    await panel.getByRole('heading',{name:'编辑动作',exact:true}).waitFor();
+    assert.equal(await noHeadings(),0);
+    await show('动作备注').fill('已编辑备注');
+    await shot('dumbbell-edit');
+    await click(p,'保存');
+    await saved(p);
+
+    await click(p,'新建');
+    await select('绳索');
+    await fields(['器械名称','品牌','型号']);
+    await show('器械名称').fill('合成 Cable Station');
+    await click(p,'保存');
+    await saved(p);
+    const last=(await exportBackup(p)).snapshot.data;
+    assert.equal(last.equipment.length,2);
+    assert.equal(last.equipment.find(e=>e.type==='cable').name,'合成 Cable Station');
+    assert.equal(last.equipment.find(e=>e.type==='equipment').name,'合成器械');
+    assert.equal(last.actions.find(e=>e.type==='dumbbell').notes,'已编辑备注');
+    console.log('compact create/edit: named fields, native keyboard and required validation, safe dismissal, exact saved types at '+width);
   } finally { await context.close(); }
 }
 
@@ -1787,7 +1856,8 @@ try {
     await gymOnlyShortcut();
     await gymOnlyStorageEdit();
     await gymTabFlow();
-    await createFlow();
+    await createFlow(320);
+    await createFlow(390);
     await equipmentUsesFlow();
     await equipmentPhotosFlow();
     await conflictsAndSeed();
