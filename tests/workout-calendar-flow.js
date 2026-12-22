@@ -47,6 +47,26 @@ export async function workoutCalendarFlow({
     });
     (snapshot.data.workouts ??= []).push(w);
   }
+  // Synthetic mixed day: newer cardio records must not displace an older strength session.
+  const mixedDate = '2028-02-18';
+  const strength = Object.assign(createWorkout(new Date(90)), {
+    name: 'Pull', date: mixedDate, elapsed_ms: 48 * 60000,
+    actions: [{ kind: 'historical_orphan', id: 'sample-row', name: '坐姿划船', source_label: '坐姿划船',
+      sets: Array.from({length: 13}, (_, i) => ({id: 'sample-set-' + i, unit:'kg', weight:35, reps:10,
+        done:i < 12, warmup:i === 0})) }],
+  });
+  snapshot.data.workouts.push(strength);
+  snapshot.data.cardio = [
+    {type:'stairs', id:'sample-stairs', date:mixedDate, duration_s:24 * 60, floors:68, created_at:120},
+    {type:'run', id:'sample-run', date:mixedDate, duration_s:15 * 60, distance_km:2.4, created_at:110},
+  ];
+  for (const [day, name] of [[4,'Upper'],[8,'Push'],[12,'Lower'],[16,'Core'],[21,'Upper']]) {
+    snapshot.data.workouts.push({...createWorkout(new Date(125)), date:'2028-02-' + String(day).padStart(2,'0'), name});
+  }
+  for (const [day, type] of [[1,'incline'],[4,'ride'],[7,'hike'],[13,'run'],[16,'stairs'],[24,'incline']]) {
+    snapshot.data.cardio.push({id:'cardio-' + day, type, date:'2028-02-' + String(day).padStart(2,'0'),
+      duration_s:1500, created_at:200});
+  }
   const bytes = Buffer.from(await (await pack(snapshot)).arrayBuffer());
   for (const [width, height, zone, today] of [
     [320, 545, 'Pacific/Pago_Pago', '2028-01-31'],
@@ -78,6 +98,73 @@ export async function workoutCalendarFlow({
         assert.equal(await currentDay(p).getAttribute('data-date'), '2028-02-03');
         await p.clock.setFixedTime(stamp);
       }
+
+      await selectWorkoutDate(p, mixedDate);
+      const badge = day(p, mixedDate);
+      assert.deepEqual(await badge.locator('.workout-day-session').allTextContents(), ['Pull', '爬楼机']);
+      assert.equal(await badge.locator('.workout-day-more').textContent(), '+1');
+      assert.deepEqual(await rowNames(p), ['Pull', '爬楼机', '跑步']);
+      assert.deepEqual(await p.locator('.workout-record-facts').allTextContents(),
+        ['12 组已完成 · 48 分钟', '24 分钟 · 68 层', '15 分钟 · 2.4 km']);
+      const boxes = await p.locator('.workout-record-name').evaluateAll(nodes => nodes.map(n=>n.getBoundingClientRect().x));
+      assert.equal(new Set(boxes).size, 1);
+      assert.equal(await p.locator('.workout-record svg').count(), 3);
+      if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
+        // Keep real CSS width, allow a full-height comparison without scrolling past the month.
+        await p.setViewportSize({width,height:width === 390 ? 844 : 780});
+        await p.locator('#message:empty').waitFor({state:'attached'});
+        await p.screenshot({path: process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/mixed-' + browser.browserType().name() + '-' + width + '.png'});
+        await p.setViewportSize({width,height});
+      }
+      await p.locator('.workout-record').first().tap();
+      const action = p.locator('.workout-action-header .row').first();
+      assert.equal(await action.getAttribute('aria-expanded'), 'false');
+      await action.tap();
+      assert.equal(await action.getAttribute('aria-expanded'), 'true');
+      await btn(p, '返回训练记录').tap();
+      await p.locator('.workout-record').first().tap();
+      assert.equal(await action.getAttribute('aria-expanded'), 'false');
+      await btn(p, '返回训练记录').tap();
+
+      await selectWorkoutDate(p, '2027-12-31');
+      const revisionBeforeSwipe = await catalogRevision(p);
+      const gesture = (x, y, dx, dy, cancel = false) => p.locator('.workout-month-grid').evaluate((grid, v) => {
+        const fire = (type, x, y) => grid.dispatchEvent(new PointerEvent(type, {bubbles:true,
+          pointerType:'touch', isPrimary:true, pointerId:7, clientX:x, clientY:y}));
+        fire('pointerdown',v.x,v.y);
+        fire('pointermove',v.x + v.dx,v.y + v.dy);
+        fire(v.cancel?'pointercancel':'pointerup',v.x + v.dx,v.y + v.dy);
+      }, {x,y,dx,dy,cancel});
+      await gesture(220,200,-130,5);
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-01-31');
+      await day(p,'2028-01-15').dispatchEvent('click', {detail:1});
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-01-31', 'swipe consumes trailing compatibility click');
+      await gesture(220,200,-130,5);
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-02-29');
+      await gesture(85,200,140,-3);
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-01-31');
+      for (const args of [[100,120,5,105], [90,120,75,65], [60,80,16,3], [17,100,120,4], [width-10,90,-155,1], [85,100,130,-3,true]]) {
+        await gesture(...args);
+        assert.equal(await selected(p).getAttribute('data-date'), '2028-01-31');
+      }
+      await day(p,'2028-01-28').tap();
+      assert.equal(await selected(p).getAttribute('data-date'), '2028-01-28', 'a fresh real tap still selects a date');
+      if (browser.browserType().name() === 'chromium') {
+        // Trusted touch packets exercise hit testing on actual date buttons and compatibility clicks.
+        const client = await ctx.newCDPSession(p);
+        const bounds = await p.locator('.workout-month-grid').boundingBox();
+        const y = Math.round(bounds.y + 100);
+        const touch = (type, x) => client.send('Input.dispatchTouchEvent', {type,
+          touchPoints: x === null ? [] : [{x,y,id:1}]});
+        await touch('touchStart', 230);
+        await touch('touchMove', 186);
+        await touch('touchMove', 120);
+        await touch('touchEnd', null);
+        await p.locator('[data-month="2028-02"]').waitFor();
+        assert.equal(await selected(p).getAttribute('data-date'), '2028-02-28');
+        // Keep this input session alive with its owning page/context.
+      }
+      assert.equal(await catalogRevision(p), revisionBeforeSwipe);
 
       // A native month sheet must preview the current view, never write data,
       // and preserve the same anchor day and overflow rules as the arrows.
@@ -209,7 +296,7 @@ export async function workoutCalendarFlow({
       await p.getByRole('heading', { name: '训练', exact: true }).tap();
       await btn(p, '力量训练').waitFor({ state: 'hidden' });
       const unchanged = await exportBackup(p);
-      assert.equal(unchanged.snapshot.data.workouts.length, 8);
+      assert.equal(unchanged.snapshot.data.workouts.length, snapshot.data.workouts.length);
       await btn(p, '训练').tap();
       assert.equal(await selected(p).getAttribute('data-date'), '2028-01-29');
 
