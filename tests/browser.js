@@ -27,13 +27,15 @@ import { workoutMiniFlow } from './workout-mini-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
+import { groupsForBatch } from './browser-groups.js';
+
 const engine = process.env.ENGINE === 'webkit' ? webkit : chromium;
 const shard = process.env.REPFOLIO_WEBKIT_SHARD;
 if (engine === webkit && !shard) {
   // Independent browser processes/origins prevent a disposed WebKit network
   // process or storage session from influencing a later cold-start check.
   // Every scenario still runs, including real disconnected cold navigations.
-  for (const name of ['library', 'gyms', 'offline', 'cable', 'workout', 'cardio']) {
+  for (const name of groupsForBatch(process.env.REPFOLIO_WEBKIT_BATCH)) {
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
       stdio: 'inherit',
       env: { ...process.env, REPFOLIO_WEBKIT_SHARD: name },
@@ -43,7 +45,7 @@ if (engine === webkit && !shard) {
   }
   process.exit(0);
 }
-if (shard) assert(['library', 'gyms', 'offline', 'cable', 'workout', 'cardio'].includes(shard), 'Unknown synthetic browser test group');
+if (shard) assert(groupsForBatch().includes(shard), 'Unknown synthetic browser test group');
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
 const mime = {
   js: 'text/javascript',
