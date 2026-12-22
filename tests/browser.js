@@ -20,6 +20,7 @@ import { freeWeightFlow } from './free-weight-flow.js';
 import { horizontalFitFlow } from './horizontal-fit-flow.js';
 import { cardioFlow } from './cardio-flow.js';
 import { workoutFlow } from './workout-flow.js';
+import { workoutOrphanFlow } from './workout-orphan-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
@@ -1815,6 +1816,8 @@ try {
     });
   }
   if (!shard || shard === 'workout') {
+    await workoutOrphanFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
+    console.log('history-only movement: restore, display, isolation, and round trip passed');
     await workoutFlow({
       assertPeerOriginDisconnected, catalogRevision, browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {
