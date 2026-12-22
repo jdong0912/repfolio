@@ -22,48 +22,137 @@ permissions: {}
 
 concurrency:
   group: repfolio-pages-${{ github.event_name == 'workflow_dispatch' && 'release' || github.ref }}
-  cancel-in-progress: false
+  # Supersede only stale PR commits. Never interrupt a release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - &checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
       - name: Lint GitHub Actions workflow
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
           "$(go env GOPATH)/bin/actionlint" -color
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      page_digest: ${{ steps.page.outputs.digest }}
+    steps:
+      - *checkout
       - name: Build and test the action library
-        env:
-          SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
           for f in app/*.js scripts/*.js tests/*.js; do node --check "$f"; done
           npm run build
           npm test
-          if [[ "$SIMULATE_FAILURE" == true || "$COMMIT_MESSAGE" == *'[repfolio-test-fail]'* ]]; then
-            echo 'Intentional gate test: the deployment job must be skipped.'
-            exit 1
-          fi
-      - name: Verify offline startup, upgrades and recovery with synthetic data
+      - name: Fingerprint the single release candidate
+        id: page
+        working-directory: dist
         run: |
           set -euo pipefail
-          ./node_modules/.bin/playwright install --with-deps chromium webkit
-          npm run test:browser
-          ENGINE=webkit npm run test:browser
+          test -s index.html
+          digest=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -- | sha256sum | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: repfolio-page
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  # Each job ID is <engine>_<batch>. Named jobs let the final gate verify
+  # every result independently, including on a rerun of just the failed jobs.
+  chromium_library: &browser
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      tested: ${{ steps.coverage.outputs.tested }}
+    steps:
+      - *checkout
+      - &download-page
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: repfolio-page
+          path: dist/
+      - name: Verify exact candidate bytes before testing
+        env:
+          EXPECTED_DIGEST: ${{ needs.build.outputs.page_digest }}
+        run: &verify-page |
+          set -euo pipefail
+          cd dist
+          test -s index.html
+          [[ "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -- | sha256sum | cut -d' ' -f1)
+          [[ "$actual" == "$EXPECTED_DIGEST" ]] || { echo 'Release candidate content mismatch.'; exit 1; }
+      - name: Install the assigned browser
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          engine=${GITHUB_JOB%%_*}
+          # All Chromium launches use Playwright's default headless shell.
+          ./node_modules/.bin/playwright install --with-deps --only-shell "$engine"
+      - name: Verify offline startup, upgrades and recovery with synthetic data
+        id: coverage
+        env:
+          SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          DIGEST: ${{ needs.build.outputs.page_digest }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_JOB" == chromium_library && ( "$SIMULATE_FAILURE" == true || "$COMMIT_MESSAGE" == *'[repfolio-test-fail]'* ) ]]; then
+            echo 'Intentional browser gate failure: the aggregate must fail and deploy must be skipped.'
+            exit 1
+          fi
+          ENGINE=${GITHUB_JOB%%_*} REPFOLIO_BROWSER_BATCH=${GITHUB_JOB#*_} npm run test:browser
+          echo "tested=$DIGEST" >> "$GITHUB_OUTPUT"
+
+  chromium_gyms: *browser
+  chromium_workout: *browser
+  webkit_library: *browser
+  webkit_gyms: *browser
+  webkit_workout: *browser
+
+  # A successful job with a skipped coverage step is also insufficient.
+  test:
+    if: always()
+    needs: [lint, build, chromium_library, chromium_gyms, chromium_workout, webkit_library, webkit_gyms, webkit_workout]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      page_digest: ${{ steps.gate.outputs.digest }}
+    steps:
+      - name: Require lint, build and all six passes on the same candidate
+        id: gate
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          DIGEST: ${{ needs.build.outputs.page_digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          for job in lint build {chromium,webkit}_{library,gyms,workout}; do
+            echo "Checking $job"
+            jq -e --arg job "$job" --arg digest "$DIGEST" '
+              .[$job].result == "success" and
+              ($job == "lint" or $job == "build" or .[$job].outputs.tested == $digest)
+            ' <<< "$RESULTS" >/dev/null
+          done
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: test
@@ -83,12 +172,11 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
             jq -e --arg sha "$GITHUB_SHA" 'any(.[]; .merged_at != null and .base.ref == "main" and .merge_commit_sha == $sha)' >/dev/null ||
             { echo "Publish blocked: main HEAD must be the merge or squash commit of a merged PR."; exit 1; }
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: repfolio-page
-          path: dist/
+      - *download-page
       - name: Verify the deploy job received the tested artifact
-        run: test -s dist/index.html
+        env:
+          EXPECTED_DIGEST: ${{ needs.test.outputs.page_digest }}
+        run: *verify-page
       - name: Publish to Repfolio only
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         env:

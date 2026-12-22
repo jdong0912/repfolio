@@ -27,23 +27,29 @@ import { workoutMiniFlow } from './workout-mini-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
-const engine = process.env.ENGINE === 'webkit' ? webkit : chromium;
+import { groups, groupsForBatch } from './browser-groups.js';
+
+const engineName = process.env.ENGINE ?? 'chromium';
+assert(['chromium', 'webkit'].includes(engineName), 'Unknown browser engine');
+const engine = engineName === 'webkit' ? webkit : chromium;
+const batch = process.env.REPFOLIO_BROWSER_BATCH;
 const shard = process.env.REPFOLIO_WEBKIT_SHARD;
-if (engine === webkit && !shard) {
+assert(batch === undefined || shard === undefined, 'Cannot narrow a browser batch to one group');
+if ((engine === webkit || batch !== undefined) && shard === undefined) {
   // Independent browser processes/origins prevent a disposed WebKit network
   // process or storage session from influencing a later cold-start check.
   // Every scenario still runs, including real disconnected cold navigations.
-  for (const name of ['library', 'gyms', 'offline', 'cable', 'workout', 'cardio']) {
+  for (const name of groupsForBatch(batch)) {
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
       stdio: 'inherit',
-      env: { ...process.env, REPFOLIO_WEBKIT_SHARD: name },
+      env: { ...process.env, REPFOLIO_BROWSER_BATCH: undefined, REPFOLIO_WEBKIT_SHARD: name },
     });
     if (child.error) throw child.error;
     if (child.status !== 0) process.exit(child.status || 1);
   }
   process.exit(0);
 }
-if (shard) assert(['library', 'gyms', 'offline', 'cable', 'workout', 'cardio'].includes(shard), 'Unknown synthetic browser test group');
+if (shard !== undefined) assert(groups.includes(shard), 'Unknown synthetic browser test group');
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
 const mime = {
   js: 'text/javascript',
