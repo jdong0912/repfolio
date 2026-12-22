@@ -49,7 +49,12 @@ if [[ $engine == webkit ]]; then
   # search directory without replacing any of WebKit's bundled libraries.
   libs="$root/usr/lib/x86_64-linux-gnu"
   wpe="$root/ms-playwright/$browser/minibrowser-wpe"
-  cp --symbolic-link --update=none "$libs"/*.so* "$libs"/pulseaudio/*.so "$wpe/sys/lib/"
+  # Skip unrelated system alternatives (e.g. BLAS) absent on a clean runner.
+  extra=()
+  for file in "$libs"/*.so* "$libs"/pulseaudio/*.so; do
+    if [[ -e $file && ! -e "$wpe/sys/lib/${file##*/}" ]]; then extra+=("$file"); fi
+  done
+  ln -s "${extra[@]}" "$wpe/sys/lib/"
   # Playwright's system-wide ldconfig probe cannot see job-local libraries.
   # Check the actual headless binaries and dynamically loaded codecs instead.
   (
