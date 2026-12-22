@@ -44,8 +44,24 @@ export async function gymOrderFlow({browser, options, open, openBackup, exportBa
       const before = await state(p);
       assert.deepEqual(await shown(p,false), expectedInitial);
       assert.equal(await p.locator('.gym-sort-grip').count(), 0);
-      await btn(p,'排序').tap();
+      const sort = btn(p,'排序');
+      assert.equal((await sort.textContent()).trim(), '', 'normal header shows only the icon');
+      assert.equal(await sort.getAttribute('aria-label'), '排序');
+      assert.equal(await sort.locator('svg').getAttribute('aria-hidden'), 'true');
+      assert.equal(await sort.locator('svg path').getAttribute('d'), 'M4 6h10M4 12h7M4 18h5m8-9v10m-3-3 3 3 3-3');
+      const tapBox = await sort.boundingBox();
+      const plusBox = await btn(p,'添加健身房').boundingBox();
+      assert(tapBox.width >= 44 && tapBox.height >= 44 && tapBox.x + tapBox.width <= plusBox.x &&
+        Math.abs(tapBox.y + tapBox.height/2 - plusBox.y - plusBox.height/2) <= 1);
+      await sort.tap();
       await untilOrder(p,expectedInitial);
+      const done = btn(p,'完成健身房排序');
+      assert.equal((await done.textContent()).trim(), '完成');
+      await done.tap();
+      assert(await sort.evaluate(node => node === document.activeElement));
+      await sort.press('Enter');
+      await untilOrder(p,expectedInitial);
+      assert(await done.evaluate(node => node === document.activeElement));
       assert.equal(await p.locator('.gym-row').count(), 0);
       assert.equal(await p.locator('.gym-sort-grip').count(), 12);
       assert.equal(await p.locator('#open-library').isVisible(), true);

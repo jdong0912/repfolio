@@ -5,7 +5,7 @@ import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { historyDate as showDate, historyList } from './action-history.js';
 import { workoutCalendar } from './workout-calendar.js';
-import { orderGesture } from './list-order.js';
+import { orderGesture, sortIcon } from './list-order.js';
 import { catalogTypes, gymTitle } from './model.js';
 import { normalizeCableName } from './cable-catalog.js';
 import {
@@ -26,7 +26,6 @@ const icons = {
   chevron: 'm6 9 6 6 6-6',
   more: 'M4 12h.1m7.9 0h.1m7.9 0h.1',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7',
-  sort: 'M4 6h10M4 12h7M4 18h5m8-9v10m-3-3 3 3 3-3',
   grip: 'M9 5h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 19h.1m5.9 0h.1',
   strength: 'M3 8v8m4-10v12m10-12v12m4-10v8M7 12h10',
 };
@@ -1015,7 +1014,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       timer.setAttribute('aria-label', running ? '停止训练计时' : '开始训练计时');
       const sessionEnd = el('span', 'workout-session-end', saveMark);
       if (w.actions.length > 1) {
-        const sort = button(el('span', '', icon('sort'), '排序'), enterOrder, 'workout-order-trigger');
+        const sort = button(el('span', '', sortIcon(), '排序'), enterOrder, 'workout-order-trigger');
         sort.setAttribute('aria-label', '调整动作顺序');
         sessionEnd.append(sort);
       }

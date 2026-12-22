@@ -6,7 +6,7 @@ import { photoURLs } from './photos.js';
 import { genericCableStation } from './cable-catalog.js';
 import { query } from './query.js';
 import { catalogRow } from './catalog-row.js';
-import { orderGesture } from './list-order.js';
+import { orderGesture, sortIcon } from './list-order.js';
 
 function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
@@ -188,7 +188,8 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
   plus.setAttribute('aria-hidden', 'true');
   const add = button(plus, () => editGym(null, current(), commit), 'gym-add');
   add.setAttribute('aria-label', '添加健身房');
-  const sort = button('排序', () => setSorting(true), 'accent gym-order-toggle');
+  const sort = button(sortIcon(), () => setSorting(true), 'accent gym-order-toggle gym-order-trigger');
+  sort.setAttribute('aria-label', '排序');
   const done = button('完成', () => setSorting(false), 'accent gym-order-toggle');
   done.setAttribute('aria-label', '完成健身房排序');
   const instructions = hint('拖动右侧手柄，或点一下手柄上下移动。');
