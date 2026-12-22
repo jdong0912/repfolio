@@ -54,6 +54,10 @@ Every saved data feature has an export plan in its spec and PR, not a follow-up 
 - **Supported baseline: catalog v8.** The owner authorized a one-time clean break from v1–v7 during greenfield development. Do not import pre-v8 ZIPs, silently convert or erase older installations. The incompatible-local-state screen offers an explicit, twice-confirmed reset only for recognized old schemas. A clean install can restore a v8 backup or load the new v8 seed; simply seeing the built-in Generic Cable Station does not count as local user data. This exception is not permission to drop backup compatibility again.
 - **Historical restoration is an automated release gate.** After total loss, a user of an empty library must be able to restore an intact complete My Backup ZIP from any supported historical release in one confirmation, then edit and reopen with every entity, stable ID, relationship, note and original image preserved. Backup and data format versions and their migrations determine compatibility; app builds do not. Preserve immutable synthetic fixtures produced by released exporters, and keep them in the Chromium and WebKit UI tests. A parser-only round trip cannot substitute for an actual UI restore. Do not merge or publish when this gate fails. Import is empty-library-only; no merge, overwrite, partial restore, or automatic wipe. Damaged or unsupported newer packages must fail without writes. An export beyond supported limits must fail clearly; it is not a backup.
 
+## CI performance and test design
+
+Follow the [CI performance and test policy](ci-performance.md) for every PR. Aim for 150 seconds end to end. Choose the least expensive test layer that proves the risk and record timing evidence for affected jobs. Investigate repeated budget misses and fix reproducible regressions before merging. Performance warnings never waive the production safety contract or authorize skipping a test.
+
 ## Work and review
 1. Agree on one slice of the spec, its boundaries, and observable acceptance checks.
 2. Work on a branch and open a PR. Include what changed, how it was tested, and what could not be verified. Use synthetic fixtures.

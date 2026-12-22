@@ -94,6 +94,7 @@ jobs:
         shell: bash
     outputs:
       tested: ${{ steps.coverage.outputs.tested }}
+      seconds: ${{ steps.coverage.outputs.seconds }}
     steps:
       - *checkout
       - &download-page
@@ -127,6 +128,7 @@ jobs:
           fi
           ENGINE=${GITHUB_JOB%%_*} REPFOLIO_BROWSER_BATCH=${GITHUB_JOB#*_} npm run test:browser
           echo "tested=$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT" || echo '::warning::Browser timing unavailable.'
 
   chromium_gyms: *browser
   chromium_workout: *browser
@@ -181,6 +183,23 @@ jobs:
             ' <<< "$RESULTS" >/dev/null
           done
           echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+      # Advisory only. The separate workflow_run report sees final timings.
+      - name: Show browser durations and link the full report
+        if: always()
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          {
+            echo '### Browser test time'
+            echo "Target per job: 50s. [Full CI performance reports]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/ci-performance.yml) appear after completion. Look for run $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT."
+            echo
+            echo '| Job | Result | Test seconds |'
+            echo '| --- | --- | ---: |'
+            jq -r 'to_entries | map(select(.key | test("^(chromium|webkit)_[a-z_]+$")))
+              | sort_by(.value.outputs.seconds | tonumber? // -1) | reverse[]
+              | "| \(.key) | \(.value.result) | \((.value.outputs.seconds | tonumber?) // "—") |"' <<< "$RESULTS"
+          } >> "$GITHUB_STEP_SUMMARY" || echo '::warning::Browser timing summary unavailable.'
 
   deploy:
     needs: test

@@ -7,6 +7,12 @@
 - [ ] Affected user path tested, or reason it could not be tested
 - [ ] Any needed iPhone check is described (or N/A)
 
+## CI performance
+- [Test policy and budgets](https://github.com/jdong0912/repfolio/blob/main/docs/ci-performance.md) · [Reports](https://github.com/jdong0912/repfolio/actions/workflows/ci-performance.yml)
+- What regression is covered, at which test layer? If no test changed, explain why.
+- Source run link, elapsed time (target ≤150 s), slowest browser step (≤50 s), estimated runner minutes (≤30) and affected jobs compared with baseline:
+- [ ] Checked alerts and recent trends. Explained any slowdown and resolved reproducible regressions without weakening coverage.
+
 ## Data and export (if changed)
 - [ ] Schema, file names, IDs/links, and media representation have been considered or updated
 - [ ] Synthetic export validates independently, including any referenced files (or N/A)
