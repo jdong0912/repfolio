@@ -25,13 +25,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
+    outputs:
+      page_digest: ${{ steps.page.outputs.digest }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - &checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
       - name: Lint GitHub Actions workflow
@@ -39,31 +42,130 @@ jobs:
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
           "$(go env GOPATH)/bin/actionlint" -color
       - name: Build and test the action library
-        env:
-          SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
-          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
           for f in app/*.js scripts/*.js tests/*.js; do node --check "$f"; done
           npm run build
           npm test
-          if [[ "$SIMULATE_FAILURE" == true || "$COMMIT_MESSAGE" == *'[repfolio-test-fail]'* ]]; then
-            echo 'Intentional gate test: the deployment job must be skipped.'
-            exit 1
-          fi
-      - name: Verify offline startup, upgrades and recovery with synthetic data
+      - name: Fingerprint the single release candidate
+        id: page
+        working-directory: dist
         run: |
           set -euo pipefail
-          ./node_modules/.bin/playwright install --with-deps chromium webkit
-          npm run test:browser
-          ENGINE=webkit npm run test:browser
+          test -s index.html
+          digest=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -- | sha256sum | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: repfolio-page
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  chromium:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      ENGINE: chromium
+    steps: &browser-steps
+      - *checkout
+      - &download-page
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: repfolio-page
+          path: dist/
+      - name: Verify exact candidate bytes before testing
+        env:
+          EXPECTED_DIGEST: ${{ needs.build.outputs.page_digest }}
+        run: &verify-page |
+          set -euo pipefail
+          cd dist
+          test -s index.html
+          [[ "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -- | sha256sum | cut -d' ' -f1)
+          [[ "$actual" == "$EXPECTED_DIGEST" ]] || { echo 'Release candidate content mismatch.'; exit 1; }
+      - name: Run assigned browser coverage
+        env:
+          SIMULATE_FAILURE: ${{ inputs.simulate_failure }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [[ "$ENGINE" == chromium && ( "$SIMULATE_FAILURE" == true || "$COMMIT_MESSAGE" == *'[repfolio-test-fail]'* ) ]]; then
+            echo 'Intentional browser gate failure: the aggregate must fail and deploy must be skipped.'
+            exit 1
+          fi
+          npm ci --ignore-scripts
+          if [[ "$ENGINE" == chromium ]]; then
+            ./node_modules/.bin/playwright install --with-deps chromium
+            npm run test:browser
+          else
+            # Published by microsoft/playwright for the *same* locked browser ABI.
+            # A dependency bump must deliberately update both this tag and digest.
+            version=$(node -p "require('playwright/package.json').version")
+            [[ "$version" == '1.62.1' ]]
+            image='mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e'
+            echo "::group::Pull immutable WebKit runtime on fresh runner"
+            docker pull --platform linux/amd64 "$image"
+            echo "::endgroup::"
+            # Offline/restart coverage asserts a real IndexedDB.sqlite3 on disk.
+            # Each runner owns its own ephemeral profile dir, not tmpfs or a cache.
+            scratch=$(mktemp -d "$RUNNER_TEMP/repfolio-webkit.XXXXXXXX")
+            docker run --rm --pull never --platform linux/amd64 --init \
+              --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+              --read-only --mount "type=bind,source=$scratch,target=/tmp" --shm-size=1g \
+              --network none --mount "type=bind,source=$GITHUB_WORKSPACE,target=/work,readonly" \
+              -w /work -e HOME=/tmp -e XDG_CONFIG_HOME=/tmp/config -e XDG_CACHE_HOME=/tmp/cache \
+              -e ENGINE -e REPFOLIO_WEBKIT_BATCH "$image" npm run test:browser
+          fi
+
+  webkit_first:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      ENGINE: webkit
+      REPFOLIO_WEBKIT_BATCH: first
+    steps: *browser-steps
+
+  webkit_second:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      ENGINE: webkit
+      REPFOLIO_WEBKIT_BATCH: second
+    steps: *browser-steps
+
+  # Keep the stable "test" check fail-closed: an implicitly skipped gate is
+  # not success. Secret-bearing publish remains in its separate downstream job.
+  test:
+    if: always()
+    needs: [build, chromium, webkit_first, webkit_second]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      page_digest: ${{ steps.gate.outputs.digest }}
+    steps:
+      - name: Require build and every browser lane to succeed
+        id: gate
+        env:
+          RESULTS: ${{ needs.build.result }},${{ needs.chromium.result }},${{ needs.webkit_first.result }},${{ needs.webkit_second.result }}
+          DIGEST: ${{ needs.build.outputs.page_digest }}
+        run: |
+          set -euo pipefail
+          echo "Build, Chromium, WebKit first, WebKit second: $RESULTS"
+          [[ "$RESULTS" == 'success,success,success,success' ]]
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: test
@@ -83,12 +185,11 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
             jq -e --arg sha "$GITHUB_SHA" 'any(.[]; .merged_at != null and .base.ref == "main" and .merge_commit_sha == $sha)' >/dev/null ||
             { echo "Publish blocked: main HEAD must be the merge or squash commit of a merged PR."; exit 1; }
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: repfolio-page
-          path: dist/
+      - *download-page
       - name: Verify the deploy job received the tested artifact
-        run: test -s dist/index.html
+        env:
+          EXPECTED_DIGEST: ${{ needs.test.outputs.page_digest }}
+        run: *verify-page
       - name: Publish to Repfolio only
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         env:
