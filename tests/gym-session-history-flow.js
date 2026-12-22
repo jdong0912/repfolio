@@ -31,17 +31,18 @@ export async function gymSessionHistoryFlow({browser, options, open, openBackup,
     const detail = p.locator('dialog.gym-detail[open]');
     const history = p.locator('.gym-history');
     const row = name => history.locator('.workout-record').filter({has:p.getByText(name,{exact:true})});
-    const enter = async id => {
+    const enter = async (id, count) => {
       await p.locator('.gym-row[data-gym-id="'+id+'"]').tap();
-      await btn('训练历史').tap(); await history.waitFor();
+      await btn('训练历史 · ' + count).tap(); await history.waitFor();
+      assert.equal(await history.locator('.workout-record').count(),count);
     };
-    await enter('empty');
+    await enter('empty',0);
     await history.getByText('还没有关联到这家健身房的训练记录。').waitFor();
     await btn('返回').tap(); await btn('关闭').tap();
     await btn('城市').tap();
     await p.getByRole('checkbox',{name:'北区',exact:true}).locator('xpath=..').tap();
     await btn('完成').tap();
-    await enter('g');
+    await enter('g',15);
     assert.equal(await history.locator('.workout-record').count(),15);
     assert.deepEqual((await history.locator('time').evaluateAll(ts=>ts.map(t=>t.dateTime))).slice(0,3),
       ['2028-01-14','2028-01-13','2028-01-12']);
@@ -72,11 +73,14 @@ export async function gymSessionHistoryFlow({browser, options, open, openBackup,
     await p.locator('dialog[open]').waitFor({state:'hidden'});
     await btn('返回场馆训练历史').tap();
     await history.waitFor(); assert.equal(await row('已改名').count(),0);
-    await btn('返回').tap(); await btn('关闭').tap();
+    await btn('返回').tap(); await btn('训练历史 · 14').waitFor(); await btn('关闭').tap();
     assert.deepEqual(await p.locator('.gym-row').evaluateAll(rs=>rs.map(r=>r.dataset.gymId)),['g']);
     await btn('清除城市').tap();
-    await enter('b'); assert.equal(await row('已改名').count(),1);
-    await btn('返回').tap(); await btn('关闭').tap();
+    await enter('b',2); assert.equal(await row('已改名').count(),1);
+    await row('已改名').tap(); await btn('训练选项').tap();
+    await btn('删除这次训练').tap(); await btn('删除训练').tap();
+    await history.waitFor(); assert.equal(await history.locator('.workout-record').count(),1);
+    await btn('返回').tap(); await btn('训练历史 · 1').waitFor(); await btn('关闭').tap();
     await p.locator('#open-records').tap(); await p.locator('.workout-calendar').waitFor();
     // Native navigation never permits leaving an unsaved cardio form for gyms.
     await btn('新建训练').tap(); await btn('有氧').tap(); await btn('划船').tap();

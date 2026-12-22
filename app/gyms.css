@@ -122,14 +122,29 @@
   max-block-size: 245px;
   object-fit: contain;
 }
+/* The sheet supplies the gutter. Keep detail actions on the text rail,
+   without changing other menus or the thumbnail column of inventory rows. */
+.gym-detail .body > .menu,
+.gym-detail-danger > .menu,
+.gym-detail .gym-history-entry {
+  padding-inline: 0;
+}
 .gym-detail-heading {
-  margin-block: 20px 8px;
+  margin-block: 14px 2px;
+}
+.gym-detail-heading h3 {
+  margin: 0;
+  font-size: .94rem;
+}
+.gym-detail-heading button {
+  min-block-size: 44px;
 }
 .gym-detail-danger {
   margin-top: 22px;
 }
 
-.gym-notes { margin-block-start: 5px; }
+.gym-notes { padding-block: 4px; }
+.gym-notes:has(.gym-note-text) { padding-block-end: 12px; }
 .gym-detail .body > [inert] { opacity: .55; }
 .gym-note-header { display: flex; align-items: center; justify-content: space-between; }
 .gym-note-header h3 { margin: 0; font-size: .94rem; }
@@ -208,7 +223,8 @@
 
 .gym-history-entry {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; padding-inline-end: 4px; font-weight: 600;
+  gap: 12px; border-block-start: 1px solid var(--line);
+  font-size: .94rem; font-weight: bold;
 }
 .gym-history section + section { margin-block-start: 18px; }
 .gym-history .workout-day-heading { font-size: .92rem; margin: 12px 0 2px; }

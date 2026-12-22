@@ -242,11 +242,25 @@ function gymDetail(id, options, resume) {
     '删除健身房',
     () => commit((draft) => remove(draft, 'gyms', id))
   ), 'menu danger');
-  const history = button('训练历史', () => showHistory(), 'menu gym-history-entry');
+  const historyLabel = el('span');
+  const history = button(historyLabel, () => showHistory(), 'menu gym-history-entry');
+  // One projection for both the number and its rows. Refresh on entry if a
+  // new snapshot arrived while the sheet was open.
+  let historyData, sessions;
+  function historySessions() {
+    const latest = current().data;
+    if (latest !== historyData) {
+      historyData = latest;
+      sessions = calendarSessions(latest, id);
+      historyLabel.textContent = '训练历史 · ' + sessions.length;
+    }
+    return sessions;
+  }
+  historySessions();
   history.append(el('i', 'arrow'));
   function showHistory(position) {
     const detailScroll = p.dialog.scrollTop;
-    const groups = groupWorkoutDates(calendarSessions(current().data, id));
+    const groups = groupWorkoutDates(historySessions());
     const body = el('div', 'gym-history', hint(gym.name));
     // Mixed strength/cardio session ordering is calendar-specific within a
     // date. Sort the DATE keys independently so cardio-only days stay in order.

@@ -114,6 +114,30 @@ export async function gymNotesFlow({ browser, options, open, openBackup, exportB
       await form(p).waitFor({state:'detached'});
       const noteText = gym(p).locator('.gym-note-text');
       assert.equal(await noteText.textContent(),note);
+      // Compare actual text runs, not full-width button boxes (a padded
+      // button can otherwise appear aligned while its label is inset).
+      const layout = await gym(p).evaluate(sheet => {
+        const start = element => {
+          const range = document.createRange();
+          range.selectNodeContents(element.firstChild);
+          return range.getBoundingClientRect().left;
+        };
+        const get = selector => sheet.querySelector(selector);
+        const history = get('.gym-history-entry');
+        const manage = get('.gym-detail-heading button');
+        return {
+          starts: ['.bar h2','.body > .hint','.body > .menu','.gym-note-header h3',
+            '.gym-note-text','.gym-history-entry','.gym-detail-heading h3','.gym-detail-heading button']
+            .map(s => start(get(s))),
+          arrows: [get('.gym-history-entry .arrow'),get('.gym-equipment .arrow')]
+            .map(n => n.getBoundingClientRect().right),
+          gap: history.getBoundingClientRect().top - get('.gym-note-text').getBoundingClientRect().bottom,
+          heights: [history,manage,get('.gym-note-entry')].map(n => n.getBoundingClientRect().height),
+        };
+      });
+      assert(Math.max(...layout.starts) - Math.min(...layout.starts) <= 1, 'detail text rail');
+      assert(Math.abs(layout.arrows[0] - layout.arrows[1]) <= 1, 'history and inventory chevrons');
+      assert(layout.gap >= 8 && layout.heights.every(h => h >= 44), 'section rhythm and tap targets');
       const written = await state(p);
       assert.equal(written.revision,original.revision + 1);
       assert.deepEqual(written.data,{...original.data,gyms:[{...storedGym(original.data),notes:note},storedGym(original.data,'legacy')]});
