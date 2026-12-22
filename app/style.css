@@ -7,6 +7,9 @@
   --soft: #f3f4f7;
   --line: #e5e6ea;
   --gray: #656c79;
+  --primary-safe-top: env(safe-area-inset-top, 0px);
+  --primary-title-top: calc(var(--primary-safe-top) + 9px);
+  --primary-title-start: 2px;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -125,7 +128,7 @@ header {
   top: 0;
   background: white;
   z-index: 1;
-  padding: calc(env(safe-area-inset-top) + 9px) 0 9px;
+  padding: var(--primary-title-top) 0 9px;
 }
 .heading,
 .search,
@@ -139,8 +142,9 @@ nav,
   justify-content: space-between;
 }
 .heading {
-  margin: 0 -3px 11px 2px;
+  margin: 0 -3px 11px var(--primary-title-start);
 }
+#more-heading { margin-inline-start: var(--primary-title-start); }
 h1 {
   font-size: 1.96rem;
   letter-spacing: -1px;

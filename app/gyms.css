@@ -1,8 +1,11 @@
 .gym-view {
   min-inline-size: 0;
 }
+/* The gym toolbar scrolls normally except while reordering. Its title
+   shares the tab inset, not the sticky behavior, of the other pages. */
+.gym-view-top { padding-block-start: var(--primary-title-top); }
 .gym-view-top .heading {
-  margin-inline: 2px;
+  margin-inline-end: 2px;
 }
 .gym-add {
   inline-size: 44px;
@@ -163,7 +166,7 @@
 .gym-order-toggle:disabled { opacity: .45; }
 .gym-view.is-sorting .gym-view-top {
   position: sticky; top: 0; z-index: 3; background: white;
-  padding-block: calc(env(safe-area-inset-top) + 6px) 10px;
+  padding-block-end: 10px;
   border-bottom: 1px solid var(--line);
 }
 .gym-order-hint { margin: 2px 2px 0; }
