@@ -1055,8 +1055,11 @@ fieldset {
 }
 .create-type input:focus-visible + span { text-decoration: underline; }
 .create-mode-fields { margin: 0; }
-/* The mixed form separates equipment from the movement without adding a label. */
+/* Only ordinary machine creation has a second entity to name. */
 .create-mode-fields.create-initial-use { margin-block-start: 12px; border-block-start: 1px solid var(--line); }
+/* Keep the legend below the uninterrupted divider, not set into its border. */
+.create-use-heading { float: left; inline-size: 100%; padding: 0; margin: 14px 0 0; color: var(--gray); font-size: .87rem; font-weight: 650; line-height: 1.35; }
+.create-use-heading + .field { clear: both; padding-block-start: 8px; margin-block-start: 0; }
 
 .cable-directory { margin-block: 4px 12px; }
 .cable-section + .cable-section { margin-block-start: 14px; }
