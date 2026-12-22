@@ -44,8 +44,8 @@ async function runGroup(name) {
 }
 
 if (batch !== undefined) {
-  // Reap both children before propagating any launch error, signal or failure.
-  const results = await Promise.allSettled(groupsForBatch(batch).map(runGroup));
+  // Reap all children before propagating any launch error, signal or failure.
+  const results = await Promise.allSettled(groupsForBatch(engineName, batch).map(runGroup));
   for (const result of results) if (result.status === 'rejected') throw result.reason;
   process.exit(0);
 }
@@ -1873,10 +1873,10 @@ const scenarios = {
     await gymTabFlow();
     await createFlow(320);
     await createFlow(390);
-  },
-  async gymInventory() {
     await equipmentUsesFlow();
     await equipmentPhotosFlow();
+  },
+  async gymInventory() {
     await conflictsAndSeed();
     const { gymFiltersFlow } = await import('./gym-filters-flow.js');
     await gymFiltersFlow({browser, options, open, openBackup, pick, saved});

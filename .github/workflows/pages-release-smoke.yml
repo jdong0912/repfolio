@@ -41,6 +41,14 @@ jobs:
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
           "$(go env GOPATH)/bin/actionlint" -color
+      # These checks read sources and synthetic fixtures. Run them
+      # alongside the build so they do not delay browser startup.
+      - name: Check syntax and run unit tests
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts
+          for f in app/*.js scripts/*.js tests/*.js; do node --check "$f"; done
+          npm test
 
   build:
     runs-on: ubuntu-24.04
@@ -51,13 +59,11 @@ jobs:
       page_digest: ${{ steps.page.outputs.digest }}
     steps:
       - *checkout
-      - name: Build and test the action library
+      - name: Build the release candidate
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
-          for f in app/*.js scripts/*.js tests/*.js; do node --check "$f"; done
           npm run build
-          npm test
       - name: Fingerprint the single release candidate
         id: page
         working-directory: dist
@@ -129,6 +135,7 @@ jobs:
   chromium_cardio: *browser
   webkit_library: *browser
   webkit_gyms: *browser
+  webkit_inventory: *browser
   webkit_workout: *browser
   webkit_cardio: *browser
 
@@ -144,6 +151,7 @@ jobs:
       - chromium_cardio
       - webkit_library
       - webkit_gyms
+      - webkit_inventory
       - webkit_workout
       - webkit_cardio
     runs-on: ubuntu-24.04
@@ -152,7 +160,7 @@ jobs:
     outputs:
       page_digest: ${{ steps.gate.outputs.digest }}
     steps:
-      - name: Require lint, build and all eight passes on the same candidate
+      - name: Require lint, build and all nine passes on the same candidate
         id: gate
         env:
           RESULTS: ${{ toJSON(needs) }}
@@ -160,7 +168,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
-          for job in lint build {chromium,webkit}_{library,gyms,workout,cardio}; do
+          for job in lint build {chromium,webkit}_{library,gyms,workout,cardio} webkit_inventory; do
             echo "Checking $job"
             jq -e --arg job "$job" --arg digest "$DIGEST" '
               .[$job].result == "success" and
