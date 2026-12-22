@@ -9,7 +9,7 @@ import { normalizeCableName } from './cable-catalog.js';
 import {
   actionTarget, workoutActionKey, workoutAction, createWorkout, createWorkoutSet,
   localWorkoutDate, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
-  validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit,
+  validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
 } from './workout-model.js';
 
 const icons = {
@@ -54,6 +54,7 @@ function showElapsed(milliseconds) {
     ':' + String(t % 60).padStart(2, '0');
 }
 function movementRow(entry) {
+  if (isHistoricalOrphan(entry)) return { label: entry.name, equipment: null, type: 'other', actions: [] };
   const label = entry.name, equipment = entry.equipment_id ? { id: entry.equipment_id, image: entry.image } : null;
   return { label, equipment, type: entry.type, snapshotImage: entry.image,
     actions: [{ id: entry.action_id ?? entry.id, variant: entry.use }] };
@@ -861,6 +862,22 @@ export function mountWorkouts(root, { current, commit }) {
     return line;
   }
 
+  function historicalSets(entry) {
+    let rank = 0;
+    const sets = el('ul', 'workout-history-sets workout-orphan-sets');
+    sets.setAttribute('role', 'list');
+    for (const s of entry.sets) {
+      const reps = s.reps === null ? '次数未记录' : s.reps + ' 次';
+      const summary = s.weight === null ? reps : s.weight + ' ' + s.unit + ' × ' + reps;
+      sets.append(el('li', 'workout-history-set',
+        el('small', s.warmup ? 'warmup' : '', s.warmup ? '热身' : '第 ' + (++rank) + ' 组'),
+        el('b', '', summary), s.done ? '' : el('small', '', '未完成')));
+    }
+    return el('div', 'workout-orphan-details',
+      entry.source_label === entry.name ? '' : el('p', 'workout-note', '来源名称：' + entry.source_label),
+      entry.sets.length ? sets : hint('没有组记录。'));
+  }
+
   function movement(entry) {
     const frame = el('article', 'workout-movement');
     frame.dataset.workoutAction = entry.id;
@@ -876,11 +893,19 @@ export function mountWorkouts(root, { current, commit }) {
       if (sub) sub.append(' · ' + entry.sets.length + ' 组');
       else caption.append(el('span', 'sub', entry.sets.length + ' 组'));
     }
-    const head = el('div', 'workout-action-header', row,
-      tool('info', '查看' + entry.name + (entry.use ? ' · ' + entry.use : '') + '的详情', () => details(entry), 'accent'),
-      tool('trash', '移除' + entry.name + (entry.use ? ' · ' + entry.use : ''), () => removeMovement(entry)));
+    const orphan = isHistoricalOrphan(entry);
+    const label = entry.name + (entry.use ? ' · ' + entry.use : '');
+    const head = el('div', 'workout-action-header', row);
+    // Preserve the existing grid and avoid implying this archive entry has any shared history or notes.
+    if (orphan) head.append(el('span'));
+    else head.append(tool('info', '查看' + label + '的详情', () => details(entry), 'accent'));
+    head.append(tool('trash', '移除' + label, () => removeMovement(entry)));
     frame.append(head);
     if (!open) return frame;
+    if (orphan) {
+      frame.append(historicalSets(entry));
+      return frame;
+    }
     const units = el('span', 'workout-unit-picker');
     units.setAttribute('role', 'radiogroup');
     units.setAttribute('aria-label', '重量单位');
