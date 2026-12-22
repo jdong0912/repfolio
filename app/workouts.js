@@ -1,10 +1,10 @@
-import { mountCardio, cardioDisplayName } from './cardio.js';
+import { mountCardio } from './cardio.js';
 import { button, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { historyDate as showDate, historyList, cableNotePanels } from './action-history.js';
-import { workoutCalendar } from './workout-calendar.js';
+import { calendarSessions, workoutCalendar } from './workout-calendar.js';
 import { orderGesture, sortIcon } from './list-order.js';
 import { catalogTypes, gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
@@ -300,6 +300,7 @@ function chooseMovements({ current, add, existing }) {
 export function mountWorkouts(root, { current, commit, showRecords }) {
   const urls = photoURLs();
   let opened = null, tick = null, reordering = false;
+  let returnToGym = null, gymBack = null;
   let selectedDate = null, landingScroll = 0;
   const expanded = new Set();
   const resumeViews = new Map();
@@ -356,8 +357,8 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     current,
     write: (mutate) => enqueue(mutate, { sheetError: true }),
     returnCalendar: (date) => {
-      if (date) selectedDate = date;
-      render({ focus: true, restoreLanding: true });
+      if (date && !returnToGym) selectedDate = date;
+      finishRecord();
     },
   });
   const miniTitle = el('span', 'workout-mini-title');
@@ -440,6 +441,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       saveMark.dataset.state = state;
       saveMark.textContent = state === 'failed' ? '未保存' : state === 'saving' ? '正在保存…' : '';
     }
+    if (gymBack) gymBack.disabled = state !== 'idle';
     if (cardioHistoryButton) cardioHistoryButton.disabled = state !== 'idle';
     if (menuButton) menuButton.disabled = state !== 'idle';
     problem.hidden = !failure;
@@ -511,6 +513,27 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     }, { after, key, sheetError });
   }
 
+  // The dock is hidden while a record or cardio form is open. Never replace
+  // an active editor or pending save, even on a stale/programmatic activation.
+  function openFromGym(record, closeSheet, onReturn) {
+    if (opened || cardio.active() || failure || writing || jobs.length) {
+      sheet('请先返回训练', '关闭', 'view').body.append(hint('请先完成当前训练记录的编辑或保存，再打开另一条记录。'));
+      return;
+    }
+    closeSheet();
+    showRecords();
+    returnToGym = onReturn;
+    if (record.cardio) enterCardio(() => cardio.detail(record, '训练历史'));
+    else enter(record, { resume: true });
+  }
+
+  function finishRecord() {
+    const back = returnToGym;
+    returnToGym = null;
+    render({ focus: true, restoreLanding: true });
+    back?.();
+  }
+
   function enter(w, { resume = false } = {}) {
     // Pin the actually viewed date, even when the initial implicit 'today'
     // changes at midnight while the editor is open.
@@ -539,7 +562,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     opened = null;
     expanded.clear();
     reordering = false;
-    render({ focus: true, restoreLanding: true });
+    finishRecord();
   }
 
   function create(make) {
@@ -663,9 +686,10 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       button('删除这次训练', () => {
         panel.dialog.close();
         confirmChange('将删除这次训练的所有动作和组。此操作无法撤销。', '删除训练', async () => {
+          const confirm = document.querySelector('dialog[open]');
           await enqueue((data) => { data.workouts = data.workouts.filter((item) => item.id !== w.id); },
             { sheetError: true, after: leave });
-          document.querySelector('dialog[open]')?.close();
+          confirm?.close();
         });
       }, 'menu danger')
     );
@@ -977,7 +1001,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
 
   function render({ top = false, focus = false, restoreLanding = false } = {}) {
     disposeTypeMenu?.();
-    menuButton = cardioHistoryButton = disposeTypeMenu = null;
+    gymBack = menuButton = cardioHistoryButton = disposeTypeMenu = null;
     if (tick !== null) clearInterval(tick);
     tick = null;
     disposeOrder?.();
@@ -998,10 +1022,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       const today = localWorkoutDate();
       const data = current().data;
       const calendar = workoutCalendar({
-        today, selected: selectedDate ?? today, workouts: [
-          ...(data.workouts ?? []).map((r) => ({ ...r, cardio: false })),
-          ...(data.cardio ?? []).map((r) => ({ ...r, name: cardioDisplayName(r), cardio: true })),
-        ],
+        today, selected: selectedDate ?? today, workouts: calendarSessions(data),
         onSelect: (date) => { selectedDate = date; },
         onOpen: (session) => session.cardio === true ? enterCardio(() => cardio.detail(session)) : enter(session),
       });
@@ -1014,8 +1035,9 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     } else {
       root.classList.add('workout-open');
       title = el('h1', '', w.name);
-      const back = button(el('span', '', icon('back'), '训练'), leave, 'workout-back accent');
-      back.setAttribute('aria-label', '返回训练记录');
+      const back = button(el('span', '', icon('back'), returnToGym ? '训练历史' : '训练'), leave, 'workout-back accent');
+      if (returnToGym) gymBack = back;
+      back.setAttribute('aria-label', returnToGym ? '返回场馆训练历史' : '返回训练记录');
       const menu = tool('more', '训练选项', () => workoutMenu(w));
       const editName = tool('edit', '编辑训练名称', () => metadata(w, 'name'), 'workout-muted');
       const meta = button(el('span', '', icon('calendar'), showDate(w.date)), () => metadata(w, 'meta'), 'workout-meta');
@@ -1066,6 +1088,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
 
   render();
   return {
+    openFromGym,
     refresh: () => { if (!root.hidden) render(); },
     transition: () => {
       if (!root.hidden) render();
@@ -1078,6 +1101,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     },
     ready: () => jobs.length === 0 && !failure,
     reset: () => {
+      returnToGym = null;
       cardio.reset();
       opened = selectedDate = null;
       landingScroll = 0;

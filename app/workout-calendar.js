@@ -1,5 +1,5 @@
 import { cardioTypes } from './cardio-model.js';
-import { cardioGlyph } from './cardio.js';
+import { cardioDisplayName, cardioGlyph } from './cardio.js';
 import { button, el, field, hint, input, sheet, submit } from './ui.js';
 import { calendarColor, localWorkoutDate, validWorkoutDate, workoutOrder } from './workout-model.js';
 
@@ -98,6 +98,35 @@ function strengthGlyph() {
   return el('span', 'strength-glyph', svg);
 }
 
+// Calendar and gym history are two projections of the same saved sessions.
+export function calendarSessions(data, gymId) {
+  const inScope = r => gymId === undefined || r.gym_id === gymId;
+  return [
+    ...(data.workouts ?? []).filter(inScope).map(r => ({ ...r, cardio: false })),
+    ...(data.cardio ?? []).filter(inScope).map(r => ({ ...r, cardio: true, name: cardioDisplayName(r) })),
+  ];
+}
+
+export function workoutRecordRow(session, onOpen, { showGym = true } = {}) {
+  const cardio = session.cardio === true;
+  const facts = recordFacts(session);
+  if (showGym && session.gym_name) facts.push(session.gym_name);
+  const label = el('span', 'workout-record-copy', el('span', 'workout-record-name', session.name));
+  if (facts.length) {
+    const line = el('span', 'workout-record-facts');
+    facts.forEach((fact, i) => {
+      const gym = showGym && session.gym_name && i === facts.length - 1;
+      line.append(i ? ' · ' : '', el('span', gym ? 'workout-record-gym' : '', fact));
+    });
+    label.append(line);
+  }
+  const row = button(cardio ? cardioGlyph(session.type) : strengthGlyph(), () => onOpen(session), 'workout-record');
+  row.dataset.kind = cardio ? 'cardio' : 'strength';
+  row.setAttribute('aria-label', [session.name, cardio ? '有氧训练' : '力量训练', ...facts].join('，'));
+  row.append(label, el('i', 'arrow'));
+  return row;
+}
+
 // Native touch capture keeps the start target through pointerup. Do not cancel scroll/pinch,
 // swipe from a system edge, or reinterpret an initially vertical drag as a month change.
 function installMonthSwipe(grid, change) {
@@ -131,7 +160,7 @@ function installMonthSwipe(grid, change) {
   }, { capture: true });
 }
 
-function dateLabel(date) {
+export function dateLabel(date) {
   const [year, month, day] = parts(date);
   return year + ' 年 ' + month + ' 月 ' + day + ' 日';
 }
@@ -251,25 +280,7 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
       rows.append(hint('这天没有训练记录。'));
       return;
     }
-    for (const session of sessions) {
-      const cardio = session.cardio === true;
-      const facts = recordFacts(session);
-      if (session.gym_name) facts.push(session.gym_name);
-      const label = el('span', 'workout-record-copy', el('span', 'workout-record-name', session.name));
-      if (facts.length) {
-        const line = el('span', 'workout-record-facts');
-        facts.forEach((fact, i) => {
-          const gym = session.gym_name && i === facts.length - 1;
-          line.append(i ? ' · ' : '', el('span', gym ? 'workout-record-gym' : '', fact));
-        });
-        label.append(line);
-      }
-      const row = button(cardio ? cardioGlyph(session.type) : strengthGlyph(), () => onOpen(session), 'workout-record');
-      row.dataset.kind = cardio ? 'cardio' : 'strength';
-      row.setAttribute('aria-label', [session.name, cardio ? '有氧训练' : '力量训练', ...facts].join('，'));
-      row.append(label, el('i', 'arrow'));
-      rows.append(row);
-    }
+    for (const session of sessions) rows.append(workoutRecordRow(session, onOpen));
   }
 
   function renderMonth() {

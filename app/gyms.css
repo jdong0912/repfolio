@@ -205,3 +205,10 @@
 .gym-filter-picker-body .hint { margin-block: 9px; }
 .gym-filter-pick-count { color: var(--gray); font-size: .8rem; margin: 8px 0 4px; }
 .gym-filter-picker-body .link-choice > span { min-width: 0; overflow-wrap: anywhere; }
+
+.gym-history-entry {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding-inline-end: 4px; font-weight: 600;
+}
+.gym-history section + section { margin-block-start: 18px; }
+.gym-history .workout-day-heading { font-size: .92rem; margin: 12px 0 2px; }
