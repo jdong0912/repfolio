@@ -500,3 +500,6 @@ dialog.workout-picker:modal {
 /* Reuse the recorded-unit gutter; the toggle and numeric inputs retain one centerline. */
 .workout-unit-label { position: relative; }
 .workout-per-dumbbell { position: absolute; inset-inline-start: calc(100% + 3px); font-size: .63rem; font-weight: 500; color: var(--gray); }
+
+.workout-orphan-details { padding: 0 8px 8px; }
+.workout-orphan-sets { list-style: none; margin: 0; padding: 0; }

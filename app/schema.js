@@ -1,5 +1,6 @@
 import { genericCableStation } from './cable-catalog.js';
 import { cardioTypes, cardioMetrics, maxDuration } from './cardio-model.js';
+import { historicalOrphanKind } from './workout-model.js';
 import { equipmentTypes, standaloneTypes, parts, version } from './model.js';
 
 const id = { type: 'string', pattern: '^[A-Za-z0-9_-]{1,160}$' };
@@ -13,6 +14,26 @@ const table = (required, properties, extra) => ({
   type: 'array',
   items: { type: 'object', required, properties, ...extra },
 });
+const workoutSets = table(['id', 'weight', 'reps', 'unit', 'warmup', 'done'], {
+  id, weight: { type: ['number', 'null'], minimum: 0, maximum: 99999 },
+  reps: { type: ['integer', 'null'], minimum: 1, maximum: 9999 },
+  unit: { enum: ['kg', 'lb'] }, warmup: { type: 'boolean' }, done: { type: 'boolean' },
+});
+const catalogWorkoutEntries = table(['id', 'equipment_id', 'action_id', 'cable_definition_id', 'type', 'name', 'use', 'image', 'unit', 'sets'], {
+  id, kind: false, source_label: false,
+  equipment_id: { anyOf: [id, { type: 'null' }] },
+  action_id: { anyOf: [id, { type: 'null' }] },
+  cable_definition_id: { anyOf: [id, { type: 'null' }] }, type: { enum: [...equipmentTypes, ...standaloneTypes] },
+  name: text, use: { type: 'string' }, image: photo,
+  unit: { enum: ['kg', 'lb'] },
+  sets: workoutSets,
+});
+const historyOnlyEntries = table(['kind', 'id', 'name', 'source_label', 'sets'], {
+  kind: { const: historicalOrphanKind }, id,
+  name: { ...text, maxLength: 720 }, source_label: { ...text, maxLength: 720 },
+  sets: workoutSets,
+}, { additionalProperties: false });
+
 export const schema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Repfolio catalog v' + version,
@@ -35,19 +56,7 @@ export const schema = {
       created_at: { type: 'integer', minimum: 0 }, gym_id: { anyOf: [id, { type: 'null' }] },
       gym_name: { type: 'string' }, elapsed_ms: { type: 'integer', minimum: 0 },
       running_since: { type: ['integer', 'null'], minimum: 0 },
-      actions: table(['id', 'equipment_id', 'action_id', 'cable_definition_id', 'type', 'name', 'use', 'image', 'unit', 'sets'], {
-        id,
-        equipment_id: { anyOf: [id, { type: 'null' }] },
-        action_id: { anyOf: [id, { type: 'null' }] },
-        cable_definition_id: { anyOf: [id, { type: 'null' }] }, type: { enum: [...equipmentTypes, ...standaloneTypes] },
-        name: text, use: { type: 'string' }, image: photo,
-        unit: { enum: ['kg', 'lb'] },
-        sets: table(['id', 'weight', 'reps', 'unit', 'warmup', 'done'], {
-          id, weight: { type: ['number', 'null'], minimum: 0, maximum: 99999 },
-          reps: { type: ['integer', 'null'], minimum: 1, maximum: 9999 },
-          unit: { enum: ['kg', 'lb'] }, warmup: { type: 'boolean' }, done: { type: 'boolean' },
-        }),
-      }),
+      actions: { type: 'array', items: { oneOf: [catalogWorkoutEntries.items, historyOnlyEntries.items] } },
     }),
     equipment: table(['id', 'name', 'type'], {
       id: { ...id, not: { const: genericCableStation.id } }, name: text, type: { enum: equipmentTypes },
@@ -108,6 +117,7 @@ data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_meta
 data/catalog.json 的 workouts 是私人的训练记录。
 训练日期是本地日历日期（没有时区）；计时保存手动启停；每组原始重量和单位不转换。
 历史引用允许库中原器械、用法或场馆已删除，名称及图片作为快照保留。
+仅历史用法使用 kind=historical_orphan，保存 id、name、source_label、sets，不含目录 ID；不参与动作历史统计。
 data/catalog.json 的 cardio 是有氧记录，type 是应用内置项目的稳定标识；
 duration_s 按秒保存。可选指标省略时表示未填写；距离 km、坡度 %，楼梯机速度档位是原始机读数，
 楼层/步数分别保存，累计爬升 m、平均功率 W、平均心率 bpm，配速和速度不写入备份。

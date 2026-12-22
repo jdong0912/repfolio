@@ -1,6 +1,9 @@
 import { standaloneTypes, check, displayVariant, isRecord, newId, validPath } from './model.js';
 
 export const workoutUnits = ['kg', 'lb'];
+export const historicalOrphanKind = 'historical_orphan';
+export const isHistoricalOrphan = (entry) => entry.kind === historicalOrphanKind;
+const orphanKeys = new Set(['kind', 'id', 'name', 'source_label', 'sets']);
 const workoutId = (value) => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,160}$/.test(value);
 const nullableId = (value) => value === null || workoutId(value);
 const label = (value) => typeof value === 'string' && !!value.trim() && value.length <= 720;
@@ -61,7 +64,7 @@ export function actionTarget(row, action) {
 }
 
 export const workoutActionKey = (target) =>
-  JSON.stringify([target.equipment_id, target.action_id, target.cable_definition_id]);
+  isHistoricalOrphan(target) ? null : JSON.stringify([target.equipment_id, target.action_id, target.cable_definition_id]);
 
 export function workoutAction(row, action) {
   return {
@@ -77,6 +80,7 @@ export function workoutAction(row, action) {
 }
 
 export function workoutNotes(data, entry) {
+  if (isHistoricalOrphan(entry)) return '';
   if (entry.cable_definition_id !== null) {
     return data.cable_metadata?.find(row => row.definition_id === entry.cable_definition_id)?.notes ?? '';
   }
@@ -90,6 +94,7 @@ export function workoutHistory(data, currentId, target) {
   if (currentIndex < 0) return [];
   const current = workouts[currentIndex];
   const key = workoutActionKey(target);
+  if (key === null) return [];
   // A later-entered backfill is still earlier if its local date is earlier.
   // For the same date use creation time, with saved insertion order to break
   // the rare tie when two sessions were created in the same millisecond.
@@ -130,10 +135,10 @@ export const validWeight = (value) =>
   value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 99999);
 export const validReps = (value) =>
   value === null || (Number.isInteger(value) && value >= 1 && value <= 9999);
-export const canCompleteSet = (entry, set) => set.reps !== null && (entry.equipment_id === null || set.weight !== null);
+export const canCompleteSet = (entry, set) => set.reps !== null && (isHistoricalOrphan(entry) || entry.equipment_id === null || set.weight !== null);
 
 export function workoutImages(data) {
-  return (data.workouts ?? []).flatMap((w) => w.actions.map((a) => a.image));
+  return (data.workouts ?? []).flatMap((w) => w.actions.filter((a) => !isHistoricalOrphan(a)).map((a) => a.image));
 }
 
 export function validateWorkouts(data) {
@@ -152,13 +157,19 @@ export function validateWorkouts(data) {
     const entries = new Set();
     for (const a of w.actions) {
       unique(a, entries);
-      check((a.equipment_id === null ? standaloneTypes.includes(a.type) :
-        a.type === (a.cable_definition_id ? 'cable' : 'equipment')) && nullableId(a.equipment_id) && (
-        (workoutId(a.action_id) && a.cable_definition_id === null) ||
-        (a.action_id === null && workoutId(a.equipment_id) && workoutId(a.cable_definition_id))
-      ) && label(a.name) && typeof a.use === 'string' && a.use.length <= 720 &&
-        (a.image === null || validPath(a.image)) &&
-        workoutUnits.includes(a.unit) && Array.isArray(a.sets), error);
+      if (isHistoricalOrphan(a)) {
+        check(Object.keys(a).every((key) => orphanKeys.has(key)) &&
+          label(a.name) && label(a.source_label) && Array.isArray(a.sets), error);
+      } else {
+        check(!Object.hasOwn(a, 'kind') && !Object.hasOwn(a, 'source_label'), error);
+        check((a.equipment_id === null ? standaloneTypes.includes(a.type) :
+          a.type === (a.cable_definition_id ? 'cable' : 'equipment')) && nullableId(a.equipment_id) && (
+          (workoutId(a.action_id) && a.cable_definition_id === null) ||
+          (a.action_id === null && workoutId(a.equipment_id) && workoutId(a.cable_definition_id))
+        ) && label(a.name) && typeof a.use === 'string' && a.use.length <= 720 &&
+          (a.image === null || validPath(a.image)) &&
+          workoutUnits.includes(a.unit) && Array.isArray(a.sets), error);
+      }
       const sets = new Set();
       for (const s of a.sets) {
         unique(s, sets);

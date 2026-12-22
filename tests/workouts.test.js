@@ -202,3 +202,41 @@ test('hierarchical invalid data and duplicates fail closed', () => {
     assert.throws(() => validate(broken, media), /训练记录/);
   }
 });
+
+test('history-only entries retain provenance and sets without catalog linkage', async () => {
+  const { data, media, movement } = scenario();
+  const real = movement('e0', '正握');
+  real.sets.push(filled(real, 45, 10));
+  const orphan = {
+    kind: 'historical_orphan', id: 'old-curl', name: '器械弯举', source_label: '弯举（旧器械）',
+    sets: [
+      { id: 's1', weight: 25, reps: 12, unit: 'lb', warmup: true, done: true },
+      { id: 's2', weight: null, reps: 10, unit: 'kg', warmup: false, done: true },
+    ],
+  };
+  const current = movement('e0', '正握');
+  data.workouts.push(build('2026-12-01', [real, orphan]), build('2026-12-02', [current]));
+  validate(data, media);
+  assert.equal(workoutNotes(data, orphan), '');
+  assert.deepEqual(workoutHistory(data, data.workouts[1].id, orphan), []);
+  assert.deepEqual(workoutHistory(data, data.workouts[1].id, current).map(({sets}) => sets), [real.sets]);
+  assert(!query(data).some(row => row.label.includes(orphan.name)));
+  assert.deepEqual([...references(data)], ['media/x.png']);
+  const zip = await pack({ data, media });
+  const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
+  const json = (path) => JSON.parse(new TextDecoder().decode(files[path]));
+  const checkSchema = new Ajv({ strict: false }).compile(json('schema.json'));
+  assert(checkSchema(data));
+  const restored = await unpack(zip, async () => {});
+  assert.deepEqual(restored.data.workouts, data.workouts);
+  await assert.rejects(pack({ data, media, manifest: { kind: 'seed' } }), /训练记录/);
+  for (const extra of [
+    { action_id: 'a0' }, { equipment_id: null }, { cable_definition_id: 'cable-face-pull' },
+    { image: 'media/x.png' }, { kind: 'future' }, { source_label: '   ' },
+  ]) {
+    const invalid = structuredClone(data);
+    Object.assign(invalid.workouts[0].actions[1], extra);
+    assert.throws(() => validate(invalid, media), /训练记录/);
+    assert.equal(checkSchema(invalid), false);
+  }
+});
