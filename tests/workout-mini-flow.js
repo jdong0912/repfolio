@@ -18,11 +18,13 @@ const opened = (p, name) => p.locator('#records-view.workout-open h1').getByText
 const ready = p => p.locator('.workout-save-mark[data-state="idle"]').waitFor({state:'attached'});
 
 export async function workoutMiniFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision,disconnect,connect}) {
-  for (const [width,height, name] of [
-    [390,844, 'Push · 轻量'],
-    [320,720, 'Pull · Extra long session 蓝色绳索、窄距划船与后束训练'],
-  ]) {
-    const ctx = await browser.newContext({...options,viewport:{width,height},timezoneId:'UTC'});
+  const cases = [
+    [390,844,'Push · 轻量',true],
+    [320,720,'Pull · Extra long session 蓝色绳索、窄距划船与后束训练',true],
+  ];
+  if (browser.browserType().name() === 'webkit') cases.push([390,844,'Push · 轻量',false]);
+  for (const [width,height,name,mobile] of cases) {
+    const ctx = await browser.newContext({...options,isMobile:mobile,viewport:{width,height},timezoneId:'UTC'});
     try {
       const source=fixture(14), data=source.data;
       const fresh={...createWorkout(stamp),date:day,name,elapsed_ms:52*60000+3000};
@@ -62,7 +64,39 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
       const mainAction=p.locator('.workout-action-header .row').nth(5);
       await mainAction.tap();
       assert.equal(await mainAction.getAttribute('aria-expanded'),'true');
-      await scroller(p).evaluate(n=>{n.scrollTop=409;});
+      await scroller(p).evaluate(n=>{n.scrollTop=0;});
+      if (browser.browserType().name() === 'chromium') {
+        // Hit the actual app with trusted touch packets, not dispatchEvent()
+        // or a raw scrollTop assignment for the user's downward navigation.
+        const client = await ctx.newCDPSession(p);
+        const x = Math.round(width / 2), start = height - 90;
+        const send = (type,y) => client.send('Input.dispatchTouchEvent',{
+          type,touchPoints:y===null?[]:[{x,y,id:11}],
+        });
+        await send('touchStart',start);
+        for (let i=1;i<=12;i++) {
+          await send('touchMove',start-i*36);
+          await p.waitForTimeout(16);
+        }
+        await send('touchEnd',null);
+        // Do not detach: CDP input teardown can reset subsequent mobile taps.
+      } else if (!mobile) {
+        await p.mouse.move(width/2,height/2);
+        await p.mouse.wheel(0,409);
+      } else {
+        // Mobile WebKit exposes real tap, but neither wheel nor touch drag.
+        // Set the deep offset for mobile; also run the entire scenario with
+        // WebKit's trusted wheel input in our extra narrow desktop viewport.
+        await scroller(p).evaluate(n=>{n.scrollTop=409;});
+      }
+      await p.waitForFunction(()=>document.getElementById('content').scrollTop>350);
+      let before=await scroll(p);
+      for (let i=0;i<24;i++) {
+        await p.waitForTimeout(90);
+        const next=await scroll(p);
+        if (next===before) break;
+        before=next;
+      }
       const lastScroll=await scroll(p);
       assert(lastScroll>350);
       const header=await p.locator('.workout-running-toolbar').boundingBox();
@@ -136,6 +170,24 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
       assert.equal(await scroll(p),0);
       await back.tap();
 
+      if (width === 390 && mobile) {
+        // A typed, unsaved cardio draft must not be interrupted or committed
+        // simply because a strength timer remains active.
+        await btn(p,'新建训练').tap();
+        await btn(p,'有氧').tap();
+        await btn(p,'跑步').tap();
+        const seconds = p.locator('.cardio-form [name="seconds"]');
+        await seconds.fill('35');
+        assert.equal(await mini.isVisible(),false);
+        await mini.evaluate(button=>button.click()); // stale/programmatic activation cannot leave the draft
+        await opened(p,'跑步');
+        assert.equal(await seconds.inputValue(),'35');
+        await btn(p,'‹ 项目').tap();
+        await btn(p,'‹ 训练').tap();
+        await resume(name).waitFor();
+        assert.equal(await catalogRevision(p),committed,'discarded draft made no write and did not interrupt the strength clock');
+      }
+
       await disconnect(ctx);
       await p.reload();
       await btn(p,'训练').waitFor();
@@ -167,6 +219,8 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
       assert.equal(archived[0].running_since,null);
       assert.equal(archived[0].elapsed_ms,53*60000+4000);
       assert.equal(archived[0].actions[5].sets[0].reps,11);
+      const input=browser.browserType().name()==='chromium' ? 'trusted touch drag' : mobile ? 'mobile tap with deep scroll' : 'native wheel scroll';
+      console.log('workout mini-player:', width+'px', input, 'passed');
     } finally {
       await connect(ctx);
       await ctx.close();
