@@ -104,7 +104,7 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
       await tap(use(p,'测试共享绳索动作'),'编辑动作');
       editor=use(p,'测试共享绳索动作').locator('form');
       assert.equal(await files(editor),0);
-      await input(editor,'动作备注').fill('测试共享备注');
+      await input(editor,'通用备注').fill('测试共享备注');
       await saveInline(use(p,'测试共享绳索动作'));
       await close(p);
 
@@ -162,7 +162,7 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
         await tap(use(restored,'测试共享绳索动作'),'编辑动作');
         const legacyEditor=use(restored,'测试共享绳索动作').locator('form');
         assert.equal(await files(legacyEditor),0);
-        await tap(legacyEditor,'清空备注');
+        await tap(legacyEditor,'清空通用备注');
         if(process.env.REPFOLIO_USE_IMAGE_SHOTS) {
           await legacyEditor.scrollIntoViewIfNeeded();
           await restored.locator('#message:empty').waitFor({state:'attached'});

@@ -3,7 +3,7 @@ import { button, el, field, hint, input, sheet, submit, confirmChange, outsideTa
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
-import { historyDate as showDate, historyList } from './action-history.js';
+import { historyDate as showDate, historyList, cableNotePanels } from './action-history.js';
 import { workoutCalendar } from './workout-calendar.js';
 import { orderGesture, sortIcon } from './list-order.js';
 import { catalogTypes, gymTitle } from './model.js';
@@ -601,7 +601,8 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     box.replaceWith(label);
     const section = (title, child) => el('section', 'workout-detail-section', el('h3', '', title), child);
     const data = current().data;
-    panel.body.append(section('用法备注', el('p', 'workout-note', workoutNotes(data, entry) || '暂无备注')));
+    if (entry.cable_definition_id) panel.body.append(...cableNotePanels(data, entry));
+    else panel.body.append(section('用法备注', el('p', 'workout-note', workoutNotes(data, entry) || '暂无备注')));
     panel.body.append(section('动作历史', historyList(workoutHistory(data, opened, entry))));
   }
 

@@ -93,6 +93,9 @@ export const schema = {
       id, name: { type: 'string', minLength: 1, maxLength: 96 }, part: { enum: Object.keys(parts) },
     }),
     cable_notes: false,
+    cable_station_notes: table(['equipment_id', 'definition_id', 'notes'], {
+      equipment_id: { ...id, not: { const: genericCableStation.id } }, definition_id: id, notes: text,
+    }),
     cable_metadata: table(['definition_id', 'notes', 'image'], {
       definition_id: id, notes: { type: 'string' }, image: photo,
     }, { additionalProperties: false, anyOf: [
@@ -119,6 +122,8 @@ data/catalog.json 可含 gym_order（version=1，ids 是个人排序后的场馆
 记录 ID 稳定且在对应表内唯一。image、cover_image 为 media/ 下原图的相对路径。
 未设图片时显示占位；动作和器械图片各自随备份保留。其余字段可包含来源资料或附加属性。
 data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_metadata（按定义 ID 共用的备注与图片）。
+可选 cable_station_notes 是私人器械调节备注：由 equipment_id 和 definition_id 共同标识，notes 保存原文。
+更名不改变备注归属；删除后保留原始 ID，不按同名器械或动作重新匹配。初始资源包不含此表。
 通用绳索站与预置用法均由应用提供，不是用户记录；绳索训练按站点与定义 ID 记录。
 data/catalog.json 的 workouts 是私人的训练记录。
 训练日期是本地日历日期（没有时区）；计时保存手动启停；每组原始重量和单位不转换。

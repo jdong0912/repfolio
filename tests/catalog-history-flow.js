@@ -16,6 +16,7 @@ export async function catalogHistoryFlow({browser,options,open,openBackup,pick,s
   const note = '这一条是共享的动作备注。'.repeat(45);
   data.cable_metadata = [{definition_id:'cable-face-pull',notes:note,image:null}];
   data.equipment.push({id:'s1',type:'cable',name:'测试绳索站'},{id:'s2',type:'cable',name:'隔壁绳索站'});
+  data.cable_station_notes = [{ equipment_id:'s1', definition_id:'cable-face-pull',notes:'本站 7 格' }];
   data.actions.push({id:'d0',type:'dumbbell',equipment_id:null,name:'测试弯举',muscle_tags:['biceps'],notes:''});
   const cat = query(data);
   function move(id,variant, values) {
@@ -54,7 +55,8 @@ export async function catalogHistoryFlow({browser,options,open,openBackup,pick,s
       assert.equal(await dialog.locator('.warmup').count(),1);
       assert.equal(await dialog.locator('.workout-history-set small:not(.warmup)').count(),0);
       assert.deepEqual(await dialog.locator('.workout-history-heading b').allTextContents(),['2026 年 12 月 19 日','2025 年 12 月 18 日']);
-      assert.equal(await dialog.locator('.workout-note').textContent(),note);
+      assert.deepEqual(await dialog.locator('.history-note-panel h3').allTextContents(),['本器械备注','通用备注']);
+      assert.deepEqual(await dialog.locator('.workout-note').allTextContents(),['本站 7 格',note]);
       await btn('展开备注').tap(); await btn('收起备注').tap();
       const boxes=await dialog.locator('.workout-history-set').evaluateAll(ns=>ns.map(n=>{const b=n.getBoundingClientRect();return [Math.round(b.left),Math.round(b.width),n.scrollWidth-n.clientWidth]}));
       assert.deepEqual(boxes[0],boxes[3]); assert.deepEqual(boxes[0],boxes[4]); assert(boxes.every(b=>b[2]<=1));

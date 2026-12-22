@@ -1,3 +1,4 @@
+import { cableNoteScopes } from './cable-catalog.js';
 import { typeIcon } from './catalog-row.js';
 import { button, el, hint, image } from './ui.js';
 import { actionTarget, catalogHistory, workoutNotes } from './workout-model.js';
@@ -35,9 +36,9 @@ export function historyList(events) {
   return items;
 }
 
-function notePanel(notes, cable) {
+function notePanel(notes, title = '用法备注') {
   const section = el('section','workout-detail-section history-note-panel',
-    el('div','history-section-title',el('h3','','用法备注'),cable ? el('small','','绳索动作共享') : ''));
+    el('div','history-section-title',el('h3','',title)));
   if (!notes?.trim()) { section.append(hint('暂无备注')); return section; }
   const p = el('p','workout-note',notes);
   section.append(p);
@@ -59,6 +60,14 @@ function notePanel(notes, cable) {
   return section;
 }
 
+export function cableNotePanels(data, target) {
+  const { station, shared } = cableNoteScopes(data, target.equipment_id, target.cable_definition_id);
+  const panels = [];
+  if (station.trim()) panels.push(notePanel(station, '本器械备注'));
+  if (shared.trim()) panels.push(notePanel(shared, '通用备注'));
+  return panels.length ? panels : [notePanel('')];
+}
+
 export function actionHistoryTrigger(panel, current, equipment, action, name, heading = null, src = null) {
   const control = button('', () => {
     const target = actionTarget({equipment},action), {data} = current();
@@ -68,7 +77,7 @@ export function actionHistoryTrigger(panel, current, equipment, action, name, he
     const view = el('div','catalog-action-history',
       el('header','history-identity', image(src || typeIcon(equipment?.type ?? action.type)),
         el('div','', el('h3','',name), el('span','',caption))),
-      notePanel(workoutNotes(data,target), cable),
+      ...(cable ? cableNotePanels(data,target) : [notePanel(workoutNotes(data,target))]),
       el('section','workout-detail-section',el('h3','',cable ? '这台器械的历史' : '动作历史'),
         historyList(catalogHistory(data,target))));
     panel.replace('历史与备注',view,null,control,{ backLabel:'返回', backdrop:'view' });
