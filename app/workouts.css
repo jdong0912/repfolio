@@ -321,7 +321,8 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 }
 .workout-set:not(.is-done) .workout-number::before { background: #f0f3fa; }
 .workout-number:focus-within::before { background: #e9efff; box-shadow: inset 0 0 0 1px #b9c8f1; }
-.workout-number input {
+.workout-number input,
+.workout-number-value {
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -336,6 +337,8 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   font-variant-numeric: tabular-nums;
   outline: none;
 }
+.workout-number-value { display:grid; align-items:center; pointer-events:none; }
+.workout-number-value.is-missing { color:var(--gray); font-weight:500; }
 .workout-number input::placeholder { color: #627089; font-size: .76rem; font-weight: 500; opacity: 1; }
 .workout-number input:focus-visible { outline: none; }
 .workout-number input[aria-invalid='true'] { color: #b91c29; }
@@ -364,7 +367,8 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   stroke: transparent;
   color: var(--blue);
 }
-.workout-set-check[aria-pressed='true'] svg {
+.workout-set-check[aria-pressed='true'] svg,
+.workout-set.is-done .workout-archive-status svg {
   border-color: transparent;
   background: #eaf0ff;
   stroke: currentColor;
@@ -482,8 +486,7 @@ dialog.workout-picker:modal {
 .workout-history-set { border-radius: 8px; background: var(--soft); padding: 6px 8px; font-size: .8rem; }
 .workout-history-set > small:not(.warmup) { color: var(--gray); }
 
-/* Identical tracks across sessions; empty tracks remain space, never fake sets.
-   Scope to matched history: orphan snapshots are a separate non-catalog view. */
+/* Identical tracks across sessions; empty tracks remain space, never fake sets. */
 .action-history-list .workout-history-sets { grid-template-columns: repeat(3,minmax(0,1fr)); gap:5px; list-style:none; margin:0; padding:0; align-items:end; }
 .action-history-list .workout-history-set { min-inline-size:0; display:grid; align-content:end; justify-content:stretch; gap:1px; min-block-size:32px; padding:6px 7px; border-radius:8px; background:#f2f4f8; }
 .action-history-list .history-result { font-variant-numeric:tabular-nums; font-size:.78rem; line-height:1.25; font-weight:660; overflow-wrap:anywhere; }
@@ -515,8 +518,11 @@ dialog.workout-picker:modal {
 .workout-unit-label { position: relative; }
 .workout-per-dumbbell { position: absolute; inset-inline-start: calc(100% + 3px); font-size: .63rem; font-weight: 500; color: var(--gray); }
 
-.workout-orphan-details { padding: 0 8px 8px; }
-.workout-orphan-sets { list-style: none; margin: 0; padding: 0; }
+.workout-archive-sets { padding-block-end:8px; }
+.workout-archive-rank, .workout-archive-status { display:grid; place-items:center; }
+.workout-archive-rank { min-block-size:44px; color:#4e5b70; font-weight:550; }
+/* An unfilled archived value is not an invitation to type. */
+.workout-archive-sets .workout-number::before { background:transparent; }
 
 /* Use the existing non-scrolling dock track and safe-area inset. */
 #app { --workout-mini-height: 46px; --workout-mini-gap: 8px; }

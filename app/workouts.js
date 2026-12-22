@@ -864,12 +864,22 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     return heading;
   }
 
-  function buildSet(entry, set, index, normalRank) {
+  function setLine(set) {
     const line = el('div', 'workout-set');
     line.dataset.setId = set.id;
     line.classList.toggle('is-done', set.done);
-    const tag = set.warmup ? '热身' : String(normalRank).padStart(2, '0');
-    const rank = button(el('span', 'workout-rank-chip' + (set.warmup ? ' warmup' : ''), tag, icon('chevron')), () => {
+    return line;
+  }
+
+  function rankChip(set, normalRank, interactive = false) {
+    return el('span', 'workout-rank-chip' + (set.warmup ? ' warmup' : ''),
+      set.warmup ? '热身' : String(normalRank).padStart(2, '0'),
+      interactive ? icon('chevron') : '');
+  }
+
+  function buildSet(entry, set, index, normalRank) {
+    const line = setLine(set);
+    const rank = button(rankChip(set, normalRank, true), () => {
       const menu = sheet('第 ' + (index + 1) + ' 组选项', '取消', 'menu');
       if (!set.done && set.unit !== entry.unit) {
         menu.body.append(button('改用 ' + entry.unit + '（清空重量）', () => {
@@ -965,20 +975,38 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     return line;
   }
 
+  function setLabels(unit) {
+    return el('div', 'workout-set workout-set-labels',
+      el('span', '', '组'), el('span', 'workout-unit-label', unit),
+      el('span', 'workout-reps-label', '次数'), el('span', '', '完成'));
+  }
+
   function historicalSets(entry) {
-    let rank = 0;
-    const sets = el('ul', 'workout-history-sets workout-orphan-sets');
-    sets.setAttribute('role', 'list');
-    for (const s of entry.sets) {
-      const reps = s.reps === null ? '次数未记录' : s.reps + ' 次';
-      const summary = s.weight === null ? reps : s.weight + ' ' + s.unit + ' × ' + reps;
-      sets.append(el('li', 'workout-history-set',
-        el('small', s.warmup ? 'warmup' : '', s.warmup ? '热身' : '第 ' + (++rank) + ' 组'),
-        el('b', '', summary), s.done ? '' : el('small', '', '未完成')));
+    const region = el('section', 'workout-archive-sets');
+    region.setAttribute('aria-label', '组记录（只读）');
+    if (!entry.sets.length) {
+      region.append(hint('没有组记录。'));
+      return region;
     }
-    return el('div', 'workout-orphan-details',
-      entry.source_label === entry.name ? '' : el('p', 'workout-note', '来源名称：' + entry.source_label),
-      entry.sets.length ? sets : hint('没有组记录。'));
+    const list = el('div', 'workout-sets', setLabels('重量'));
+    const number = (value, label) => el('div', 'workout-number',
+      el('span', 'workout-sr', label + (value === null ? '未记录' : '：')),
+      el('span', 'workout-number-value' + (value === null ? ' is-missing' : ''), value === null ? '—' : String(value)));
+    let rank = 0;
+    for (const set of entry.sets) {
+      if (!set.warmup) rank++;
+      const line = setLine(set);
+      line.append(
+        el('span', 'workout-archive-rank', rankChip(set, rank)),
+        el('div', 'workout-load', number(set.weight, '重量'),
+          el('small', 'workout-recorded-unit', set.weight === null ? '' : set.unit)),
+        number(set.reps, '次数'),
+        el('span', 'workout-set-check workout-archive-status', icon('check'),
+          el('span', 'workout-sr', set.done ? '已完成' : '未完成')));
+      list.append(line);
+    }
+    region.append(list);
+    return region;
   }
 
   function movement(entry) {
@@ -994,7 +1022,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     const label = movementDescription(entry);
     const head = el('div', 'workout-action-header', row);
     // Preserve the existing grid and avoid implying this archive entry has any shared history or notes.
-    if (orphan) head.append(el('span'));
+    if (orphan) head.append(Object.assign(el('span'), { ariaHidden: 'true' }));
     else head.append(tool('info', '查看' + label + '的详情', () => details(entry), 'accent'));
     head.append(tool('trash', '移除' + label, () => removeMovement(entry)));
     frame.append(head);
@@ -1029,10 +1057,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       };
       units.append(el('label', '', choice, el('span', '', unit)));
     }
-    const labels = el('div', 'workout-set workout-set-labels',
-      el('span', '', '组'),
-      el('span', 'workout-unit-label', units),
-      el('span', 'workout-reps-label', '次数'), el('span', '', '完成'));
+    const labels = setLabels(units);
     if (entry.type === 'dumbbell') labels.querySelector('.workout-unit-label').append(el('small', 'workout-per-dumbbell', '单只'));
     const setList = el('div', 'workout-sets', labels);
     let rank = 0;
