@@ -522,7 +522,8 @@ dialog.workout-picker:modal {
 .workout-archive-rank, .workout-archive-status { display:grid; place-items:center; }
 .workout-archive-rank { min-block-size:44px; color:#4e5b70; font-weight:550; }
 /* An unfilled archived value is not an invitation to type. */
-.workout-archive-sets .workout-number::before { background:transparent; }
+.workout-set:not(.is-done) .workout-number:has(.workout-number-value)::before { background:transparent; }
+.workout-archive-incomplete { color:var(--gray); font-size:.68rem; }
 
 /* Use the existing non-scrolling dock track and safe-area inset. */
 #app { --workout-mini-height: 46px; --workout-mini-gap: 8px; }

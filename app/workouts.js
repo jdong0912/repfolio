@@ -1001,8 +1001,9 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
         el('div', 'workout-load', number(set.weight, '重量'),
           el('small', 'workout-recorded-unit', set.weight === null ? '' : set.unit)),
         number(set.reps, '次数'),
-        el('span', 'workout-set-check workout-archive-status', icon('check'),
-          el('span', 'workout-sr', set.done ? '已完成' : '未完成')));
+        el('span', 'workout-set-check workout-archive-status',
+          set.done ? icon('check') : el('span','workout-archive-incomplete','未完成'),
+          set.done ? el('span', 'workout-sr', '已完成') : ''));
       list.append(line);
     }
     region.append(list);

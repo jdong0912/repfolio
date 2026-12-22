@@ -53,6 +53,9 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
     assert.deepEqual(await readonly.locator('.workout-recorded-unit').allTextContents(), ['lb','','kg']);
     assert.deepEqual(await readonly.locator('.workout-rank-chip').allTextContents(), ['热身','01','02']);
     assert.deepEqual(await readonly.locator('.workout-archive-status').allTextContents(), ['已完成','未完成','未完成']);
+    const staticFill = await readonly.locator('.workout-set:not(.is-done) .workout-number').first()
+      .evaluate(node => getComputedStyle(node, '::before').backgroundColor);
+    assert.equal(staticFill, 'rgba(0, 0, 0, 0)');
     assert.equal(await readonly.locator('input,select,button,textarea,[tabindex],[contenteditable]').count(), 0);
     assert.equal(await p.getByText(/来源名称|旧馆夹胸（原称）/).count(), 0);
     assert.match(await movement.locator('.thumb img').getAttribute('src'), /icon-other[^/]*\.svg$/);
@@ -70,6 +73,7 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
     assert.equal(await p.locator('#content').evaluate(n=>n.scrollWidth<=n.clientWidth+1), true);
     if(screenshot && process.env.REPFOLIO_ORPHAN_SHOTS) {
       await regular.scrollIntoViewIfNeeded();
+      await p.locator('#message:empty').waitFor({ state:'attached' });
       await p.screenshot({path:process.env.REPFOLIO_ORPHAN_SHOTS+'/orphan-strength-'+browser.browserType().name()+'-'+width+'.png'});
     }
     await movement.getByRole('button',{name:'移除把手式蝴蝶机飞鸟',exact:true}).tap();
@@ -79,40 +83,40 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
     assert.equal(await theHeader.getAttribute('aria-expanded'),'true');
   }
   for (const width of [320,390]) {
-  const device = { ...options,viewport:{width,height:844} };
-  const context = await browser.newContext(device);
-  let exported;
-  try {
-    const p = await open(context);
-    await restore(p, input);
-    await openWorkout(p, '2026-12-01', '导入的历史训练');
-    assert.equal(await p.locator('[data-workout-action]').count(), 2);
-    await checkOrphanRow(p,width,true);
-    await button(p, '添加动作').click();
-    assert.equal(await p.locator('dialog[open]').getByText('把手式蝴蝶机飞鸟', { exact: true }).count(), 0);
-    await button(p, '取消').click();
-    await button(p, '返回训练记录').click();
-    await openWorkout(p, '2026-12-02', '较新的训练', false);
-    await p.locator('[data-workout-action]').getByRole('button', { name: /的详情$/ }).click();
-    const details = p.locator('dialog.workout-details[open]');
-    await details.getByText('45 kg × 10', { exact: true }).waitFor();
-    assert.equal(await details.getByText(/35 lb|把手式蝴蝶机飞鸟/).count(), 0);
-    await button(p, '关闭').click();
-    await button(p, '返回训练记录').click();
-    exported = await exportBackup(p);
-    assert.deepEqual(exported.snapshot.data.workouts, archives.data.workouts);
-  } finally {
-    await context.close();
-  }
-  const second = await browser.newContext(device);
-  try {
-    const p = await open(second);
-    await restore(p, exported.bytes);
-    await openWorkout(p, '2026-12-01', '导入的历史训练');
-    await checkOrphanRow(p,width);
-  } finally {
-    await second.close();
-  }
+    const device = { ...options,viewport:{width,height:844} };
+    const context = await browser.newContext(device);
+    let exported;
+    try {
+      const p = await open(context);
+      await restore(p, input);
+      await openWorkout(p, '2026-12-01', '导入的历史训练');
+      assert.equal(await p.locator('[data-workout-action]').count(), 2);
+      await checkOrphanRow(p,width,true);
+      await button(p, '添加动作').click();
+      assert.equal(await p.locator('dialog[open]').getByText('把手式蝴蝶机飞鸟', { exact: true }).count(), 0);
+      await button(p, '取消').click();
+      await button(p, '返回训练记录').click();
+      await openWorkout(p, '2026-12-02', '较新的训练', false);
+      await p.locator('[data-workout-action]').getByRole('button', { name: /的详情$/ }).click();
+      const details = p.locator('dialog.workout-details[open]');
+      await details.getByText('45 kg × 10', { exact: true }).waitFor();
+      assert.equal(await details.getByText(/35 lb|把手式蝴蝶机飞鸟/).count(), 0);
+      await button(p, '关闭').click();
+      await button(p, '返回训练记录').click();
+      exported = await exportBackup(p);
+      assert.deepEqual(exported.snapshot.data.workouts, archives.data.workouts);
+    } finally {
+      await context.close();
+    }
+    const second = await browser.newContext(device);
+    try {
+      const p = await open(second);
+      await restore(p, exported.bytes);
+      await openWorkout(p, '2026-12-01', '导入的历史训练');
+      await checkOrphanRow(p,width);
+    } finally {
+      await second.close();
+    }
   }
   console.log('orphan workout rows: aligned at 320/390, keyboard disclosure, read-only values, cancel removal, no visible source and unchanged backup round trip');
 }
