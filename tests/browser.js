@@ -1884,6 +1884,8 @@ try {
     });
   }
   if (!shard || shard === 'offline') {
+    const { backupFreshnessFlow } = await import('./backup-freshness-flow.js');
+    await backupFreshnessFlow({browser, options, open, openBackup, pick, saved});
     await storageRecoveryFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {
