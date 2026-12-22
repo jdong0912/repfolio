@@ -110,6 +110,32 @@
   margin-top: 22px;
 }
 
+.gym-notes { margin-block-start: 5px; }
+.gym-detail .body > [inert] { opacity: .55; }
+.gym-note-header { display: flex; align-items: center; justify-content: space-between; }
+.gym-note-header h3 { margin: 0; font-size: .94rem; }
+.gym-note-entry {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  font-size: .875rem;
+}
+.gym-note-text {
+  margin: 0;
+  font-size: .94rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.gym-note-form .field { margin-block-start: 10px; }
+.gym-note-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-block-start: 8px;
+}
+.gym-note-footer button { min-block-size: 48px; }
+.gym-note-footer .primary { margin: 0; }
+
 .gym-order-controls { display: flex; align-items: center; gap: 7px; }
 .gym-order-toggle, .gym-sort-grip { min-width: 44px; min-height: 44px; }
 .gym-order-toggle { font-size: .87rem; }
