@@ -1,0 +1,122 @@
+// Drag by the grip only. The host's content track remains normally scrollable
+// from every other part of the row. A preview never changes DOM/storage order.
+export function orderGesture({ list, header, scroller, place, announce, grip, enabled = () => true }) {
+  let drag = null, raf = 0, suppressClick = false;
+  const listens = new AbortController();
+  const options = { signal: listens.signal };
+  const rect = () => scroller.getBoundingClientRect();
+  function verticalEdges() {
+    const box = rect();
+    return [Math.max(box.top, header.getBoundingClientRect().bottom), box.bottom];
+  }
+  function preview() {
+    const { row, y, y0, scroll0 } = drag;
+    const [top, bottom] = verticalEdges();
+    const position = Math.max(top, Math.min(bottom, y));
+    const remaining = [...list.children].filter((item) => item !== row);
+    const next = remaining.find((item) => {
+      const box = item.getBoundingClientRect();
+      return position < box.top + box.height / 2;
+    }) ?? null;
+    drag.next = next;
+    const offset = y - y0 + scroller.scrollTop - scroll0;
+    // An out-of-bounds translated box increases a Chromium scroll track's
+    // scrollHeight. Clamp the lifted row so autoscroll can actually reach an end.
+    const sourceTop = row.offsetTop;
+    const max = list.clientHeight - sourceTop - row.offsetHeight;
+    row.style.setProperty('--list-drag-y', Math.max(-sourceTop, Math.min(max, offset)) + 'px');
+    const marker = next ? next.getBoundingClientRect().top : remaining.at(-1)?.getBoundingClientRect().bottom;
+    const show = row.nextElementSibling !== next && marker >= top && marker <= bottom;
+    list.classList.toggle('has-drop-marker', show);
+    if (show) list.style.setProperty('--list-marker-y', marker - list.getBoundingClientRect().top + 'px');
+  }
+  function frame(time) {
+    if (!drag?.started) return;
+    const [top, bottom] = verticalEdges();
+    const zone = Math.min(68, Math.max(0, (bottom - top) / 3));
+    const { y } = drag;
+    if (zone) {
+      const speed = y < top + zone ? -Math.min(1, (top + zone - y) / zone)
+        : y > bottom - zone ? Math.min(1, (y - bottom + zone) / zone) : 0;
+      if (speed) {
+        const delta = Math.min(32, time - (drag.lastFrame ?? time));
+        scroller.scrollTop += speed * delta * .84;
+      }
+    }
+    drag.lastFrame = time;
+    preview();
+    raf = requestAnimationFrame(frame);
+  }
+  function finish(drop) {
+    if (!drag) return;
+    const { row, handle, id, next, started } = drag;
+    drag = null;
+    cancelAnimationFrame(raf);
+    row.classList.remove('is-dragged');
+    list.classList.remove('is-dragging', 'has-drop-marker');
+    row.style.removeProperty('--list-drag-y');
+    list.style.removeProperty('--list-marker-y');
+    try { if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id); } catch {}
+    if (started) {
+      suppressClick = true;
+      if (drop) place(row, next, handle, document.activeElement === handle);
+      else announce('已取消排序');
+    }
+  }
+  // WPE WebKit can promote even a button grip to native drag/drop after
+  // the first mouse move. That default steals the rest of the pointer stream.
+  list.addEventListener('dragstart', (event) => {
+    if (drag || event.target.closest(grip)) event.preventDefault();
+  }, options);
+  list.addEventListener('pointerdown', (event) => {
+    if (drag || !enabled() || !event.isPrimary || event.button !== 0) return;
+    const handle = event.target.closest(grip);
+    if (!handle) return;
+    suppressClick = false;
+    try { handle.setPointerCapture(event.pointerId); } catch { return; }
+    drag = { id: event.pointerId, handle, row: handle.parentElement, y0: event.clientY,
+      y: event.clientY, scroll0: scroller.scrollTop, next: handle.parentElement.nextElementSibling };
+  }, options);
+  document.addEventListener('pointermove', (event) => {
+    if (drag?.id !== event.pointerId) return;
+    drag.y = event.clientY;
+    if (!drag.started && Math.abs(drag.y - drag.y0) >= 5) {
+      drag.started = true;
+      drag.row.classList.add('is-dragged');
+      list.classList.add('is-dragging');
+      raf = requestAnimationFrame(frame);
+    }
+    if (drag.started) preview();
+  }, options);
+  document.addEventListener('pointerup', (event) => {
+    if (drag?.id !== event.pointerId) return;
+    const { left, right } = list.getBoundingClientRect();
+    const [top, bottom] = verticalEdges();
+    if (drag.started) {
+      drag.y = event.clientY;
+      preview();
+    }
+    finish(event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom);
+  }, options);
+  const cancelPointer = (event) => { if (drag?.id === event.pointerId) finish(false); };
+  for (const name of ['pointercancel', 'lostpointercapture']) document.addEventListener(name, cancelPointer, options);
+  document.addEventListener('keydown', (event) => {
+    if (!drag || event.key !== 'Escape') return;
+    event.preventDefault();
+    finish(false);
+  }, options);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) finish(false); }, options);
+  window.addEventListener('blur', () => finish(false), options);
+  return {
+    takeClick: () => {
+      const suppress = suppressClick;
+      suppressClick = false;
+      return suppress;
+    },
+    dispose: () => {
+      finish(false);
+      listens.abort();
+    },
+  };
+}
+

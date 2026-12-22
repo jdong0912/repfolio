@@ -21,8 +21,8 @@ const cardioCount = (data) => data.cardio?.length ?? 0;
 const workoutCount = (data) => data.workouts?.length ?? 0;
 function verifySeed(manifest, data) {
   check(manifest.kind !== 'seed' || (customCount(data) === 0 &&
-    !(data.cable_metadata?.length) && workoutCount(data) === 0 && cardioCount(data) === 0),
-  '初始资源包不能包含自建目录用法、绳索动作资料或训练记录');
+    !(data.cable_metadata?.length) && !data.gym_order && workoutCount(data) === 0 && cardioCount(data) === 0),
+  '初始资源包不能包含自建目录用法、绳索动作资料、训练记录或私人排序');
 }
 async function digest(bytes) {
   const sum = await crypto.subtle.digest('SHA-256', bytes);

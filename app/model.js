@@ -35,7 +35,7 @@ export function canImport({ data, media }) {
   return media.size === 0 && collections.every((key) => data[key].length === 0) &&
     (data.cable_definitions?.length ?? 0) === 0 && (data.cable_metadata?.length ?? 0) === 0 &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) ||
-      key === 'cable_definitions' || key === 'cable_metadata' || key === 'workouts' || key === 'cardio') &&
+      key === 'cable_definitions' || key === 'cable_metadata' || key === 'workouts' || key === 'cardio' || key === 'gym_order') &&
     (data.cardio?.length ?? 0) === 0 &&
     (data.workouts?.length ?? 0) === 0;
 }
@@ -133,6 +133,14 @@ export function validate(data, media) {
   validateCardio(data);
   const equipment = ids(data.equipment);
   const gyms = ids(data.gyms);
+  if (Object.hasOwn(data, 'gym_order')) {
+    const order = data.gym_order;
+    // Missing gyms can result from edits in an older v8 client. Do not let an
+    // obsolete display preference make an otherwise valid backup unreadable.
+    check(isRecord(order) && order.version === 1 && Object.keys(order).length === 2 &&
+      Array.isArray(order.ids) && order.ids.every(validId) && new Set(order.ids).size === order.ids.length,
+    '健身房排序格式无效');
+  }
   ids(data.actions);
   const byId = new Map(data.actions.map((a) => [a.id, a]));
   const machines = new Map(data.equipment.map((e) => [e.id, e]));
@@ -264,6 +272,11 @@ export function linkEquipment(data, gymId, selectedEquipmentIds) {
 export function remove(data, kind, id) {
   if (kind === 'gyms') {
     data.gyms = data.gyms.filter((g) => g.id !== id);
+    if (data.gym_order) {
+      const remaining = new Set(data.gyms.map(gym => gym.id));
+      data.gym_order.ids = data.gym_order.ids.filter(gymId => remaining.has(gymId));
+      if (!data.gyms.length) delete data.gym_order;
+    }
     data.gym_equipment = data.gym_equipment.filter((g) => g.gym_id !== id);
   } else if (kind === 'equipment') {
     data.equipment = data.equipment.filter((e) => e.id !== id);

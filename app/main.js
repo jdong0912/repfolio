@@ -169,7 +169,7 @@ async function start() {
   const current = () => state;
   let timer;
   let writes = Promise.resolve();
-  const view = views(() => workouts.transition());
+  const view = views(() => { workouts.transition(); gyms.transition(); });
   function serialized(run) {
     const result = writes.then(run);
     writes = result.catch(() => {});
