@@ -35,15 +35,20 @@ export function outsideTap(node, { active, outside, dismiss, signal }) {
     tap = null;
     if (e.button !== 0 || !outside(e)) return;
     tap = { id: e.pointerId, x: e.clientX, y: e.clientY, valid: true, up: false };
-    block(e); // In particular don't focus a control behind a non-modal popover.
+    if (e.pointerType === 'mouse') e.preventDefault();
+    e.stopImmediatePropagation(); // Keep the mobile compatibility click for final dismissal.
   });
   function track(e) {
     if (!tap || e.pointerId !== tap.id) return false;
     if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8 || !outside(e)) tap.valid = false;
     return true;
   }
+  // Touch activation synthesizes mousedown after pointerup. Stop that
+  // default focus transfer without cancelling touch pointerdown (Safari
+  // suppresses the eventual click if touch pointerdown was cancelled).
+  listen('mousedown', e => { if (active() && tap) block(e); });
   listen('pointermove', track);
-  listen('pointerup', e => { if (track(e)) { tap.up = true; block(e); } });
+  listen('pointerup', e => { if (track(e)) { tap.up = true; e.stopImmediatePropagation(); } });
   listen('pointercancel', () => { tap = null; });
   listen('click', e => {
     const ended = tap;
@@ -52,6 +57,7 @@ export function outsideTap(node, { active, outside, dismiss, signal }) {
     block(e);
     if (ended?.valid && ended.up && outside(e)) dismiss();
   });
+  return () => tap !== null;
 }
 
 export function sheet(title, close = '取消', backdrop = 'protected') {

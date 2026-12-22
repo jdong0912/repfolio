@@ -57,6 +57,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await strength(p).waitFor();
     await name(p, '动作库').tap();
     await strength(p).waitFor({ state: 'hidden' });
+    assert(await plus(p).isVisible(), 'dismissal did not activate the covered library tab');
     await openRecords(p);
     await strength(p).waitFor({ state: 'hidden' });
     await count(p, 0);
@@ -108,8 +109,9 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await openRecords(p);
     await plus(p).tap();
     await strength(p).waitFor();
-    await p.getByRole('heading', { name: '训练', exact: true }).tap();
+    await name(p, '动作库').tap();
     await strength(p).waitFor({ state: 'hidden' });
+    assert(await plus(p).isVisible(), 'fallback must consume the covered tab tap');
     await plus(p).press('Enter');
     await strength(p).waitFor();
     await focused(p, strength(p));

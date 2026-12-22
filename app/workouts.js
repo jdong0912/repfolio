@@ -159,7 +159,7 @@ function workoutTypePicker(choose, createCardio) {
   }
   // Manual popover keeps native layering/positioning without firing controls
   // behind it on a dismissing tap. Fallback follows exactly the same policy.
-  outsideTap(document, {
+  const outsidePending = outsideTap(document, {
     active: () => isOpen() && !document.querySelector('dialog[open]'),
     outside: event => !host.contains(event.target) &&
       ![trigger, panel].some(node => {
@@ -177,7 +177,7 @@ function workoutTypePicker(choose, createCardio) {
     event.preventDefault();
   }, opts);
   host.addEventListener('focusout', (event) => {
-    if (event.relatedTarget && !host.contains(event.relatedTarget)) close();
+    if (event.relatedTarget && !host.contains(event.relatedTarget) && !outsidePending()) close();
   }, opts);
   return { host, trigger, dispose() { close(); controller.abort(); } };
 }

@@ -31,10 +31,13 @@ export async function overlayFlow({ browser, options, open, openBackup, saved, p
       const previous = await check.isChecked();
       await check.tap(); assert.equal(await check.isChecked(), !previous);
       await tapOutside(); await count(1);
+      assert(await btn('编辑所在健身房').evaluate(node => node === document.activeElement));
       await btn('编辑所在健身房').tap(); assert.equal(await check.isChecked(), previous);
       await tapOutside(); await count(1);
-      await btn('编辑器械').tap(); await tapOutside(); await count(1);
-      assert(await modal.locator('form').isVisible());
+      await btn('编辑器械').tap();
+      const machineName = modal.getByLabel('器械名称', {exact:true});
+      await machineName.fill('保留未保存修改'); await tapOutside(); await count(1);
+      assert.equal(await machineName.inputValue(), '保留未保存修改');
       await btn('取消', modal.locator('form')).tap();
       await btn('删除器械').tap(); await tapOutside(); await count(1);
       assert(await btn('确认删除器械').isVisible());
@@ -61,8 +64,11 @@ export async function overlayFlow({ browser, options, open, openBackup, saved, p
       await p.keyboard.press('Escape'); await count(0);
       await btn('训练选项').tap(); await btn('编辑日期与健身房').tap();
       await tapOutside(); await count(1); await btn('取消', modal).tap(); await count(0);
-      await btn('添加动作').tap(); await btn('类型', modal).tap(); await tapOutside(); await count(1);
-      assert(await btn('类型', modal).isVisible()); await tapOutside(); await count(0);
+      await btn('添加动作').tap(); await btn('类型', modal).tap();
+      // Full-height native-style workout pickers expose no backdrop on some narrow screens.
+      const cancelPicker = async () => (await modal.boundingBox()).y > 10 ? tapOutside() : btn('取消', modal).tap();
+      await cancelPicker(); await count(1);
+      assert(await btn('类型', modal).isVisible()); await cancelPicker(); await count(0);
       assert.equal(await p.locator('.workout-movement').count(), 0);
       await btn('返回训练记录').tap();
       await btn('更多').tap(); await btn('抹掉全部数据').tap(); await tapOutside(); await count(1);
