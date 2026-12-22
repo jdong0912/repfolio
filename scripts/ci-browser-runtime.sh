@@ -32,8 +32,8 @@ extract() {
 }
 
 # Extract disjoint trees in parallel. No apt, privileged writes or shared cache.
-assets=(usr/share/fonts etc/fonts/conf.avail)
-if [[ $engine == webkit ]]; then assets+=(usr/lib/x86_64-linux-gnu); fi
+assets=(usr/share/fonts usr/share/fontconfig etc/fonts)
+if [[ $engine == webkit ]]; then assets+=(usr/lib/x86_64-linux-gnu usr/share/glvnd); fi
 extract "$deps" "${assets[@]}" &
 assets_pid=$!
 extract "$layer" "ms-playwright/$browser" &
@@ -64,19 +64,26 @@ if [[ $engine == webkit ]]; then
     python3 -c 'import ctypes; ctypes.CDLL("libGLESv2.so.2"); ctypes.CDLL("libx264.so.164")'
   )
   {
+    echo "__EGL_VENDOR_LIBRARY_DIRS=$root/usr/share/glvnd/egl_vendor.d"
+    echo "LIBGL_DRIVERS_PATH=$libs/dri"
     echo "BROWSER_PATH=$root/ms-playwright/$browser/pw_run.sh"
     echo "GST_PLUGIN_SYSTEM_PATH_1_0=$libs/gstreamer-1.0"
     echo "GST_PLUGIN_SCANNER=$libs/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner"
   } >> "$GITHUB_ENV"
 fi
 
-# Keep CJK, Latin and emoji fonts consistent across hosted runner updates.
+# Use the image's font discovery rules as well as its fonts. The runner's
+# aliases can otherwise change glyph metrics and line wrapping.
+for entry in etc/fonts/conf.d/*.conf; do
+  target=$(readlink "$entry")
+  if [[ $target == /usr/share/fontconfig/* ]]; then ln -sfn "$root$target" "$entry"; fi
+  test -f "$entry"
+done
 cat > fonts.conf <<XML
 <fontconfig>
-  <include>/etc/fonts/fonts.conf</include>
-  <include>$root/etc/fonts/conf.avail/64-wqy-zenhei.conf</include>
-  <reset-dirs/>
   <dir>$root/usr/share/fonts</dir>
+  <include>$root/etc/fonts/conf.d</include>
+  <cachedir>$root/font-cache</cachedir>
 </fontconfig>
 XML
 {
