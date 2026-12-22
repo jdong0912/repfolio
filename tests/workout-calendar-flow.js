@@ -137,12 +137,37 @@ export async function workoutCalendarFlow({
       for (const [d, name] of [['08','Chest+Delt'],['12','Push- 轻量']]) {
         const cell = day(p,'2028-02-' + d);
         assert((await cell.getAttribute('aria-label')).includes(name), 'the full badge name is announced even when clipped');
-        const dimensions = await cell.locator('.workout-day-session').evaluate(n => ({
-          width:n.clientWidth, ink:n.scrollWidth, whitespace:getComputedStyle(n).whiteSpace,
-        }));
-        assert(dimensions.width >= (width === 390 ? 51 : 41), 'use the calendar gutter for readable labels');
-        assert.equal(dimensions.whitespace, 'nowrap');
-        if (width === 390) assert(dimensions.ink <= dimensions.width + 1, 'short mixed-script labels fit on a regular phone');
+        const [current, legacy] = await cell.locator('.workout-day-session').evaluate(label => {
+          const grid = label.closest('table'), day = label.closest('button');
+          const measure = () => {
+            const style = getComputedStyle(label);
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            return {
+              room: label.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+              ink: range.getBoundingClientRect().width,
+              size: parseFloat(style.fontSize), wrap: style.whiteSpace, overflow: style.textOverflow,
+            };
+          };
+          const current = measure();
+          // Compare the original geometry and typography with this very same
+          // font, viewport, title and engine. Glyph widths vary by device.
+          const settings = [[grid, 'margin-inline', '0'], [grid, 'width', '100%'],
+            [grid, 'border-spacing', '2px 3px'], [day, 'padding-inline', '1px'],
+            [label, 'padding-inline', '2px'], [label, 'font-size', '.67rem'], [label, 'letter-spacing', 'normal']];
+          const prior = settings.map(([node, property]) => node.style.getPropertyValue(property));
+          for (const [node, property, value] of settings) node.style.setProperty(property, value);
+          const legacy = measure();
+          settings.forEach(([node, property], i) => prior[i]
+            ? node.style.setProperty(property, prior[i]) : node.style.removeProperty(property));
+          return [current, legacy];
+        });
+        const evidence = `${width}px: ${name}: ${JSON.stringify({ current, legacy })}`;
+        assert(current.room >= legacy.room + 8, evidence);
+        assert(current.room / current.ink >= 1.24 * (legacy.room / legacy.ink), evidence);
+        assert(current.size >= 10, 'density must not come from overly shrinking the type: ' + evidence);
+        assert.equal(current.wrap, 'nowrap');
+        assert.equal(current.overflow, 'ellipsis');
         await cell.tap();
         assert.deepEqual(await rowNames(p), [name], 'full name remains available below the calendar');
       }
