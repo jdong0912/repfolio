@@ -7,6 +7,7 @@ import { genericCableStation } from './cable-catalog.js';
 import { query } from './query.js';
 import { catalogRow } from './catalog-row.js';
 import { orderGesture } from './list-order.js';
+import { gymDisplayOrder } from './gym-order.js';
 
 function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
@@ -33,29 +34,6 @@ function gymCover(src) {
   const photo = image(src);
   photo.addEventListener('error', () => photo.replaceWith(gymAvatar()), { once: true });
   return photo;
-}
-
-const collation = new Intl.Collator('zh-Hans-u-co-pinyin', { sensitivity: 'base', numeric: true });
-const label = (text) => (text ?? '').trim().normalize('NFC');
-const byId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-export function sortGyms(gyms) {
-  return [...gyms].sort((a, b) => {
-    const cityA = label(a.city), cityB = label(b.city);
-    return Number(!cityA) - Number(!cityB) || collation.compare(cityA, cityB)
-      || collation.compare(label(a.name), label(b.name)) || byId(a, b);
-  });
-}
-
-export function gymDisplayOrder(data) {
-  const ordered = sortGyms(data.gyms);
-  if (!data.gym_order) return ordered;
-  const remaining = new Map(ordered.map(gym => [gym.id, gym]));
-  const result = [];
-  for (const id of data.gym_order.ids) {
-    if (remaining.has(id)) result.push(remaining.get(id));
-    remaining.delete(id);
-  }
-  return result.concat([...remaining.values()]);
 }
 
 export function moveGymBefore(data, id, beforeId) {
