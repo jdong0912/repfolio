@@ -21,6 +21,7 @@ import { horizontalFitFlow } from './horizontal-fit-flow.js';
 import { cardioFlow } from './cardio-flow.js';
 import { workoutFlow } from './workout-flow.js';
 import { workoutOrphanFlow } from './workout-orphan-flow.js';
+import { workoutMovementLabelFlow } from './workout-movement-label-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
@@ -1816,6 +1817,7 @@ try {
     });
   }
   if (!shard || shard === 'workout') {
+    await workoutMovementLabelFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
     await workoutOrphanFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
     console.log('history-only movement: restore, display, isolation, and round trip passed');
     await workoutFlow({

@@ -4,7 +4,7 @@ import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { workoutCalendar } from './workout-calendar.js';
-import { gymTitle } from './model.js';
+import { catalogTypes, gymTitle } from './model.js';
 import { normalizeCableName } from './cable-catalog.js';
 import {
   actionTarget, workoutActionKey, workoutAction, createWorkout, createWorkoutSet,
@@ -53,12 +53,40 @@ function showElapsed(milliseconds) {
   return (m < 60 ? String(m).padStart(2, '0') : Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0')) +
     ':' + String(t % 60).padStart(2, '0');
 }
-function movementRow(entry) {
-  if (isHistoricalOrphan(entry)) return { label: entry.name, equipment: null, type: 'other', actions: [] };
-  const label = entry.name, equipment = entry.equipment_id ? { id: entry.equipment_id, image: entry.image } : null;
-  return { label, equipment, type: entry.type, snapshotImage: entry.image,
-    actions: [{ id: entry.action_id ?? entry.id, variant: entry.use }] };
+function movementLabels(entry) {
+  // Use the recorded snapshots rather than today's catalog: name is the station/machine
+  // for equipment-bound records, and use is the authored action at recording time.
+  // Named defaults are captured exactly like variants. A blank use is not a label.
+  if (isHistoricalOrphan(entry)) return { label: entry.name, secondary: '' };
+  const use = entry.use.trim();
+  if (entry.type === 'cable' && use) return { label: use, secondary: entry.name };
+  if (entry.type === 'equipment') return { label: entry.name, secondary: use };
+  if (entry.type === 'dumbbell' || entry.type === 'barbell' || entry.type === 'smith')
+    return { label: entry.name, secondary: catalogTypes[entry.type] };
+  return { label: entry.name, secondary: '' };
 }
+
+function movementRow(entry, media, urls, onOpen, mode = null) {
+  const orphan = isHistoricalOrphan(entry);
+  const { label, secondary } = movementLabels(entry);
+  const item = catalogRow({
+    label, equipment: entry.equipment_id ? { id: entry.equipment_id, image: entry.image } : null,
+    type: orphan ? 'other' : entry.type, snapshotImage: entry.image,
+    actions: orphan ? [] : [{ id: entry.action_id ?? entry.id }],
+  }, media, urls, onOpen, mode);
+  const count = mode?.expanded === false && entry.sets.length ? entry.sets.length + ' 组' : '';
+  if (secondary || count) item.querySelector('.caption').append(
+    el('span', 'sub workout-movement-subtitle',
+      secondary ? el('span', 'workout-movement-reference', secondary) : '',
+      secondary && count ? el('span', 'workout-movement-dot', ' · ') : '',
+      count ? el('span', 'workout-movement-count', count) : ''));
+  return item;
+}
+
+const movementDescription = entry => {
+  const { label, secondary } = movementLabels(entry);
+  return secondary ? label + ' · ' + secondary : label;
+};
 
 // A type is a creation command, not a draft or a stored field. Only a chosen
 // command may enter the existing write queue.
@@ -601,7 +629,7 @@ export function mountWorkouts(root, { current, commit }) {
     panel.dialog.classList.add('workout-details');
     const detailURLs = photoURLs();
     panel.dialog.addEventListener('close', () => detailURLs.release(), { once: true });
-    panel.body.append(catalogRow(movementRow(entry), current().media, detailURLs, () => {}));
+    panel.body.append(movementRow(entry, current().media, detailURLs, () => {}));
     const box = panel.body.lastElementChild;
     const label = el('div', box.className);
     label.append(...box.childNodes);
@@ -668,7 +696,7 @@ export function mountWorkouts(root, { current, commit }) {
   }
 
   function removeMovement(entry) {
-    const label = [entry.name, entry.use].filter(Boolean).join(' · ');
+    const label = movementDescription(entry);
     confirmChange('将从本次训练移除「' + label + '」及其所有组，不影响动作库或其他训练。', '移除动作', async () => {
       await edit((w) => { w.actions = w.actions.filter((item) => item.id !== entry.id); }, { sheetError: true });
       expanded.delete(entry.id);
@@ -737,13 +765,13 @@ export function mountWorkouts(root, { current, commit }) {
       panel.body.append(up, down);
     }
     for (const entry of w.actions) {
-      const source = catalogRow(movementRow(entry), current().media, urls, () => {});
+      const source = movementRow(entry, current().media, urls, () => {});
       source.querySelector('.arrow').remove();
       const caption = el('div', 'row workout-sort-caption', ...source.childNodes);
       const row = el('div', 'workout-sort-row', caption);
       row.role = 'listitem';
       row.dataset.sortAction = entry.id;
-      const handle = tool('grip', '调整' + entry.name + (entry.use ? ' · ' + entry.use : '') + '的顺序',
+      const handle = tool('grip', '调整' + movementDescription(entry) + '的顺序',
         () => { if (!gesture.takeClick()) choices(row, handle); }, 'workout-sort-grip');
       handle.draggable = false;
       handle.addEventListener('keydown', (event) => {
@@ -881,19 +909,13 @@ export function mountWorkouts(root, { current, commit }) {
     const frame = el('article', 'workout-movement');
     frame.dataset.workoutAction = entry.id;
     const open = expanded.has(entry.id);
-    const row = catalogRow(movementRow(entry), current().media, urls, () => {
+    const row = movementRow(entry, current().media, urls, () => {
       if (open) expanded.delete(entry.id); else expanded.add(entry.id);
       render();
       root.querySelector('[data-workout-action="' + entry.id + '"] .row')?.focus({ preventScroll: true });
     }, { expanded: open });
-    if (!open && entry.sets.length) {
-      const caption = row.querySelector('.caption');
-      const sub = caption.querySelector('.sub');
-      if (sub) sub.append(' · ' + entry.sets.length + ' 组');
-      else caption.append(el('span', 'sub', entry.sets.length + ' 组'));
-    }
     const orphan = isHistoricalOrphan(entry);
-    const label = entry.name + (entry.use ? ' · ' + entry.use : '');
+    const label = movementDescription(entry);
     const head = el('div', 'workout-action-header', row);
     // Preserve the existing grid and avoid implying this archive entry has any shared history or notes.
     if (orphan) head.append(el('span'));
