@@ -6,7 +6,8 @@ import { photoURLs } from './photos.js';
 import { genericCableStation } from './cable-catalog.js';
 import { query } from './query.js';
 import { catalogRow } from './catalog-row.js';
-import { orderGesture } from './list-order.js';
+import { orderGesture, sortIcon } from './list-order.js';
+import { gymDisplayOrder } from './gym-order.js';
 
 function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
@@ -33,29 +34,6 @@ function gymCover(src) {
   const photo = image(src);
   photo.addEventListener('error', () => photo.replaceWith(gymAvatar()), { once: true });
   return photo;
-}
-
-const collation = new Intl.Collator('zh-Hans-u-co-pinyin', { sensitivity: 'base', numeric: true });
-const label = (text) => (text ?? '').trim().normalize('NFC');
-const byId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-export function sortGyms(gyms) {
-  return [...gyms].sort((a, b) => {
-    const cityA = label(a.city), cityB = label(b.city);
-    return Number(!cityA) - Number(!cityB) || collation.compare(cityA, cityB)
-      || collation.compare(label(a.name), label(b.name)) || byId(a, b);
-  });
-}
-
-export function gymDisplayOrder(data) {
-  const ordered = sortGyms(data.gyms);
-  if (!data.gym_order) return ordered;
-  const remaining = new Map(ordered.map(gym => [gym.id, gym]));
-  const result = [];
-  for (const id of data.gym_order.ids) {
-    if (remaining.has(id)) result.push(remaining.get(id));
-    remaining.delete(id);
-  }
-  return result.concat([...remaining.values()]);
 }
 
 export function moveGymBefore(data, id, beforeId) {
@@ -188,7 +166,8 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
   plus.setAttribute('aria-hidden', 'true');
   const add = button(plus, () => editGym(null, current(), commit), 'gym-add');
   add.setAttribute('aria-label', '添加健身房');
-  const sort = button('排序', () => setSorting(true), 'accent gym-order-toggle');
+  const sort = button(sortIcon(), () => setSorting(true), 'accent gym-order-toggle gym-order-trigger');
+  sort.setAttribute('aria-label', '排序');
   const done = button('完成', () => setSorting(false), 'accent gym-order-toggle');
   done.setAttribute('aria-label', '完成健身房排序');
   const instructions = hint('拖动右侧手柄，或点一下手柄上下移动。');

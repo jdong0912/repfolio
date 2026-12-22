@@ -1,5 +1,6 @@
 import { button, el, field, hint, input } from './ui.js';
 import { gymTitle, linkGyms, newId } from './model.js';
+import { gymDisplayOrder } from './gym-order.js';
 
 const normalize = (value) => value.normalize('NFKC').toLowerCase().trim();
 
@@ -99,7 +100,7 @@ export function equipmentGymAssociation(panel, { equipmentId, current, commitLin
   function refresh() {
     const catalog = current().data;
     const linked = gymIds(catalog);
-    const venues = catalog.gyms.filter((gym) => linked.has(gym.id));
+    const venues = gymDisplayOrder(catalog).filter((gym) => linked.has(gym.id));
     const names = venues.map(gymTitle);
     value.title = names.join('、');
     value.classList.toggle('many', names.length > 1);
@@ -119,9 +120,8 @@ export function equipmentGymAssociation(panel, { equipmentId, current, commitLin
 
   const edit = button('', () => {
     const catalog = current().data;
-    const options = catalog.gyms
-      .map((gym) => ({ id: gym.id, label: gym.name, detail: gym.city }))
-      .sort((a, b) => a.label.localeCompare(b.label, 'zh-Hans') || a.id.localeCompare(b.id));
+    const options = gymDisplayOrder(catalog)
+      .map((gym) => ({ id: gym.id, label: gym.name, detail: gym.city }));
     linkPicker(panel, {
       title: '所在健身房', searchLabel: '搜索健身房或城市', options,
       selected: gymIds(catalog), empty: '还没有健身房。可先到「健身房」添加。',
