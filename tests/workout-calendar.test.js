@@ -58,3 +58,21 @@ test('cardio summaries continue to show one recorded metric with duration', () =
   assert.deepEqual(recordFacts({cardio:true, type:'hiit', duration_s:900, distance_km:40}), ['15 分钟']);
   assert.deepEqual(recordFacts({cardio:true, type:'run', duration_s:1500, distance_km:3.2}), ['25 分钟', '3.2 km']);
 });
+
+test('calendar palette is closed for edits, forgiving for reads and isolated to one optional field', async () => {
+  const { calendarColor, calendarPalette, setCalendarColor } = await import('../app/workout-model.js');
+  const original = {id:'a', actions:[{note:'untouched'}], future:{nested:2}};
+  const record = structuredClone(original);
+  for (const value of [null, undefined, {}, ['blue'], '', '__proto__', 'url(test)']) {
+    assert.equal(calendarColor(value), 'blue');
+    assert.throws(() => setCalendarColor(record, value));
+    assert.deepEqual(record, original);
+  }
+  assert.equal(Object.keys(calendarPalette).length, 6);
+  for (const color of Object.keys(calendarPalette)) {
+    setCalendarColor(record, color);
+    assert.equal(calendarColor(record.calendar_color), color);
+  }
+  setCalendarColor(record, 'blue');
+  assert.deepEqual(record, original);
+});

@@ -1,5 +1,4 @@
 .workout-calendar {
-  --strength-badge-fill: #dce5ff; --strength-badge-selected: #c6d6ff;
   --cardio-badge-fill: #e5f4ee; --cardio-badge-selected: #cdebdc;
   padding-block: 4px 24px;
 }
@@ -53,6 +52,28 @@
 .workout-day[aria-current="date"] .workout-day-number { background: var(--blue); color: #fff; }
 .workout-day-muted { color: #9da3ae; line-height: 21px; }
 .workout-day-summaries { display: grid; gap: 1px; width: 100%; min-width: 0; margin-top: 2px; }
+/* Fixed precomposited tints keep opacity and contrast predictable across the two day surfaces. */
+[data-workout-color="blue"] { --strength-badge-fill: #dce5ff; --strength-badge-selected: #c6d6ff; }
+[data-workout-color="violet"] { --strength-badge-fill: #e8ddfa; --strength-badge-selected: #d9c8f3; }
+[data-workout-color="rose"] { --strength-badge-fill: #f8dce4; --strength-badge-selected: #f2c5d3; }
+[data-workout-color="orange"] { --strength-badge-fill: #f9e0cb; --strength-badge-selected: #f3ccad; }
+[data-workout-color="gold"] { --strength-badge-fill: #f4eabf; --strength-badge-selected: #ebdb9f; }
+[data-workout-color="aqua"] { --strength-badge-fill: #d1e9ed; --strength-badge-selected: #b6dce2; }
+
+.workout-color-palette {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px; padding-block: 5px 8px;
+}
+.workout-color-choice {
+  display: grid; justify-items: center; gap: 6px; padding: 6px 0;
+  color: var(--gray); font-size: .78rem;
+}
+.workout-color-choice[aria-pressed="true"] { color: inherit; font-weight: 650; }
+.workout-color-sample {
+  display: grid; place-items: center; width: 48px; height: 29px; border-radius: 8px;
+  background: var(--strength-badge-fill); color: #394867;
+}
+.workout-color-sample svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .workout-day-session {
   display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   padding-inline: 0; border-radius: 4px; background: var(--strength-badge-fill); color: #394867;

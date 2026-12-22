@@ -80,6 +80,12 @@ export async function workoutCalendarFlow({
     snapshot.data.cardio.push({id:'cardio-' + day, type, date:'2028-02-' + String(day).padStart(2,'0'),
       duration_s:1500, created_at:200});
   }
+  const twinDate = '2028-02-20';
+  for (const ms of [201, 202]) snapshot.data.workouts.push({
+    ...createWorkout(new Date(ms)), id:'twin-' + ms, date:twinDate, name:'Upper', extension:{unchanged:true},
+  });
+  // Unknown future palette keys are safe to display but cannot be selected. Never discard them on restore.
+  snapshot.data.workouts.find(w => w.date === '2028-02-21').calendar_color = 'future-tone';
   const bytes = Buffer.from(await (await pack(snapshot)).arrayBuffer());
   for (const [width, height, zone, today] of [
     [320, 545, 'Pacific/Pago_Pago', '2028-01-31'],
@@ -399,6 +405,72 @@ export async function workoutCalendarFlow({
       assert.equal(await selected(p).getAttribute('data-date'), '2028-01-29');
 
       await disconnect(ctx);
+      await selectWorkoutDate(p, twinDate);
+      const twins = day(p, twinDate).locator('.workout-day-session');
+      const fills = () => twins.evaluateAll(nodes => nodes.map(n => getComputedStyle(n).backgroundColor));
+      const openColors = async index => {
+        await p.locator('.workout-record').nth(index).tap();
+        await btn(p, '训练选项').tap();
+        await btn(p, '日历颜色').tap();
+      };
+      const act = async label => {
+        await btn(p, label).tap();
+        await p.locator('dialog[open]').waitFor({ state:'hidden' });
+        await btn(p, '返回训练记录').tap();
+      };
+      assert.deepEqual(await fills(), Array(2).fill('rgb(198, 214, 255)'));
+      await openColors(0);
+      const palette = p.getByRole('dialog', {name:'日历颜色'});
+      assert.equal(await palette.getByRole('button', {pressed:true}).getAttribute('aria-pressed'), 'true');
+      assert.equal(await palette.getByRole('button', {pressed:true}).innerText(), '默认蓝');
+      const presentation = await palette.locator('.workout-color-choice').evaluateAll(choices => choices.map(c => {
+        const box = c.getBoundingClientRect(), sample = c.querySelector('.workout-color-sample');
+        return [box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth,
+          getComputedStyle(sample).backgroundColor];
+      }));
+      assert.equal(presentation.length, 6);
+      assert(presentation.every(([fits]) => fits)); assert.equal(new Set(presentation.map(row=>row[1])).size, 6);
+      if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) await p.screenshot({
+        path:process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/palette-' + browser.browserType().name() + '-' + width + '.png',
+      });
+      await act('玫瑰粉');
+      await openColors(1); await act('杏橙');
+      assert.deepEqual(await fills(), ['rgb(242, 197, 211)','rgb(243, 204, 173)']);
+      await openColors(1); await act('默认蓝');
+      await day(p, '2028-02-21').tap();
+      assert.deepEqual(await fills(), ['rgb(248, 220, 228)','rgb(220, 229, 255)']);
+      assert.equal(await day(p,'2028-02-21').locator('.workout-day-session').getAttribute('data-workout-color'),'blue');
+      if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) await p.screenshot({
+        path:process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/tints-' + browser.browserType().name() + '-' + width + '.png',
+      });
+      await p.reload();
+      await btn(p, '训练').tap();
+      await selectWorkoutDate(p, twinDate);
+      await openColors(0);
+      assert.equal(await palette.getByRole('button', {pressed:true}).innerText(), '玫瑰粉');
+      await act('取消');
+      const check = await exportBackup(p);
+      const expected = structuredClone(unchanged.snapshot.data);
+      expected.workouts.find(w => w.id === 'twin-202').calendar_color = 'rose';
+      assert.deepEqual(check.snapshot.data, expected);
+      if (width === 390) {
+        // Restore the real export through the UI in a separate empty browser, not over the source.
+        await connect(ctx);
+        const clean = await testDevice(browser, options);
+        try {
+          const restored = await open(clean);
+          await openBackup(restored); await pick(restored, check.bytes);
+          await btn(restored, '确认导入').click(); await saved(restored);
+          const again = await exportBackup(restored);
+          assert.deepEqual(again.snapshot.data, expected);
+          assert.deepEqual([...again.snapshot.media.keys()], [...check.snapshot.media.keys()]);
+          for (const [path, blob] of check.snapshot.media)
+            assert.deepEqual(await again.snapshot.media.get(path).arrayBuffer(), await blob.arrayBuffer());
+        } finally { await clean.close(); }
+        await disconnect(ctx);
+      }
+      await btn(p, '训练').tap();
+      await selectWorkoutDate(p, '2028-01-29');
       await p.locator('.workout-record').first().tap();
       await p.getByRole('heading', { name: longTitle, exact: true }).waitFor();
       await btn(p, '返回训练记录').tap();

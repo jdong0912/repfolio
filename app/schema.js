@@ -55,6 +55,7 @@ export const schema = {
       id, name: text, date: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
       created_at: { type: 'integer', minimum: 0 }, gym_id: { anyOf: [id, { type: 'null' }] },
       gym_name: { type: 'string' }, elapsed_ms: { type: 'integer', minimum: 0 },
+      calendar_color: { description: 'Optional strength calendar palette key; unknown values are retained and displayed with default blue.' },
       running_since: { type: ['integer', 'null'], minimum: 0 },
       actions: { type: 'array', items: { oneOf: [catalogWorkoutEntries.items, historyOnlyEntries.items] } },
     }),
@@ -126,6 +127,7 @@ data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_meta
 更名不改变备注归属；删除后保留原始 ID，不按同名器械或动作重新匹配。初始资源包不含此表。
 通用绳索站与预置用法均由应用提供，不是用户记录；绳索训练按站点与定义 ID 记录。
 data/catalog.json 的 workouts 是私人的训练记录。
+可选 calendar_color 仅属于该次力量训练：缺省为默认蓝；violet、rose、orange、gold、aqua 分别为藤紫、玫瑰粉、杏橙、麦黄、湖青。未知值保留，显示按默认蓝处理。
 训练日期是本地日历日期（没有时区）；计时保存手动启停；每组原始重量和单位不转换。
 历史引用允许库中原器械、用法或场馆已删除，名称及图片作为快照保留。
 仅历史用法使用 kind=historical_orphan，保存 id、name、source_label、sets，不含目录 ID；不参与动作历史统计。
