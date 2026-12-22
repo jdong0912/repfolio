@@ -26,7 +26,13 @@
 }
 .workout-month-step:disabled { opacity: .3; }
 .workout-month-caret { font-size: 1.45rem; font-weight: 400; line-height: 1; }
-.workout-month-grid { touch-action: pan-y pinch-zoom; border-collapse: separate; border-spacing: 2px 3px; table-layout: fixed; width: 100%; }
+/* Spend the page gutter on dates, not on shorter names. Reclaim only space
+   outside the safe area; the heading and detail rows keep their own insets. */
+.workout-month-grid {
+  --grid-bleed: clamp(0px, calc(18px - max(env(safe-area-inset-left), env(safe-area-inset-right))), 14px);
+  touch-action: pan-y pinch-zoom; border-collapse: separate; border-spacing: 1px 3px; table-layout: fixed;
+  margin-inline: calc(0px - var(--grid-bleed)); width: calc(100% + 2 * var(--grid-bleed));
+}
 .workout-month-grid th {
   color: var(--gray); font-size: .75rem; font-weight: 500; text-align: center; height: 26px;
 }
@@ -37,7 +43,10 @@
   font-size: .82rem; font-weight: 550; font-variant-numeric: tabular-nums; text-align: center;
 }
 .workout-day { display: flex; flex-direction: column; align-items: center; }
-.workout-day[aria-pressed="true"] { background: var(--workout-subtle); }
+.workout-day[aria-pressed="true"] {
+  /* An inset stroke marks selection independently of either workout tint. */
+  background: #f5f6f8; box-shadow: inset 0 0 0 1px #647da8;
+}
 .workout-day-number {
   display: grid; place-items: center; height: 21px; min-width: 21px; border-radius: 50%;
 }
@@ -46,8 +55,8 @@
 .workout-day-summaries { display: grid; gap: 1px; width: 100%; min-width: 0; margin-top: 2px; }
 .workout-day-session {
   display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding-inline: 2px; border-radius: 4px; background: var(--strength-badge-fill); color: #394867;
-  font-size: .67rem; font-weight: 600; line-height: 13px;
+  padding-inline: 0; border-radius: 4px; background: var(--strength-badge-fill); color: #394867;
+  font-size: .625rem; letter-spacing: -.03em; font-weight: 600; line-height: 13px;
 }
 .workout-day-session[data-cardio] { background: var(--cardio-badge-fill); color: #2857b8; }
 .workout-day[aria-pressed="true"] .workout-day-session { background: var(--strength-badge-selected); }

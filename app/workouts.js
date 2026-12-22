@@ -1,8 +1,9 @@
 import { mountCardio, cardioDisplayName } from './cardio.js';
-import { button, el, field, hint, input, sheet, submit, confirmChange } from './ui.js';
+import { button, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
+import { historyDate as showDate, historyList } from './action-history.js';
 import { workoutCalendar } from './workout-calendar.js';
 import { catalogTypes, gymTitle } from './model.js';
 import { normalizeCableName } from './cable-catalog.js';
@@ -15,6 +16,7 @@ import {
 const icons = {
   info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 11v6m0-10v.1',
   back: 'm15 5-7 7 7 7',
+  forward: 'm9 5 7 7-7 7',
   edit: 'm14 6 4 4M5 19l4-.9L20 7l-4-4L5 14.5Z',
   time: 'M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm0-8 3-2m-6-9h6m-3 3V3',
   calendar: 'M3 6h18v15H3Zm0 4h18M7 3v5m10-5v5',
@@ -43,10 +45,6 @@ function tool(name, label, action, cls = '') {
   node.setAttribute('aria-label', label);
   return node;
 }
-const showDate = (date, withYear = false) => {
-  const [year, month, day] = date.split('-').map(Number);
-  return (withYear ? year + ' 年 ' : '') + month + ' 月 ' + day + ' 日';
-};
 function showElapsed(milliseconds) {
   const t = Math.floor(milliseconds / 1000);
   const m = Math.floor(t / 60);
@@ -143,7 +141,7 @@ function workoutTypePicker(choose, createCardio) {
     }
   }, opts);
   if (native) {
-    panel.setAttribute('popover', 'auto');
+    panel.setAttribute('popover', 'manual');
     if ('commandForElement' in trigger) {
       trigger.setAttribute('commandfor', panel.id);
       trigger.setAttribute('command', 'toggle-popover');
@@ -156,25 +154,34 @@ function workoutTypePicker(choose, createCardio) {
     if (!anchored) window.addEventListener('resize', () => { if (isOpen()) position(); }, opts);
   } else {
     panel.hidden = true;
-    document.addEventListener('pointerdown', (event) => {
-      if (!host.contains(event.target)) close();
-    }, { ...opts, capture: true });
-    document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || !isOpen()) return;
-      const restore = panel.contains(document.activeElement);
-      close();
-      if (restore) trigger.focus({ preventScroll: true });
-      event.preventDefault();
-    }, opts);
   }
+  // Manual popover keeps native layering/positioning without firing controls
+  // behind it on a dismissing tap. Fallback follows exactly the same policy.
+  const outsidePending = outsideTap(document, {
+    active: () => isOpen() && !document.querySelector('dialog[open]'),
+    outside: event => !host.contains(event.target) &&
+      ![trigger, panel].some(node => {
+        const r = node.getBoundingClientRect();
+        return event.clientX >= r.left && event.clientX < r.right &&
+          event.clientY >= r.top && event.clientY < r.bottom;
+      }),
+    dismiss: close, signal: controller.signal,
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !isOpen() || document.querySelector('dialog[open]')) return;
+    const restore = panel.contains(document.activeElement);
+    close();
+    if (restore) trigger.focus({ preventScroll: true });
+    event.preventDefault();
+  }, opts);
   host.addEventListener('focusout', (event) => {
-    if (event.relatedTarget && !host.contains(event.relatedTarget)) close();
+    if (event.relatedTarget && !host.contains(event.relatedTarget) && !outsidePending()) close();
   }, opts);
   return { host, trigger, dispose() { close(); controller.abort(); } };
 }
 
 function chooseMovements({ current, add, existing }) {
-  const panel = sheet('添加动作');
+  const panel = sheet('添加动作', '取消', 'picker');
   panel.dialog.classList.add('workout-picker');
   const { search, erase, view } = catalogSearch();
   const panelFilters = el('div', 'catalog-filters');
@@ -201,7 +208,7 @@ function chooseMovements({ current, add, existing }) {
       const menu = el('div', 'workout-picker-options');
       const action = el('span');
       const invoker = document.activeElement;
-      const back = panel.replace('选择' + label, menu, action, invoker);
+      const back = panel.replace('选择' + label, menu, action, invoker, { backdrop: 'picker' });
       panel.dialog.classList.add('workout-picker-filtering');
       const finalize = () => panel.dialog.classList.remove('workout-picker-filtering');
       for (const [id, name] of choices) {
@@ -406,11 +413,13 @@ function orderGesture({ list, header, scroller, place, announce }) {
   };
 }
 
-export function mountWorkouts(root, { current, commit }) {
+export function mountWorkouts(root, { current, commit, showRecords }) {
   const urls = photoURLs();
   let opened = null, tick = null, reordering = false;
   let selectedDate = null, landingScroll = 0;
   const expanded = new Set();
+  const resumeViews = new Map();
+  let recentRunning = null;
   const jobs = [];
   let writing = false, failure = '';
   const saveMark = el('span', 'workout-save-mark');
@@ -467,6 +476,70 @@ export function mountWorkouts(root, { current, commit }) {
       render({ focus: true, restoreLanding: true });
     },
   });
+  const miniTitle = el('span', 'workout-mini-title');
+  const miniTime = el('span', 'workout-mini-time');
+  miniTime.setAttribute('aria-hidden', 'true');
+  const miniDot = el('span', 'workout-mini-dot');
+  miniDot.setAttribute('aria-hidden', 'true');
+  const mini = button(miniDot, resumeWorkout, 'workout-mini');
+  mini.hidden = true;
+  mini.append(miniTitle, miniTime, icon('forward'));
+  document.querySelector('.dock').prepend(mini);
+  let miniTick = null, miniWorkout = null;
+
+  function runningTarget(running) {
+    // A backup can contain parallel timers. Keep all of them walking, follow
+    // the last visited one in this app instance, or the latest-started on boot.
+    return running.get(recentRunning) ?? [...running.values()].reduce((latest, w) =>
+      !latest || w.running_since > latest.running_since ||
+      (w.running_since === latest.running_since && (w.created_at > latest.created_at ||
+        (w.created_at === latest.created_at && w.id < latest.id))) ? w : latest, null);
+  }
+
+  function paintMiniTime() {
+    if (miniWorkout) {
+      const time = showElapsed(elapsedWorkout(miniWorkout));
+      if (time !== miniTime.textContent) miniTime.textContent = time;
+    }
+  }
+
+  function syncMini() {
+    const running = new Map((current().data.workouts ?? []).filter(w => w.running_since !== null).map(w => [w.id,w]));
+    if (!running.has(recentRunning)) recentRunning = null;
+    if (!writing) for (const id of resumeViews.keys()) if (!running.has(id)) resumeViews.delete(id);
+    // The cardio stack may hold a draft; only its own navigation can leave it.
+    const target = (cardio.active() || (!root.hidden && here())) ? null : runningTarget(running);
+    miniWorkout = target;
+    mini.hidden = !target;
+    if (target) {
+      if (miniTitle.textContent !== target.name) {
+        miniTitle.textContent = target.name;
+        mini.setAttribute('aria-label', '返回计时中的训练：' + target.name);
+      }
+      paintMiniTime();
+    }
+    if ((!target || document.hidden) && miniTick !== null) {
+      clearInterval(miniTick);
+      miniTick = null;
+    } else if (target && !document.hidden && miniTick === null) {
+      miniTick = setInterval(paintMiniTime, 500);
+    }
+  }
+
+  function resumeWorkout() {
+    const target = miniWorkout && (current().data.workouts ?? []).find(w => w.id === miniWorkout.id);
+    if (mini.hidden || !target || target.running_since === null || cardio.active() ||
+        document.querySelector('dialog[open], .workout-create[aria-expanded="true"]') ||
+        document.documentElement.hasAttribute('data-soft-keyboard')) return;
+    // Do not replace another editor owning pending operations, especially a retry.
+    if (opened !== target.id && opened && (failure || writing || jobs.length)) return;
+    showRecords();
+    if (opened !== target.id) enter(target, { resume: true });
+  }
+
+  document.addEventListener('visibilitychange', syncMini);
+  window.addEventListener('pageshow', syncMini);
+
   function enterCardio(open) {
     if (failure || writing || jobs.length) return;
     landingScroll = document.getElementById('content').scrollTop;
@@ -474,6 +547,7 @@ export function mountWorkouts(root, { current, commit }) {
     disposeTypeMenu = null;
     menuButton = null;
     open();
+    syncMini();
   }
 
   function updateSaveState() {
@@ -486,6 +560,7 @@ export function mountWorkouts(root, { current, commit }) {
     if (menuButton) menuButton.disabled = state !== 'idle';
     problem.hidden = !failure;
     if (failure) status.textContent = failure;
+    syncMini();
   }
 
   // Keep operations in user order; retry only the uncommitted head. A failure
@@ -552,17 +627,31 @@ export function mountWorkouts(root, { current, commit }) {
     }, { after, key, sheetError });
   }
 
-  function enter(w) {
+  function enter(w, { resume = false } = {}) {
     // Pin the actually viewed date, even when the initial implicit 'today'
     // changes at midnight while the editor is open.
     selectedDate ??= root.querySelector('.workout-day[aria-pressed="true"]')?.dataset.date ?? localWorkoutDate();
     landingScroll = document.getElementById('content').scrollTop;
     opened = w.id;
+    if (w.running_since !== null) recentRunning = w.id;
+    const remembered = resume ? resumeViews.get(w.id) : null;
+    resumeViews.delete(w.id);
     expanded.clear();
+    if (remembered) {
+      for (const { id } of w.actions) if (remembered.expanded.has(id)) expanded.add(id);
+    }
     reordering = false;
     render({ top: true, focus: true });
+    if (remembered) document.getElementById('content').scrollTop = remembered.scroll;
   }
   function leave() {
+    const w = here();
+    // Retain the view even if the user leaves before a timer start commits.
+    if (w && (w.running_since !== null || writing)) {
+      const scroll = reordering ? editorScroll : document.getElementById('content').scrollTop;
+      resumeViews.set(w.id, { scroll, expanded: new Set(expanded) });
+      if (w.running_since !== null) recentRunning = w.id;
+    }
     opened = null;
     expanded.clear();
     reordering = false;
@@ -625,7 +714,7 @@ export function mountWorkouts(root, { current, commit }) {
   }
 
   function details(entry) {
-    const panel = sheet('历史与备注', '关闭');
+    const panel = sheet('历史与备注', '关闭', 'view');
     panel.dialog.classList.add('workout-details');
     const detailURLs = photoURLs();
     panel.dialog.addEventListener('close', () => detailURLs.release(), { once: true });
@@ -637,20 +726,7 @@ export function mountWorkouts(root, { current, commit }) {
     const section = (title, child) => el('section', 'workout-detail-section', el('h3', '', title), child);
     const data = current().data;
     panel.body.append(section('用法备注', el('p', 'workout-note', workoutNotes(data, entry) || '暂无备注')));
-    const items = el('div', 'workout-history-list');
-    for (const { workout, sets } of workoutHistory(data, opened, entry)) {
-      let rank = 0;
-      const groups = sets.map((s) => el('div', 'workout-history-set',
-        el('small', s.warmup ? 'warmup' : '', s.warmup ? '热身' : String(++rank)),
-        el('b', '', s.weight === null ? s.reps + ' 次' : s.weight + ' ' + s.unit + ' × ' + s.reps)
-      ));
-      items.append(el('article', 'workout-history-item',
-        el('div', 'workout-history-heading', el('b', '', showDate(workout.date, true)),
-          workout.gym_name ? el('span', 'workout-gym-badge', workout.gym_name) : ''),
-        el('div', 'workout-history-sets', ...groups)
-      ));
-    }
-    panel.body.append(section('动作历史', items.childElementCount ? items : hint('还没有已完成的历史组。')));
+    panel.body.append(section('动作历史', historyList(workoutHistory(data, opened, entry))));
   }
 
   function openPicker(w) {
@@ -675,7 +751,7 @@ export function mountWorkouts(root, { current, commit }) {
   }
 
   function workoutMenu(w) {
-    const panel = sheet('训练选项');
+    const panel = sheet('训练选项', '取消', 'menu');
     panel.body.append(
       button('编辑日期与健身房', () => { panel.dialog.close(); metadata(w, 'meta'); }, 'menu'),
       button('删除这次训练', () => {
@@ -757,7 +833,7 @@ export function mountWorkouts(root, { current, commit }) {
       if (neighbor) place(row, step < 0 ? neighbor : neighbor.nextElementSibling, handle, true);
     }
     function choices(row, handle) {
-      const panel = sheet('调整动作位置');
+      const panel = sheet('调整动作位置', '取消', 'menu');
       const up = button('上移动作', () => { panel.dialog.close(); nudge(row, handle, -1); }, 'menu');
       const down = button('下移动作', () => { panel.dialog.close(); nudge(row, handle, 1); }, 'menu');
       up.disabled = !row.previousElementSibling;
@@ -794,7 +870,7 @@ export function mountWorkouts(root, { current, commit }) {
     line.classList.toggle('is-done', set.done);
     const tag = set.warmup ? '热身' : String(normalRank).padStart(2, '0');
     const rank = button(el('span', 'workout-rank-chip' + (set.warmup ? ' warmup' : ''), tag, icon('chevron')), () => {
-      const menu = sheet('第 ' + (index + 1) + ' 组选项');
+      const menu = sheet('第 ' + (index + 1) + ' 组选项', '取消', 'menu');
       if (!set.done && set.unit !== entry.unit) {
         menu.body.append(button('改用 ' + entry.unit + '（清空重量）', () => {
           menu.dialog.close();
@@ -975,7 +1051,7 @@ export function mountWorkouts(root, { current, commit }) {
     disposeOrder?.();
     disposeOrder = null;
     urls.release();
-    if (cardio.active()) { cardio.render(); return; }
+    if (cardio.active()) { cardio.render(); syncMini(); return; }
     const w = here();
     let title;
     const scroller = document.getElementById('content');
@@ -1020,7 +1096,11 @@ export function mountWorkouts(root, { current, commit }) {
       }
       const timer = button(running ? '■ 停止' : '▶ 开始', () => {
         const now = Date.now();
-        edit((next) => toggleWorkoutTimer(next, now));
+        edit((next) => toggleWorkoutTimer(next, now), { after: () => {
+          if ((current().data.workouts ?? []).some(record => record.id === w.id && record.running_since !== null))
+            recentRunning = w.id;
+          render();
+        } });
       }, 'workout-timer-toggle');
       timer.setAttribute('aria-label', running ? '停止训练计时' : '开始训练计时');
       const sessionEnd = el('span', 'workout-session-end', saveMark);
@@ -1029,8 +1109,10 @@ export function mountWorkouts(root, { current, commit }) {
         sort.setAttribute('aria-label', '调整动作顺序');
         sessionEnd.append(sort);
       }
+      const controls = el('div', 'workout-top', back, menu);
+      const toolbar = running ? el('div', 'workout-running-toolbar', controls) : null;
       const head = el('div', 'workout-page-head',
-        el('div', 'workout-top', back, menu),
+        running ? '' : controls,
         el('div', 'workout-title', title, editName),
         meta,
         el('div', 'workout-session-tools', el('span', 'workout-timer', icon('time'), time, timer), sessionEnd));
@@ -1041,7 +1123,7 @@ export function mountWorkouts(root, { current, commit }) {
       w.actions.forEach((entry) => items.append(movement(entry)));
       const add = button('＋ 添加动作', () => openPicker(w), 'workout-add-action');
       add.setAttribute('aria-label', '添加动作');
-      root.replaceChildren(head, items, el('div', 'workout-footer', add, problem));
+      root.replaceChildren(...(toolbar ? [toolbar] : []), head, items, el('div', 'workout-footer', add, problem));
     }
     title.id = 'records-heading';
     title.tabIndex = -1;
@@ -1059,6 +1141,7 @@ export function mountWorkouts(root, { current, commit }) {
         if (tick !== null) { clearInterval(tick); tick = null; }
         disposeTypeMenu?.();
         disposeOrder?.();
+        syncMini();
       }
     },
     ready: () => jobs.length === 0 && !failure,
@@ -1067,8 +1150,11 @@ export function mountWorkouts(root, { current, commit }) {
       opened = selectedDate = null;
       landingScroll = 0;
       expanded.clear();
+      recentRunning = null;
+      resumeViews.clear();
       reordering = false;
       if (!root.hidden) render();
+      else syncMini();
     },
   };
 }

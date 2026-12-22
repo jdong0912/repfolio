@@ -212,7 +212,7 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
     for (let month = 1; month <= 12; month++) addOption(monthSelect, month, '月');
     yearSelect.value = currentYear;
     monthSelect.value = currentMonth;
-    const panel = sheet('选择年月');
+    const panel = sheet('选择年月', '取消', 'picker');
     const thisMonth = button('回到本月', () => {
       // Read the local date at the tap, not when the view or sheet opened.
       today = localWorkoutDate();
@@ -294,7 +294,7 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
         const control = button(number, () => select(date, false, control), 'workout-day');
         control.append(summary);
         control.dataset.date = date;
-        control.setAttribute('aria-label', dateLabel(date) + (sessions.length ? '，' + sessions.length + ' 次训练' : ''));
+        control.setAttribute('aria-label', [dateLabel(date), ...(sessions.length ? [sessions.length + ' 次训练', ...shown.map(session => session.name)] : [])].join('，'));
         control.setAttribute('aria-pressed', String(date === selected));
         if (date === today) control.setAttribute('aria-current', 'date');
         if (date === selected) selectedControl = control;

@@ -1,3 +1,4 @@
+import { actionHistoryTrigger } from './action-history.js';
 import { cableUses } from './cable-catalog.js';
 import { addCableDefinition, newId, parts, setCableMetadata } from './model.js';
 import { actionImage, photoField } from './photo-field.js';
@@ -75,6 +76,8 @@ export function cableDetail(panel, { equipment, current, commit, editable }) {
     const label = '编辑动作';
     const heading = el('h4', 'use-title', action.variant, ' ',
       el('span', 'use-context', parts[action.muscle_tags[0]]));
+    if (editable && !editing) actionHistoryTrigger(panel,current,equipment,action,action.variant,heading,
+      urls.get(current().media.get(action.image || equipment.image)));
     const header = el('div', 'use-line', heading);
     const row = el('section', 'action equipment-use', header);
     if (editing !== key && action.image) row.append(actionImage(urls.get(current().media.get(action.image))));
