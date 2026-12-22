@@ -1,5 +1,6 @@
 .workout-calendar {
-  --strength-ink: #384b92; --strength-tint: #edf0fb; --strength-selected: #dce3fb;
+  --strength-ink: #384b92; --strength-tint: #edf0fb;
+  --strength-badge-ink: #263f91; --strength-badge-fill: #dce5ff; --strength-badge-selected: #c6d6ff;
   --cardio-ink: #146354; --cardio-tint: #e5f4ee; --cardio-selected: #cdebdc;
   padding-block: 4px 24px;
 }
@@ -46,11 +47,11 @@
 .workout-day-summaries { display: grid; gap: 1px; width: 100%; min-width: 0; margin-top: 2px; }
 .workout-day-session {
   display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding-inline: 2px; border-radius: 4px; background: var(--strength-tint); color: var(--strength-ink);
-  font-size: .67rem; font-weight: 600; line-height: 13px;
+  padding-inline: 2px; border-radius: 4px; background: var(--strength-badge-fill); color: var(--strength-badge-ink);
+  font-size: .67rem; font-weight: 700; line-height: 13px;
 }
-.workout-day-session[data-cardio] { background: var(--cardio-tint); color: var(--cardio-ink); }
-.workout-day[aria-pressed="true"] .workout-day-session { background: var(--strength-selected); }
+.workout-day-session[data-cardio] { background: var(--cardio-tint); color: var(--cardio-ink); font-weight: 600; }
+.workout-day[aria-pressed="true"] .workout-day-session { background: var(--strength-badge-selected); }
 .workout-day[aria-pressed="true"] .workout-day-session[data-cardio] { background: var(--cardio-selected); }
 .workout-day-more { color: var(--gray); font-size: .63rem; line-height: 10px; }
 .workout-day-results { margin-top: 13px; border-top: 1px solid var(--line); }
