@@ -214,7 +214,7 @@ h1 {
 }
 :is(#filters, .catalog-filters) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: var(--filter-columns, minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr));
   align-items: center;
   border-radius: 14px;
   background: var(--soft);
@@ -223,7 +223,7 @@ h1 {
   gap: 6px;
 }
 :is(#filters, .catalog-filters):has(> .selected:first-child) {
-  grid-template-columns: minmax(86px, 1.55fr) minmax(0, .92fr) minmax(0, 1.22fr) minmax(0, .96fr);
+  grid-template-columns: var(--filter-selected-columns, minmax(86px, 1.55fr) minmax(0, .92fr) minmax(0, 1.22fr) minmax(0, .96fr));
 }
 :is(#filters, .catalog-filters) > div {
   display: flex;

@@ -1853,6 +1853,8 @@ try {
     await eraseLibrary();
   }
   if (!shard || shard === 'gyms') {
+    const { gymVisitsFlow } = await import('./gym-visits-flow.js');
+    await gymVisitsFlow({browser, options, open, openBackup, pick, saved, exportBackup});
     await gymOnlyShortcut();
     await gymOnlyStorageEdit();
     await gymTabFlow();
@@ -1861,6 +1863,8 @@ try {
     await equipmentUsesFlow();
     await equipmentPhotosFlow();
     await conflictsAndSeed();
+    const { gymFiltersFlow } = await import('./gym-filters-flow.js');
+    await gymFiltersFlow({browser, options, open, openBackup, pick, saved});
     const { gymNotesFlow } = await import('./gym-notes-flow.js');
     await gymNotesFlow({ browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {

@@ -8,6 +8,7 @@ import { query } from './query.js';
 import { catalogRow } from './catalog-row.js';
 import { orderGesture, sortIcon } from './list-order.js';
 import { gymDisplayOrder } from './gym-order.js';
+import { mountGymFilters } from './gym-filters.js';
 
 function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
@@ -45,6 +46,29 @@ export function moveGymBefore(data, id, beforeId) {
   ids.splice(beforeId === null ? ids.length : ids.indexOf(beforeId), 0, id);
   data.gym_order = {version:1, ids};
   return true;
+}
+
+// A workout's stored local date, not its creation time, is the training day.
+export function strengthDaysByGym(workouts = []) {
+  const days = new Map();
+  for (const {gym_id, date} of workouts) {
+    if (!gym_id) continue;
+    if (!days.has(gym_id)) days.set(gym_id, new Set());
+    days.get(gym_id).add(date);
+  }
+  return days;
+}
+
+function setVisitCount(badge, count) {
+  badge.firstElementChild.textContent = String(count);
+  badge.setAttribute('aria-label', '力量训练 ' + count + ' 天');
+}
+
+function visitMetric(count) {
+  const badge = el('span', 'gym-visit-count', el('span'));
+  badge.setAttribute('role', 'img');
+  setVisitCount(badge, count);
+  return badge;
 }
 
 export function linkedEquipment(data, gymId) {
@@ -274,14 +298,31 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
   const top = el('div', 'gym-view-top', el('div', 'heading', heading, controls), instructions, problem, live);
   const list = gymList('gym-list gym-locations');
   const empty = el('div', 'gym-empty', el('h2', '', '还没有健身房'), hint('添加一家健身房开始。'));
-  const panel = el('section', 'gym-view', top, list, empty);
+  const noMatches = el('div', 'gym-empty', el('h2', '', '没有匹配的健身房'), hint('试试减少筛选条件。'));
+  const filters = mountGymFilters(() => {
+    render();
+    scroller.scrollTop = 0;
+  });
+  const panel = el('section', 'gym-view', top, filters.element, list, empty, noMatches);
   container.append(panel);
   const urls = photoURLs();
   const scroller = document.getElementById('content');
+  let renderedWorkouts;
+  function refreshVisits() {
+    // Workout saves deliberately bypass the catalog's full render. Only update
+    // the visible counts: leave focus, scrolling and an active reorder alone.
+    const {workouts} = current().data;
+    if (container.hidden || workouts === renderedWorkouts) return;
+    renderedWorkouts = workouts;
+    const days = strengthDaysByGym(workouts);
+    for (const item of list.querySelectorAll('[data-gym-id]')) {
+      setVisitCount(item.querySelector('.gym-visit-count'), days.get(item.dataset.gymId)?.size ?? 0);
+    }
+  }
   let sorting = false, saving = false, gesture = null, announcement = 0;
 
   function setSorting(active, returnFocus = true) {
-    if (sorting === active || (saving && returnFocus)) return;
+    if (sorting === active || (active && filters.active) || (saving && returnFocus)) return;
     sorting = active;
     if (!active) {
       clearTimeout(announcement);
@@ -354,21 +395,29 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
     gesture?.dispose();
     gesture = null;
     const gyms = gymDisplayOrder(data);
+    renderedWorkouts = data.workouts;
+    const days = strengthDaysByGym(renderedWorkouts);
     if (gyms.length < 2) sorting = false;
     panel.classList.toggle('is-sorting', sorting);
+    const visible = filters.select(data, gyms);
+    filters.show(visible.length, sorting || !gyms.length);
     add.hidden = sorting;
-    sort.hidden = sorting || gyms.length < 2;
+    sort.hidden = sorting || filters.active || gyms.length < 2;
     done.hidden = !sorting;
     done.disabled = saving;
     instructions.hidden = !sorting;
-    list.hidden = gyms.length === 0;
+    list.hidden = visible.length === 0;
     empty.hidden = gyms.length > 0;
+    noMatches.hidden = !gyms.length || visible.length > 0;
 
-    list.replaceChildren(...gyms.map(gym => {
+    list.replaceChildren(...visible.map(gym => {
       const src = urls.get(media.get(gym.cover_image));
       const thumb = el('span', 'thumb', gymCover(src));
       const caption = el('span', 'caption', el('span', 'title', gym.name));
-      if (gym.city?.trim()) caption.append(el('span', 'sub', gym.city));
+      const meta = el('span', 'gym-row-meta');
+      if (gym.city?.trim()) meta.append(el('span', 'sub', gym.city));
+      meta.append(visitMetric(days.get(gym.id)?.size ?? 0));
+      caption.append(meta);
       if (sorting) {
         const grip = button(gripIcon(), () => showMoveOptions(item, grip), 'gym-sort-grip');
         grip.setAttribute('aria-label', '调整' + gym.name + '的顺序');
@@ -396,5 +445,8 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
   }
 
   render();
-  return { render, transition: () => { if (container.hidden) setSorting(false, false); } };
+  return { render, refreshVisits, transition: () => {
+    if (container.hidden) setSorting(false, false);
+    else refreshVisits();
+  } };
 }

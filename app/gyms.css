@@ -29,9 +29,27 @@
 .gym-locations .gym-row {
   grid-template-columns: 84px minmax(0, 1fr) auto;
 }
+/* Keep the title's full width. The small trailing metric shares the city line,
+   not the disclosure / reorder control, and never becomes another tap target. */
+.gym-row-meta { display: flex; align-items: center; gap: 8px; margin-block-start: 3px; }
+.gym-row-meta .sub { min-inline-size: 0; margin: 0; }
+.gym-visit-count {
+  margin-inline-start: auto; flex: none; display: inline-flex; align-items: center; gap: 4px;
+  color: #465e83; font-size: .77rem; font-weight: 600; line-height: 1;
+  letter-spacing: normal; font-variant-numeric: tabular-nums;
+}
+.gym-visit-count::before {
+  content: ''; inline-size: 1.24em; block-size: 1.24em;
+  background: url('./icon-barbell.svg') center / contain no-repeat;
+}
+.gym-visit-count > span { text-box: trim-both cap alphabetic; }
 .gym-locations .thumb img {
-  object-fit: cover;
-  border-radius: 9px;
+  /* Gym photos include logos with content right up to the image edges. */
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 84px;
+  max-block-size: 72px;
+  object-fit: contain;
 }
 .gym-list li + li .row::before {
   content: '';
@@ -98,10 +116,11 @@
 }
 .gym-cover img {
   display: block;
-  inline-size: 100%;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 100%;
   max-block-size: 245px;
-  object-fit: cover;
-  border-radius: 12px;
+  object-fit: contain;
 }
 .gym-detail-heading {
   margin-block: 20px 8px;
@@ -174,3 +193,15 @@
   position: relative; z-index: 2; translate: 0 var(--list-drag-y, 0px);
   background: #fff; border-radius: 9px; box-shadow: 0 4px 14px #1d34551f;
 }
+
+.gym-filters { margin-block: 8px 5px; }
+.gym-filter-bar {
+  --filter-columns: repeat(2, minmax(0, 1fr));
+  --filter-selected-columns: var(--filter-columns);
+}
+.gym-filter-bar .reset { width: 44px; }
+.gym-filter-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gym-filter-summary button { min-height: 44px; }
+.gym-filter-picker-body .hint { margin-block: 9px; }
+.gym-filter-pick-count { color: var(--gray); font-size: .8rem; margin: 8px 0 4px; }
+.gym-filter-picker-body .link-choice > span { min-width: 0; overflow-wrap: anywhere; }
