@@ -11,13 +11,28 @@ export function groupsForShard(shard) {
   return [shard];
 }
 
+// On hosted runners two Chromium processes fit comfortably. Concurrent
+// WebKit processes compete for CPU, especially during storage recovery.
+const chromium = new Map([
+  ['library', ['library', 'offline']],
+  ['gyms', gyms],
+  ['workout', workout],
+  ['cardio', ['cable', 'cardio']],
+]);
+const webkit = new Map([
+  ['library', ['library']],
+  ['gyms', ['gymSetup']],
+  ['inventory', ['gymInventory']],
+  ['offline', ['offline']],
+  ['cable', ['cable']],
+  ['workout', ['workoutData']],
+  ['history', ['workoutUI']],
+  ['cardio', ['cardio']],
+]);
+
 export function groupsForBatch(engine, batch) {
-  if (batch === 'library') return ['library', 'offline'];
-  if (batch === 'workout') return workout;
-  if (batch === 'cardio') return ['cable', 'cardio'];
-  // The two WebKit gym flows compete for the same runner's CPU. Give each
-  // its own job while keeping the shorter Chromium pair together.
-  if (batch === 'gyms') return engine === 'webkit' ? ['gymSetup'] : gyms;
-  if (batch === 'inventory' && engine === 'webkit') return ['gymInventory'];
-  throw new Error('Unknown browser batch: ' + batch);
+  const plan = engine === 'webkit' ? webkit : engine === 'chromium' ? chromium : undefined;
+  const assigned = plan?.get(batch);
+  if (!assigned) throw new Error('Unknown browser batch: ' + engine + ' ' + batch);
+  return assigned;
 }
