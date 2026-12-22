@@ -99,9 +99,46 @@ export function mountInbox({current,commit}) {
     const p = sheet('配对收件箱');
     const key = el('input'); key.type = 'password'; key.autocomplete = 'off'; key.spellcheck = false;
     key.setAttribute('autocapitalize','none'); key.setAttribute('aria-label','收件凭据');
-    p.dialog.addEventListener('close',()=>{ key.value = ''; },{once:true});
+    const setup = el('details', 'inbox-setup'), feedback = hint('');
+    feedback.setAttribute('role','status');
+    const mask = () => {key.type = 'password';};
+    const hideWhenAway = () => {if (document.hidden) mask();};
+    key.addEventListener('blur',mask);
+    document.addEventListener('visibilitychange',hideWhenAway);
+    p.dialog.addEventListener('close',()=>{
+      mask(); key.value = ''; document.removeEventListener('visibilitychange',hideWhenAway);
+    },{once:true});
+    const reveal = button('显示并选中',()=>{
+      key.type = 'text'; key.focus(); key.select(); key.setSelectionRange(0,key.value.length);
+    },'menu'); reveal.hidden = true;
+    const copy = button('复制收件凭据',async()=>{
+      try {
+        // Direct user activation; never request paste access or read back the clipboard.
+        await navigator.clipboard.writeText(key.value);
+        if (p.dialog.open) feedback.textContent = '已复制。请存入自己的密码管理器，不要发送到聊天。';
+      } catch {
+        if (p.dialog.open) {
+          feedback.textContent = '未能复制。可在私密环境中显示并选中，再用系统菜单复制。';
+          reveal.hidden = false;
+        }
+      }
+    },'menu'); copy.hidden = true;
+    const generate = button('生成收件凭据',()=>p.run(()=>{
+      check(!key.value, '已有凭据，未覆盖。');
+      check(window.isSecureContext && window.crypto?.getRandomValues,'当前环境无法安全生成凭据。');
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      key.value = Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+      bytes.fill(0);
+      generate.disabled = true; copy.hidden = false;
+      feedback.textContent = '仅在本机生成，尚未连接。';
+    }),'menu');
+    key.addEventListener('input',()=>{
+      // Manual pairing remains separate: never offer to copy an arbitrary pasted password.
+      generate.disabled = !!key.value; copy.hidden = reveal.hidden = true; feedback.textContent = '';
+    });
+    setup.append(el('summary','','首次设置'),hint('仅首次启用：在本机生成并保存到自己的密码管理器，再亲自填入专用 Worker 的 READ_TOKEN（Secret）。返回这里点「连接」。已有凭据请直接粘贴，不要重新生成。'),generate,copy,reveal,feedback);
     p.body.append(hint('只接收器械候选，不上传你的动作库、照片或训练记录。请在常用的主屏幕 App 内配对。'),
-      field('收件凭据',key), button('连接',()=>p.run(async()=>{
+      field('收件凭据',key), setup, button('连接',()=>p.run(async()=>{
         const secret = key.value.trim();
         check(/^[0-9a-f]{64}$/.test(secret),'请输入专用收件凭据，不是账户密码或部署密钥。');
         await flushLogout();

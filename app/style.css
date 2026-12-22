@@ -1096,3 +1096,7 @@ fieldset {
 .inbox-list-item { display:grid; text-align:start; gap:3px; width:100%; padding:12px 2px;
   border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
 .inbox-list-item small { color:var(--gray); font-weight:400; }
+
+.inbox-setup { margin-block: 8px 12px; }
+.inbox-setup summary { min-height: 44px; padding-block: 10px; color: var(--blue); cursor: pointer; }
+.inbox-setup [hidden], .inbox-setup [role='status']:empty { display: none; }

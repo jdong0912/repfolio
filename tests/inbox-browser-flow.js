@@ -27,6 +27,105 @@ async function enterLibrary(p) {
 async function enterMore(p) {
   if (await p.locator('#open-more').isVisible()) await p.locator('#open-more').tap();
 }
+// Exercise the real native Web Crypto generation, but never return the
+// generated secret to Node or logs. Clipboard writes are synthetic only.
+async function credentialSetup(p, access) {
+  const before = await committed(p);
+  const storage = () => p.evaluate(()=>JSON.stringify([Object.entries(localStorage),Object.entries(sessionStorage)]));
+  const beforeStorage = await storage();
+  const callsBefore = access.length;
+  await p.evaluate(()=>{
+    const original = Object.getOwnPropertyDescriptor(navigator,'clipboard');
+    const state = {writes:0,matches:true,deny:false,randomCalls:[]};
+    window.__inboxSetupProbe = state;
+    const originalRandom = crypto.getRandomValues;
+    const randomDescriptor = Object.getOwnPropertyDescriptor(crypto,'getRandomValues');
+    Object.defineProperty(crypto,'getRandomValues',{configurable:true,value:function(array) {
+      state.randomCalls.push(array.byteLength);
+      return originalRandom.call(this,array);
+    }});
+    window.__restoreInboxRandom=()=>randomDescriptor
+      ? Object.defineProperty(crypto,'getRandomValues',randomDescriptor)
+      : delete crypto.getRandomValues;
+    Object.defineProperty(navigator,'clipboard',{
+      configurable:true,
+      value:{writeText:async value=>{
+        state.writes++;
+        state.matches &&= value === document.querySelector('dialog[open] input[aria-label="收件凭据"]')?.value;
+        if (state.deny) throw new DOMException('synthetic denial','NotAllowedError');
+      }},
+    });
+    window.__restoreInboxClipboard=()=>original
+      ? Object.defineProperty(navigator,'clipboard',original)
+      : delete navigator.clipboard;
+  });
+  const pairing = async () => {
+    await enterMore(p);
+    await btn(p,'器械收件箱').tap();
+    await modal(p).getByRole('heading',{name:'配对收件箱',exact:true}).waitFor();
+    return modal(p).getByLabel('收件凭据',{exact:true});
+  };
+  const assertMasked = async field => assert.equal(await field.evaluate(node=>node.type==='password'&&/^[0-9a-f]{64}$/.test(node.value)),true,'generated credential stays masked');
+  try {
+    let field = await pairing();
+    const details = modal(p).locator('details').filter({hasText:'首次设置'});
+    await details.waitFor();
+    assert.equal(await details.evaluate(node=>node.open),false,'setup stays collapsed by default');
+    assert.equal(await field.evaluate(node=>node.value===''),true);
+    await details.locator('summary').tap();
+    await choose(p,'生成收件凭据');
+    await assertMasked(field);
+    assert.deepEqual(await p.evaluate(()=>window.__inboxSetupProbe.randomCalls),[32],'native cryptographic random generation supplies 256 bits');
+    assert.equal(await p.evaluate(()=>window.__inboxSetupProbe.writes),0,'generation never touches the clipboard');
+    assert.equal(await field.evaluate(node=>['off','new-password'].includes(node.autocomplete)),true);
+    await choose(p,'复制收件凭据');
+    await p.waitForFunction(()=>window.__inboxSetupProbe.writes===1);
+    assert.equal(await p.evaluate(()=>window.__inboxSetupProbe.matches),true);
+    await assertMasked(field);
+    // A denied native clipboard path must not reveal anything until the
+    // user explicitly asks to display/select it.
+    await p.evaluate(()=>{window.__inboxSetupProbe.deny=true;});
+    await choose(p,'复制收件凭据');
+    await p.waitForFunction(()=>window.__inboxSetupProbe.writes===2);
+    await btn(modal(p),'显示并选中').waitFor();
+    await assertMasked(field);
+    await choose(p,'显示并选中');
+    assert.equal(await field.evaluate(node=>node.type==='text'&&node.selectionStart===0&&node.selectionEnd===node.value.length&&node.value.length===64),true,'fallback displays and selects the complete key');
+    await field.evaluate(node=>node.blur());
+    await p.waitForFunction(()=>document.querySelector('dialog[open] input[aria-label="收件凭据"]')?.type==='password');
+    // Reveal again, then model a switch away from the app. The visibility
+    // event is delivered through the actual DOM listener.
+    await choose(p,'显示并选中');
+    assert.equal(await field.evaluate(node=>node.type==='text'),true);
+    await p.evaluate(()=>{
+      const own=Object.fromEntries(['hidden','visibilityState'].map(key=>[key,Object.getOwnPropertyDescriptor(document,key)]));
+      Object.defineProperty(document,'hidden',{configurable:true,value:true});
+      Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+      document.dispatchEvent(new Event('visibilitychange'));
+      for(const [key,descriptor] of Object.entries(own)) {
+        if(descriptor) Object.defineProperty(document,key,descriptor);
+        else delete document[key];
+      }
+    });
+    await p.waitForFunction(()=>document.querySelector('dialog[open] input[aria-label="收件凭据"]')?.type==='password');
+    assert.equal(await p.evaluate(()=>window.__inboxSetupProbe.writes),2,'fallback reveal does not perform another clipboard write');
+    // Retain the detached input only inside the browser long enough to verify
+    // that Cancel destroys its secret, then remove the reference.
+    await field.evaluate(node=>{window.__inboxOldSetupField=node;});
+    await choose(p,'取消');
+    await p.waitForFunction(()=>window.__inboxOldSetupField.value==='');
+    await p.evaluate(()=>delete window.__inboxOldSetupField);
+    field = await pairing();
+    assert.equal(await field.evaluate(node=>node.value===''),true,'reopening starts with no credential');
+    assert.equal(await modal(p).locator('details').filter({hasText:'首次设置'}).evaluate(node=>node.open),false);
+    await choose(p,'取消');
+    assert.equal(access.length,callsBefore,'setup generation/preview never contacts inbox');
+    assert.equal(await storage(),beforeStorage,'setup does not write device settings');
+    assert.deepEqual(await committed(p),before,'setup does not touch IndexedDB');
+  } finally {
+    await p.evaluate(()=>{window.__restoreInboxClipboard();window.__restoreInboxRandom();delete window.__restoreInboxClipboard;delete window.__restoreInboxRandom;delete window.__inboxSetupProbe;delete window.__inboxOldSetupField;});
+  }
+}
 async function pair(p) {
   await enterMore(p);
   await btn(p, '器械收件箱').tap();
@@ -172,6 +271,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     await enterLibrary(page);
     await enterMore(page);
     assert.deepEqual(access,[]);
+    await credentialSetup(page,access);
     await pair(page);
     assert(!await page.evaluate(token=>document.cookie.includes(token)||JSON.stringify({...localStorage}).includes(token)||JSON.stringify({...sessionStorage}).includes(token),token),'receiver credential not script-readable');
     await openCandidate(page,first.name);
