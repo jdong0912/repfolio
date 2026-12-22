@@ -7,7 +7,7 @@ import Ajv from 'ajv';
 import { unzipSync } from 'fflate';
 import { pack, unpack } from '../app/archive.js';
 import { cableBuiltins, cableDirectory, cableUses, catalogEquipment, genericCableStation } from '../app/cable-catalog.js';
-import { addCableDefinition, canImport, empty, remove, setCableMetadata, validate, version } from '../app/model.js';
+import { addCableDefinition, canImport, empty, remove, setCableNotes, validate, version } from '../app/model.js';
 import { schema } from '../app/schema.js';
 import { query } from '../app/query.js';
 
@@ -47,13 +47,13 @@ test('built-ins are app-only, exact and do not block empty initialization', () =
   assert.throws(() => addCableDefinition(data, { id: 'custom2', name: '新用法', part: 'shoulders' }), /同名/);
 });
 
-test('query projects a shared directory without materializing actions; notes and pictures are global per definition', () => {
+test('query projects a shared directory without materializing actions; notes are shared and legacy images are archive-only', () => {
   const { data, media } = fixture();
   validate(data, media);
   addCableDefinition(data, { id: 'custom', name: '离线新用法', part: 'shoulders' });
   const image = 'media/cable-image.png';
   media.set(image, new Blob(['test'], { type: 'image/png' }));
-  setCableMetadata(data, 'cable-face-pull', { notes: '共享备注', image });
+  data.cable_metadata = [{ definition_id:'cable-face-pull', notes:'共享备注', image }];
   assert.equal(data.actions.length, 0);
   assert.equal(Object.hasOwn(data.equipment[0], 'default_action_id'), false);
   const a = cableUses(data, data.equipment[0]).find((use) => use.cable_definition_id === 'cable-face-pull');
@@ -61,7 +61,7 @@ test('query projects a shared directory without materializing actions; notes and
   const generic = cableUses(data, genericCableStation).find((use) => use.cable_definition_id === 'cable-face-pull');
   for (const use of [a, b, generic]) {
     assert.equal(use.notes, '共享备注');
-    assert.equal(use.image, image);
+    assert.equal(Object.hasOwn(use, 'image'), false);
   }
   assert.equal(new Set([a.id, b.id, generic.id]).size, 3);
   assert.notEqual(a.id, b.id);
@@ -79,18 +79,18 @@ test('query projects a shared directory without materializing actions; notes and
   broken.cable_metadata.pop();
   broken.cable_metadata[0].definition_id = 'absent';
   assert.throws(() => validate(broken, media), /关联无效/);
-  assert.throws(() => setCableMetadata(data, 'unknown', { notes: '无效' }), /关联无效/);
-  setCableMetadata(data, 'custom', { notes: '自定义用法备注' });
+  assert.throws(() => setCableNotes(data, 'unknown', '无效'), /关联无效/);
+  setCableNotes(data, 'custom', '自定义用法备注');
   remove(data, 'equipment', 'a');
   validate(data, media);
   assert.deepEqual(data.cable_metadata, [
     { definition_id: 'cable-face-pull', notes: '共享备注', image },
     { definition_id: 'custom', notes: '自定义用法备注', image: null },
   ]);
-  setCableMetadata(data, 'cable-face-pull', { notes: '', image });
-  assert.equal(cableUses(data, genericCableStation).find((u) => u.variant === '面拉').image, image);
-  setCableMetadata(data, 'cable-face-pull', { notes: '', image: null });
-  media.delete(image);
+  setCableNotes(data, 'cable-face-pull', '');
+  assert.equal(cableUses(data, genericCableStation).find((u) => u.variant === '面拉').notes, '');
+  assert.deepEqual(data.cable_metadata[0], { definition_id:'cable-face-pull', notes:'', image });
+  setCableNotes(data, 'custom', '');
   validate(data, media);
   assert.equal(data.cable_metadata.length, 1);
   assert.equal(cableDirectory(data).length, 22);
@@ -105,8 +105,8 @@ test('old ZIP versions are explicitly rejected while v8 full backup round trips'
   addCableDefinition(source.data, { id: 'custom', name: '新目录用法', part: 'back' });
   const image = 'media/note.png';
   source.media.set(image, new Blob(['cable action picture'], { type: 'image/png' }));
-  setCableMetadata(source.data, 'custom', { notes: '共享备注', image });
-  setCableMetadata(source.data, 'cable-face-pull', { notes: '另一条共享备注' });
+  source.data.cable_metadata = [{ definition_id:'custom', notes:'共享备注', image }];
+  setCableNotes(source.data, 'cable-face-pull', '另一条共享备注');
   const blob = await pack(source);
   const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
   const json = (path) => JSON.parse(new TextDecoder().decode(files[path]));
@@ -120,7 +120,7 @@ test('old ZIP versions are explicitly rejected while v8 full backup round trips'
   const restored = await unpack(blob, async () => {});
   assert.deepEqual(restored.data, source.data);
   assert.equal(await restored.media.get(image).text(), 'cable action picture');
-  assert.equal(cableUses(restored.data, genericCableStation).find((u) => u.variant === '新目录用法').image, image);
+  assert.equal(restored.data.cable_metadata.find(m=>m.definition_id==='custom').image, image);
   await assert.rejects(pack({ ...source, manifest: { kind: 'seed' } }), /初始资源包/);
 });
 
@@ -148,7 +148,7 @@ test('old v8 Cable overlaps restore without renaming, merging, dropping, or rewr
     assert.equal(uses.find((a) => a.cable_definition_id === old).notes, '合成旧同名备注');
     assert.equal(uses.find((a) => a.cable_definition_id === collision).variant, '合成旧冲突动作');
     assert.equal(uses.find((a) => a.cable_definition_id === stock).notes, '');
-    assert.equal(uses.find((a) => a.cable_definition_id === exact).image, 'media/synthetic-cable.png');
+    assert.equal(Object.hasOwn(uses.find((a) => a.cable_definition_id === exact), 'image'), false);
   }
   const [older, current] = data.workouts;
   const original = current.actions.find((a) => a.cable_definition_id === exact);
@@ -169,11 +169,12 @@ test('old v8 Cable overlaps restore without renaming, merging, dropping, or rewr
   assert.deepEqual(repacked.data, data);
   assert.deepEqual(new Uint8Array(await repacked.media.get('media/synthetic-cable.png').arrayBuffer()),
     new Uint8Array(await media.get('media/synthetic-cable.png').arrayBuffer()));
-  setCableMetadata(data, old, { notes: '只改旧备注', image: null });
-  setCableMetadata(data, old, { notes: '', image: null });
+  setCableNotes(data, old, '只改旧备注');
+  setCableNotes(data, old, '');
   const afterEdit = await unpack(await pack({ data, media }), async () => {});
   assert.deepEqual(afterEdit.data.cable_definitions, repacked.data.cable_definitions);
   assert.deepEqual(afterEdit.data.workouts, repacked.data.workouts);
-  assert.equal(afterEdit.data.cable_metadata.some((row) => row.definition_id === old), false);
+  assert.deepEqual(afterEdit.data.cable_metadata.find(row=>row.definition_id===old),
+    { definition_id:old, notes:'', image:'media/synthetic-cable.png' });
   assert.ok(afterEdit.media.has('media/synthetic-cable.png'));
 });

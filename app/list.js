@@ -1,5 +1,6 @@
 import { el, button, sheet } from './ui.js';
 import { query } from './query.js';
+import { gymDisplayOrder } from './gym-order.js';
 import { catalogTypes, catalogTypeOrder, parts, gymTitle } from './model.js';
 import { catalogGroupHeading, catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
@@ -39,7 +40,7 @@ export function mountCatalog({
     const data = current().data;
     if (key === 'type') return catalogTypeOrder.map(type => [type, catalogTypes[type]]);
     if (key === 'part') return Object.entries(parts);
-    if (key === 'gym') return data.gyms.map((g) => [g.id, gymTitle(g)]);
+    if (key === 'gym') return gymDisplayOrder(data).map((g) => [g.id, gymTitle(g)]);
     return [...new Set(data.equipment.map((e) => e.brand).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b))
       .map((brand) => [brand, brand]);

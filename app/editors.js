@@ -38,12 +38,11 @@ function actionFields(panel, action, existingFile, { free = false, requireUseNam
   if (!free) name.placeholder = '如正握、对握';
   if (free || requireUseName) name.required = true;
   const core = actionCoreFields(action, { withClear });
-  const photo = actionPhotoField(panel, action.image, existingFile);
+  const photo = free ? actionPhotoField(panel, action.image, existingFile) : null;
   return {
-    fields: [field(label, name), ...core.fields, photo.control],
+    fields: [field(label, name), ...core.fields, ...(photo ? [photo.control] : [])],
     value(media) {
       const fields = core.value();
-      const picture = photo.save(media);
       const next = {
         ...action,
         ...(free ? { name: name.value.trim() } : { variant: name.value.trim() || null }),
@@ -53,7 +52,10 @@ function actionFields(panel, action, existingFile, { free = false, requireUseNam
         if (name.value === (action.variant ?? '') && !Object.hasOwn(action, 'variant')) delete next.variant;
         if (fields.notes === (action.notes ?? '') && !Object.hasOwn(action, 'notes')) delete next.notes;
       }
-      if (picture || Object.hasOwn(action, 'image')) next.image = picture;
+      if (photo) {
+        const picture = photo.save(media);
+        if (picture || Object.hasOwn(action, 'image')) next.image = picture;
+      }
       return next;
     },
   };
@@ -126,7 +128,8 @@ export function editors({ current, commit, commitLinks }) {
     const freeGroup = modeFields(field('动作名称', freeName));
     const core = actionCoreFields({}, { requireSelection: true });
     const photo = actionPhotoField(p);
-    const usualAction = modeFields(...core.fields, photo.control);
+    const usualAction = modeFields(...core.fields);
+    const standalonePhoto = modeFields(photo.control);
     const prompt = hint('名称和主力部位为必填项。');
     let active = '';
 
@@ -140,6 +143,8 @@ export function editors({ current, commit, commitLinks }) {
       prompt.hidden = Boolean(active);
       for (const [type, { group }] of hardwareForms) group.hidden = group.disabled = type !== active;
       freeGroup.hidden = freeGroup.disabled = !action;
+      if (action && !standalonePhoto.isConnected) usualAction.after(standalonePhoto);
+      if (!action) standalonePhoto.remove();
       usualAction.hidden = usualAction.disabled = !action && active !== 'equipment';
       usualAction.classList.toggle('create-initial-use', active === 'equipment');
       p.dialog.querySelector('form button.primary').disabled = !active;
@@ -152,10 +157,10 @@ export function editors({ current, commit, commitLinks }) {
         data.equipment.push({ ...hardwareForms.get(active).fields.value(media), type: 'cable' });
         return;
       }
-      const common = { id: actionId, ...core.value(), image: photo.save(media) };
+      const common = { id: actionId, ...core.value() };
       if (standaloneTypes.includes(active)) {
         data.actions.push({
-          ...common, equipment_id: null, type: active, name: freeName.value.trim(),
+          ...common, equipment_id: null, type: active, name: freeName.value.trim(), image: photo.save(media),
         });
       } else {
         data.equipment.push({ ...hardwareForms.get(active).fields.value(media), type: 'equipment', default_action_id: actionId });

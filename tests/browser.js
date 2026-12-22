@@ -1695,16 +1695,16 @@ async function equipmentPhotosFlow() {
     const detail = p.locator('dialog.equipment-detail[open]');
     await row.tap();
     assert.equal(await width(detail.locator('.equipment-hero:not(.action-photo-display) img')), 192);
-    assert.equal(await width(detail.locator('.equipment-use img[src^="blob:"]')), 512);
+    assert.equal(await detail.locator('.equipment-use img[src^="blob:"]').count(), 0);
     await detail.locator('.equipment-use').filter({ hasText: '反向飞鸟' })
       .getByRole('button', { name: '编辑用法', exact: true }).tap();
     let editor = detail.locator('.inline-equipment-editor');
-    assert.equal(await editor.locator('input[type=file]').count(), 1);
+    assert.equal(await editor.locator('input[type=file]').count(), 0);
     await input(p, '动作备注').fill('只更新用法备注');
     await click(p, '保存');
     await editor.waitFor({ state: 'detached' });
     await click(p, '＋ 添加用法');
-    assert.equal(await editor.locator('input[type=file]').count(), 1);
+    assert.equal(await editor.locator('input[type=file]').count(), 0);
     await input(p, '用法名称').fill('新用法');
     await click(p, '保存');
     await editor.waitFor({ state: 'detached' });

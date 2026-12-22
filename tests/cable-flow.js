@@ -132,14 +132,15 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     assert.equal(await stockUse.getByText('合成旧同名备注', { exact: true }).count(), 0);
     await tap(oldUse, '编辑动作');
     await input(p, '动作备注').fill('');
-    await tap(oldUse, '移除图片');
+    assert.equal(await oldUse.locator('input[type=file]').count(), 0);
     await tap(oldUse, '保存');
     await oldUse.getByRole('button', { name: '编辑动作' }).waitFor();
     await close(p);
     const edited = (await exportBackup(p)).snapshot;
     assert.deepEqual(edited.data.cable_definitions, old.data.cable_definitions);
     assert.deepEqual(edited.data.workouts, old.data.workouts);
-    assert.equal(edited.data.cable_metadata.some((m) => m.definition_id === 'synthetic-cable-triceps'), false);
+    assert.deepEqual(edited.data.cable_metadata.find(m=>m.definition_id==='synthetic-cable-triceps'),
+      { definition_id:'synthetic-cable-triceps', notes:'', image });
     assert.deepEqual(new Uint8Array(await edited.media.get(image).arrayBuffer()), originalBytes);
 
     await tap(p, '训练');

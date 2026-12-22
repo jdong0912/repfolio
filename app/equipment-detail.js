@@ -5,7 +5,6 @@ import {
 import { typeIcon } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { catalogEquipment, genericCableStation, isCableStation } from './cable-catalog.js';
-import { actionImage } from './photo-field.js';
 import { actionHistoryTrigger } from './action-history.js';
 import { cableDetail } from './cable-detail.js';
 
@@ -98,7 +97,7 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     const src = urls.get(media.get(eq.image)) || typeIcon(eq.type);
     if (src) content.push(el('div', 'hero equipment-hero', image(src)));
     if (isCableStation(eq)) {
-      content.push(cableDetail(formPanel, { equipment: eq, current, commit, editable: editable && !mode }));
+      content.push(cableDetail(panel, { equipment: eq, current, commit, editable: editable && !mode, stationImage: src }));
     } else {
       const uses = allUses;
       const multiple = uses.length > 1;
@@ -117,14 +116,13 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
         else if (!named && multiple && part) labels.push(part);
         if (multiple && isDefault) labels.push('默认');
         if (labels.length) heading.append(' ', el('span', 'use-context', labels.join(' · ')));
-        if (editable && !mode) actionHistoryTrigger(panel,current,eq,action,named || (multiple ? '基础用法' : title(eq)),heading,urls.get(media.get(action.image)) || src);
+        if (editable && !mode) actionHistoryTrigger(panel,current,eq,action,named || (multiple ? '基础用法' : title(eq)),heading,src);
         const header = el('div', 'use-line', heading);
         const row = el('section', 'action equipment-use', header);
         const editing = mode?.type === 'edit' && mode.id === action.id;
-        if (action.image && !editing) row.append(actionImage(urls.get(media.get(action.image))));
         if (action.notes?.trim() && !editing) row.append(el('p', 'copy use-note', action.notes));
         if (editing) {
-          const edit = actionFields(formPanel, action, media.get(action.image), { requireUseName: !isDefault, withClear: true });
+          const edit = actionFields(formPanel, action, undefined, { requireUseName: !isDefault, withClear: true });
           const form = inlineForm('编辑用法', edit.fields, () => save((draft, assets) => {
             const next = edit.value(assets);
             check(isDefault || label(next), '请填写用法名称');
