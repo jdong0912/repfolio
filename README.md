@@ -1,5 +1,8 @@
 # Repfolio
 
+> [!IMPORTANT]
+> **Personal use only.** Repfolio is a personal project and is not publicly maintained or supported.
+
 **Repfolio is in production with real personal training data.** Every change must preserve live installations. Read the [non-destructive update policy](docs/engineering-agreement.md#non-destructive-updates-in-production) before changing or releasing the app.
 
 ## Non-negotiable release requirement: a complete backup must be restorable
