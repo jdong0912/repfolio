@@ -1,14 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupsForBatch } from './browser-groups.js';
+import { groups, groupsForBatch, groupsForShard } from './browser-groups.js';
 
-test('the three required batches cover the full browser suite exactly once', () => {
-  const full = groupsForBatch();
-  const batches = ['library', 'gyms', 'workout'].map(groupsForBatch);
-  assert.ok(batches.every(batch => batch.length > 0));
-  assert.deepEqual(batches.flat().sort(), [...full].sort());
-  assert.equal(new Set(full).size, full.length);
-  for (const name of ['library', 'gyms', 'offline', 'cable', 'workout', 'cardio']) assert.ok(full.includes(name), name);
-  assert.throws(() => groupsForBatch(''), /Unknown browser batch/);
-  assert.throws(() => groupsForBatch('other'), /Unknown browser batch/);
+test('local runs and existing shard shortcuts keep the full suite in order', () => {
+  const original = ['library', 'gyms', 'offline', 'cable', 'workout', 'cardio'];
+  assert.deepEqual(original.flatMap(groupsForShard), groups);
+  assert.deepEqual(groupsForShard(), groups);
+  assert.deepEqual(groupsForShard('gyms'), ['gymSetup', 'gymInventory']);
+  assert.deepEqual(groupsForShard('workout'), ['workoutUI', 'workoutData']);
+  assert.throws(() => groupsForShard(''), /Unknown synthetic/);
+  assert.throws(() => groupsForBatch('chromium', 'inventory'), /Unknown browser batch/);
+  assert.throws(() => groupsForBatch('unknown', 'library'), /Unknown browser batch/);
 });
+
+for (const engine of ['chromium', 'webkit']) {
+  test(engine + ' CI batches run each scenario once with at most two processes', () => {
+    const jobs = ['library', 'gyms', 'workout', 'cardio'];
+    if (engine === 'webkit') jobs.push('inventory', 'offline', 'cable', 'history');
+    const batches = jobs.map(name => groupsForBatch(engine, name));
+    const size = engine === 'webkit' ? 1 : 2;
+    assert.ok(batches.every(batch => batch.length === size));
+    const assigned = batches.flat().flatMap(groupsForShard);
+    assert.equal(new Set(assigned).size, assigned.length);
+    assert.deepEqual(assigned.sort(), [...groups].sort());
+    assert.throws(() => groupsForBatch(engine, ''), /Unknown browser batch/);
+  });
+}
