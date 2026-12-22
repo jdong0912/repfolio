@@ -2,6 +2,7 @@ import { load, loadBackupSnapshot, save, edit, erase, eraseIncompatible, Incompa
 import { library } from './list.js';
 import { mountGyms } from './gyms.js';
 import { mountWorkouts } from './workouts.js';
+import { mountInbox } from './inbox.js';
 import { editors } from './editors.js';
 import { backups } from './backup.js';
 import { canImport, check, importUnavailable } from './model.js';
@@ -169,7 +170,8 @@ async function start() {
   const current = () => state;
   let timer;
   let writes = Promise.resolve();
-  const view = views(() => { workouts.transition(); gyms.transition(); });
+  let inbox;
+  const view = views(() => { workouts.transition(); gyms.transition(); inbox?.onView(); });
   function serialized(run) {
     const result = writes.then(run);
     writes = result.catch(() => {});
@@ -222,6 +224,8 @@ async function start() {
     current, commit: commitWorkout, showRecords: view.showRecords,
   });
 
+  inbox = mountInbox({ current, commit: (mutate) => commit(mutate, false, true) });
+
   function workoutReady() {
     if (workouts.ready()) return true;
     sheet('训练还未保存', '关闭', 'view').body.append(hint('请返回训练记录，等当前编辑保存成功后再试。'));
@@ -250,6 +254,7 @@ async function start() {
         () => serialized(async () => {
           check(workouts.ready(), '训练还未保存，请重试');
           done(await erase(before), true, '本机资料已抹掉');
+          inbox.forget();
         })
       ), 'primary')
     );

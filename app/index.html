@@ -21,6 +21,7 @@
   <section id="library-view" class="page" aria-labelledby="library-heading">
   <header>
     <div class="heading"><h1 id="library-heading" tabindex="-1">动作库</h1>
+      <button id="inbox-pending" class="inbox-pending" type="button" hidden></button>
       <button id="add" aria-label="新建" disabled><span aria-hidden="true"></span></button>
     </div>
     <div class="search" role="search">
@@ -38,6 +39,7 @@
   <section id="more-view" class="page" aria-labelledby="more-heading" hidden>
     <header><h1 id="more-heading" tabindex="-1">更多</h1></header>
     <ul class="more-list">
+      <li><button id="inbox-settings" class="menu" type="button" disabled>器械收件箱</button></li>
       <li><button id="backup" class="menu" type="button" disabled>备份与恢复</button></li>
       <li><button id="erase-library" class="menu danger" type="button" disabled>抹掉全部数据</button></li>
     </ul>
