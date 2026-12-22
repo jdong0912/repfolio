@@ -713,9 +713,6 @@ fieldset {
   }
 }
 
-.create-group {
-  margin-top: 14px;
-}
 .create-sheet input:not([type='checkbox']):not([type='radio']),
 .create-sheet select {
   min-height: 48px;
@@ -1001,7 +998,7 @@ fieldset {
   color: inherit;
 }
 
-/* Three exclusive create modes. Each tile is a label for a native radio. */
+/* Exclusive create types. Each tile is a label for a native radio. */
 .create-types { margin: 0; }
 .create-type input {
   position: absolute;
@@ -1039,7 +1036,9 @@ fieldset {
   font-weight: 650;
 }
 .create-type input:focus-visible + span { text-decoration: underline; }
-.create-core { margin: 0; }
+.create-mode-fields { margin: 0; }
+/* The mixed form separates equipment from the movement without adding a label. */
+.create-mode-fields.create-initial-use { margin-block-start: 12px; border-block-start: 1px solid var(--line); }
 
 .cable-directory { margin-block: 4px 12px; }
 .cable-section + .cable-section { margin-block-start: 14px; }

@@ -6,6 +6,13 @@ import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-m
 
 export async function catalogHistoryFlow({browser,options,open,openBackup,pick,saved,exportBackup}) {
   const snapshot = fixture(2), data = snapshot.data;
+  const longName = 'Dual Pivot Neutral Row 双手胸托水平划船训练用法';
+  Object.assign(data.equipment[0], {brand:'Atlas',name:'Pec Deck',model:'PD-120'});
+  delete data.equipment[0].image;
+  const fixed = data.actions.filter(a => a.equipment_id === 'e0');
+  Object.assign(fixed.find(a => a.variant === '正握'), {variant:'Chest Fly',muscle_tags:['chest']});
+  Object.assign(fixed.find(a => a.variant === '对握'), {variant:'Reverse Fly',muscle_tags:['shoulders']});
+  data.actions.find(a => a.id === 'a1').variant = longName;
   const note = '这一条是共享的动作备注。'.repeat(45);
   data.cable_metadata = [{definition_id:'cable-face-pull',notes:note,image:null}];
   data.equipment.push({id:'s1',type:'cable',name:'测试绳索站'},{id:'s2',type:'cable',name:'隔壁绳索站'});
@@ -18,9 +25,9 @@ export async function catalogHistoryFlow({browser,options,open,openBackup,pick,s
     return a;
   }
   const sessions=[
-    ['2025-12-18',[move('s1','面拉',[[11,'kg',9]]),move('e0','正握',[[31,'kg',7]])]],
+    ['2025-12-18',[move('s1','面拉',[[11,'kg',9]]),move('e0','Chest Fly',[[31,'kg',7]])]],
     ['2026-12-19',[move('s1','面拉',[[12.5,'kg',12,true],[102.5,'lb',9],[15,'kg',8],[17.5,'kg',6],[45,'kg',4,false,false]]),
-      move('s2','面拉',[[41,'kg',7]]),move('e0','正握',[[36,'lb',7]]),move('e0','对握',[[26,'kg',8]]),
+      move('s2','面拉',[[41,'kg',7]]),move('e0','Chest Fly',[[36,'lb',7]]),move('e0','Reverse Fly',[[26,'kg',8]]),
       move('d0',null,[[null,'kg',14]]),{kind:'historical_orphan',id:'orphan-h',name:'面拉',source_label:'面拉',sets:[]}]]];
   data.workouts=sessions.map(([date,actions])=>({...createWorkout(new Date(date+'T12:00:00Z')),date,actions}));
   const bytes=Buffer.from(await (await pack(snapshot)).arrayBuffer());
@@ -80,12 +87,57 @@ export async function catalogHistoryFlow({browser,options,open,openBackup,pick,s
       await p.keyboard.press('Escape'); await dialog.locator('.catalog-action-history').waitFor({state:'detached'}); await btn('关闭').tap();
       await openMachine('equipment-cable-station-unbranded','Generic'); await history('面拉');
       await dialog.getByText('还没有已完成的历史组。').waitFor(); await back(); await btn('关闭').tap();
-      await openMachine('e0','测试器械0'); await history('正握'); assert.deepEqual(await weights(),['36 lb × 7','31 kg × 7']);
-      await back(); await history('对握'); assert.deepEqual(await weights(),['26 kg × 8']); await back();
-      const use=dialog.locator('.equipment-use').filter({has:p.getByRole('heading',{name:/^对握/})});
-      await use.getByRole('button',{name:'编辑用法'}).tap();
+      await openMachine('e0','Pec Deck');
+      await dialog.getByRole('heading',{name:'Atlas Pec Deck',exact:true}).waitFor();
+      assert.equal(await dialog.locator('.history-use-guide').count(),1);
+      assert.equal(await dialog.locator('.history-action-link').count(),2);
+      assert.deepEqual(await dialog.locator('.history-action-chevron').evaluateAll(ns=>ns.map(n=>n.getAttribute('aria-hidden'))),['true','true']);
+      const first = btn('查看Chest Fly的历史与备注');
+      const second = btn('查看Reverse Fly的历史与备注');
+      const edit = dialog.locator('.equipment-use').filter({has:p.getByRole('button',{name:'查看Reverse Fly的历史与备注',exact:true})}).getByRole('button',{name:'编辑用法',exact:true});
+      assert.equal(await first.textContent(),'Chest Fly 胸 · 默认');
+      assert.equal(await second.textContent(),'Reverse Fly 肩');
+      const boxesBefore = await dialog.locator('.equipment-use .use-line').evaluateAll(rows => rows.map(row=>{
+        const a=row.querySelector('.history-action-link').getBoundingClientRect();
+        const b=row.querySelector('.quiet-detail-action').getBoundingClientRect();
+        return {h:row.getBoundingClientRect().height, gap:b.left-a.right, left:a.height, edit:b.height};
+      }));
+      assert(boxesBefore.every(r=>r.h>=44 && r.h<=48 && r.left>=44 && r.edit>=44 && r.gap>=8),
+        'no added row height; history and Edit keep separate comfortable targets');
+      if(process.env.REPFOLIO_ENTRY_SCREENSHOTS) {
+        await p.locator('#message:empty').waitFor({state:'attached'});
+        await p.screenshot({path:process.env.REPFOLIO_ENTRY_SCREENSHOTS+'/equipment-history-entry-'+browser.browserType().name()+'-'+width+'.png'});
+      }
+      const titleToChevron = await first.evaluate(n => n.lastElementChild.getBoundingClientRect().left -
+        n.firstElementChild.getBoundingClientRect().right);
+      assert(titleToChevron >= 4 && titleToChevron <= 11, 'the history chevron visually belongs to the title, not Edit');
+      const box=await first.boundingBox();
+      await first.tap({position:{x:box.width-5,y:box.height/2}});
+      await dialog.locator('.catalog-action-history').waitFor();
+      assert.deepEqual(await weights(),['36 lb × 7','31 kg × 7']);
+      await back();
+      assert.equal(await first.evaluate(n=>n===document.activeElement),true);
+      await second.focus(); await p.keyboard.press('Enter');
+      await dialog.locator('.catalog-action-history').waitFor();
+      assert.deepEqual(await weights(),['26 kg × 8']); await back();
+      assert.equal(await second.evaluate(n=>n===document.activeElement),true);
+      await p.keyboard.press('Tab');
+      assert.equal(await edit.evaluate(n=>n===document.activeElement),true);
+      await edit.tap();
       await dialog.getByLabel('用法名称').fill('仅测试草稿'); assert.equal(await dialog.locator('.history-action-link').count(),0);
-      await btn('取消').tap(); await btn('关闭').tap();
+      await btn('取消').tap();
+      assert.equal(await edit.evaluate(n=>n===document.activeElement),true);
+      await btn('关闭').tap();
+      await openMachine('e1','测试器械1');
+      assert.equal(await dialog.locator('.history-use-guide').count(),0);
+      const long=btn('查看'+longName+'的历史与备注');
+      const geometry=await long.evaluate(n=>{
+        const panel=n.closest('dialog'), edit=n.closest('.use-line').lastElementChild;
+        return panel.scrollWidth<=panel.clientWidth+1 &&
+          n.getBoundingClientRect().right < edit.getBoundingClientRect().left;
+      });
+      assert(geometry,'a long bilingual name never overlaps Edit or widens the sheet');
+      await history(longName); await back(); await btn('关闭').tap();
       await p.locator('#search').fill('测试弯举'); await p.locator('#rows .row[data-action-ids="d0"]').tap();
       await history('测试弯举'); assert.deepEqual(await weights(),['14 次']);
       await dialog.getByText('暂无备注',{exact:true}).waitFor(); await back(); await btn('关闭').tap();
@@ -94,5 +146,5 @@ export async function catalogHistoryFlow({browser,options,open,openBackup,pick,s
       assert.deepEqual(actual.cable_metadata,data.cable_metadata);
     } finally { await ctx.close(); }
   }
-  console.log('catalog history: real detail routes, station and use isolation, date order, no writes, back/focus, note disclosure and fixed grid at 320/390');
+  console.log('catalog history: 320/390 control geometry, native taps, keyboard and focus, standalone and station isolation, no writes');
 }

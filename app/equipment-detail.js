@@ -103,7 +103,9 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
       const uses = allUses;
       const multiple = uses.length > 1;
       const actions = el('div', 'detail-actions equipment-uses');
-      if (multiple) actions.append(el('h3', 'uses-title', '用法'));
+      if (multiple) actions.append(el('div', 'history-use-header',
+        el('h3', 'uses-title', '用法'),
+        editable && !mode ? el('span', 'history-use-guide', '点动作查看历史与备注') : ''));
       uses.forEach((action) => {
         const isDefault = action.id === allUses[0]?.id;
         const named = label(action);
