@@ -1472,7 +1472,9 @@ async function gymTabFlow() {
     const ids = await detail.locator('[data-equipment-id]').evaluateAll((rows) => rows.map((row) => row.dataset.equipmentId));
     assert.deepEqual([...ids].sort(), original.gym_equipment.filter((l) => l.gym_id === 'g').map((l) => l.equipment_id).sort());
     assert.equal(await detail.getByRole('button', { name: '管理器械', exact: true }).isVisible(), true);
-    assert(ids.length > 0);
+    assert(ids.some(id => original.actions.some(action => action.equipment_id === id && action.notes?.trim())),
+      'gym inventory must include equipment with a saved note');
+    assert.equal(await detail.locator('.gym-equipment .title .note, .gym-equipment [aria-label="有备注"]').count(), 0);
     for (const id of ids) {
       await detail.locator(`[data-equipment-id="${id}"]`).click();
       const machine = topGym();

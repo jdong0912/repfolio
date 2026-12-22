@@ -7,25 +7,21 @@ const typeIcons = Object.freeze({
   cable: './icon-cable.svg', equipment: './icon-equipment.svg', other: './icon-other.svg',
 });
 export const typeIcon = type => typeIcons[type] ?? '';
-const glyphs = {
-  empty: 'M3 10v4m4-7v10m10-10v10m4-7v4M7 12h10',
-  note: 'M4 3h16v13l-5 5H4ZM14 21v-6h6M8 8h8m-8 4h4',
-};
-function glyph(name) {
+function emptyGlyph() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   const path = document.createElementNS(ns, 'path');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  path.setAttribute('d', glyphs[name]);
+  path.setAttribute('d', 'M3 10v4m4-7v10m10-10v10m4-7v4M7 12h10');
   svg.append(path);
   return svg;
 }
 
 export const catalogGroupHeading = (tag, label) => el(tag, 'catalog-group-heading', label);
 
-// Both views show the equipment image, regardless of which use matched the filters.
-export function catalogRow(row, media, urls, open, mode = null, { showNote = true } = {}) {
+// Catalog rows show the equipment image, regardless of which use matched the filters.
+export function catalogRow(row, media, urls, open, mode = null) {
   const { equipment, actions, label } = row;
   const src = urls.get(media.get(row.snapshotImage ?? (row.directAction ? actions[0]?.image : equipment?.image))) || typeIcon(row.type);
   const text = el('span', 'title', label);
@@ -36,14 +32,8 @@ export function catalogRow(row, media, urls, open, mode = null, { showNote = tru
       ? variants.slice(0, 2).join(' / ') + ' 等 ' + variants.length + ' 个用法' : variants.join(' / ');
     caption.append(el('span', 'sub', subtitle));
   }
-  if (showNote && actions.some((a) => a.notes)) {
-    const note = el('span', 'note', glyph('note'));
-    note.setAttribute('aria-label', '有备注');
-    note.role = 'img';
-    text.append(note);
-  }
   const item = button(
-    el('span', 'thumb', src ? image(src) : glyph('empty')),
+    el('span', 'thumb', src ? image(src) : emptyGlyph()),
     () => open(row),
     'row' + (row.boundary ? ' boundary' : '')
   );

@@ -77,6 +77,7 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     assert.equal(await panel(page).locator(inputSelector).count(), 28);
     assert.equal(await box(page, 'e0').isChecked(), true);
     assert.equal(await box(page, 'free').count(), 0);
+    assert.equal(await panel(page).locator('.note, [aria-label="有备注"]').count(), 0);
 
     const search = panel(page).getByRole('searchbox');
     await search.tap();
