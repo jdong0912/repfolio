@@ -71,10 +71,12 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     // The equipment trigger is on the far right; confirmation is on the left
     // so a repeated tap at the trigger cannot immediately confirm deletion.
     const controls = equipment ? [proceed, back] : [back, proceed];
-    return el('div', equipment ? 'inline-equipment-editor equipment-delete-review' : 'inline-equipment-editor',
+    const review = el('div', equipment ? 'inline-equipment-editor equipment-delete-review' : 'inline-equipment-editor',
       el('h4', '', '确认' + caption), hint(description),
       el('div', 'tools inline-equipment-footer', ...controls)
     );
+    review.dataset.protectDismiss = '';
+    return review;
   }
 
   function render() {

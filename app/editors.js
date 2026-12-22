@@ -200,7 +200,7 @@ export function editors({ current, commit, commitLinks }) {
   }
 
   function renderDetail({ equipment: eq, actions, label }, editable) {
-    const p = sheet(label, '关闭');
+    const p = sheet(label, '关闭', 'view');
     if (eq) {
       equipmentDetail(p, {
         id: eq.id, current, commit, actionFields, equipmentFields, editable,

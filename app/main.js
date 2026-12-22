@@ -220,7 +220,7 @@ async function start() {
 
   function workoutReady() {
     if (workouts.ready()) return true;
-    sheet('训练还未保存', '关闭').body.append(hint('请返回训练记录，等当前编辑保存成功后再试。'));
+    sheet('训练还未保存', '关闭', 'view').body.append(hint('请返回训练记录，等当前编辑保存成功后再试。'));
     return false;
   }
   const backup = document.getElementById('backup');

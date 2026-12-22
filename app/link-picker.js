@@ -21,7 +21,7 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
   const done = button('完成', null, 'link-picker-done');
   done.type = 'submit';
   done.setAttribute('form', form.id);
-  const back = panel.replace(title, form, done, invoker);
+  const back = panel.replace(title, form, done, invoker, { backdrop: 'picker' });
   const entries = options.map((item) => ({
     ...item, keywords: normalize([item.label, item.detail, item.extra].filter(Boolean).join(' ')),
   }));
