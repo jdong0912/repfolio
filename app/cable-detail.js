@@ -1,5 +1,5 @@
 import { actionHistoryTrigger } from './action-history.js';
-import { cableUses } from './cable-catalog.js';
+import { cableUses, normalizeCableName } from './cable-catalog.js';
 import { addCableDefinition, newId, parts, setCableNotes } from './model.js';
 import { button, el, field, hint, input } from './ui.js';
 
@@ -56,13 +56,17 @@ export function cableDetail(panel, { equipment, current, commit, editable, stati
     }, addKey);
   }
 
-  function actionRow(action) {
+  function actionRow(action, presetNames) {
     const key = action.cable_definition_id;
     const label = '编辑动作';
-    const heading = el('h4', 'use-title', action.variant, ' ',
-      el('span', 'use-context', parts[action.muscle_tags[0]]));
-    if (editable && !editing) actionHistoryTrigger(panel,current,equipment,action,action.variant,heading,
-      stationImage);
+    const heading = el('h4', 'use-title', action.variant);
+    // Old backups may contain a distinct custom use that shares a preset's name.
+    const legacyTwin = !action.isPreset && presetNames.has(normalizeCableName(action.variant));
+    if (legacyTwin) heading.append(' ', el('span', 'use-context', '自建'));
+    if (editable && !editing) {
+      const history = actionHistoryTrigger(panel,current,equipment,action,action.variant,heading,stationImage);
+      if (legacyTwin) history.setAttribute('aria-label', '查看' + action.variant + '（自建）的历史与备注');
+    }
     const header = el('div', 'use-line', heading);
     const row = el('section', 'action equipment-use', header);
     if (editing !== key && action.notes.trim()) row.append(el('p', 'copy use-note', action.notes));
@@ -87,13 +91,16 @@ export function cableDetail(panel, { equipment, current, commit, editable, stati
 
   function render() {
     controls.clear();
-    const groups = new Map();
-    for (const action of cableUses(current().data, equipment)) {
-      if (!groups.has(action.group)) groups.set(action.group, []);
-      groups.get(action.group).push(action);
+    const directory = cableUses(current().data, equipment);
+    const presetNames = new Set(directory.filter(action => action.isPreset)
+      .map(action => normalizeCableName(action.variant)));
+    const groups = new Map(Object.keys(parts).map(part => [part, []]));
+    for (const action of directory) groups.get(action.muscle_tags[0]).push(action);
+    const sections = [];
+    for (const [part, actions] of groups) {
+      if (actions.length) sections.push(el('section', 'cable-section',
+        el('h3', 'cable-group-title', parts[part]), ...actions.map(action => actionRow(action, presetNames))));
     }
-    const sections = [...groups].map(([group, actions]) =>
-      el('section', 'cable-section', el('h3', 'cable-group-title', group), ...actions.map(actionRow)));
     if (editable && editing === addKey) sections.push(addition());
     else if (editable && !editing) {
       const add = button('添加动作', () => change(addKey), 'accent cable-directory-add');
