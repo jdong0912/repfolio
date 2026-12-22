@@ -6,6 +6,8 @@ const app = [
   'index.html',
   'style.css',
   'main.js',
+  'inbox.js',
+  'inbox-candidate.js',
   'storage.js',
   'model.js',
   'query.js',
@@ -77,3 +79,7 @@ writeFileSync(
   'dist/sw.js',
   worker.replace('__ASSETS__', JSON.stringify(assets)).replace('__REV__', revision)
 );
+
+// Server-only Pages entry points: in the verified release artifact, never in the SW's asset list.
+writeFileSync('dist/_worker.js', readFileSync('edge/inbox-gateway.js'));
+writeFileSync('dist/_routes.json', readFileSync('edge/inbox-routes.json'));

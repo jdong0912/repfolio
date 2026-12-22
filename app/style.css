@@ -1077,3 +1077,18 @@ fieldset {
   margin-block-start: 6px;
   padding-inline: 0;
 }
+
+/* A pending delivery gets one compact entry. Unpaired or empty inboxes take no space. */
+.inbox-pending { margin-inline: auto 6px; min-height: 44px; color: var(--blue); font-size: .84rem; }
+.inbox-pending::before { content:''; display:inline-block; width:.4rem; height:.4rem;
+  margin-inline-end:.35rem; vertical-align:.12rem; background:currentColor; border-radius:50%; }
+.inbox-photo { display:block; width:100%; height:clamp(100px,21dvh,182px); object-fit:contain; }
+.inbox-product { margin-block:.75rem 1rem; overflow-wrap:anywhere; }
+.inbox-product p,.inbox-action small { color:var(--gray); font-size:.87rem; }
+.inbox-product h3 { margin:.18rem 0; line-height:1.23; }
+.inbox-action { display:flex; justify-content:space-between; gap:12px;
+  border-top:1px solid var(--line); padding:.6rem 0; overflow-wrap:anywhere; }
+.inbox-action small { flex:none; }
+.inbox-list-item { display:grid; text-align:start; gap:3px; width:100%; padding:12px 2px;
+  border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.inbox-list-item small { color:var(--gray); font-weight:400; }

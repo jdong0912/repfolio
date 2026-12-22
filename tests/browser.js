@@ -68,6 +68,8 @@ const mime = {
 const csp = (await readFile('dist/_headers', 'utf8')).match(/^  Content-Security-Policy: (.+)$/m)?.[1];
 assert(csp, 'production CSP missing from build');
 let networkDown = false;
+let inboxTestEndpoint;
+
 const peerOriginProbe = '/__repfolio_peer_origin_offline_test__';
 let blockedPeerOriginProbes = 0;
 async function disconnect(context) {
@@ -78,6 +80,11 @@ const server = createServer(async (req, res) => {
   if (networkDown) {
     if (req.url === peerOriginProbe) blockedPeerOriginProbes++;
     return req.socket.destroy();
+  }
+  if (inboxTestEndpoint && req.url.startsWith('/api/equipment-inbox/')) {
+    try { await inboxTestEndpoint(req,res); }
+    catch { res.writeHead(500).end(); }
+    return;
   }
   const path = req.url === '/' ? 'index.html' : req.url.slice(1);
   if (path === 'legacy') {
@@ -1917,6 +1924,8 @@ const scenarios = {
     });
   },
   async cable() {
+    const { inboxBrowserFlow } = await import('./inbox-browser-flow.js');
+    await inboxBrowserFlow({browser,options,open,openBackup,exportBackup,pick,saved,setInboxEndpoint:handler=>{inboxTestEndpoint=handler;}});
     const { actionImageFlow } = await import('./action-image-flow.js');
     await actionImageFlow({ browser, options, base, open, openBackup, exportBackup, pick, saved });
     await cableFlow({

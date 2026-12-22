@@ -1,0 +1,17 @@
+// Example only. No automatic deployment and no production account/namespace identifiers.
+// Copy outside the repository, use reviewed service + D1 IDs during separately approved provisioning.
+{
+  "name": "repfolio-equipment-inbox",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "APP_ORIGIN": "https://repfolio-7vc.pages.dev",
+    "RELAY_ORIGIN": "https://REPLACE.invalid"
+  },
+  "d1_databases": [{"binding":"DB","database_name":"repfolio-equipment-inbox","database_id":"REPLACE"}],
+  "ratelimits": [{"name":"RATE_LIMITER","namespace_id":"REPLACE","simple":{"limit":30,"period":60}}],
+  "triggers": {"crons":["*/15 * * * *"]}
+}
