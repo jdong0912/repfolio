@@ -73,9 +73,16 @@ function movementRow(entry, { data, media }, urls, onOpen, mode = null) {
     type: orphan ? 'other' : entry.type, snapshotImage: workoutDisplayImage(data, entry),
     actions: orphan ? [] : [{ id: entry.action_id ?? entry.id }],
   }, media, urls, onOpen, mode);
-  const count = mode?.expanded === false && entry.sets.length ? entry.sets.length + ' 组' : '';
+  let count = '', mixed = false;
+  if (mode?.expanded === false) {
+    // Keep this movement subtotal inclusive of unfinished sets.
+    const warmups = entry.sets.filter(set => set.warmup).length;
+    const work = entry.sets.length - warmups;
+    mixed = work > 0 && warmups > 0;
+    count = [work && work + ' 正式组', warmups && warmups + ' 热身组'].filter(Boolean).join(' · ');
+  }
   if (secondary || count) item.querySelector('.caption').append(
-    el('span', 'sub workout-movement-subtitle',
+    el('span', 'sub workout-movement-subtitle' + (mixed ? ' has-mixed-count' : ''),
       secondary ? el('span', 'workout-movement-reference', secondary) : '',
       secondary && count ? el('span', 'workout-movement-dot', ' · ') : '',
       count ? el('span', 'workout-movement-count', count) : ''));
