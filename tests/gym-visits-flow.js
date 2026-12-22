@@ -42,12 +42,35 @@ export async function gymVisitsFlow({browser, options, open, openBackup, pick, s
       await counts(p,{g:2,b:1,c:0});
       const order = () => p.locator('.gym-row').evaluateAll(rows=>rows.map(row=>row.dataset.gymId));
       assert.deepEqual(await order(),['b','c','g']);
-      assert(await p.locator('.gym-visit-count').evaluateAll(xs=>xs.every(x=>{
-        const row=x.closest('.gym-row').getBoundingClientRect(), metric=x.getBoundingClientRect();
-        return metric.width>0 && metric.right<=row.right && metric.left>=row.left &&
-          row.right<=innerWidth && x.querySelectorAll('button').length===0;
-      })));
-      if(process.env.GYM_VISIT_SCREENSHOTS) await p.locator('.gym-view').screenshot({path:join(process.env.GYM_VISIT_SCREENSHOTS,browser.browserType().name()+'-'+width+'.png')});
+      // Check rendered geometry, including long names, missing city and wider counts.
+      // Only resize this snapshot, not the expensive end-to-end restore/delete flows.
+      const widths = width === 390 ? [390,430] : [320];
+      for (const probeWidth of widths) {
+        await p.setViewportSize({width:probeWidth,height:740});
+        const geometry = await p.locator('.gym-row').evaluateAll(rows => {
+          const box = el => el.getBoundingClientRect();
+          const cy = r => r.top + r.height / 2;
+          return rows.flatMap(row => {
+            const metric = row.querySelector('.gym-visit-count');
+            const digits = metric.querySelector('span'), original = digits.textContent;
+            try {
+              return [original,'44','123'].map(n => {
+                digits.textContent = n;
+                const m = box(metric), a = box(row.querySelector('.arrow'));
+                const c = box(row.querySelector('.caption')), r = box(row);
+                return {id:row.dataset.gymId,n,dy:Math.abs(cy(m)-cy(a)),gap:a.left-m.right,
+                  captionGap:m.left-c.right,width:m.width,right:r.right,metricRight:m.right,
+                  nested:metric.querySelectorAll('button').length};
+              });
+            } finally { digits.textContent = original; }
+          });
+        });
+        for (const g of geometry) assert(g.dy<=1 && g.gap>=16 && g.captionGap>=7 &&
+          g.width>0 && g.right<=probeWidth && g.nested===0, JSON.stringify(g));
+        assert(Math.max(...geometry.map(g=>g.metricRight))-Math.min(...geometry.map(g=>g.metricRight))<=1);
+        if(process.env.GYM_VISIT_SCREENSHOTS) await p.locator('.gym-view').screenshot({path:join(process.env.GYM_VISIT_SCREENSHOTS,browser.browserType().name()+'-'+probeWidth+'.png')});
+      }
+      await p.setViewportSize(opts.viewport);
       await p.locator('.gym-row[data-gym-id="g"] .gym-visit-count').tap();
       await p.locator('dialog[open].gym-detail').waitFor(); await btn(p,'关闭').tap();
       await btn(p,'排序').tap(); await counts(p,{g:2,b:1,c:0});
