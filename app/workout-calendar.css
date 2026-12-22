@@ -83,3 +83,12 @@
   display: block; margin-top: 3px; color: var(--gray); font-size: .78rem; font-weight: 450;
   line-height: 1.35; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+
+/* Keep each count and its label together; long gym names can wrap without
+   pushing the recorded strength facts off a narrow screen. */
+.workout-record[data-kind="strength"] .workout-record-facts {
+  overflow: visible; white-space: normal; overflow-wrap: anywhere;
+}
+.workout-record[data-kind="strength"] .workout-record-facts > :not(.workout-record-gym) {
+  white-space: nowrap;
+}
