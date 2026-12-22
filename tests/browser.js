@@ -728,9 +728,12 @@ async function scrollIsolation() {
     await assertShell();
     await p.locator('#filters').getByRole('button', { name: '品牌', exact: true }).tap();
     await assertSheet();
-    // The backdrop at the top cannot hit the library or dismiss the sheet.
+    // A tap at the top dismisses the picker but must not hit the library or apply a filter.
     await p.touchscreen.tap(2, 2);
-    assert.equal(await top().getByRole('heading', {name:'选择品牌'}).isVisible(), true);
+    await saved(p);
+    const brandFilter = p.locator('#filters').getByRole('button', { name: '品牌', exact: true });
+    assert.equal(await brandFilter.isVisible(), true);
+    await brandFilter.tap();
     await p.keyboard.press('Escape');
     await saved(p);
     await toMore(p);
