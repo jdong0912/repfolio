@@ -26,24 +26,29 @@ import { catalogHistoryFlow } from './catalog-history-flow.js';
 import { workoutMiniFlow } from './workout-mini-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
+import { groups, groupsForBatch } from './browser-groups.js';
 
-const engine = process.env.ENGINE === 'webkit' ? webkit : chromium;
+const engineName = process.env.ENGINE ?? 'chromium';
+assert(['chromium', 'webkit'].includes(engineName), 'Unknown browser engine');
+const engine = engineName === 'webkit' ? webkit : chromium;
+const batch = process.env.REPFOLIO_BROWSER_BATCH;
 const shard = process.env.REPFOLIO_WEBKIT_SHARD;
-if (engine === webkit && !shard) {
+assert(batch === undefined || shard === undefined, 'Cannot narrow a browser batch to one group');
+if ((engine === webkit || batch !== undefined) && shard === undefined) {
   // Independent browser processes/origins prevent a disposed WebKit network
   // process or storage session from influencing a later cold-start check.
   // Every scenario still runs, including real disconnected cold navigations.
-  for (const name of ['library', 'gyms', 'offline', 'cable', 'workout', 'cardio']) {
+  for (const name of groupsForBatch(batch)) {
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
       stdio: 'inherit',
-      env: { ...process.env, REPFOLIO_WEBKIT_SHARD: name },
+      env: { ...process.env, REPFOLIO_BROWSER_BATCH: undefined, REPFOLIO_WEBKIT_SHARD: name },
     });
     if (child.error) throw child.error;
     if (child.status !== 0) process.exit(child.status || 1);
   }
   process.exit(0);
 }
-if (shard) assert(['library', 'gyms', 'offline', 'cable', 'workout', 'cardio'].includes(shard), 'Unknown synthetic browser test group');
+if (shard !== undefined) assert(groups.includes(shard), 'Unknown synthetic browser test group');
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
 const mime = {
   js: 'text/javascript',
@@ -1839,8 +1844,8 @@ async function equipmentUsesFlow() {
   }
 }
 
-try {
-  if (!shard || shard === 'library') {
+const scenarios = {
+  async library() {
     await photoDecodeFallback();
     await currentCatalogOffline();
     networkDown = false;
@@ -1851,8 +1856,8 @@ try {
     await dialogInitialFocus();
     await scrollIsolation();
     await eraseLibrary();
-  }
-  if (!shard || shard === 'gyms') {
+  },
+  async gyms() {
     const { primaryHeadingsFlow } = await import('./primary-headings-flow.js');
     await primaryHeadingsFlow({browser, options, open, openBackup, pick, saved});
     const { gymVisitsFlow } = await import('./gym-visits-flow.js');
@@ -1882,8 +1887,8 @@ try {
         if (engine === chromium) await context.setOffline(false);
       },
     });
-  }
-  if (!shard || shard === 'offline') {
+  },
+  async offline() {
     const { backupFreshnessFlow } = await import('./backup-freshness-flow.js');
     await backupFreshnessFlow({browser, options, open, openBackup, pick, saved});
     await storageRecoveryFlow({
@@ -1902,8 +1907,8 @@ try {
         if (engine === chromium) await context.setOffline(false);
       },
     });
-  }
-  if (!shard || shard === 'cable') {
+  },
+  async cable() {
     const { actionImageFlow } = await import('./action-image-flow.js');
     await actionImageFlow({ browser, options, base, open, openBackup, exportBackup, pick, saved });
     await cableFlow({
@@ -1913,8 +1918,8 @@ try {
         if (engine === chromium) await context.setOffline(false);
       },
     });
-  }
-  if (!shard || shard === 'workout') {
+  },
+  async workout() {
     await catalogHistoryFlow({browser,options,open,openBackup,exportBackup,saved,pick});
     await workoutMiniFlow({browser, options, open, openBackup, exportBackup, pick, saved, catalogRevision, disconnect,
       async connect(context) {
@@ -1934,8 +1939,8 @@ try {
         if (engine === chromium) await context.setOffline(false);
       },
     });
-  }
-  if (!shard || shard === 'cardio') {
+  },
+  async cardio() {
     await horizontalFitFlow({ browser, options, open, openBackup, pick, saved });
     await cardioFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect, assertPeerOriginDisconnected,
@@ -1944,7 +1949,13 @@ try {
         if (engine === chromium) await context.setOffline(false);
       },
     });
-  }
+  },
+};
+
+try {
+  // A stale batch name must never produce a green run with no matching flow.
+  assert.deepEqual(Object.keys(scenarios), groups);
+  for (const name of shard ? [shard] : groups) await scenarios[name]();
   assert.deepEqual(failures, []);
   console.log(
     'PASS',
