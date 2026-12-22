@@ -93,8 +93,6 @@ export function workoutHistory(data, currentId, target) {
   const currentIndex = workouts.findIndex((w) => w.id === currentId);
   if (currentIndex < 0) return [];
   const current = workouts[currentIndex];
-  const key = workoutActionKey(target);
-  if (key === null) return [];
   // A later-entered backfill is still earlier if its local date is earlier.
   // For the same date use creation time, with saved insertion order to break
   // the rare tie when two sessions were created in the same millisecond.
@@ -103,7 +101,17 @@ export function workoutHistory(data, currentId, target) {
       w.created_at < current.created_at ||
       (w.created_at === current.created_at && index < currentIndex)
     )));
-  return earlier.sort(workoutOrder).flatMap((w) => {
+  return completedHistory(earlier, target);
+}
+
+export function catalogHistory(data, target) {
+  return completedHistory(data.workouts ?? [], target);
+}
+
+function completedHistory(workouts, target) {
+  const key = workoutActionKey(target);
+  if (key === null) return [];
+  return [...workouts].sort(workoutOrder).flatMap((w) => {
       const sets = w.actions.filter((a) => workoutActionKey(a) === key)
         .flatMap((a) => a.sets.filter((s) => s.done));
       return sets.length ? [{ workout: w, sets }] : [];

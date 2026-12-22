@@ -3,6 +3,7 @@ import { catalogTypes, equipmentTypes, standaloneTypes, displayVariant, remove, 
 import { typeIcon } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { actionImage, photoField } from './photo-field.js';
+import { actionHistoryTrigger } from './action-history.js';
 import { equipmentDetail } from './equipment-detail.js';
 import { equipmentGymAssociation } from './link-picker.js';
 
@@ -226,6 +227,7 @@ export function editors({ current, commit, commitLinks }) {
         actionGroups.append(section);
         continue;
       }
+      section.append(actionHistoryTrigger(p,current,null,a,a.name || label,null,src));
       const buttons = el(
         'div',
         'tools',
