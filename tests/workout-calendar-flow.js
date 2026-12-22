@@ -109,17 +109,25 @@ export async function workoutCalendarFlow({
       const boxes = await p.locator('.workout-record-name').evaluateAll(nodes => nodes.map(n=>n.getBoundingClientRect().x));
       assert.equal(new Set(boxes).size, 1);
       assert.equal(await p.locator('.workout-record svg').count(), 3);
+      const iconColors = await p.locator('.workout-record svg').evaluateAll(nodes => nodes.map(n => {
+        const icon = getComputedStyle(n.parentElement);
+        return [icon.color, icon.backgroundColor];
+      }));
+      assert.deepEqual(iconColors, Array.from({length:3}, () => ['rgb(40, 87, 184)', 'rgb(241, 245, 252)']));
+
       const colors = async cell => cell.locator('.workout-day-session').evaluateAll(nodes => nodes.map(node => {
         const style = getComputedStyle(node);
         const luminance = value => value.match(/\d+/g).map(x => Number(x) / 255)
           .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
           .reduce((sum, v, i) => sum + v * [.2126,.7152,.0722][i], 0);
         const fill = luminance(style.backgroundColor);
-        return {fill, contrast:(fill + .05) / (luminance(style.color) + .05), weight:Number(style.fontWeight)};
+        return {fill, color:style.color, contrast:(fill + .05) / (luminance(style.color) + .05), weight:Number(style.fontWeight)};
       }));
       for (const [strengthColor, cardioColor] of [await colors(day(p, '2028-02-04')), await colors(badge)]) {
-        assert(strengthColor.fill < cardioColor.fill && strengthColor.weight > cardioColor.weight,
-          'strength chips get more ink and a stronger tint in ordinary and selected states');
+        assert(strengthColor.fill < cardioColor.fill,
+          'strength chips only get a stronger background tint in ordinary and selected states');
+        assert.deepEqual([strengthColor.color, cardioColor.color], ['rgb(57, 72, 103)', 'rgb(40, 87, 184)']);
+        assert.deepEqual([strengthColor.weight, cardioColor.weight], [600, 600]);
         assert(strengthColor.contrast >= 4.5 && cardioColor.contrast >= 4.5);
       }
 
@@ -149,7 +157,7 @@ export async function workoutCalendarFlow({
       assert(todayStrength.fill < todayCardio.fill && todayStrength.contrast >= 4.5 && todayCardio.contrast >= 4.5);
       if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
         await p.setViewportSize({width,height:width === 390 ? 844 : 780});
-        await p.screenshot({path: process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/strength-emphasis-' +
+        await p.screenshot({path: process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/blue-icons-calendar-' +
           browser.browserType().name() + '-' + width + '.png'});
         await p.setViewportSize({width,height});
       }
