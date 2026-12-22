@@ -180,6 +180,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     const tag = id => '"'+createHash('sha256').update(id).digest('hex')+'"';
     const access = [];
     const wrong = [];
+    let receiptMode = 'legacy';
     let dropFirstAck = true;
     let offline = false;
     let page;
@@ -238,9 +239,16 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
         return json({items:[...queue.values()].map(({id,name,brand,model}) =>
           ({id,name,brand,model,expiresAt:Date.now()+86400000}))});
       }
-      if (method === 'GET') return respond(200,{
-        'Content-Type':'application/json','Cache-Control':'no-store','ETag':tag(key),
-      },JSON.stringify(queue.get(key)));
+      if (method === 'GET') {
+        const strong=tag(key);
+        const modes={
+          legacy:{ETag:strong}, weakOnly:{ETag:'W/'+strong}, missing:{},
+          malformed:{ETag:strong,'X-Repfolio-Receipt':'bad'},
+          mismatch:{ETag:strong,'X-Repfolio-Receipt':'"'+'f'.repeat(64)+'"'},
+          weak:{ETag:'W/'+strong,'X-Repfolio-Receipt':strong}, stripped:{'X-Repfolio-Receipt':strong},
+        };
+        return respond(200,{'Content-Type':'application/json','Cache-Control':'no-store',...modes[receiptMode]},JSON.stringify(queue.get(key)));
+      }
       if (req.headers['if-match'] !== tag(key)) {
         wrong.push({method,key,reason:'ack missing payload version'});
         return json({},412);
@@ -289,6 +297,21 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     await choose(page,'取消');
     assert.deepEqual(await committed(page),before,'preview cancellation must not change DB/media/revision');
     assert.equal(access.filter(a=>a.method==='DELETE').length,0);
+    // Browser-visible HTTP validators may be weak or absent after CDN compression.
+    // Reject malformed/conflicting receipts even when an otherwise usable ETag exists.
+    for (const bad of ['weakOnly','missing','malformed','mismatch']) {
+      receiptMode=bad;
+      await page.getByRole('button',{name:/^待收器械 · /}).tap();
+      await modal(page).locator('.error').filter({hasText:'无法验证候选版本'}).waitFor();
+      await choose(page,'关闭');
+      assert.deepEqual(await committed(page),before);
+      assert.equal(access.filter(a=>a.method==='DELETE').length,0);
+    }
+    receiptMode='weak';
+    await openCandidate(page,first.name);
+    await modal(page).getByText(first.model,{exact:true}).waitFor();
+    await choose(page,'取消');
+    receiptMode='stripped';
     // Cancel may return to list rather than action library.
     if (await modal(page).getByRole('heading',{name:'器械收件箱',exact:true}).isVisible()) {
       await modal(page).getByRole('button').filter({hasText:first.name}).tap();

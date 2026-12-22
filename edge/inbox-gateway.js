@@ -69,7 +69,10 @@ export default {
       if (req.method === 'DELETE') return reply(204);
       const etag = res.headers.get('ETag');
       if (one && !tag.test(etag || '')) return reply(502);
-      return new Response(res.body,{status:200,headers:{...policies,'Content-Type':'application/json', ...(one ? {'ETag':etag} : {})}});
+      return new Response(res.body,{status:200,headers:{...policies,'Content-Type':'application/json',
+        // ETag describes the HTTP representation and a CDN may rewrite it.
+        // Only issue the application receipt from the validated relay tag.
+        ...(one ? {'ETag':etag, 'X-Repfolio-Receipt':etag, 'Cache-Control':'no-store, private, no-transform'} : {})}});
     } catch { return reply(503); }
   }
 };

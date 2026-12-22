@@ -36,8 +36,15 @@ async function request(path, method = 'GET', pairingKey, ifMatch) {
     }
     const value = JSON.parse(await new Blob(chunks).text());
     if (path === listPath) return value;
-    const tag = res.headers.get('ETag');
-    check(/^"[a-f0-9]{64}"$/.test(tag || ''));
+    // The gateway's application receipt survives CDN content encoding. Old
+    // gateways support only the original strong ETag. Never promote a weak tag.
+    const httpTag = res.headers.get('ETag'), receipt = res.headers.get('X-Repfolio-Receipt');
+    const strong = /^"[a-f0-9]{64}"$/;
+    const tag = receipt ?? httpTag;
+    if (!strong.test(tag || '') || (strong.test(httpTag || '') && tag !== httpTag)) {
+      const err = new Error('无法验证候选版本，请关闭后重试。未添加或移除器械。');
+      err.inboxError = true; throw err;
+    }
     return {value, tag};
   } catch (e) {
     if (e.inboxError) throw e;
