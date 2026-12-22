@@ -22,6 +22,7 @@ import { cardioFlow } from './cardio-flow.js';
 import { workoutFlow } from './workout-flow.js';
 import { workoutOrphanFlow } from './workout-orphan-flow.js';
 import { workoutMovementLabelFlow } from './workout-movement-label-flow.js';
+import { workoutMiniFlow } from './workout-mini-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
 
@@ -1817,6 +1818,12 @@ try {
     });
   }
   if (!shard || shard === 'workout') {
+    await workoutMiniFlow({browser, options, open, openBackup, exportBackup, pick, saved, catalogRevision, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
     await workoutMovementLabelFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
     await workoutOrphanFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
     console.log('history-only movement: restore, display, isolation, and round trip passed');
