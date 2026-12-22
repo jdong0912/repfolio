@@ -1,0 +1,51 @@
+name: Repfolio Ubuntu native WebKit storage fault
+on:
+  pull_request:
+    paths:
+      - .github/workflows/repfolio-webkit-storage-probe.yml
+      - tests/probes/native-webkit-connection-loss.mjs
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.head_ref == 'repfolio/webkit-storage-probe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: bce4fe6900fcc3260e06636039505e30d452eed8
+          path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ab55fce620be7c959ab0d1950e96406fc83270ff
+          path: fixed
+          persist-credentials: false
+      - name: Build exact released and fix sources; use identical pinned WebKit
+        run: |
+          cmp baseline/package-lock.json fixed/package-lock.json
+          for repo in baseline fixed; do
+            (cd "$repo" && git rev-parse HEAD && npm ci --ignore-scripts && npm run build)
+          done
+          cd baseline
+          ./node_modules/.bin/playwright --version
+          ./node_modules/.bin/playwright install --with-deps webkit
+      - name: Compare native engine fault in persistent old and fixed; check ephemeral separately
+        env:
+          REPFOLIO_THROWAWAY_FAULT_BROWSER: 'yes'
+        shell: bash
+        run: |
+          set -e
+          for repo in baseline fixed; do
+            cp tests/probes/native-webkit-connection-loss.mjs "$repo/native-webkit-connection-loss.mjs"
+          done
+          failed=0
+          (cd baseline && node native-webkit-connection-loss.mjs old) || failed=1
+          (cd fixed && node native-webkit-connection-loss.mjs fixed) || failed=1
+          (cd baseline && node native-webkit-connection-loss.mjs ephemeral) || failed=1
+          exit "$failed"
