@@ -1,5 +1,7 @@
 # Repfolio
 
+**Repfolio is in production with real personal training data.** Every change must preserve live installations. Read the [non-destructive update policy](docs/engineering-agreement.md#non-destructive-updates-in-production) before changing or releasing the app.
+
 ## Non-negotiable release requirement: a complete backup must be restorable
 
 After total loss, a user with an actually empty library must be able to select an intact full My Backup ZIP from any supported historical release, confirm once, recover every saved entity, stable ID, relationship, note and image, and continue editing and reopening the app. Compatibility is determined by the documented backup and data format versions and their migrations. An app build mismatch alone must never block recovery.

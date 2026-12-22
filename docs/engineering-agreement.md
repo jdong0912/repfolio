@@ -1,5 +1,13 @@
 # Repfolio engineering agreement
 
+## Non-destructive updates in production
+
+Repfolio is in live use. Compatibility with supported installations and complete backups (catalog v8 onward) is a release requirement, not a convenience. The pre-v8 development exception below is closed.
+
+- **Upgrade in place.** Preserve existing IndexedDB data and backup fields, including unknown extension fields, stable IDs and links, historical snapshots, media bytes and references, and saved custom orders. Never silently clear, reseed, overwrite, discard fields, or require a reset/re-import to continue. If a migration is necessary, make it backward-readable for supported input, atomic and idempotent: validating or retrying a failed, interrupted or unsupported upgrade must leave the previous usable data intact.
+- **Prove compatibility before release.** Run synthetic installed-version upgrade and historical backup restore tests. Check export → restore into an empty library → export for equivalent user data and unchanged media (not identical ZIP timestamps). Require passing automated checks and independent review of the change and its evidence. Real training records, backups, photos or identifying exports must never enter the repository, test artifacts or logs.
+- **Know the storage boundary.** Browser/OS eviction and explicitly cleared site data can remove a PWA's on-device storage independently of the app. A restorable complete backup kept outside the browser protects against that loss; a successful app upgrade or offline cache is not a substitute.
+
 ## Product scope, not a finished spec
 Repfolio is a personal strength-training workspace. It should be able to manage an exercise library, gyms and the equipment available at each gym, images, and workout history. These are related concepts, not interchangeable names in a workout-note field. 训记 is a reference for what already works, not a fixed feature list.
 
