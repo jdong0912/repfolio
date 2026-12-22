@@ -1,5 +1,6 @@
 import { button, el, hint, field, confirmChange } from './ui.js';
 import { gymTitle } from './model.js';
+import { gymDisplayOrder } from './gym-order.js';
 import { validWorkoutDate } from './workout-model.js';
 import { cardioIcons } from './cardio-icons.js';
 import { cardioTypes, cardioHistory, createCardio, cardioMetrics, parseCardioMetric,
@@ -171,7 +172,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     const brand = control('brand', record.brand, { maxLength: 80 });
     const gym = el('select');
     gym.name = 'gym';
-    const gyms = current().data.gyms;
+    const gyms = gymDisplayOrder(current().data);
     const option = (id, label) => gym.append(Object.assign(el('option', '', label), { value: id }));
     option('', '未选择');
     for (const g of gyms) option(g.id, gymTitle(g));
