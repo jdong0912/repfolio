@@ -158,6 +158,7 @@ function views(onChange) {
   return {
     showLibrary: () => show('library'),
     showRecords: () => show('records'),
+    showGyms: () => show('gyms'),
     resetScroll: () => {
       scroll.clear();
       content.scrollTop = 0;
@@ -218,7 +219,13 @@ async function start() {
   }
   const { detail, inspectEquipment, createForm } = editors({ current, commit, commitLinks });
   const list = library({ current, detail, add: createForm });
-  const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, commitLinks, openEquipment: inspectEquipment });
+  const gyms = mountGyms(document.getElementById('gyms-view'), {
+    current, commit, commitLinks, openEquipment: inspectEquipment,
+    openWorkout: (session, close, restore) => workouts.openFromGym(session, close, () => {
+      view.showGyms();
+      restore();
+    }),
+  });
 
   const workouts = mountWorkouts(document.getElementById('records-view'), {
     current, commit: commitWorkout, showRecords: view.showRecords,

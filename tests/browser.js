@@ -1932,6 +1932,13 @@ const scenarios = {
     await equipmentPhotosFlow();
   },
   async gymInventory() {
+    const { gymSessionHistoryFlow } = await import('./gym-session-history-flow.js');
+    await gymSessionHistoryFlow({browser, options, open, openBackup, pick, saved, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
     await conflictsAndSeed();
     const { gymFiltersFlow } = await import('./gym-filters-flow.js');
     await gymFiltersFlow({browser, options, open, openBackup, pick, saved});

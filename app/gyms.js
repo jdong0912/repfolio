@@ -8,6 +8,7 @@ import { query } from './query.js';
 import { catalogRow } from './catalog-row.js';
 import { orderGesture, sortIcon } from './list-order.js';
 import { gymDisplayOrder } from './gym-order.js';
+import { calendarSessions, dateLabel, groupWorkoutDates, workoutRecordRow } from './workout-calendar.js';
 import { mountGymFilters } from './gym-filters.js';
 
 function gymAvatar() {
@@ -189,7 +190,8 @@ function gymNotes(panel, { id, current, commit, setEditing }) {
   return section;
 }
 
-function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
+function gymDetail(id, options, resume) {
+  const { current, commit, commitLinks, openEquipment, openWorkout } = options;
   const snapshot = current();
   const { data, media } = snapshot;
   const gym = data.gyms.find((row) => row.id === id);
@@ -240,7 +242,36 @@ function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
     '删除健身房',
     () => commit((draft) => remove(draft, 'gyms', id))
   ), 'menu danger');
-  const management = el('div', '',
+  const history = button('训练历史', () => showHistory(), 'menu gym-history-entry');
+  history.append(el('i', 'arrow'));
+  function showHistory(position) {
+    const detailScroll = p.dialog.scrollTop;
+    const groups = groupWorkoutDates(calendarSessions(current().data, id));
+    const body = el('div', 'gym-history', hint(gym.name));
+    // Mixed strength/cardio session ordering is calendar-specific within a
+    // date. Sort the DATE keys independently so cardio-only days stay in order.
+    for (const date of [...groups.keys()].sort().reverse()) {
+      const time = el('time', '', dateLabel(date));
+      time.dateTime = date;
+      const section = el('section', '', el('h3', 'workout-day-heading', time));
+      for (const session of groups.get(date)) {
+        const row = workoutRecordRow(session, () => {
+          const state = { historyScroll: p.dialog.scrollTop, detailScroll, focus: session.id, cardio: session.cardio };
+          openWorkout(session, () => p.dialog.close(), () => gymDetail(id, options, state));
+        }, { showGym: false });
+        section.append(row);
+        if (position?.focus === session.id && position.cardio === session.cardio) row.dataset.returnFocus = '';
+      }
+      body.append(section);
+    }
+    if (!groups.size) body.append(hint('还没有关联到这家健身房的训练记录。'));
+    p.replace('训练历史', body, null, history, { backLabel: '返回', backdrop: 'view' });
+    if (position) {
+      body.querySelector('[data-return-focus]')?.focus({preventScroll:true});
+      p.dialog.scrollTop = position.historyScroll;
+    }
+  }
+  const management = el('div', '', history,
     el('div', 'association-line gym-detail-heading', equipmentHeading, manage), equipmentBody,
     el('div', 'gym-detail-danger', deleteGym));
   const close = p.dialog.querySelector('.bar-tools button');
@@ -259,6 +290,10 @@ function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
     if (editingNote) event.preventDefault();
   });
   p.body.append(edit, gymNotes(p, { id, current, commit, setEditing }), management);
+  if (resume) {
+    p.dialog.scrollTop = resume.detailScroll;
+    showHistory(resume);
+  }
 }
 
 // The shell owns navigation, visibility and scroll. Mount once and pass the
@@ -275,7 +310,8 @@ function gripIcon() {
   return svg;
 }
 
-export function mountGyms(container, { current, commit, commitLinks, openEquipment }) {
+export function mountGyms(container, options) {
+  const { current, commit } = options;
   const heading = el('h1', '', '健身房');
   heading.id = 'gyms-heading';
   heading.tabIndex = -1;
@@ -430,7 +466,7 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
         });
         return item;
       }
-      const row = button('', () => gymDetail(gym.id, { current, commit, commitLinks, openEquipment }), 'row gym-row');
+      const row = button('', () => gymDetail(gym.id, options), 'row gym-row');
       row.dataset.gymId = gym.id;
       const arrow = el('span', 'arrow');
       arrow.setAttribute('aria-hidden', 'true');
