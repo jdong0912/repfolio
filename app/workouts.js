@@ -7,6 +7,7 @@ import { historyDate as showDate, historyList } from './action-history.js';
 import { workoutCalendar } from './workout-calendar.js';
 import { orderGesture } from './list-order.js';
 import { catalogTypes, gymTitle } from './model.js';
+import { gymDisplayOrder } from './gym-order.js';
 import { normalizeCableName } from './cable-catalog.js';
 import {
   actionTarget, workoutActionKey, workoutAction, createWorkout, createWorkoutSet,
@@ -568,7 +569,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       gym.name = 'workout-gym';
       gym.append(el('option', '', '不选择健身房'));
       gym.firstElementChild.value = '';
-      const gyms = current().data.gyms;
+      const gyms = gymDisplayOrder(current().data);
       if (w.gym_id && !gyms.some((row) => row.id === w.gym_id)) {
         const former = el('option', '', w.gym_name + '（已删除）');
         former.value = w.gym_id;

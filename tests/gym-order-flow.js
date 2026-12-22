@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import { testDevice } from './test-device.js';
 import { pack } from '../app/archive.js';
-import { sortGyms } from '../app/gyms.js';
+import { sortGyms } from '../app/gym-order.js';
 import { fixture } from './fixture.js';
+import { createWorkout } from '../app/workout-model.js';
+import { createCardio } from '../app/cardio-model.js';
+
+const stamp = new Date('2028-02-02T12:00:00Z');
+const date = '2028-02-02';
+const formerId = 'gym-3', formerName = '测试场馆 4';
+const strengthName = '合成场馆力量';
 
 const btn = (p, name) => p.getByRole('button', {name, exact:true});
 const panel = p => p.locator('dialog[open]').last();
@@ -20,6 +27,106 @@ const enterGyms = async p => {
   await p.locator('#gyms-view:visible').waitFor();
 };
 
+async function checkGymLists(p, orderedIds) {
+  const before = await state(p);
+  const { data } = before;
+  const gyms = new Map(data.gyms.map(g => [g.id, g]));
+  const title = (id) => [gyms.get(id).name, gyms.get(id).city].filter(Boolean).join(' · ');
+  const labels = orderedIds.map(title);
+  const linkedIds = new Set(data.gym_equipment.filter(l => l.equipment_id === 'e0').map(l => l.gym_id));
+  const linked = orderedIds.filter(id => linkedIds.has(id));
+  const active = gyms.has(formerId);
+  const options = (select) => select.evaluate(node => [...node.options].map(o => [o.value, o.textContent]));
+  const activeOptions = orderedIds.map(id => [id, title(id)]);
+
+  // All catalog entry points keep the all-gyms control first and update only
+  // view filters. Select a stable ID whose display position has moved.
+  await p.locator('#open-library').tap();
+  await btn(p.locator('#filters'), '健身房').tap();
+  assert.deepEqual(await panel(p).locator('button.menu').allTextContents(), ['全部健身房', ...labels]);
+  await btn(panel(p), title('g')).tap();
+  assert.equal(await p.locator('#rows .row[data-equipment-id="e0"]').count(), 1);
+  assert.equal(await p.locator('#rows .row[data-equipment-id="e2"]').count(), 0);
+  await btn(p, '清除健身房').tap();
+  await p.locator('#rows .row[data-equipment-id="e0"]').tap();
+
+  // The editable summary and checkbox DOM order must agree; searching is a
+  // stable subsequence, and leaving a changed draft must not write anything.
+  const association = btn(panel(p), '编辑所在健身房');
+  assert.equal(await association.locator('.association-first').innerText(), gyms.get(linked[0]).name);
+  assert.equal(await association.locator('.association-value').getAttribute('title'), linked.map(title).join('、'));
+  await association.tap();
+  const boxes = panel(p).locator('.link-choices input[type="checkbox"]');
+  const boxIds = (selector = '') => boxes.and(p.locator('input'+selector)).evaluateAll(xs => xs.map(n => n.value));
+  assert.deepEqual(await boxIds(), orderedIds);
+  assert.deepEqual(await boxIds(':checked'), linked);
+  const search = panel(p).getByRole('searchbox', {name:'搜索健身房或城市'});
+  await search.fill('Austin');
+  const austin = orderedIds.filter(id => gyms.get(id).city === 'Austin');
+  assert(austin.length > 1);
+  assert.deepEqual(await boxIds(), austin);
+  await boxes.first().tap();
+  await search.fill('');
+  assert.deepEqual(await boxIds(), orderedIds);
+  assert.equal((await boxIds(':checked')).includes(austin[0]), !linkedIds.has(austin[0]));
+  await btn(panel(p), '取消').tap();
+  await btn(panel(p), '关闭').tap();
+
+  // Read-only equipment opened from a particular gym still describes ALL
+  // linked venues in personal gym order, not the underlying link order.
+  await enterGyms(p);
+  await p.locator('.gym-row[data-gym-id="g"]').tap();
+  await panel(p).locator('.gym-equipment .row[data-equipment-id="e0"]').tap();
+  await panel(p).locator('.association-disclosure summary').tap();
+  assert.deepEqual(await panel(p).locator('.association-names > li').allTextContents(), linked.map(title));
+  assert.equal(await btn(panel(p), '编辑所在健身房').count(), 0);
+  await btn(panel(p), '关闭').tap();
+  await btn(panel(p), '关闭').tap();
+
+  await p.locator('#open-records').tap();
+  await p.locator('.workout-day[data-date="'+date+'"]').tap();
+  await p.locator('.workout-record').getByText(strengthName,{exact:true}).tap();
+  await btn(p,'编辑日期与健身房').tap();
+  const strength = panel(p).locator('select[name="workout-gym"]');
+  assert.deepEqual(await options(strength), [['','不选择健身房'],
+    ...(!active ? [[formerId,formerName+'（已删除）']] : []), ...activeOptions]);
+  assert.equal(await strength.inputValue(), formerId);
+  await strength.selectOption('g');
+  await btn(panel(p),'取消').tap();
+
+  await btn(p,'添加动作').tap();
+  await btn(panel(p),'健身房').tap();
+  assert.deepEqual(await panel(p).locator('.workout-picker-options > button').allTextContents(),
+    ['全部健身房', ...labels]);
+  await btn(panel(p),title('g')).tap();
+  await panel(p).getByPlaceholder('搜索品牌、器械或动作').fill('测试器械0');
+  assert.equal(await panel(p).locator('.workout-choice [data-equipment-id="e0"]').count(), 1);
+  await btn(panel(p),'取消').tap();
+  await btn(p,'返回训练记录').tap();
+
+  await p.locator('.workout-record').getByText('跑步',{exact:true}).tap();
+  await btn(p,'编辑').tap();
+  const cardio = p.locator('.cardio-form select[name="gym"]');
+  assert.deepEqual(await options(cardio), [['','未选择'], ...activeOptions,
+    ...(!active ? [[formerId,formerName]] : [])]);
+  assert.equal(await cardio.inputValue(), formerId);
+  await cardio.selectOption('g');
+  await btn(p,'‹ 详情').tap();
+  await btn(p,'‹ 训练').tap();
+
+  await btn(p,'新建训练').tap();
+  await btn(p,'有氧').tap();
+  await p.locator('.cardio-list').getByRole('button',{name:'爬坡',exact:true}).tap();
+  assert.deepEqual(await options(cardio), [['','未选择'], ...activeOptions]);
+  assert.equal(await cardio.inputValue(), '');
+  await btn(p,'‹ 项目').tap();
+  await btn(p,'‹ 训练').tap();
+
+  // Opening/selecting/canceling options and filtering must not change any
+  // stored data, gym-to-equipment links, choice snapshots, or revision.
+  assert.deepEqual(await state(p), before);
+}
+
 export async function gymOrderFlow({browser, options, open, openBackup, exportBackup, pick, saved, disconnect, connect}) {
   for (const width of [320,390]) {
     const context = await testDevice(browser, {...options, viewport:{width,height:640}});
@@ -31,15 +138,23 @@ export async function gymOrderFlow({browser, options, open, openBackup, exportBa
         id:i === 0 ? 'g' : 'gym-' + i, name:'测试场馆 ' + (i + 1),
         city:['Austin','Boston','Chicago','Denver'][Math.floor(i/3)], marker:i,
         ...(i === 0 ? {cover_image:'media/sample.png'} : {}),
-      }));
+      })).reverse();
+      initial.data.gym_equipment.push(
+        {equipment_id:'e0',gym_id:'gym-8'}, {equipment_id:'e0',gym_id:'gym-2'});
+      const venue = {gym_id:formerId,gym_name:formerName,date};
+      initial.data.workouts = [{...createWorkout(stamp), name:strengthName, ...venue}];
+      initial.data.cardio = [{...createCardio('run',stamp), duration_s:1200, ...venue}];
       delete initial.data.future;
       const expectedInitial = sortGyms(initial.data.gyms).map(gym => gym.id);
       const file = Buffer.from(await (await pack(initial)).arrayBuffer());
       const restore = async (page, bytes) => {
+        await page.clock.setFixedTime(stamp);
         await openBackup(page); await pick(page, bytes);
         await btn(panel(page), '确认导入').tap(); await saved(page);
       };
       await restore(p, file);
+      await enterGyms(p);
+      await checkGymLists(p, expectedInitial);
       await enterGyms(p);
       const before = await state(p);
       assert.deepEqual(await shown(p,false), expectedInitial);
@@ -134,6 +249,8 @@ export async function gymOrderFlow({browser, options, open, openBackup, exportBa
 
       await btn(p,'完成健身房排序').tap();
       assert.deepEqual(await shown(p,false),expected);
+      await checkGymLists(p, expected);
+      await enterGyms(p);
       await p.locator('.gym-row[data-gym-id="g"]').tap();
       await panel(p).getByRole('heading',{name:'测试场馆 1',exact:true}).waitFor();
       await btn(panel(p),'编辑健身房').tap();
@@ -175,6 +292,8 @@ export async function gymOrderFlow({browser, options, open, openBackup, exportBa
       await enterGyms(receiver);
       assert.deepEqual(await shown(receiver,false),expected);
       assert.deepEqual((await state(receiver)).data.gym_equipment,initial.data.gym_equipment);
+      await checkGymLists(receiver, expected);
+      console.log('All gym lists on ' + engine + ' ' + width + 'px: default, saved and restored order; searches, no writes, and deleted snapshots passed');
       console.log('Gym order on ' + engine + ' ' + width + 'px: cross-city autoscroll, saved moves, cancellation, navigation, edits, offline, failure and restore passed');
     } finally { await connect(context); await restored?.close(); await context.close(); }
   }
