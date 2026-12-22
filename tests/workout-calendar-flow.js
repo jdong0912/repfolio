@@ -60,7 +60,7 @@ export async function workoutCalendarFlow({
     {type:'stairs', id:'sample-stairs', date:mixedDate, duration_s:24 * 60, floors:68, created_at:120},
     {type:'run', id:'sample-run', date:mixedDate, duration_s:15 * 60, distance_km:2.4, created_at:110},
   ];
-  for (const [day, name] of [[4,'Upper'],[8,'Push'],[12,'Lower'],[16,'Core'],[21,'Upper']]) {
+  for (const [day, name] of [[4,'Upper'],[8,'Chest+Delt'],[12,'Push- 轻量'],[16,'Core'],[21,'Upper']]) {
     snapshot.data.workouts.push({...createWorkout(new Date(125)), date:'2028-02-' + String(day).padStart(2,'0'), name});
   }
   for (const [day, type] of [[1,'incline'],[4,'ride'],[7,'hike'],[13,'run'],[16,'stairs'],[24,'incline']]) {
@@ -131,6 +131,22 @@ export async function workoutCalendarFlow({
         assert(strengthColor.contrast >= 4.5 && cardioColor.contrast >= 4.5);
       }
 
+      const selectionInk = cell => cell.evaluate(n => [getComputedStyle(n).backgroundColor, getComputedStyle(n).boxShadow]);
+      assert.deepEqual(await selectionInk(badge), ['rgb(245, 246, 248)', 'rgb(100, 125, 168) 0px 0px 0px 1px inset']);
+      assert.equal((await selectionInk(day(p,'2028-02-04')))[1], 'none');
+      for (const [d, name] of [['08','Chest+Delt'],['12','Push- 轻量']]) {
+        const cell = day(p,'2028-02-' + d);
+        assert((await cell.getAttribute('aria-label')).includes(name), 'the full badge name is announced even when clipped');
+        const dimensions = await cell.locator('.workout-day-session').evaluate(n => ({
+          width:n.clientWidth, ink:n.scrollWidth, whitespace:getComputedStyle(n).whiteSpace,
+        }));
+        assert(dimensions.width >= (width === 390 ? 51 : 41), 'use the calendar gutter for readable labels');
+        assert.equal(dimensions.whitespace, 'nowrap');
+        if (width === 390) assert(dimensions.ink <= dimensions.width + 1, 'short mixed-script labels fit on a regular phone');
+        await cell.tap();
+        assert.deepEqual(await rowNames(p), [name], 'full name remains available below the calendar');
+      }
+      await badge.tap();
       if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
         // Keep real CSS width, allow a full-height comparison without scrolling past the month.
         await p.setViewportSize({width,height:width === 390 ? 844 : 780});
