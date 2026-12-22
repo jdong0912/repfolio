@@ -9,7 +9,7 @@ import { orderGesture } from './list-order.js';
 import { catalogTypes, gymTitle } from './model.js';
 import { normalizeCableName } from './cable-catalog.js';
 import {
-  actionTarget, workoutActionKey, workoutAction, createWorkout, createWorkoutSet,
+  actionTarget, workoutActionKey, workoutAction, workoutDisplayImage, createWorkout, createWorkoutSet,
   localWorkoutDate, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
   validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
 } from './workout-model.js';
@@ -65,12 +65,12 @@ function movementLabels(entry) {
   return { label: entry.name, secondary: '' };
 }
 
-function movementRow(entry, media, urls, onOpen, mode = null) {
+function movementRow(entry, { data, media }, urls, onOpen, mode = null) {
   const orphan = isHistoricalOrphan(entry);
   const { label, secondary } = movementLabels(entry);
   const item = catalogRow({
-    label, equipment: entry.equipment_id ? { id: entry.equipment_id, image: entry.image } : null,
-    type: orphan ? 'other' : entry.type, snapshotImage: entry.image,
+    label, equipment: entry.equipment_id ? { id: entry.equipment_id } : null,
+    type: orphan ? 'other' : entry.type, snapshotImage: workoutDisplayImage(data, entry),
     actions: orphan ? [] : [{ id: entry.action_id ?? entry.id }],
   }, media, urls, onOpen, mode);
   const count = mode?.expanded === false && entry.sets.length ? entry.sets.length + ' 组' : '';
@@ -269,14 +269,6 @@ function chooseMovements({ current, add, existing }) {
           }
           if (toggle.disabled) description.append(el('small', 'workout-muted', ' 已在本次训练'));
           const option = el('label', 'workout-use-option', description, toggle);
-          if (action.image) {
-            const src = urls.get(media.get(action.image));
-            if (src) {
-              const preview = el('img', 'picker-action-photo');
-              preview.alt = ''; preview.src = src;
-              description.prepend(preview);
-            }
-          }
           function update() { option.classList.toggle('is-selected', toggle.checked && !toggle.disabled); }
           toggle.onchange = () => {
             if (toggle.checked) selected.set(key, { row, action });
@@ -602,7 +594,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     panel.dialog.classList.add('workout-details');
     const detailURLs = photoURLs();
     panel.dialog.addEventListener('close', () => detailURLs.release(), { once: true });
-    panel.body.append(movementRow(entry, current().media, detailURLs, () => {}));
+    panel.body.append(movementRow(entry, current(), detailURLs, () => {}));
     const box = panel.body.lastElementChild;
     const label = el('div', box.className);
     label.append(...box.childNodes);
@@ -725,7 +717,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       panel.body.append(up, down);
     }
     for (const entry of w.actions) {
-      const source = movementRow(entry, current().media, urls, () => {});
+      const source = movementRow(entry, current(), urls, () => {});
       source.querySelector('.arrow').remove();
       const caption = el('div', 'row workout-sort-caption', ...source.childNodes);
       const row = el('div', 'workout-sort-row', caption);
@@ -898,7 +890,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     const frame = el('article', 'workout-movement');
     frame.dataset.workoutAction = entry.id;
     const open = expanded.has(entry.id);
-    const row = movementRow(entry, current().media, urls, () => {
+    const row = movementRow(entry, current(), urls, () => {
       if (open) expanded.delete(entry.id); else expanded.add(entry.id);
       render();
       root.querySelector('[data-workout-action="' + entry.id + '"] .row')?.focus({ preventScroll: true });

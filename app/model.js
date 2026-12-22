@@ -99,10 +99,13 @@ export function addCableDefinition(data, { id, name, part }) {
 
 // Every station uses the exact same metadata record for a directory action.
 // Training history instead keeps the station and definition IDs together.
-export function setCableMetadata(data, definitionId, { notes, image }) {
+export function setCableNotes(data, definitionId, notes) {
   check(cableDirectory(data).some((entry) => entry.id === definitionId) &&
-    isText(notes) && (image == null || validPath(image)), '绳索动作关联无效');
+    isText(notes), '绳索动作关联无效');
   const index = data.cable_metadata?.findIndex((row) => row.definition_id === definitionId) ?? -1;
+  // Legacy use images can be present in a valid backup. Editing notes must
+  // not erase those archived bytes or make them visible again.
+  const image = index < 0 ? null : data.cable_metadata[index].image;
   if (!notes.trim() && image == null) {
     if (index >= 0) data.cable_metadata.splice(index, 1);
     if (!data.cable_metadata?.length) delete data.cable_metadata;

@@ -68,6 +68,5 @@ export function cableUses(data, equipment, directory = cableDirectory(data)) {
     group,
     muscle_tags: [part],
     notes: metadata.get(id)?.notes ?? '',
-    image: metadata.get(id)?.image ?? null,
   }));
 }
