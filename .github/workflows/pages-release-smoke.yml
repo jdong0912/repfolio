@@ -41,14 +41,10 @@ jobs:
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.11
           "$(go env GOPATH)/bin/actionlint" -color
-      # These checks read sources and synthetic fixtures. Run them
-      # alongside the build so they do not delay browser startup.
-      - name: Check syntax and run unit tests
+      - name: Check source and test syntax
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts
           for f in app/*.js scripts/*.js tests/*.js; do node --check "$f"; done
-          npm test
 
   build:
     runs-on: ubuntu-24.04
@@ -59,11 +55,13 @@ jobs:
       page_digest: ${{ steps.page.outputs.digest }}
     steps:
       - *checkout
-      - name: Build the release candidate
+      - name: Build and test the release candidate
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
           npm run build
+          # Synthetic media fixtures use the generated dist/icon-192.png.
+          npm test
       - name: Fingerprint the single release candidate
         id: page
         working-directory: dist
