@@ -126,21 +126,33 @@ jobs:
 
   chromium_gyms: *browser
   chromium_workout: *browser
+  chromium_cardio: *browser
   webkit_library: *browser
   webkit_gyms: *browser
   webkit_workout: *browser
+  webkit_cardio: *browser
 
   # A successful job with a skipped coverage step is also insufficient.
   test:
     if: always()
-    needs: [lint, build, chromium_library, chromium_gyms, chromium_workout, webkit_library, webkit_gyms, webkit_workout]
+    needs:
+      - lint
+      - build
+      - chromium_library
+      - chromium_gyms
+      - chromium_workout
+      - chromium_cardio
+      - webkit_library
+      - webkit_gyms
+      - webkit_workout
+      - webkit_cardio
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     outputs:
       page_digest: ${{ steps.gate.outputs.digest }}
     steps:
-      - name: Require lint, build and all six passes on the same candidate
+      - name: Require lint, build and all eight passes on the same candidate
         id: gate
         env:
           RESULTS: ${{ toJSON(needs) }}
@@ -148,7 +160,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
-          for job in lint build {chromium,webkit}_{library,gyms,workout}; do
+          for job in lint build {chromium,webkit}_{library,gyms,workout,cardio}; do
             echo "Checking $job"
             jq -e --arg job "$job" --arg digest "$DIGEST" '
               .[$job].result == "success" and

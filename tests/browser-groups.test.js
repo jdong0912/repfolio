@@ -1,14 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupsForBatch } from './browser-groups.js';
+import { groupsForBatch, groupsForShard } from './browser-groups.js';
 
-test('the three required batches cover the full browser suite exactly once', () => {
+test('each engine runs every original scenario exactly once in four bounded batches', () => {
   const full = groupsForBatch();
-  const batches = ['library', 'gyms', 'workout'].map(groupsForBatch);
-  assert.ok(batches.every(batch => batch.length > 0));
+  const batches = ['library', 'gyms', 'workout', 'cardio'].map(groupsForBatch);
+  assert.ok(batches.every(batch => batch.length === 2));
   assert.deepEqual(batches.flat().sort(), [...full].sort());
   assert.equal(new Set(full).size, full.length);
-  for (const name of ['library', 'gyms', 'offline', 'cable', 'workout', 'cardio']) assert.ok(full.includes(name), name);
+  assert.deepEqual(batches.flat().flatMap(groupsForShard), batches.flat());
+  assert.deepEqual(['library', 'gyms', 'offline', 'cable', 'workout', 'cardio'].flatMap(groupsForShard), full);
+  assert.deepEqual(groupsForShard('gyms'), ['gymSetup', 'gymInventory']);
+  assert.deepEqual(groupsForShard('workout'), ['workoutUI', 'workoutData']);
   assert.throws(() => groupsForBatch(''), /Unknown browser batch/);
   assert.throws(() => groupsForBatch('other'), /Unknown browser batch/);
+  assert.throws(() => groupsForShard(''), /Unknown synthetic/);
 });
