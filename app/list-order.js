@@ -1,3 +1,14 @@
+export function sortIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', 'M4 6h10M4 12h7M4 18h5m8-9v10m-3-3 3 3 3-3');
+  svg.append(path);
+  return svg;
+}
+
 // Drag by the grip only. The host's content track remains normally scrollable
 // from every other part of the row. A preview never changes DOM/storage order.
 export function orderGesture({ list, header, scroller, place, announce, grip, enabled = () => true }) {

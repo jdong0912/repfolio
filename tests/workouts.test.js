@@ -6,7 +6,7 @@ import { pack, unpack } from '../app/archive.js';
 import { canImport, empty, references, remove, validate } from '../app/model.js';
 import { query } from '../app/query.js';
 import {
-  workoutAction, workoutHistory, catalogHistory, workoutNotes, createWorkout, createWorkoutSet, elapsedWorkout,
+  workoutAction, workoutDisplayImage, workoutHistory, catalogHistory, workoutNotes, createWorkout, createWorkoutSet, elapsedWorkout,
   toggleWorkoutTimer, validWorkoutDate, workoutOrder, switchDraftSetUnit,
 } from '../app/workout-model.js';
 
@@ -256,4 +256,26 @@ test('catalog history includes latest completed sets without a fake current sess
   assert.deepEqual(catalogHistory(data,orphan),[]);
   assert.deepEqual(workoutHistory(data,latest.id,a).map(e=>e.workout.id),[first.id]);
   assert.deepEqual(data.workouts.map(w=>w.id),[first.id,latest.id]);
+});
+
+
+test('new equipment snapshots use station images; legacy variant images are display-only replaced when known', () => {
+  const { data, movement } = scenario();
+  data.actions[0].image = 'media/use.png';
+  data.cable_metadata[0].image = 'media/rope-use.png';
+  data.actions[2].image = 'media/standalone.png';
+  const machine = movement('e0','正握'), station = movement('e1','面拉');
+  const standalone = movement('a2','俯卧撑');
+  assert.equal(machine.image,'media/x.png');
+  assert.equal(station.image,null);
+  assert.equal(standalone.image,'media/standalone.png');
+  machine.image='media/use.png';
+  station.image='media/rope-use.png';
+  assert.equal(workoutDisplayImage(data,machine),'media/x.png');
+  assert.equal(workoutDisplayImage(data,station),null);
+  assert.equal(workoutDisplayImage(data,standalone),'media/standalone.png');
+  assert.equal(workoutDisplayImage(data,{ ...machine, image:'media/unidentified.png' }),'media/unidentified.png');
+  assert.equal(workoutDisplayImage(data,{ ...machine, action_id:'unrelated' }),'media/use.png');
+  assert.equal(machine.image,'media/use.png');
+  assert.equal(station.image,'media/rope-use.png');
 });

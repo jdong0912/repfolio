@@ -23,6 +23,7 @@ const app = [
   'list.js',
   'list-order.js',
   'gyms.js',
+  'gym-order.js',
   'gyms.css',
   'editors.js',
   'equipment-detail.js',
