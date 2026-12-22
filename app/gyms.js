@@ -414,16 +414,14 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
       const src = urls.get(media.get(gym.cover_image));
       const thumb = el('span', 'thumb', gymCover(src));
       const caption = el('span', 'caption', el('span', 'title', gym.name));
-      const meta = el('span', 'gym-row-meta');
-      if (gym.city?.trim()) meta.append(el('span', 'sub', gym.city));
-      meta.append(visitMetric(days.get(gym.id)?.size ?? 0));
-      caption.append(meta);
+      if (gym.city?.trim()) caption.append(el('span', 'sub', gym.city));
+      const metric = visitMetric(days.get(gym.id)?.size ?? 0);
       if (sorting) {
         const grip = button(gripIcon(), () => showMoveOptions(item, grip), 'gym-sort-grip');
         grip.setAttribute('aria-label', '调整' + gym.name + '的顺序');
         grip.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
         grip.draggable = false;
-        const item = el('li', 'gym-sort-item', el('div', 'row gym-sort-caption', thumb, caption), grip);
+        const item = el('li', 'gym-sort-item', el('div', 'row gym-sort-caption', thumb, caption, metric), grip);
         item.dataset.gymId = gym.id;
         grip.addEventListener('keydown', event => {
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -436,7 +434,7 @@ export function mountGyms(container, { current, commit, commitLinks, openEquipme
       row.dataset.gymId = gym.id;
       const arrow = el('span', 'arrow');
       arrow.setAttribute('aria-hidden', 'true');
-      row.append(thumb, caption, arrow);
+      row.append(thumb, caption, el('span', 'gym-row-accessories', metric, arrow));
       return el('li', '', row);
     }));
     if (sorting) gesture = orderGesture({
