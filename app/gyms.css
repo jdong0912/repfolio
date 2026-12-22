@@ -32,12 +32,9 @@
 .gym-locations .gym-row {
   grid-template-columns: 84px minmax(0, 1fr) auto;
 }
-/* Keep the title's full width. The small trailing metric shares the city line,
-   not the disclosure / reorder control, and never becomes another tap target. */
-.gym-row-meta { display: flex; align-items: center; gap: 8px; margin-block-start: 3px; }
-.gym-row-meta .sub { min-inline-size: 0; margin: 0; }
+.gym-row-accessories { display: inline-flex; align-items: center; gap: 18px; }
 .gym-visit-count {
-  margin-inline-start: auto; flex: none; display: inline-flex; align-items: center; gap: 4px;
+  flex: none; display: inline-flex; align-items: center; gap: 4px;
   color: #465e83; font-size: .77rem; font-weight: 600; line-height: 1;
   letter-spacing: normal; font-variant-numeric: tabular-nums;
 }
@@ -177,7 +174,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 5px;
   min-width: 0; scroll-margin-block: calc(env(safe-area-inset-top) + 110px) 8px;
 }
-.gym-sort-caption.row { grid-template-columns: 84px minmax(0, 1fr); }
+.gym-sort-caption.row { grid-template-columns: 84px minmax(0, 1fr) auto; }
 .gym-sort-grip {
   display: grid; place-items: center; cursor: grab; color: var(--gray);
   touch-action: none; -webkit-user-drag: none; -webkit-user-select: none; user-select: none;

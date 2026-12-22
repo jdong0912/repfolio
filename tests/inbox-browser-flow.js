@@ -108,6 +108,17 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
           'Cache-Control':'no-store',
         });
       }
+      if (url.pathname === pairPath && method === 'DELETE') {
+        if (req.headers.authorization || req.headers['x-repfolio-inbox'] !== '1' || bodySize !== 0 || url.search) {
+          wrong.push({method,path:url.pathname});
+          return respond(400);
+        }
+        if (offline) return respond(503);
+        return respond(204,{
+          'Set-Cookie':'repfolio_inbox=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/api/equipment-inbox/',
+          'Cache-Control':'no-store',
+        });
+      }
       if (req.headers.authorization || req.headers['x-repfolio-inbox'] !== '1' ||
           !(req.headers.cookie||'').split(/; */).includes('repfolio_inbox='+token) || bodySize !== 0 ||
           url.search || !(method === 'GET' || method === 'DELETE') ||
@@ -308,6 +319,101 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     await assertSnapshotsMatch(backup.snapshot,roundtrip.snapshot);
     assert(!JSON.stringify(roundtrip.snapshot.data).includes(token),'pairing secret not in catalog');
     assert.equal(Buffer.from(roundtrip.bytes).includes(token),false,'pairing secret not in ZIP');
+    // localStorage may become read-only at any moment (including after a
+    // prior pair saved its marker). Disconnect must honor the user's intent
+    // immediately, even when both writes and removals now throw.
+    async function breakPairingStorage() {
+      await page.evaluate(()=>{
+        const methods={setItem:Storage.prototype.setItem,removeItem:Storage.prototype.removeItem};
+        window.__inboxRestoreStorage=()=>{
+          Storage.prototype.setItem=methods.setItem;
+          Storage.prototype.removeItem=methods.removeItem;
+        };
+        for (const name of ['setItem','removeItem']) {
+          Storage.prototype[name]=function(key,...rest) {
+            if (this===localStorage && key==='repfolio.inbox.paired.v1') throw new DOMException('synthetic quota failure','QuotaExceededError');
+            return methods[name].call(this,key,...rest);
+          };
+        }
+        const fetch=window.fetch;
+        window.__inboxFetches=[];
+        window.__inboxFetchInFlight=0;
+        window.fetch=function(input,init) {
+          const url=new URL(input instanceof Request ? input.url : String(input),location.href);
+          if (!url.pathname.startsWith('/api/equipment-inbox/')) return fetch.call(this,input,init);
+          window.__inboxFetches.push([init?.method || 'GET',url.pathname]);
+          window.__inboxFetchInFlight++;
+          return fetch.call(this,input,init).finally(()=>window.__inboxFetchInFlight--);
+        };
+        window.__inboxRestoreFetch=()=>window.fetch=fetch;
+      });
+    }
+    const reads = () => page.evaluate(()=>window.__inboxFetches.filter(([method])=>method==='GET').length);
+    const nudge = async () => {
+      await page.clock.setFixedTime(new Date(Date.now()+10000));
+      await enterLibrary(page);
+      await page.evaluate(async()=>{
+        window.dispatchEvent(new Event('focus'));
+        window.dispatchEvent(new Event('online'));
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      });
+      await page.waitForFunction(()=>window.__inboxFetchInFlight===0);
+    };
+    async function openDisconnect() {
+      await enterMore(page);
+      await btn(page,'器械收件箱').tap();
+      await btn(modal(page),'断开此设备').waitFor();
+      await breakPairingStorage();
+    }
+    const pairDelete = () => page.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().endsWith('/api/equipment-inbox/pair'));
+    const hasCookie = async () => (await context.cookies()).some(c=>c.name==='repfolio_inbox'&&c.value===token);
+    const undoInjection = () => page.evaluate(()=>{
+      window.__inboxRestoreStorage();window.__inboxRestoreFetch();
+    });
+
+    offline=false;
+    await page.bringToFront();
+    await page.reload();await page.waitForSelector('#search:enabled');
+    await page.getByRole('button',{name:'待收器械 · 1',exact:true}).waitFor();
+    await openDisconnect();
+    const successfulLogout=pairDelete();
+    await choose(page,'断开此设备');
+    assert.equal((await successfulLogout).status(),204,'online logout must reach server despite storage failure');
+    await page.waitForFunction(()=>!document.querySelector('dialog[open]') || !document.querySelector('dialog[open][aria-busy=true]'));
+    // Cookie removal is browser-observed, not a server-side assertion.
+    assert.equal(await hasCookie(),false,'online logout must clear HttpOnly credential');
+    if (await modal(page).isVisible()) await choose(page,'关闭');
+    await nudge();
+    assert.equal(await reads(),0,'online disconnect must stop automatic reads even when the paired marker could not be changed');
+    assert.equal(await page.locator('#inbox-pending').isVisible(),false);
+    await undoInjection();
+    // Re-pair explicitly in the running PWA; a stopped in-memory state must
+    // not prevent intentional re-pairing, and the marker will be set normally.
+    await pair(page);
+    assert.equal(await hasCookie(),true);
+    await page.getByRole('button',{name:'待收器械 · 1',exact:true}).waitFor();
+    await openDisconnect();
+    offline=true;
+    const failedLogout=pairDelete();
+    await choose(page,'断开此设备');
+    assert.equal((await failedLogout).status(),503);
+    await modal(page).locator('.error').filter({hasText:/断开.*联网|联网.*断开/}).waitFor();
+    assert.equal(await hasCookie(),true,'fixture simulates an offline cookie clear that cannot yet complete');
+    // A later online signal must retry revocation only, not read the inbox.
+    await choose(page,'关闭');
+    await nudge();
+    assert.equal(await reads(),0,'offline disconnect must stop reads before cookie revocation can succeed');
+    offline=false;
+    const retriedLogout=pairDelete();
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    assert.equal((await retriedLogout).status(),204);
+    await page.waitForFunction(()=>window.__inboxFetchInFlight===0);
+    assert.equal(await hasCookie(),false);
+    await nudge();
+    assert.equal(await reads(),0,'online retry must never re-pair or resume inbox reads');
+    assert.equal(await page.locator('#inbox-pending').isVisible(),false);
+    await undoInjection();
+    assert.deepEqual(await committed(page),afterExtra,'disconnect never changes local data or media');
     assert.deepEqual(wrong,[]);
     console.log('equipment inbox: authenticated transport, cancel, atomic rollback, lost ack, duplicate and stale writer, offline, backup roundtrip passed');
   } finally {

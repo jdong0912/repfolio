@@ -129,6 +129,13 @@ export function editors({ current, commit, commitLinks }) {
     const core = actionCoreFields({}, { requireSelection: true });
     const photo = actionPhotoField(p);
     const usualAction = modeFields(...core.fields);
+    const useLabel = '用法名称（可选）';
+    const useName = input(useLabel);
+    useName.placeholder = '如正握、对握';
+    const machineCore = actionCoreFields({}, { requireSelection: true });
+    const initialUse = el('fieldset', 'create-mode-fields create-initial-use',
+      el('legend', 'create-use-heading', '默认动作'), field(useLabel, useName), ...machineCore.fields,
+    );
     const standalonePhoto = modeFields(photo.control);
     const prompt = hint('名称和主力部位为必填项。');
     let active = '';
@@ -143,29 +150,31 @@ export function editors({ current, commit, commitLinks }) {
       prompt.hidden = Boolean(active);
       for (const [type, { group }] of hardwareForms) group.hidden = group.disabled = type !== active;
       freeGroup.hidden = freeGroup.disabled = !action;
-      if (action && !standalonePhoto.isConnected) usualAction.after(standalonePhoto);
-      if (!action) standalonePhoto.remove();
-      usualAction.hidden = usualAction.disabled = !action && active !== 'equipment';
-      usualAction.classList.toggle('create-initial-use', active === 'equipment');
+      // Keep draft values on detached controls without giving the active
+      // form duplicate action labels, validators or keyboard targets.
+      usualAction.remove();
+      standalonePhoto.remove();
+      initialUse.remove();
+      if (action) freeGroup.after(usualAction, standalonePhoto);
+      else if (active === 'equipment') freeGroup.after(initialUse);
       p.dialog.querySelector('form button.primary').disabled = !active;
       p.dialog.querySelector('.error').textContent = '';
     }
     const form = submit(p, [
-      typeGroup, prompt, ...[...hardwareForms.values()].map(({ group }) => group), freeGroup, usualAction,
+      typeGroup, prompt, ...[...hardwareForms.values()].map(({ group }) => group), freeGroup, usualAction, initialUse,
     ], () => commit((data, media) => {
       if (active === 'cable') {
         data.equipment.push({ ...hardwareForms.get(active).fields.value(media), type: 'cable' });
         return;
       }
-      const common = { id: actionId, ...core.value() };
       if (standaloneTypes.includes(active)) {
         data.actions.push({
-          ...common, equipment_id: null, type: active, name: freeName.value.trim(), image: photo.save(media),
+          id: actionId, ...core.value(), equipment_id: null, type: active, name: freeName.value.trim(), image: photo.save(media),
         });
       } else {
         data.equipment.push({ ...hardwareForms.get(active).fields.value(media), type: 'equipment', default_action_id: actionId });
         data.actions.push({
-          ...common, equipment_id: eq.id, variant: null,
+          id: actionId, ...machineCore.value(), equipment_id: eq.id, variant: useName.value.trim() || null,
         });
       }
     }, true));

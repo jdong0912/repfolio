@@ -47,12 +47,15 @@ export function mountInbox({current,commit}) {
   const badge = document.getElementById('inbox-pending'), settings = document.getElementById('inbox-settings');
   let items = [], generation = 0, last = 0;
   const markerValue = () => { try { return localStorage.getItem(marker); } catch { return null; } };
-  const paired = () => markerValue() === '1';
-  let logoutInFlight = null;
+  // The device marker is best-effort. A full/disabled store must never reactivate
+  // polling in this document, or prevent the network cookie from being cleared.
+  let stopped = false, logoutPending = markerValue() === 'disconnecting', logoutInFlight = null;
+  const paired = () => !stopped && !logoutPending && markerValue() === '1';
   function flushLogout() {
-    if (markerValue() !== 'disconnecting') return Promise.resolve();
+    if (!logoutPending) return Promise.resolve();
     if (!logoutInFlight) logoutInFlight = request('pair','DELETE').then(()=>{
-      if (markerValue() === 'disconnecting') localStorage.removeItem(marker);
+      logoutPending = false;
+      try {localStorage.removeItem(marker);} catch {} // The cookie is gone even if the marker is stale.
     }).finally(()=>{ logoutInFlight = null; });
     return logoutInFlight;
   }
@@ -76,14 +79,22 @@ export function mountInbox({current,commit}) {
     return list.items;
   }
   function onView() {
-    if (markerValue() === 'disconnecting') {flushLogout().catch(()=>{});return;}
+    if (logoutPending) {flushLogout().catch(()=>{});return;}
     if (!paired() || document.hidden || document.getElementById('library-view').hidden) return;
     if (Date.now() - last >= 1500) refresh().catch(() => {});
   }
-  function forget() {
-    if (paired()) { try {localStorage.setItem(marker,'disconnecting');} catch {} }
-    reset(); flushLogout().catch(()=>{}); // No further reads; complete server logout when next online.
+  async function disconnect() {
+    stopped = true; logoutPending = true; // First, stop reads even if both storage AND network fail.
+    try {localStorage.setItem(marker,'disconnecting');} catch {}
+    reset();
+    try {await flushLogout();}
+    catch {
+      throw new Error(markerValue() === 'disconnecting'
+        ? '本机已停止收件；断开尚未完成，联网后会重试。'
+        : '断开尚未完成。本页已停止收件，但无法保存此状态；请勿关闭或刷新，联网后重试。');
+    }
   }
+  function forget() { if (paired() || logoutPending) disconnect().catch(()=>{}); }
   function pair() {
     const p = sheet('配对收件箱');
     const key = el('input'); key.type = 'password'; key.autocomplete = 'off'; key.spellcheck = false;
@@ -96,7 +107,8 @@ export function mountInbox({current,commit}) {
         await flushLogout();
         await request('pair','POST',secret);
         key.value = '';
-        try { localStorage.setItem(marker,'1'); } catch { await request('pair','DELETE'); throw new Error('无法保存本机配对状态。'); }
+        try { localStorage.setItem(marker,'1'); } catch { await disconnect(); throw new Error('无法保存本机配对状态。'); }
+        stopped = false;
         p.dialog.close(); refresh().catch(()=>{});
       }),'primary'));
   }
@@ -107,7 +119,7 @@ export function mountInbox({current,commit}) {
       button('查看待收器械',()=>p.run(async()=>{const found = await refresh(); p.dialog.close(); listSheet(found);}), 'menu accent'),
       button('重新配对',()=>{p.dialog.close();pair();},'menu'),
       button('断开此设备',()=>p.run(async()=>{
-        forget(); p.dialog.close();
+        await disconnect(); p.dialog.close();
       }),'menu'));
   }
   async function openItem(p,item) {
@@ -183,6 +195,10 @@ export function mountInbox({current,commit}) {
   settings.onclick=settingsSheet; settings.disabled=false;
   window.addEventListener('online',onView); window.addEventListener('pageshow',onView); window.addEventListener('focus',onView);
   document.addEventListener('visibilitychange',onView);
-  window.addEventListener('storage',e=>{if (e.key === marker || !e.key) {reset();onView();}});
+  window.addEventListener('storage',e=>{
+    if (e.key !== marker && e.key) return;
+    if (markerValue() === 'disconnecting') logoutPending = true;
+    reset();onView();
+  });
   setInterval(onView, 90000); onView(); return {onView,forget};
 }

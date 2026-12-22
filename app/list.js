@@ -179,7 +179,7 @@ export function library({ current, detail, add }) {
   return mountCatalog({
     current, search: byId('search'), filters: byId('filters'), content: byId('content'),
     rows: byId('rows'), summary: byId('summary'), erase: byId('erase'), equipmentPartHeadings: true,
-    showRow: (row, media, urls) => catalogRow(row, media, urls, detail),
+    showRow: (row, media, urls) => catalogRow(row, media, urls, detail, null, { showNote: false }),
   });
 }
 
