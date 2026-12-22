@@ -6,16 +6,18 @@ const base = '/api/equipment-inbox/';
 const marker = 'repfolio.inbox.paired.v1'; // Not a credential. Never export device pairing.
 const listPath = 'v1/items';
 const expired = '收件凭据已失效，请在「更多」重新配对。';
-async function request(path, method = 'GET', pairingKey) {
+async function request(path, method = 'GET', pairingKey, ifMatch) {
   const abort = new AbortController(), timeout = setTimeout(() => abort.abort(), 10000);
   try {
     const headers = {'X-Repfolio-Inbox':'1'};
+    if (ifMatch) headers['If-Match'] = ifMatch;
     if (pairingKey) headers.Authorization = 'Bearer ' + pairingKey;
     const res = await fetch(base + path, { method, headers, credentials:'same-origin',
       cache:'no-store', mode:'same-origin', redirect:'error', referrerPolicy:'no-referrer', signal:abort.signal });
     if (!res.ok) {
       const reason = res.status === 401 || res.status === 403 ? (pairingKey ? '无法验证收件凭据。' : expired)
         : [404,410].includes(res.status) ? '这份候选已过期或已收取，请刷新列表。'
+        : res.status === 412 ? '候选内容已变化，未移除，请重新打开。'
         : res.status === 429 ? '请求过于频繁，请稍后再试。' : '收件箱暂时不可用。本机资料未受影响。';
       const err = new Error(reason); err.inboxError = true; err.status = res.status; throw err;
     }
@@ -30,7 +32,11 @@ async function request(path, method = 'GET', pairingKey) {
       if (count > cap) { await reader.cancel(); throw new Error(); }
       chunks.push(value);
     }
-    return JSON.parse(await new Blob(chunks).text());
+    const value = JSON.parse(await new Blob(chunks).text());
+    if (path === listPath) return value;
+    const tag = res.headers.get('ETag');
+    check(/^"[a-f0-9]{64}"$/.test(tag || ''));
+    return {value, tag};
   } catch (e) {
     if (e.inboxError) throw e;
     throw new Error('暂时无法安全读取收件箱，请联网后重试。本机资料未受影响。');
@@ -40,13 +46,24 @@ async function request(path, method = 'GET', pairingKey) {
 export function mountInbox({current,commit}) {
   const badge = document.getElementById('inbox-pending'), settings = document.getElementById('inbox-settings');
   let items = [], generation = 0, last = 0;
-  const paired = () => { try { return localStorage.getItem(marker) === '1'; } catch { return false; } };
+  const markerValue = () => { try { return localStorage.getItem(marker); } catch { return null; } };
+  const paired = () => markerValue() === '1';
+  let logoutInFlight = null;
+  function flushLogout() {
+    if (markerValue() !== 'disconnecting') return Promise.resolve();
+    if (!logoutInFlight) logoutInFlight = request('pair','DELETE').then(()=>{
+      if (markerValue() === 'disconnecting') localStorage.removeItem(marker);
+    }).finally(()=>{ logoutInFlight = null; });
+    return logoutInFlight;
+  }
   const paint = () => { badge.hidden = !paired() || !items.length; badge.textContent = '待收器械 · ' + items.length; };
   function reset() { generation++; last = 0; items = []; paint(); }
   async function refresh() {
     if (!paired()) { reset(); return []; }
     const version = ++generation; last = Date.now();
-    const list = await request(listPath);
+    let list;
+    try { list = await request(listPath); }
+    catch (e) { if (generation === version && [401,403].includes(e.status)) {forget();} throw e; }
     check(Array.isArray(list?.items) && list.items.length <= 64);
     const ids = new Set();
     for (const item of list.items) {
@@ -54,18 +71,18 @@ export function mountInbox({current,commit}) {
         [item.name,item.brand,item.model].every(x => typeof x === 'string' && x.length > 0 && x.length <= 120));
       ids.add(item.id);
     }
-    if (generation === version && paired()) { items = list.items; paint(); }
+    if (!paired()) return [];
+    if (generation === version) { items = list.items; paint(); }
     return list.items;
   }
   function onView() {
+    if (markerValue() === 'disconnecting') {flushLogout().catch(()=>{});return;}
     if (!paired() || document.hidden || document.getElementById('library-view').hidden) return;
     if (Date.now() - last >= 1500) refresh().catch(() => {});
   }
   function forget() {
-    const wasPaired = paired();
-    try { localStorage.removeItem(marker); } catch {}
-    reset();
-    if (wasPaired) request('pair','DELETE').catch(()=>{}); // Offline: marker gone; cookie still expires.
+    if (paired()) { try {localStorage.setItem(marker,'disconnecting');} catch {} }
+    reset(); flushLogout().catch(()=>{}); // No further reads; complete server logout when next online.
   }
   function pair() {
     const p = sheet('配对收件箱');
@@ -76,6 +93,7 @@ export function mountInbox({current,commit}) {
       field('收件凭据',key), button('连接',()=>p.run(async()=>{
         const secret = key.value.trim();
         check(/^[0-9a-f]{64}$/.test(secret),'请输入专用收件凭据，不是账户密码或部署密钥。');
+        await flushLogout();
         await request('pair','POST',secret);
         key.value = '';
         try { localStorage.setItem(marker,'1'); } catch { await request('pair','DELETE'); throw new Error('无法保存本机配对状态。'); }
@@ -89,24 +107,25 @@ export function mountInbox({current,commit}) {
       button('查看待收器械',()=>p.run(async()=>{const found = await refresh(); p.dialog.close(); listSheet(found);}), 'menu accent'),
       button('重新配对',()=>{p.dialog.close();pair();},'menu'),
       button('断开此设备',()=>p.run(async()=>{
-        await request('pair','DELETE'); localStorage.removeItem(marker); reset(); p.dialog.close();
+        forget(); p.dialog.close();
       }),'menu'));
   }
-  function listSheet(found) {
-    const p = sheet('器械收件箱','关闭','view');
+  async function openItem(p,item) {
+    const {value:raw,tag} = await request(listPath + '/' + item.id);
+    check(raw?.id === item.id && paired(), '候选资料与列表不符，请重新打开。');
+    const prepared = await prepareCandidate(raw);
+    if (!p.dialog.open || !paired()) return;
+    p.dialog.close(); preview(prepared,tag);
+  }
+  function listSheet(found, p = sheet('器械收件箱','关闭','view')) {
+    p.body.replaceChildren();
     if (!found.length) p.body.append(hint('没有待收器械。'));
     for (const item of found) {
-      const row = button(item.name,()=>p.run(async()=>{
-        const raw = await request(listPath + '/' + item.id);
-        check(raw?.id === item.id, '候选资料与列表不符，请刷新。');
-        const prepared = await prepareCandidate(raw);
-        if (!p.dialog.open) return;
-        p.dialog.close(); preview(prepared);
-      }),'inbox-list-item');
+      const row = button(item.name,()=>p.run(()=>openItem(p,item)),'inbox-list-item');
       row.append(el('small','',item.brand+' · '+item.model)); p.body.append(row);
     }
   }
-  function preview(prepared) {
+  function preview(prepared,tag) {
     const p = sheet('确认添加器械'), c = prepared.candidate;
     const img = el('img','inbox-photo'); img.alt = c.name; const url = URL.createObjectURL(prepared.photo.file); img.src = url;
     p.dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});
@@ -114,9 +133,24 @@ export function mountInbox({current,commit}) {
     const actions = c.actions.map((a,i)=>el('div','inbox-action',
       el('span','', a.name || '默认动作'), el('small','',!i && a.name ? '默认 · '+parts[a.muscle] : parts[a.muscle])));
     p.body.append(img,product,...actions);
-    const status = candidateStatus(current().data,c);
+    const status = candidateStatus(current().data,c,tag);
+    if (status.state === 'conflict') {
+      p.body.append(hint('这份投递的编号与已添加的内容不一致。未修改本机或收件箱，请重新投递。')); return;
+    }
+    const acknowledge = async () => {
+      try { await request(listPath + '/' + c.id,'DELETE',null,tag); }
+      catch (e) { if (![404,410].includes(e.status)) throw e; }
+      generation++; items = items.filter(x=>x.id !== c.id); paint(); p.dialog.close();
+      refresh().catch(()=>{});
+    };
     if (status.state === 'duplicate') {
-      p.body.append(hint('动作库已有同品牌、同型号的器械。未修改现有资料。')); return;
+      p.body.append(hint('动作库已有同品牌、同型号的器械。未修改现有资料。'),
+        button('忽略此项',()=>{
+          const confirm = sheet('忽略此项？');
+          confirm.body.append(hint('只从收件箱移除这份候选，不更改本机器械或训练记录。'),
+            button('确认忽略',()=>confirm.run(async()=>{await acknowledge();confirm.dialog.close();}),'primary'));
+        },'menu'));
+      return;
     }
     let gym;
     if (status.state === 'new' && c.gym) {
@@ -132,18 +166,20 @@ export function mountInbox({current,commit}) {
     const add = button(imported ? '确认收件' : '加入动作库',()=>p.run(async()=>{
       check(paired(),'请先配对收件箱。');
       if (!imported) {
-        await commit((data,media)=>appendCandidate(data,media,prepared,{gymId:gym?.value || null}));
+        await commit((data,media)=>appendCandidate(data,media,prepared,{gymId:gym?.value || null,receiptTag:tag}));
         imported = true; add.textContent = '确认收件'; state.textContent = '已添加到本机。';
         if (gym) gym.disabled = true;
       }
-      try { await request(listPath + '/' + c.id,'DELETE'); }
-      catch (e) { if (![404,410].includes(e.status)) throw new Error('已添加到本机。收件回执暂未送达，可重试，无需重新添加。'); }
-      generation++; items = items.filter(x=>x.id !== c.id); paint(); p.dialog.close();
-      refresh().catch(()=>{});
+      try { await acknowledge(); }
+      catch (e) { if (e.status === 412) throw e; throw new Error('已添加到本机。收件回执暂未送达，可重试，无需重新添加。'); }
     }), 'primary');
     p.body.append(state,add);
   }
-  badge.onclick=()=>{const p=sheet('器械收件箱','关闭','view');p.run(async()=>{const found=await refresh();p.dialog.close();listSheet(found);});};
+  badge.onclick=()=>{
+    const p=sheet('器械收件箱','关闭','view');
+    p.body.append(hint('正在读取…'));
+    p.run(async()=>{const found=await refresh(); if (found.length === 1) await openItem(p,found[0]); else listSheet(found,p);});
+  };
   settings.onclick=settingsSheet; settings.disabled=false;
   window.addEventListener('online',onView); window.addEventListener('pageshow',onView); window.addEventListener('focus',onView);
   document.addEventListener('visibilitychange',onView);

@@ -1,25 +1,11 @@
 import {constants} from 'node:fs';
 import {open} from 'node:fs/promises';
-import {homedir} from 'node:os';
-import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateCandidate} from '../app/inbox-candidate.js';
 import {validatePng} from './png.js';
+import {readProfile} from './writer-profile.mjs';
 
-// A user provisions this narrowly scoped profile once out of band. The tool
-// accepts no endpoint/token argv or environment override; no account key needed.
-export async function readProfile(file = join(homedir(),'.config','repfolio-inbox','writer.json')) {
-  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
-  try {
-    const info = await handle.stat();
-    if (!info.isFile() || (info.mode & 0o777) !== 0o600 || info.uid !== process.getuid() || info.size > 1024) throw new Error('Invalid credential profile');
-    const profile = JSON.parse(await handle.readFile('utf8'));
-    const origin = new URL(profile.origin);
-    if (Object.keys(profile).sort().join(',') !== 'origin,token' || origin.origin!==profile.origin || origin.protocol!=='https:' || !/^[a-f0-9]{64}$/.test(profile.token)) throw new Error('Invalid credential profile');
-    return profile;
-  } finally { await handle.close(); }
-}
 export async function prepareCandidate(metadataFile, imageFile) {
   const handle=await open(metadataFile,constants.O_RDONLY | constants.O_NOFOLLOW);
   let meta;

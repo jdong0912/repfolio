@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
 import { testDevice } from './test-device.js';
@@ -38,9 +39,14 @@ async function pair(p) {
   await enterLibrary(p);
 }
 async function openCandidate(p, name) {
-  await p.getByRole('button',{name:/^待收器械 · \d+$/}).tap();
-  await modal(p).getByRole('heading',{name:'器械收件箱',exact:true}).waitFor();
-  await modal(p).getByRole('button').filter({hasText:name}).tap();
+  const badge = p.getByRole('button',{name:/^待收器械 · \d+$/});
+  await badge.waitFor();
+  const count = Number((await badge.innerText()).split('·').at(-1).trim());
+  await badge.tap();
+  if (count > 1) {
+    await modal(p).getByRole('heading',{name:'器械收件箱',exact:true}).waitFor();
+    await modal(p).getByRole('button').filter({hasText:name}).tap();
+  }
   await modal(p).getByRole('heading',{name:'确认添加器械',exact:true}).waitFor();
 }
 async function assertSnapshotsMatch(first, second) {
@@ -69,7 +75,10 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
       name:'禁止覆盖同型号器械',model:'ib-1'};
     const extra = {...first,id:'00000000-0000-4000-8000-000000000103',
       name:'另外的合成器械',model:'IB-2',gym:'不存在的馆'};
+    const invalid = {...first,id:'00000000-0000-4000-8000-000000000104',model:'IB-3',
+      name:'无效候选图片',image:{mime:'image/png',base64:'aW52YWxpZA=='}};
     const queue = new Map([[first.id,first]]);
+    const tag = id => '"'+createHash('sha256').update(id).digest('hex')+'"';
     const access = [];
     const wrong = [];
     let dropFirstAck = true;
@@ -92,12 +101,15 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
           wrong.push({method,path:url.pathname});
           return respond(400);
         }
+        // This loopback fixture uses HTTP for the existing browser test
+        // server; the production proxy separately requires Secure + HttpOnly.
         return respond(204,{
-          'Set-Cookie':'repfolio_inbox='+token+'; HttpOnly; Secure; SameSite=Strict; Path=/api/equipment-inbox/',
+          'Set-Cookie':'repfolio_inbox='+token+'; HttpOnly; SameSite=Strict; Path=/api/equipment-inbox/',
           'Cache-Control':'no-store',
         });
       }
-      if (req.headers.authorization || req.headers['x-repfolio-inbox'] !== '1' || bodySize !== 0 ||
+      if (req.headers.authorization || req.headers['x-repfolio-inbox'] !== '1' ||
+          !(req.headers.cookie||'').split(/; */).includes('repfolio_inbox='+token) || bodySize !== 0 ||
           url.search || !(method === 'GET' || method === 'DELETE') ||
           !(url.pathname === basePath || queue.has(key))) {
         wrong.push({method,path:url.pathname});
@@ -109,7 +121,18 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
         return json({items:[...queue.values()].map(({id,name,brand,model}) =>
           ({id,name,brand,model,expiresAt:Date.now()+86400000}))});
       }
-      if (method === 'GET') return json(queue.get(key));
+      if (method === 'GET') return respond(200,{
+        'Content-Type':'application/json','Cache-Control':'no-store','ETag':tag(key),
+      },JSON.stringify(queue.get(key)));
+      if (req.headers['if-match'] !== tag(key)) {
+        wrong.push({method,key,reason:'ack missing payload version'});
+        return json({},412);
+      }
+      if (key === duplicate.id) {
+        // Explicitly ignored duplicate, not imported or replaced.
+        queue.delete(key);
+        return respond(204,{'Cache-Control':'no-store'});
+      }
       // Test observation occurs while the app waits for the remote ack;
       // native DB state, both local media and actions must already be durable.
       const observed = await committed(page);
@@ -246,6 +269,30 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
       if (!writer.isClosed()) await writer.close();
     }
 
+    // Confirmed discard of a duplicate should only remove the inbox row,
+    // never change the existing machine, images or local revision.
+    const beforeIgnore = await committed(page);
+    await page.reload();
+    await page.waitForSelector('#search:enabled');
+    await openCandidate(page,duplicate.name);
+    await choose(page,'忽略此项');
+    const ignoreAck = page.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().endsWith(duplicate.id));
+    await choose(page,'确认忽略');
+    assert.equal((await ignoreAck).status(),204);
+    assert.deepEqual(await committed(page),beforeIgnore);
+    assert(!queue.has(duplicate.id));
+
+    // A malformed candidate must remain a remote item; opening the preview
+    // must not write a local record or discard the item.
+    queue.set(invalid.id,invalid);
+    const afterExtra = await committed(page);
+    await page.reload();
+    await page.waitForSelector('#search:enabled');
+    await page.getByRole('button',{name:/^待收器械 · \d+$/}).tap();
+    await modal(page).locator('.error').filter({hasText:/格式|图片|无效/}).waitFor();
+    assert.deepEqual(await committed(page),afterExtra);
+    assert.equal(access.filter(a=>a.method==='DELETE'&&a.key===invalid.id).length,0);
+
     // Unavailable relay must not block ordinary offline app launch/export.
     offline = true;
     await page.reload();
@@ -262,6 +309,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     assert(!JSON.stringify(roundtrip.snapshot.data).includes(token),'pairing secret not in catalog');
     assert.equal(Buffer.from(roundtrip.bytes).includes(token),false,'pairing secret not in ZIP');
     assert.deepEqual(wrong,[]);
+    console.log('equipment inbox: authenticated transport, cancel, atomic rollback, lost ack, duplicate and stale writer, offline, backup roundtrip passed');
   } finally {
     setInboxEndpoint(undefined);
     await restored?.close();

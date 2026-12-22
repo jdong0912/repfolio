@@ -7,6 +7,8 @@ import {
   maxImageBytes, candidateIdPattern,
 } from '../app/inbox-candidate.js';
 
+const receiptTag = '"' + 'a'.repeat(64) + '"';
+const differentTag = '"' + 'b'.repeat(64) + '"';
 const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1OQAAAAASUVORK5CYII=';
 const candidate = (overrides = {}) => ({
   version: 1, id: 'b99c171c-efe3-4b66-aae2-9e83b5665679',
@@ -65,13 +67,14 @@ test('append is additive, uses local IDs, links only explicitly selected matchin
   const c = candidate({gym:'测试馆'});
   const prepared = { candidate:c, photo:photo(c) };
   assert.deepEqual(candidateStatus(data,c).gymMatches.map(g=>g.id), ['gym-1','gym-2']);
-  const imported = appendCandidate(data, media, prepared, {gymId:'gym-2'});
+  const imported = appendCandidate(data, media, prepared, {receiptTag,gymId:'gym-2'});
   validate(data,media);
   assert.notEqual(imported,c.id);
   assert.match(imported,candidateIdPattern);
   const eq = data.equipment.at(-1), acts = data.actions.slice(-2);
   assert.equal(eq.id, imported);
   assert.equal(eq.inbox_candidate_id, c.id);
+  assert.equal(eq.inbox_candidate_tag, receiptTag);
   assert.equal(eq.default_action_id, acts[0].id);
   assert.equal(eq.image, prepared.photo.key);
   assert.deepEqual(acts.map(({equipment_id,variant,muscle_tags})=>({equipment_id,variant,muscle_tags})),
@@ -93,36 +96,36 @@ test('no explicit gym choice means no gym link; invalid and changed gym rejected
   const c = candidate({gym:'测试馆'});
   const prepared = {candidate:c,photo:photo(c)};
   const before = structuredClone(data);
-  assert.throws(() => appendCandidate(data,media,prepared,{gymId:'stranger'}), /健身房/);
+  assert.throws(() => appendCandidate(data,media,prepared,{receiptTag,gymId:'stranger'}), /健身房/);
   assert.deepEqual(data,before);
   data.gyms[0].name = '已改名';
-  assert.throws(() => appendCandidate(data,media,prepared,{gymId:'gym-1'}), /健身房/);
-  appendCandidate(data, media, prepared);
+  assert.throws(() => appendCandidate(data,media,prepared,{receiptTag,gymId:'gym-1'}), /健身房/);
+  appendCandidate(data, media, prepared, {receiptTag});
   assert.deepEqual(data.gym_equipment,before.gym_equipment);
   ({data,media}=fixture());
   const unrequested = candidate();
-  assert.throws(() => appendCandidate(data,media,{candidate:unrequested,photo:photo(unrequested)},{gymId:'gym-2'}), /健身房/);
+  assert.throws(() => appendCandidate(data,media,{candidate:unrequested,photo:photo(unrequested)},{receiptTag,gymId:'gym-2'}), /健身房/);
 });
 
 test('brand/model match rejects case, space and width variants; acknowledgement replay survives edits and backup', async () => {
   const {data,media} = fixture();
   const c = candidate();
   const prepared = {candidate:c,photo:photo(c)};
-  const equipmentId = appendCandidate(data,media,prepared);
+  const equipmentId = appendCandidate(data,media,prepared,{receiptTag});
   const imported = structuredClone(data);
-  assert.equal(appendCandidate(data,media,prepared),equipmentId);
+  assert.equal(appendCandidate(data,media,prepared,{receiptTag}),equipmentId);
   assert.deepEqual(data,imported);
   const duplicate = candidate({id:crypto.randomUUID(),brand:' ＳＹＮＴＨＥＴＩＣ ',model:'t-1'});
   assert.equal(candidateStatus(data,duplicate).state,'duplicate');
-  assert.throws(() => appendCandidate(data,media,{candidate:duplicate,photo:photo(duplicate)}), /相同品牌/);
+  assert.throws(() => appendCandidate(data,media,{candidate:duplicate,photo:photo(duplicate)},{receiptTag}), /相同品牌/);
   assert.deepEqual(data,imported);
   upsert(data.equipment,{id:equipmentId,name:'改名',model:'改型号'});
-  assert.equal(candidateStatus(data,c).state,'imported');
+  assert.equal(candidateStatus(data,c,receiptTag).state,'imported');
   const roundTrip = await unpack(await pack({data,media}), async ()=>{});
   assert.deepEqual(roundTrip.data,data);
   assert.deepEqual(await roundTrip.media.get(prepared.photo.key).arrayBuffer(),await prepared.photo.file.arrayBuffer());
-  assert.equal(candidateStatus(roundTrip.data,c).state,'imported');
-  assert.equal(appendCandidate(roundTrip.data,roundTrip.media,prepared),equipmentId);
+  assert.equal(candidateStatus(roundTrip.data,c,receiptTag).state,'imported');
+  assert.equal(appendCandidate(roundTrip.data,roundTrip.media,prepared,{receiptTag}),equipmentId);
   remove(roundTrip.data,'equipment',equipmentId);
   assert.equal(candidateStatus(roundTrip.data,c).state,'new');
 });
@@ -149,7 +152,7 @@ test('default use may omit its name, with explicit names required for subsequent
   assert.deepEqual(validateCandidate(c).actions, c.actions);
   const {data,media} = fixture();
   const prepared = {candidate:c,photo:photo(c)};
-  const eqId = appendCandidate(data,media,prepared);
+  const eqId = appendCandidate(data,media,prepared,{receiptTag});
   const [primary, other] = data.actions.filter(action=>action.equipment_id===eqId);
   assert.equal(primary.id,data.equipment.at(-1).default_action_id);
   assert.equal(primary.variant,null);
@@ -161,4 +164,31 @@ test('default use may omit its name, with explicit names required for subsequent
     [{muscle:'back',notes:'extra'}], [{name:'单臂'}],
     [{name:'单臂',muscle:'back'},{muscle:'back'}],
   ]) assert.throws(()=>validateCandidate(candidate({actions})),/候选/);
+});
+
+test('receipt tag binds acknowledgement to immutable content; mismatch or absent tags fail closed', async () => {
+  const {data,media} = fixture();
+  const c = candidate(), prepared = {candidate:c,photo:photo(c)};
+  const before = structuredClone(data);
+  for (const invalid of [undefined,null,123,'','W/'+receiptTag,receiptTag.slice(1),'"abc"']) {
+    assert.throws(()=>appendCandidate(data,media,prepared,{receiptTag:invalid}),/版本/);
+    assert.deepEqual(data,before);
+  }
+  const eqId = appendCandidate(data,media,prepared,{receiptTag});
+  upsert(data.equipment,{id:eqId,name:'改名',brand:'改品牌',model:'改型号'});
+  const roundTrip = await unpack(await pack({data,media}),async()=>{});
+  assert.deepEqual(roundTrip.data,data);
+  const eq = roundTrip.data.equipment.find(e=>e.id===eqId);
+  assert.equal(eq.inbox_candidate_id,c.id);
+  assert.equal(eq.inbox_candidate_tag,receiptTag);
+  const changed = candidate({name:'候选内容已变',model:'其他型号'});
+  const baseline = structuredClone(roundTrip.data);
+  assert.equal(candidateStatus(roundTrip.data,changed,differentTag).state,'conflict');
+  assert.equal(candidateStatus(roundTrip.data,changed).state,'conflict');
+  assert.throws(()=>appendCandidate(roundTrip.data,roundTrip.media,{candidate:changed,photo:photo(changed)},{receiptTag:differentTag}),/版本/);
+  assert.deepEqual(roundTrip.data,baseline);
+  assert.equal(candidateStatus(roundTrip.data,c,receiptTag).state,'imported');
+  assert.equal(appendCandidate(roundTrip.data,roundTrip.media,prepared,{receiptTag}),eqId);
+  delete eq.inbox_candidate_tag;
+  assert.equal(candidateStatus(roundTrip.data,c,receiptTag).state,'conflict');
 });

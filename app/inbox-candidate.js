@@ -6,6 +6,8 @@ export const maxImageBytes = 384 * 1024;
 export const maxImageEdge = 1600;
 export const maxCandidateBytes = 544 * 1024;
 export const candidateIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const receiptTagPattern = /^"[0-9a-f]{64}"$/;
+const validReceiptTag = tag => typeof tag === 'string' && receiptTagPattern.test(tag);
 const invalid = '器械候选资料格式无效';
 const badPhoto = '候选图片格式无效或尺寸过大';
 const allowedKeys = (record, keys, optional = []) =>
@@ -25,7 +27,9 @@ export function imageBytes(image) {
     /^[A-Za-z0-9+/]+={0,2}$/.test(b64), badPhoto);
   const binary = atob(b64);
   check(binary.length <= maxImageBytes && btoa(binary) === b64, badPhoto);
-  return Uint8Array.from(binary, c => c.charCodeAt(0));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
 }
 
 // Reject oversized dimensions before passing bytes to an image decoder. PNG
@@ -138,10 +142,15 @@ export function validateCandidate(raw) {
   return clean;
 }
 
-export function candidateStatus(data, candidate) {
+export function candidateStatus(data, candidate, receiptTag) {
   const gymMatches = candidate.gym ? data.gyms.filter(g => normalized(g.name) === normalized(candidate.gym)) : [];
-  const receipt = data.equipment.find(e => e.inbox_candidate_id === candidate.id);
-  if (receipt) return { state: 'imported', equipment: receipt, gymMatches };
+  const receipts = data.equipment.filter(e => e.inbox_candidate_id === candidate.id);
+  if (receipts.length) {
+    const receipt = receipts[0];
+    const state = receipts.length === 1 && validReceiptTag(receiptTag) &&
+      receipt.inbox_candidate_tag === receiptTag ? 'imported' : 'conflict';
+    return { state, equipment: receipt, gymMatches };
+  }
   const duplicate = data.equipment.find(e =>
     normalized(e.brand) === normalized(candidate.brand) && normalized(e.model) === normalized(candidate.model));
   if (duplicate) return { state: 'duplicate', equipment: duplicate, gymMatches };
@@ -185,9 +194,11 @@ export async function prepareCandidate(raw) {
 // A pure mutation of the caller's draft; the existing storage.edit() must
 // validate and commit the entire draft/media pair in one revision-checked
 // transaction before the caller acknowledges receipt to the relay.
-export function appendCandidate(data, media, prepared, { gymId = null } = {}) {
+export function appendCandidate(data, media, prepared, { gymId = null, receiptTag } = {}) {
+  check(validReceiptTag(receiptTag), '器械候选版本无效，未添加');
   const candidate = validateCandidate(prepared.candidate);
-  const status = candidateStatus(data, candidate);
+  const status = candidateStatus(data, candidate, receiptTag);
+  check(status.state !== 'conflict', '器械候选版本已变更，未添加');
   if (status.state === 'imported') return status.equipment.id;
   check(status.state !== 'duplicate', '已有相同品牌和型号的器械，未添加');
   check(gymId === null || status.gymMatches.some(g => g.id === gymId),
@@ -205,7 +216,7 @@ export function appendCandidate(data, media, prepared, { gymId = null } = {}) {
     model: candidate.model, default_action_id: actions[0].id, image: photo.key,
     // A relay id is not the equipment id. The receipt remains on normal edits
     // and in complete backups so an interrupted acknowledgement is harmless.
-    inbox_candidate_id: candidate.id,
+    inbox_candidate_id: candidate.id, inbox_candidate_tag: receiptTag,
   });
   data.actions.push(...actions);
   media.set(photo.key, photo.file);

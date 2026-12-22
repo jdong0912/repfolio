@@ -7,8 +7,8 @@ const app = 'https://repfolio-7vc.pages.dev', prefix='/api/equipment-inbox/';
 const h={'X-Repfolio-Inbox':'1','Origin':app,'Sec-Fetch-Site':'same-origin'};
 const make=(path, method, headers, body) => new Request(app+prefix+path,{method,headers,body});
 test('inbox cookie is HttpOnly host-only path-scoped; original cookies, origins and headers never forwarded',async()=>{
-  const key=randomBytes(32).toString('hex'), id=randomUUID(), calls=[];
-  const binding={async fetch(r){calls.push(r); return new Response(r.method === 'GET' ? JSON.stringify({items:[]}) : null,{status:r.method==='GET'?200:204,headers:{'X-Untrusted':'omit'}});}};
+  const key=randomBytes(32).toString('hex'), id=randomUUID(), calls=[], tag='"'+randomBytes(32).toString('hex')+'"';
+  const binding={async fetch(r){calls.push(r); return new Response(r.method === 'GET' ? JSON.stringify({items:[]}) : null,{status:r.method==='GET'?200:204,headers:{'X-Untrusted':'omit','ETag':tag}});}};
   const env={EQUIPMENT_INBOX:binding};
   const pair=await gateway.fetch(make('pair','POST',{...h,Authorization:'Bearer '+key}),env);
   assert.equal(pair.status,204);
@@ -17,9 +17,9 @@ test('inbox cookie is HttpOnly host-only path-scoped; original cookies, origins 
   const cookies='user_session=unrelated; '+cookie.split(';')[0];
   const read=await gateway.fetch(make('v1/items','GET',{...h,Cookie:cookies,'X-Other':'private'}),env);
   assert.equal(read.status,200); assert.deepEqual(await read.json(),{items:[]}); assert.equal(read.headers.get('X-Untrusted'),null);
-  assert.equal((await gateway.fetch(make('v1/items/'+id,'DELETE',{...h,Cookie:cookies}),env)).status,204);
+  assert.equal((await gateway.fetch(make('v1/items/'+id,'DELETE',{...h,Cookie:cookies,'If-Match':tag}),env)).status,204);
   assert.deepEqual(calls.map(r=>[r.url,r.method]),[[app+'/v1/items','GET'],[app+'/v1/items','GET'],[app+'/v1/items/'+id,'DELETE']]);
-  for(const r of calls){assert.deepEqual(Array.from(r.headers.keys()),['authorization']);assert.equal(r.headers.get('authorization'),'Bearer '+key);assert.equal(r.body,null);assert.equal(r.redirect,'error');}
+  for(const r of calls){assert.deepEqual(Array.from(r.headers.keys()),r.method==='DELETE' ? ['authorization','if-match'] : ['authorization']);if(r.method==='DELETE')assert.equal(r.headers.get('If-Match'),tag);assert.equal(r.headers.get('authorization'),'Bearer '+key);assert.equal(r.body,null);assert.equal(r.redirect,'error');}
   const remove=await gateway.fetch(make('pair','DELETE',h),env); assert.equal(remove.status,204);assert.match(remove.headers.get('Set-Cookie'),/Max-Age=0/);
   assert.equal(calls.length,3);
 });
