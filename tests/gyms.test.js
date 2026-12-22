@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import Ajv from 'ajv';
-import { linkedEquipment, sortGyms } from '../app/gyms.js';
+import { gymDisplayOrder, linkedEquipment, moveGymBefore, sortGyms } from '../app/gyms.js';
 import { empty, references, remove, upsert, validate, version } from '../app/model.js';
 import { pack, unpack } from '../app/archive.js';
 import { frozenCatalog } from './frozen-catalog.js';
@@ -32,6 +32,41 @@ test('gym ordering uses city, name, then ID and places absent city after known c
   ]);
   assert.deepEqual(sortGyms(gyms).map((g) => g.id), ['bj1', 'bj2', 'bjz', 'sh', 'none']);
   assert.deepEqual(gyms.map((g) => g.id), ['none', 'sh', 'bjz', 'bj2', 'bj1']);
+});
+
+test('custom gym order is stable, private, backward-readable, and isolated from gym links', async () => {
+  const data = {...empty(), gyms: [
+    {id:'c', name:'Delta', city:'Chicago'}, {id:'b', name:'Beta', city:'Boston'},
+    {id:'a', name:'Alpha', city:'Austin'},
+  ]};
+  const media = new Map();
+  const displayed = () => gymDisplayOrder(data).map(({id}) => id);
+  assert.deepEqual(displayed(), ['a','b','c']);
+  assert.equal(moveGymBefore(data, 'a', 'b'), false);
+  assert.equal(data.gym_order, undefined);
+  assert.equal(moveGymBefore(data, 'c', 'a'), true);
+  assert.deepEqual(data.gym_order, {version:1, ids:['c','a','b']});
+  const catalogGymIds = data.gyms.map(gym => gym.id);
+  data.gyms[0].name = 'Changed';
+  data.gyms[0].city = 'Seattle';
+  assert.deepEqual(displayed(), ['c','a','b']);
+  assert.deepEqual(data.gyms.map(gym => gym.id), catalogGymIds);
+  const backup = await pack({data, media});
+  assert.deepEqual((await unpack(backup)).data.gym_order, data.gym_order);
+  await assert.rejects(pack({data, media, manifest:{kind:'seed'}}), /私人排序/);
+  // Simulate an old compatible app that could add/remove gyms without sorting.
+  data.gym_order.ids = ['old-id','c','a','b'];
+  data.gyms.push({id:'d', name:'Aardvark', city:'AA'});
+  validate(data, media);
+  assert.deepEqual(displayed(), ['c','a','b','d']);
+  remove(data, 'gyms', 'c');
+  assert.deepEqual(data.gym_order.ids, ['a','b']);
+  assert.deepEqual(displayed(), ['a','b','d']);
+  assert.throws(() => validate({...data, gym_order:{version:1, ids:['a','a']}}, media), /排序格式/);
+  assert.throws(() => validate({...data, gym_order:{version:2, ids:['a']}}, media), /排序格式/);
+  assert.equal(new Ajv({strict:false}).compile(schema)(data), true);
+  for (const id of ['a','b','d']) remove(data, 'gyms', id);
+  assert.equal(data.gym_order, undefined);
 });
 
 test('gym details use shared equipment query rows without inventing or mutating links', async () => {

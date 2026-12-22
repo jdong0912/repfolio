@@ -84,6 +84,10 @@ export const schema = {
       cover_image: photo,
       notes: optional,
     }),
+    gym_order: {
+      type: 'object', required: ['version', 'ids'], additionalProperties: false,
+      properties: { version: { const: 1 }, ids: { type: 'array', items: id, uniqueItems: true } },
+    },
     gym_equipment: table(['equipment_id', 'gym_id'], { equipment_id: id, gym_id: id }),
     cable_definitions: table(['id', 'name', 'part'], {
       id, name: { type: 'string', minLength: 1, maxLength: 96 }, part: { enum: Object.keys(parts) },
@@ -110,6 +114,8 @@ type 为 dumbbell（哑铃）、barbell（杠铃）、smith（史密斯）或 ot
 不记录品牌、型号或变式。所有动作各有一个 muscle_tags 主力部位、可选 notes 和独立的 image。
 archived 仅用于停用的器械用法，仍保留 ID 和备注。
 gyms 为健身房，gym_equipment 关联健身房与实体器械，不关联独立动作。
+data/catalog.json 可含 gym_order（version=1，ids 是个人排序后的场馆 ID）。
+未设置时按城市和名称排序；本字段只进入私人完整备份，不进入初始资源包。
 记录 ID 稳定且在对应表内唯一。image、cover_image 为 media/ 下原图的相对路径。
 未设图片时显示占位；动作和器械图片各自随备份保留。其余字段可包含来源资料或附加属性。
 data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_metadata（按定义 ID 共用的备注与图片）。

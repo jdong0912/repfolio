@@ -1861,6 +1861,14 @@ try {
     await equipmentUsesFlow();
     await equipmentPhotosFlow();
     await conflictsAndSeed();
+    const { gymOrderFlow } = await import('./gym-order-flow.js');
+    await gymOrderFlow({
+      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
   }
   if (!shard || shard === 'offline') {
     await storageRecoveryFlow({

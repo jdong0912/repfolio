@@ -109,3 +109,40 @@
 .gym-detail-danger {
   margin-top: 22px;
 }
+
+.gym-order-controls { display: flex; align-items: center; gap: 7px; }
+.gym-order-toggle, .gym-sort-grip { min-width: 44px; min-height: 44px; }
+.gym-order-toggle { font-size: .87rem; }
+.gym-order-toggle:disabled { opacity: .45; }
+.gym-view.is-sorting .gym-view-top {
+  position: sticky; top: 0; z-index: 3; background: white;
+  padding-block: calc(env(safe-area-inset-top) + 6px) 10px;
+  border-bottom: 1px solid var(--line);
+}
+.gym-order-hint { margin: 2px 2px 0; }
+.gym-order-problem { margin: 6px 2px; color: #992c23; font-size: .82rem; overflow-wrap: anywhere; }
+.gym-order-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.gym-view.is-sorting .gym-locations { position: relative; }
+.gym-sort-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 5px;
+  min-width: 0; scroll-margin-block: calc(env(safe-area-inset-top) + 110px) 8px;
+}
+.gym-sort-caption.row { grid-template-columns: 84px minmax(0, 1fr); }
+.gym-sort-grip {
+  display: grid; place-items: center; cursor: grab; color: var(--gray);
+  touch-action: none; -webkit-user-drag: none; -webkit-user-select: none; user-select: none;
+}
+.gym-sort-grip svg {
+  width: 20px; height: 20px; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; fill: none;
+  pointer-events: none;
+}
+.gym-sort-grip:focus-visible { background: var(--soft); border-radius: 9px; }
+.gym-locations.is-dragging, .gym-locations.is-dragging .gym-sort-grip { cursor: grabbing; }
+.gym-locations.has-drop-marker::after {
+  content: ''; position: absolute; inset: var(--list-marker-y) 0 auto; height: 2px;
+  border-radius: 1px; background: var(--blue); pointer-events: none; z-index: 2;
+}
+.gym-sort-item.is-dragged {
+  position: relative; z-index: 2; translate: 0 var(--list-drag-y, 0px);
+  background: #fff; border-radius: 9px; box-shadow: 0 4px 14px #1d34551f;
+}

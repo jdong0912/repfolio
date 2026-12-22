@@ -190,7 +190,7 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 .workout-sort-list.has-drop-marker::after {
   content: '';
   position: absolute;
-  inset: var(--workout-marker-y) 0 auto;
+  inset: var(--list-marker-y) 0 auto;
   height: 2px;
   border-radius: 1px;
   background: var(--blue);
@@ -220,7 +220,7 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 .workout-sort-row.is-dragged {
   position: relative;
   z-index: 2;
-  translate: 0 var(--workout-drag-y, 0px);
+  translate: 0 var(--list-drag-y, 0px);
   background: white;
   box-shadow: 0 4px 14px #1d34551f;
   border-radius: 8px;
