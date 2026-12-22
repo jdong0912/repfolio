@@ -21,8 +21,8 @@ on:
 permissions: {}
 
 concurrency:
-  # Branch rehearsals must not replace a pending main release.
-  group: repfolio-pages-${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'release' || github.ref }}
+  # Dry runs must not replace a pending production publish, even on main.
+  group: repfolio-pages-${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.publish && 'release' || 'main-dry-run') || github.ref }}
   # Supersede only stale PR commits. Never interrupt a release.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
