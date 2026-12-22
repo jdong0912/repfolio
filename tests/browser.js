@@ -65,7 +65,10 @@ const mime = {
   webmanifest: 'application/manifest+json',
 };
 // Enforce the production page's CSP during recovery and normal flows.
-const csp = (await readFile('dist/_headers', 'utf8')).match(/^  Content-Security-Policy: (.+)$/m)?.[1];
+const staticHeaders = await readFile('dist/_headers', 'utf8');
+const referrerPolicy = staticHeaders.match(/^  Referrer-Policy: (.+)$/m)?.[1];
+assert(referrerPolicy, 'production referrer policy missing from build');
+const csp = staticHeaders.match(/^  Content-Security-Policy: (.+)$/m)?.[1];
 assert(csp, 'production CSP missing from build');
 let networkDown = false;
 let inboxTestEndpoint;
@@ -98,6 +101,7 @@ const server = createServer(async (req, res) => {
       'Content-Type': mime[path.split('.').pop()] || 'text/plain',
       'Cache-Control': 'no-cache',
       'Content-Security-Policy': csp,
+      'Referrer-Policy': referrerPolicy,
     });
     res.end(body);
   } catch {

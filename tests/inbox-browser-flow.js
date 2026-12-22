@@ -194,6 +194,13 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
       const respond = (status,headers={},body='') => res.writeHead(status,headers).end(body);
       const key = url.pathname.startsWith(basePath + '/') ? url.pathname.slice(basePath.length + 1) : '';
       access.push({method,key});
+      // Inspect native wire headers, never normalize Origin: null to the app origin.
+      const expectedOrigin = 'http://127.0.0.1:' + req.socket.localPort;
+      if ((method !== 'GET' || req.headers.origin !== undefined) && req.headers.origin !== expectedOrigin ||
+          (req.headers.referer !== undefined && req.headers.referer !== expectedOrigin + '/') || req.headers['x-repfolio-inbox'] !== '1') {
+        wrong.push({method,path:url.pathname,reason:'unexpected origin, referrer or marker'});
+        return respond(403);
+      }
       const pairPath = '/api/equipment-inbox/pair';
       if (url.pathname === pairPath && method === 'POST') {
         if (req.headers.authorization !== 'Bearer '+token || bodySize !== 0 || url.search) {

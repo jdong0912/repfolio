@@ -33,6 +33,7 @@ test('gateway fails closed on missing binding, bad/ambiguous authentication, cro
     make('pair','POST',{...h,Authorization:'Bearer '+key},'never-upload'),
     make('v1/items','POST',{...h,Cookie:cookie}),make('v1/items','OPTIONS',h),
     make('v1/items','DELETE',{...h,Cookie:cookie}),make('v1/items?offset=0','GET',{...h,Cookie:cookie}),
+    make('pair','POST',{...h,Origin:'null',Authorization:'Bearer '+key}),
     make('pair','POST',{...h,Origin:'https://unrelated.invalid',Authorization:'Bearer '+key}),
     make('v1/items','GET',{...h,'Sec-Fetch-Site':'cross-site',Cookie:cookie}),
     new Request('https://preview.invalid'+prefix+'pair',{method:'POST',headers:{...h,Authorization:'Bearer '+key}}),
