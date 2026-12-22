@@ -524,8 +524,6 @@ dialog.workout-picker:modal {
   .workout-load { grid-template-columns: minmax(0,1fr) 20px; }
 }
 
-.picker-action-photo { width: 36px; height: 36px; object-fit: contain; vertical-align: middle; margin-inline-end: 8px; }
-
 /* Reuse the recorded-unit gutter; the toggle and numeric inputs retain one centerline. */
 .workout-unit-label { position: relative; }
 .workout-per-dumbbell { position: absolute; inset-inline-start: calc(100% + 3px); font-size: .63rem; font-weight: 500; color: var(--gray); }

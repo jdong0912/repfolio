@@ -73,10 +73,23 @@ export function workoutAction(row, action) {
     id: newId(),
     name: row.label,
     use: displayVariant(action.variant),
-    image: action.image ?? row.equipment?.image ?? null,
+    image: (row.equipment ? row.equipment.image : action.image) ?? null,
     unit: 'kg',
     sets: [],
   };
+}
+
+// Older snapshots do not identify whether their image came from a use or the
+// equipment. Only suppress a provable legacy use image; preserve all original
+// snapshot bytes and keep displaying snapshots with an ambiguous origin.
+export function workoutDisplayImage(data, entry) {
+  if (!entry.image || !entry.equipment_id) return entry.image ?? null;
+  const ownImage = data.equipment.find((e) => e.id === entry.equipment_id)?.image ?? null;
+  if (entry.image === ownImage) return ownImage;
+  const legacy = entry.cable_definition_id !== null
+    ? data.cable_metadata?.find((m) => m.definition_id === entry.cable_definition_id)?.image
+    : data.actions.find((a) => a.id === entry.action_id && a.equipment_id === entry.equipment_id)?.image;
+  return entry.image === legacy ? ownImage : entry.image;
 }
 
 export function workoutNotes(data, entry) {

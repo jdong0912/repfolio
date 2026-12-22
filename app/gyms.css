@@ -113,6 +113,8 @@
 .gym-order-controls { display: flex; align-items: center; gap: 7px; }
 .gym-order-toggle, .gym-sort-grip { min-width: 44px; min-height: 44px; }
 .gym-order-toggle { font-size: .87rem; }
+.gym-order-trigger { display: grid; place-items: center; }
+.gym-order-trigger svg { inline-size: 20px; block-size: 20px; pointer-events: none; }
 .gym-order-toggle:disabled { opacity: .45; }
 .gym-view.is-sorting .gym-view-top {
   position: sticky; top: 0; z-index: 3; background: white;

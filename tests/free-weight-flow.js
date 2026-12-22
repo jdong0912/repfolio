@@ -14,6 +14,11 @@ const type = async (scope, p, name) => {
 export async function freeWeightFlow({ browser, options, open, openBackup, exportBackup, pick, saved }) {
   const context = await testDevice(browser, { ...options, viewport: { width: 390, height: 844 } });
   const source = freeWeightFixture();
+  source.data.equipment.push({ id: 'chest-press', type: 'equipment', brand: 'Zeta', name: 'Chest Press',
+    default_action_id: 'press' });
+  for (const machine of source.data.equipment) delete machine.image;
+  source.media.clear();
+  source.data.actions.push({ id: 'press', equipment_id: 'chest-press', variant: '正握', muscle_tags: ['chest'] });
   const p = await open(context);
   const library = p.locator('#rows');
   const filters = p.locator('#filters');
@@ -26,28 +31,80 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     if (!(await library.isVisible())) await exact(p, '动作库').tap();
 
     const headings = () => library.locator('.catalog-group-heading').allTextContents();
-    const ordered = ['器械', '绳索', '哑铃', '杠铃', '史密斯', '其他'];
+    const equipmentHeadings = ['器械 · 胸', '器械 · 肩'];
+    const ordered = [...equipmentHeadings, '绳索', '哑铃', '杠铃', '史密斯', '其他'];
     assert.deepEqual(await headings(), ordered);
     for (const width of [320, 390]) {
       await p.setViewportSize({ width, height: 700 });
+      const visibleParts = () => library.getByRole('heading', { level: 2, name: /^器械 · / }).allTextContents();
+      assert.deepEqual(await visibleParts(), equipmentHeadings);
+      assert.deepEqual(await library.locator('.row').evaluateAll(rows => rows.slice(0,3).map(r => r.dataset.equipmentId)),
+        ['e0', 'chest-press', 'e1']);
+      const separator = await library.locator('.catalog-part-heading').evaluate(heading => {
+        const previous = heading.previousElementSibling, next = heading.nextElementSibling;
+        const partLine = getComputedStyle(heading, '::before'), rowLine = getComputedStyle(previous, '::before');
+        return {
+          between: heading.getBoundingClientRect().top - previous.getBoundingClientRect().bottom,
+          heading: heading.getBoundingClientRect().height,
+          next: next.dataset.equipmentId, stillBoundary: next.classList.contains('boundary'),
+          partLeft: partLine.left, partTop: partLine.top, height: partLine.height,
+          partColor: partLine.backgroundColor, rowLeft: rowLine.left, rowTop: rowLine.top,
+          nextLine: getComputedStyle(next, '::before').content,
+        };
+      });
+      assert.equal(separator.between, 6);
+      assert(separator.heading >= 18 && separator.heading <= 26);
+      assert.deepEqual({ ...separator, heading: 0, height: 0 }, {
+        between:6, heading:0, next:'e1', stillBoundary:true, partLeft:'0px', partTop:'-3px', height:0,
+        partColor:'rgb(204, 208, 217)', rowLeft:width===320?'92px':'97px', rowTop:'0px', nextLine:'none',
+      });
+      assert(parseFloat(separator.height) > 0 && parseFloat(separator.height) <= 1);
+      if (process.env.REPFOLIO_PART_HEADING_SHOTS && browser.browserType().name() === 'chromium') {
+        await p.locator('#message').filter({ hasText: '资料已导入' }).waitFor({ state: 'hidden' });
+        await p.screenshot({ path: process.env.REPFOLIO_PART_HEADING_SHOTS + '/repfolio-equipment-parts-' + width + '.png' });
+      }
+
+      // A multi-use row moves to the currently matched section without
+      // duplication; typing doesn't focus a heading or interfere with scroll.
+      const scroll = () => p.locator('#content').evaluate(node => node.scrollTop);
+      await search.tap();
+      await search.pressSequentially('对握');
+      assert.deepEqual(await visibleParts(), ['器械 · 背']);
+      assert.equal(await library.locator('.row[data-equipment-id="e0"]').getAttribute('data-action-ids'), 'b');
+      assert.equal(await search.evaluate(node => node === document.activeElement), true);
+      assert.equal(await scroll(), 0);
+      await search.press('Enter');
+      assert.equal(await search.evaluate(node => node === document.activeElement), false);
+      await search.fill('没有这个动作');
+      assert.deepEqual(await visibleParts(), []);
+      await search.fill('');
+      await search.press('Enter');
+
+      await exact(filters, '部位').tap();
+      await exact(dialog(p), '背').tap();
+      assert.deepEqual(await visibleParts(), ['器械 · 背']);
+      assert.equal(await library.locator('.row[data-equipment-id="e0"]').count(), 1);
+      await exact(filters, '清除部位').tap();
+      assert.deepEqual(await visibleParts(), equipmentHeadings);
+
       const categories = {
         '哑铃': ['哑铃双臂卧推'],
         '杠铃': ['杠铃推举', 'EZ 杆弯举'],
         '史密斯': ['史密斯卧推'],
         '绳索': ['Atlantis Cable Station', 'Generic Cable Station'],
-        '器械': ['A 测试器械0', 'B 测试器械1'],
+        '器械': ['A 测试器械0', 'B 测试器械1', 'Zeta Chest Press'],
         '其他': ['俯卧撑', '地雷杆斜推', '山羊挺身'],
       };
       for (const [name, want] of Object.entries(categories)) {
         await type(filters, p, name);
         assert.deepEqual((await labels(library)).sort(), want.sort(), name);
-        assert.deepEqual(await headings(), [name]);
+        assert.deepEqual(await headings(), name === '器械' ? equipmentHeadings : [name]);
         const selected = filters.getByRole('button', { name: '类型，' + name, exact: true });
         assert.equal(await selected.locator('.clip').evaluate((node) => node.scrollWidth <= node.clientWidth), true);
       }
       assert.equal(await p.locator('#content').evaluate((node) => node.scrollWidth), width);
+      await type(filters, p, '全部类型');
     }
-    await type(filters, p, '全部类型');
     assert.deepEqual(await headings(), ordered);
     await type(filters, p, '哑铃');
     await search.fill('卧推');
@@ -62,6 +119,9 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await exact(p, '力量训练').tap();
     await exact(p, '添加动作').tap();
     const picker = p.locator('.workout-picker');
+    assert.deepEqual(await picker.locator('.catalog-group-heading').allTextContents(),
+      ['器械', '绳索', '哑铃', '杠铃', '史密斯', '其他']);
+    assert.equal(await picker.locator('.catalog-part-heading').count(), 0);
     await type(picker, p, '哑铃');
     const row = picker.locator('[data-action-ids="fw-db"]');
     assert.equal(await row.getAttribute('aria-pressed'), 'false');
@@ -77,6 +137,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     assert.equal(movement.equipment_id, null);
     assert.equal(movement.use, '');
     assert.deepEqual(snapshot.data.equipment, source.data.equipment);
+    console.log('Equipment heading projection, exact part divider geometry, search and unchanged training picker passed on ' + browser.browserType().name());
   } finally {
     await context.close();
   }
