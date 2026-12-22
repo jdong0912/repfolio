@@ -89,6 +89,82 @@ function editGym(gym, snapshot, commit) {
   }));
 }
 
+function gymNotes(panel, { id, current, commit, setEditing }) {
+  const section = el('section', 'gym-notes');
+  const read = () => current().data.gyms.find(gym => gym.id === id)?.notes ?? '';
+  const error = panel.dialog.querySelector('.error');
+  let entry, keyboardFit;
+
+  function render() {
+    const value = read();
+    if (value.trim()) {
+      entry = button('编辑', edit, 'accent gym-note-entry');
+      entry.setAttribute('aria-label', '编辑场馆备注');
+      section.replaceChildren(el('div', 'gym-note-header', el('h3', '', '备注'), entry),
+        el('p', 'copy gym-note-text', value));
+    } else {
+      entry = button('添加备注', edit, 'accent gym-note-entry');
+      section.replaceChildren(entry);
+    }
+  }
+
+  function finish() {
+    keyboardFit?.abort();
+    error.textContent = '';
+    setEditing(false);
+    render();
+    entry.focus({ preventScroll: true });
+  }
+
+  function edit() {
+    const control = input('备注', read(), 'textarea');
+    control.placeholder = '例如：进门路线、场馆设施';
+    control.name = 'notes';
+    control.rows = 4;
+    const original = control.value; // The native textarea normalizes newline sequences.
+    const cancel = button('取消', finish, 'accent');
+    const save = Object.assign(el('button', 'primary', '保存'), { type: 'submit' });
+    const form = el('form', 'gym-note-form', explicitField('备注', control),
+      el('div', 'gym-note-footer', cancel, save));
+    let composing = false;
+    form.addEventListener('compositionstart', () => { composing = true; });
+    form.addEventListener('compositionend', () => { composing = false; });
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (composing) return;
+      const next = control.value;
+      if (next === original) { finish(); return; }
+      let saved = false;
+      await panel.run(async () => {
+        await commit((data) => {
+          const gym = data.gyms.find(row => row.id === id);
+          check(gym, '这家健身房已不存在');
+          if (next.trim()) gym.notes = next;
+          else delete gym.notes;
+        }, false, true);
+        saved = true;
+      });
+      // Keep the same draft and its controls if validation or storage rejects.
+      if (saved) finish();
+    };
+    setEditing(true);
+    section.replaceChildren(form);
+    control.focus({ preventScroll: true });
+    form.scrollIntoView({ block: 'nearest' });
+    // A tall cover can push the inline editor below the usable viewport when
+    // an iPhone keyboard overlays it. Re-reveal the field after viewport fit.
+    keyboardFit = new AbortController();
+    panel.dialog.addEventListener('close', () => keyboardFit?.abort(), { once:true, signal:keyboardFit.signal });
+    document.addEventListener('repfolio-viewport-fit', () => {
+      if (document.activeElement === control && document.documentElement.hasAttribute('data-soft-keyboard')) {
+        control.scrollIntoView({ block: 'nearest' });
+      }
+    }, { signal:keyboardFit.signal });
+  }
+  render();
+  return section;
+}
+
 function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
   const snapshot = current();
   const { data, media } = snapshot;
@@ -135,13 +211,30 @@ function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
     }
   }
   renderEquipment();
-  p.body.append(edit, el('div', 'association-line gym-detail-heading', equipmentHeading, manage), equipmentBody);
   const deleteGym = button('删除健身房', () => confirmChange(
     '将删除「' + gym.name + '」的资料和场馆关联，关联的器械和动作会保留。此操作无法撤销。',
     '删除健身房',
     () => commit((draft) => remove(draft, 'gyms', id))
   ), 'menu danger');
-  p.body.append(el('div', 'gym-detail-danger', deleteGym));
+  const management = el('div', '',
+    el('div', 'association-line gym-detail-heading', equipmentHeading, manage), equipmentBody,
+    el('div', 'gym-detail-danger', deleteGym));
+  const close = p.dialog.querySelector('.bar-tools button');
+  let editingNote = false;
+  function setEditing(active) {
+    editingNote = active;
+    close.hidden = active;
+    edit.inert = active;
+    management.inert = active;
+    if (active) p.dialog.setAttribute('closedby', 'none');
+    else p.dialog.removeAttribute('closedby');
+  }
+  // The shared view policy protects the inline form from backdrop taps. Guard
+  // the native cancel path as well, including Safari without closedby support.
+  p.dialog.addEventListener('cancel', (event) => {
+    if (editingNote) event.preventDefault();
+  });
+  p.body.append(edit, gymNotes(p, { id, current, commit, setEditing }), management);
 }
 
 // The shell owns navigation, visibility and scroll. Mount once and pass the
