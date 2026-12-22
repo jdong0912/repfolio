@@ -21,6 +21,12 @@ For example, test training volume arithmetic across dozens of cases in Node. Use
 - Each flow must run in isolation. Allocate fresh profiles and origins, clean up resources and keep offline or fault injection local to the test. Preserve diagnostic failures from every child process.
 - Do not speed up CI by dropping cases, skipping one engine, loosening assertions, hiding failures or substituting cached test results. Every release must test the exact candidate it deploys.
 
+### Scheduling browser flows
+
+Register each standalone `*-flow.js` entry point (exported name ending in `Flow`) in the [dispatcher](../tests/browser.js) and once in [flowsByGroup](../tests/browser-groups.js). Call shared helpers directly, but schedule entire flows through the dispatcher so another group cannot silently repeat them. Keep genuinely different devices and viewport variants. The two create-form widths, for example, are separate checks.
+
+Groups describe scheduling, so look up a flow before running a targeted batch. The library group covers primary headings and the free-weight picker. The cable group includes gym equipment filters. Each successful flow logs `FLOW <engine> <group> <name> <milliseconds> ms` without fixture contents. Use the timings to move independent flows across jobs. Do not add overlapping child durations to estimate end-to-end time.
+
 ## Budgets and review decisions
 
 | Metric | Target | Investigate at |

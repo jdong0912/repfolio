@@ -12,6 +12,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { fixture } from './fixture.js';
+import { primaryHeadingsFlow } from './primary-headings-flow.js';
+import { gymVisitsFlow } from './gym-visits-flow.js';
+import { gymFiltersFlow } from './gym-filters-flow.js';
+import { gymNotesFlow } from './gym-notes-flow.js';
+import { gymOrderFlow } from './gym-order-flow.js';
+import { backupFreshnessFlow } from './backup-freshness-flow.js';
+import { actionImageFlow } from './action-image-flow.js';
+import { overlayFlow } from './overlay-flow.js';
+import { workoutTypeFlow } from './workout-type-flow.js';
+import { workoutCalendarFlow } from './workout-calendar-flow.js';
 import { mobileViewportFlow } from './viewport-flow.js';
 import { gymLinkFlow } from './link-flow.js';
 import { storageRecoveryFlow } from './storage-recovery-flow.js';
@@ -26,7 +36,7 @@ import { catalogHistoryFlow } from './catalog-history-flow.js';
 import { workoutMiniFlow } from './workout-mini-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
-import { groups, groupsForBatch, groupsForShard } from './browser-groups.js';
+import { groupsForBatch, groupsForShard, flowsByGroup, checkFlowPlan } from './browser-groups.js';
 
 const engineName = process.env.ENGINE ?? 'chromium';
 assert(['chromium', 'webkit'].includes(engineName), 'Unknown browser engine');
@@ -347,6 +357,7 @@ async function currentCatalogOffline() {
   assert.equal(snapshot.data.future.value, '保持');
   assert.equal(snapshot.data.equipment[0].name, '更名后');
   await context.close();
+  networkDown = false;
 }
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const historicalDir = new URL('./historical/', import.meta.url);
@@ -1850,122 +1861,39 @@ async function equipmentUsesFlow() {
   }
 }
 
-const scenarios = {
-  async library() {
-    await photoDecodeFallback();
-    await currentCatalogOffline();
+// Each flow owns its devices. A disconnected origin is still local to this
+// child process, and its flows run sequentially.
+const runtime = {
+  browser, options, base, open, openBackup, exportBackup, pick, saved, disconnect,
+  persistedCatalogVersion, catalogRevision, assertPeerOriginDisconnected,
+  async connect(context) {
     networkDown = false;
-    await historicalRestore();
-    await currentLibraryTab();
-    await muscleFilterFlow();
-    await freeWeightFlow({ browser, options, open, openBackup, exportBackup, pick, saved });
-    await dialogInitialFocus();
-    await scrollIsolation();
-    await eraseLibrary();
+    if (engine === chromium) await context.setOffline(false);
   },
-  async gymSetup() {
-    const { primaryHeadingsFlow } = await import('./primary-headings-flow.js');
-    await primaryHeadingsFlow({browser, options, open, openBackup, pick, saved});
-    const { gymVisitsFlow } = await import('./gym-visits-flow.js');
-    await gymVisitsFlow({browser, options, open, openBackup, pick, saved, exportBackup});
-    await gymOnlyShortcut();
-    await gymOnlyStorageEdit();
-    await gymTabFlow();
-    await createFlow(320);
-    await createFlow(390);
-    await equipmentUsesFlow();
-    await equipmentPhotosFlow();
-  },
-  async gymInventory() {
-    await conflictsAndSeed();
-    const { gymFiltersFlow } = await import('./gym-filters-flow.js');
-    await gymFiltersFlow({browser, options, open, openBackup, pick, saved});
-    const { gymNotesFlow } = await import('./gym-notes-flow.js');
-    await gymNotesFlow({ browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
-      async connect(context) {
-        networkDown = false;
-        if (engine === chromium) await context.setOffline(false);
-      },
-    });
-    const { gymOrderFlow } = await import('./gym-order-flow.js');
-    await gymOrderFlow({
-      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
-      async connect(context) {
-        networkDown = false;
-        if (engine === chromium) await context.setOffline(false);
-      },
-    });
-  },
-  async offline() {
-    const { backupFreshnessFlow } = await import('./backup-freshness-flow.js');
-    await backupFreshnessFlow({browser, options, open, openBackup, pick, saved});
-    await storageRecoveryFlow({
-      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
-      async connect(context) {
-        networkDown = false;
-        if (engine === chromium) await context.setOffline(false);
-      },
-    });
-    await lifecycle();
-    await mobileViewportFlow(browser, options, open);
-    await gymLinkFlow({
-      browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
-      async connect(context) {
-        networkDown = false;
-        if (engine === chromium) await context.setOffline(false);
-      },
-    });
-  },
-  async cable() {
-    const { actionImageFlow } = await import('./action-image-flow.js');
-    await actionImageFlow({ browser, options, base, open, openBackup, exportBackup, pick, saved });
-    await cableFlow({
-      browser, options, base, open, openBackup, exportBackup, pick, saved, persistedCatalogVersion, disconnect,
-      async connect(context) {
-        networkDown = false;
-        if (engine === chromium) await context.setOffline(false);
-      },
-    });
-  },
-  async workoutUI() {
-    await catalogHistoryFlow({browser,options,open,openBackup,exportBackup,saved,pick});
-    await workoutMiniFlow({browser, options, open, openBackup, exportBackup, pick, saved, catalogRevision, disconnect,
-      async connect(context) {
-        networkDown = false;
-        if (engine === chromium) await context.setOffline(false);
-      },
-    });
-    await workoutMovementLabelFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
-    const { overlayFlow } = await import('./overlay-flow.js');
-    await overlayFlow({ browser, options, open, openBackup, saved, pick });
-    await workoutOrphanFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
-    console.log('history-only movement: restore, display, isolation, and round trip passed');
-  },
-  async workoutData() {
-    await workoutFlow({
-      assertPeerOriginDisconnected, catalogRevision, browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
-      async connect(context) {
-        networkDown = false;
-        if (engine === chromium) await context.setOffline(false);
-      },
-    });
-  },
-  async cardio() {
-    await horizontalFitFlow({ browser, options, open, openBackup, pick, saved });
-    await cardioFlow({
-      browser, options, open, openBackup, exportBackup, pick, saved, disconnect, assertPeerOriginDisconnected,
-      async connect(context) {
-        networkDown = false;
-        if (engine === chromium) await context.setOffline(false);
-      },
-    });
-  },
+};
+const flows = {
+  photoDecodeFallback, currentCatalogOffline, historicalRestore, currentLibraryTab,
+  muscleFilterFlow, freeWeightFlow, dialogInitialFocus, scrollIsolation, eraseLibrary,
+  primaryHeadingsFlow, gymVisitsFlow, gymOnlyShortcut, gymOnlyStorageEdit, gymTabFlow,
+  create320: () => createFlow(320),
+  create390: () => createFlow(390),
+  equipmentUsesFlow, equipmentPhotosFlow, conflictsAndSeed, gymFiltersFlow, gymNotesFlow,
+  gymOrderFlow, backupFreshnessFlow, storageRecoveryFlow, lifecycle,
+  mobileViewportFlow: () => mobileViewportFlow(browser, options, open),
+  gymLinkFlow, actionImageFlow, cableFlow, catalogHistoryFlow, workoutMiniFlow,
+  workoutMovementLabelFlow, overlayFlow, workoutOrphanFlow, workoutTypeFlow,
+  workoutCalendarFlow, workoutFlow, horizontalFitFlow, cardioFlow,
 };
 
 try {
-  // A stale batch name must never produce a green run with no matching flow.
-  assert.deepEqual(Object.keys(scenarios), groups);
-  for (const name of selected) await scenarios[name]();
+  checkFlowPlan(flows);
+  for (const group of selected) {
+    for (const name of flowsByGroup[group]) {
+      const started = performance.now();
+      await flows[name](runtime);
+      console.log('FLOW', engineName, group, name, Math.round(performance.now() - started), 'ms');
+    }
+  }
   assert.deepEqual(failures, []);
   console.log(
     'PASS',
