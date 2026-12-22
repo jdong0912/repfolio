@@ -25,7 +25,7 @@ function glyph(name) {
 export const catalogGroupHeading = (tag, label) => el(tag, 'catalog-group-heading', label);
 
 // Both views show the equipment image, regardless of which use matched the filters.
-export function catalogRow(row, media, urls, open, mode = null) {
+export function catalogRow(row, media, urls, open, mode = null, { showNote = true } = {}) {
   const { equipment, actions, label } = row;
   const src = urls.get(media.get(row.snapshotImage ?? (row.directAction ? actions[0]?.image : equipment?.image))) || typeIcon(row.type);
   const text = el('span', 'title', label);
@@ -36,7 +36,7 @@ export function catalogRow(row, media, urls, open, mode = null) {
       ? variants.slice(0, 2).join(' / ') + ' 等 ' + variants.length + ' 个用法' : variants.join(' / ');
     caption.append(el('span', 'sub', subtitle));
   }
-  if (actions.some((a) => a.notes)) {
+  if (showNote && actions.some((a) => a.notes)) {
     const note = el('span', 'note', glyph('note'));
     note.setAttribute('aria-label', '有备注');
     note.role = 'img';
