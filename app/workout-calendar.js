@@ -294,7 +294,7 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
         const control = button(number, () => select(date, false, control), 'workout-day');
         control.append(summary);
         control.dataset.date = date;
-        control.setAttribute('aria-label', dateLabel(date) + (sessions.length ? '，' + sessions.length + ' 次训练' : ''));
+        control.setAttribute('aria-label', [dateLabel(date), ...(sessions.length ? [sessions.length + ' 次训练', ...shown.map(session => session.name)] : [])].join('，'));
         control.setAttribute('aria-pressed', String(date === selected));
         if (date === today) control.setAttribute('aria-current', 'date');
         if (date === selected) selectedControl = control;
