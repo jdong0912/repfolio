@@ -1,7 +1,6 @@
 .workout-calendar {
-  --strength-ink: #384b92; --strength-tint: #edf0fb;
-  --strength-badge-ink: #263f91; --strength-badge-fill: #dce5ff; --strength-badge-selected: #c6d6ff;
-  --cardio-ink: #146354; --cardio-tint: #e5f4ee; --cardio-selected: #cdebdc;
+  --strength-badge-fill: #dce5ff; --strength-badge-selected: #c6d6ff;
+  --cardio-badge-fill: #e5f4ee; --cardio-badge-selected: #cdebdc;
   padding-block: 4px 24px;
 }
 .workout-month-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -47,12 +46,12 @@
 .workout-day-summaries { display: grid; gap: 1px; width: 100%; min-width: 0; margin-top: 2px; }
 .workout-day-session {
   display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding-inline: 2px; border-radius: 4px; background: var(--strength-badge-fill); color: var(--strength-badge-ink);
-  font-size: .67rem; font-weight: 700; line-height: 13px;
+  padding-inline: 2px; border-radius: 4px; background: var(--strength-badge-fill); color: #394867;
+  font-size: .67rem; font-weight: 600; line-height: 13px;
 }
-.workout-day-session[data-cardio] { background: var(--cardio-tint); color: var(--cardio-ink); font-weight: 600; }
+.workout-day-session[data-cardio] { background: var(--cardio-badge-fill); color: #2857b8; }
 .workout-day[aria-pressed="true"] .workout-day-session { background: var(--strength-badge-selected); }
-.workout-day[aria-pressed="true"] .workout-day-session[data-cardio] { background: var(--cardio-selected); }
+.workout-day[aria-pressed="true"] .workout-day-session[data-cardio] { background: var(--cardio-badge-selected); }
 .workout-day-more { color: var(--gray); font-size: .63rem; line-height: 10px; }
 .workout-day-results { margin-top: 13px; border-top: 1px solid var(--line); }
 .workout-day-heading { margin: 13px 0 2px; font-size: .92rem; font-weight: 670; }
@@ -65,9 +64,9 @@
 }
 .workout-record :is(.strength-glyph, .cardio-glyph) {
   display: grid; place-items: center; inline-size: 34px; block-size: 34px;
-  border-radius: 10px; background: var(--strength-tint); color: var(--strength-ink);
+  border-radius: 10px;
 }
-.workout-record[data-kind="cardio"] .cardio-glyph { background: var(--cardio-tint); color: var(--cardio-ink); }
+.workout-record .strength-glyph { background: #f1f5fc; color: #2857b8; }
 .workout-record svg { display: block; inline-size: 20px; block-size: 20px; }
 .workout-record-copy { min-width: 0; }
 .workout-record-name { display: block; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }
