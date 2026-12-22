@@ -44,8 +44,12 @@
 }
 .gym-visit-count > span { text-box: trim-both cap alphabetic; }
 .gym-locations .thumb img {
-  object-fit: cover;
-  border-radius: 9px;
+  /* Gym photos include logos with content right up to the image edges. */
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 84px;
+  max-block-size: 72px;
+  object-fit: contain;
 }
 .gym-list li + li .row::before {
   content: '';
@@ -112,10 +116,11 @@
 }
 .gym-cover img {
   display: block;
-  inline-size: 100%;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: 100%;
   max-block-size: 245px;
-  object-fit: cover;
-  border-radius: 12px;
+  object-fit: contain;
 }
 .gym-detail-heading {
   margin-block: 20px 8px;
