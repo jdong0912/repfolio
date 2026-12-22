@@ -1853,6 +1853,8 @@ try {
     await eraseLibrary();
   }
   if (!shard || shard === 'gyms') {
+    const { gymVisitsFlow } = await import('./gym-visits-flow.js');
+    await gymVisitsFlow({browser, options, open, openBackup, pick, saved, exportBackup});
     await gymOnlyShortcut();
     await gymOnlyStorageEdit();
     await gymTabFlow();

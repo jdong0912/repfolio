@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import Ajv from 'ajv';
-import { linkedEquipment, moveGymBefore } from '../app/gyms.js';
+import { linkedEquipment, moveGymBefore, strengthDaysByGym } from '../app/gyms.js';
 import { gymDisplayOrder, sortGyms } from '../app/gym-order.js';
 import { empty, references, remove, upsert, validate, version } from '../app/model.js';
 import { pack, unpack } from '../app/archive.js';
@@ -137,4 +137,16 @@ test('invalid or missing gym covers fail closed; missing legacy cover remains va
   assert.throws(() => validate(data, new Map()), /图片缺失或引用无效/);
   data.gyms[0].cover_image = 'media/missing.png';
   assert.throws(() => validate(data, new Map()), /图片缺失或引用无效/);
+});
+
+test('strength gym days are distinct saved dates per stable ID, not names or timestamps', () => {
+  const data = [
+    ['a','2026-12-01'], ['b','2026-12-01'], [null,'2026-12-02'],
+    ['a','2026-12-01'], ['a','2025-12-01'],
+  ].map(([gym_id,date]) => Object.freeze({gym_id,date,gym_name:'Same',created_at:0,actions:[]}));
+  const result = strengthDaysByGym(Object.freeze(data));
+  assert.deepEqual([...result.get('a')], ['2026-12-01','2025-12-01']);
+  assert.equal(result.get('b').size, 1);
+  assert.equal(result.size, 2);
+  assert.equal(strengthDaysByGym().size, 0);
 });

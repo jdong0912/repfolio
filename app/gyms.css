@@ -29,6 +29,20 @@
 .gym-locations .gym-row {
   grid-template-columns: 84px minmax(0, 1fr) auto;
 }
+/* Keep the title's full width. The small trailing metric shares the city line,
+   not the disclosure / reorder control, and never becomes another tap target. */
+.gym-row-meta { display: flex; align-items: center; gap: 8px; margin-block-start: 3px; }
+.gym-row-meta .sub { min-inline-size: 0; margin: 0; }
+.gym-visit-count {
+  margin-inline-start: auto; flex: none; display: inline-flex; align-items: center; gap: 4px;
+  color: #465e83; font-size: .77rem; font-weight: 600; line-height: 1;
+  letter-spacing: normal; font-variant-numeric: tabular-nums;
+}
+.gym-visit-count::before {
+  content: ''; inline-size: 1.24em; block-size: 1.24em;
+  background: url('./icon-barbell.svg') center / contain no-repeat;
+}
+.gym-visit-count > span { text-box: trim-both cap alphabetic; }
 .gym-locations .thumb img {
   object-fit: cover;
   border-radius: 9px;
