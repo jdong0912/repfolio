@@ -24,3 +24,31 @@ test('gym filters group normalized cities and match exact machine IDs and all se
   assert.deepEqual(result([''],['r']), ['none']);
   assert.deepEqual(data, original);
 });
+
+test('city and exact equipment filters preserve every custom gym order without writes', () => {
+  // Exercise the combinations here. Both browser engines cover the actual
+  // controls, persisted order, keyboard dismissal, photos and reload.
+  const data = {
+    gyms: [{ id: 'a', city: 'Ａｕｓｔｉｎ' }, { id: 'b', city: 'Austin' }, { id: 'c' }],
+    gym_equipment: [
+      { gym_id: 'a', equipment_id: 'row' }, { gym_id: 'a', equipment_id: 'press' },
+      { gym_id: 'b', equipment_id: 'row' }, { gym_id: 'c', equipment_id: 'press' },
+    ],
+  };
+  const before = structuredClone(data);
+  const cities = [[[], 'abc'], [['austin'], 'ab'], [[''], 'c'], [['austin', ''], 'abc']];
+  const gear = [[[], 'abc'], [['row'], 'ab'], [['press'], 'ac'], [['press', 'row'], 'a']];
+  for (const order of ['abc', 'acb', 'bac', 'bca', 'cab', 'cba']) {
+    const ids = [...order];
+    const gyms = ids.map(id => data.gyms.find(gym => gym.id === id));
+    for (const [places, inCity] of cities) {
+      for (const [equipment, equipped] of gear) {
+        const actual = matchingGyms(data, gyms, new Set(places), new Set(equipment));
+        const expected = ids.filter(id => inCity.includes(id) && equipped.includes(id));
+        assert.deepEqual(actual.map(gym => gym.id), expected, JSON.stringify({ order, places, equipment }));
+      }
+    }
+    assert.deepEqual(gyms.map(gym => gym.id), ids);
+  }
+  assert.deepEqual(data, before);
+});
