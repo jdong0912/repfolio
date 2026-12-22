@@ -1,5 +1,19 @@
 import { standaloneTypes, check, displayVariant, isRecord, newId, validPath } from './model.js';
 
+// Stable, per-record preferences. Missing or unrecognized values render the legacy blue;
+// never normalize an imported record merely by reading it.
+export const calendarPalette = Object.freeze({
+  blue: '默认蓝', violet: '藤紫', rose: '玫瑰粉', orange: '杏橙', gold: '麦黄', aqua: '湖青',
+});
+export function calendarColor(value) {
+  return typeof value === 'string' && Object.hasOwn(calendarPalette, value) ? value : 'blue';
+}
+export function setCalendarColor(workout, value) {
+  if (typeof value !== 'string' || !Object.hasOwn(calendarPalette, value)) throw new Error('未知日历颜色');
+  if (value === 'blue') delete workout.calendar_color;
+  else workout.calendar_color = value;
+}
+
 export const workoutUnits = ['kg', 'lb'];
 export const historicalOrphanKind = 'historical_orphan';
 export const isHistoricalOrphan = (entry) => entry.kind === historicalOrphanKind;

@@ -10,6 +10,7 @@ import { catalogTypes, gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { normalizeCableName } from './cable-catalog.js';
 import {
+  calendarColor, calendarPalette, setCalendarColor,
   actionTarget, workoutActionKey, workoutAction, workoutDisplayImage, createWorkout, createWorkoutSet,
   localWorkoutDate, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
   validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
@@ -634,10 +635,31 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     });
   }
 
+  function chooseCalendarColor(w) {
+    const panel = sheet('日历颜色', '取消', 'picker');
+    const palette = el('div', 'workout-color-palette');
+    const selected = calendarColor(w.calendar_color);
+    for (const [key, label] of Object.entries(calendarPalette)) {
+      const sample = el('span', 'workout-color-sample', key === selected ? icon('check') : '');
+      sample.dataset.workoutColor = key;
+      const choice = button(sample, () => panel.run(async () => {
+        if (key !== selected || (key === 'blue' && Object.hasOwn(w, 'calendar_color'))) {
+          await edit(next => setCalendarColor(next, key), {sheetError: true, after: () => {}});
+        }
+        panel.dialog.close();
+      }), 'workout-color-choice');
+      choice.setAttribute('aria-pressed', String(key === selected));
+      choice.append(el('span', '', label));
+      palette.append(choice);
+    }
+    panel.body.append(palette);
+  }
+
   function workoutMenu(w) {
     const panel = sheet('训练选项', '取消', 'menu');
     panel.body.append(
       button('编辑日期与健身房', () => { panel.dialog.close(); metadata(w, 'meta'); }, 'menu'),
+      button('日历颜色', () => { panel.dialog.close(); chooseCalendarColor(here()); }, 'menu'),
       button('删除这次训练', () => {
         panel.dialog.close();
         confirmChange('将删除这次训练的所有动作和组。此操作无法撤销。', '删除训练', async () => {
