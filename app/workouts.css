@@ -489,9 +489,21 @@ dialog.workout-picker:modal {
 .action-history-list .history-result { font-variant-numeric:tabular-nums; font-size:.78rem; line-height:1.25; font-weight:660; overflow-wrap:anywhere; }
 .history-unit,.history-times { font-size:.88em; color:#566275; font-weight:500; }
 .action-history-list .workout-history-set small.warmup { justify-self:start; padding:0; background:transparent; font-size:.62rem; color:#80551d; line-height:1.1; }
-.history-action-link { width:100%; min-block-size:44px; display:grid; align-content:center; justify-items:start; text-align:start; color:inherit; padding:3px 0; font:inherit; }
-.history-action-name { overflow-wrap:anywhere; }
-.history-affordance { font-size:.69rem; font-weight:500; color:#566479; }
+.history-action-link {
+  inline-size: 100%; min-block-size: 44px; display: flex;
+  gap: 8px; align-items: center;
+  text-align: start; color: inherit; padding: 3px 0; font: inherit;
+}
+.history-action-name { min-inline-size: 0; overflow-wrap: anywhere; }
+.history-action-chevron {
+  inline-size: 7px; block-size: 7px; border: solid #6a778b; border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg); flex: none;
+}
+.history-action-link:is(:active, :focus-visible) .history-action-name { color: var(--blue); }
+.history-action-link:is(:active, :focus-visible) .history-action-chevron { border-color: var(--blue); }
+.use-line:has(.history-action-link) .quiet-detail-action { font-size: .8rem; white-space: nowrap; }
+.history-use-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.history-use-guide { font-size: .7rem; font-weight: 450; color: var(--gray); }
 .standalone-history-link,.history-note-toggle { min-block-size:44px; padding:0; color:var(--blue); font-size:.84rem; }
 .catalog-action-history .history-identity { padding:16px 0; display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; }
 .history-identity img { width:44px; height:44px; object-fit:contain; }
