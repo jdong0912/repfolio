@@ -34,8 +34,9 @@ export const importUnavailable = '本机已有资料，只能在空白库导入�
 export function canImport({ data, media }) {
   return media.size === 0 && collections.every((key) => data[key].length === 0) &&
     (data.cable_definitions?.length ?? 0) === 0 && (data.cable_metadata?.length ?? 0) === 0 &&
+    (data.cable_station_notes?.length ?? 0) === 0 &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) ||
-      key === 'cable_definitions' || key === 'cable_metadata' || key === 'workouts' || key === 'cardio' || key === 'gym_order') &&
+      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order') &&
     (data.cardio?.length ?? 0) === 0 &&
     (data.workouts?.length ?? 0) === 0;
 }
@@ -116,6 +117,19 @@ export function setCableNotes(data, definitionId, notes) {
   else (data.cable_metadata ??= []).push(row);
 }
 
+// Only a present, concrete station and a current definition may receive edits.
+export function setCableStationNotes(data, equipmentId, definitionId, notes) {
+  check(data.equipment.some(e => e.id === equipmentId && isCableStation(e)) &&
+    cableDirectory(data).some(d => d.id === definitionId) && isText(notes), '绳索器械或动作不存在');
+  const rows = data.cable_station_notes;
+  const i = rows?.findIndex(n => n.equipment_id === equipmentId && n.definition_id === definitionId) ?? -1;
+  if (!notes.trim()) {
+    if (i !== -1) rows.splice(i, 1);
+    if (!rows?.length) delete data.cable_station_notes;
+  } else if (i !== -1) rows[i].notes = notes;
+  else (data.cable_station_notes ??= []).push({ equipment_id: equipmentId, definition_id: definitionId, notes });
+}
+
 export function references(data) {
   return new Set(
     [
@@ -167,6 +181,18 @@ export function validate(data, media) {
       Object.keys(row).length === 3, '绳索动作资料关联无效');
     check(!cableMetadataIds.has(row.definition_id), '绳索动作资料重复');
     cableMetadataIds.add(row.definition_id);
+  }
+  check(!Object.hasOwn(data, 'cable_station_notes') || Array.isArray(data.cable_station_notes), '绳索器械备注无效');
+  const stationNoteKeys = new Set();
+  for (const row of data.cable_station_notes ?? []) {
+    // Missing IDs can be left by older v8 clients deleting catalog entries.
+    // Retain their text for the original IDs (including detached workouts).
+    check(isRecord(row) && validId(row.equipment_id) && row.equipment_id !== genericCableStation.id &&
+      (!machines.has(row.equipment_id) || isCableStation(machines.get(row.equipment_id))) &&
+      validId(row.definition_id) && required(row.notes), '绳索器械备注关联无效');
+    const key = row.equipment_id + ':' + row.definition_id;
+    check(!stationNoteKeys.has(key), '绳索器械备注重复');
+    stationNoteKeys.add(key);
   }
   check(!equipment.has(genericCableStation.id), '通用绳索站由应用内置');
   for (const e of data.equipment) {

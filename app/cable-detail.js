@@ -1,6 +1,6 @@
 import { actionHistoryTrigger } from './action-history.js';
-import { cableUses, normalizeCableName } from './cable-catalog.js';
-import { addCableDefinition, newId, parts, setCableNotes } from './model.js';
+import { cableNoteScopes, cableUses, genericCableStation, normalizeCableName } from './cable-catalog.js';
+import { addCableDefinition, newId, parts, setCableNotes, setCableStationNotes } from './model.js';
 import { button, el, field, hint, input } from './ui.js';
 
 export function cableDetail(panel, { equipment, current, commit, editable, stationImage }) {
@@ -69,18 +69,36 @@ export function cableDetail(panel, { equipment, current, commit, editable, stati
     }
     const header = el('div', 'use-line', heading);
     const row = el('section', 'action equipment-use', header);
-    if (editing !== key && action.notes.trim()) row.append(el('p', 'copy use-note', action.notes));
+    const concrete = equipment.id !== genericCableStation.id;
+    const scopes = cableNoteScopes(current().data, equipment.id, key);
+    if (editing !== key) {
+      for (const [scope, text] of [['本器械备注', scopes.station], ['通用备注', scopes.shared]]) {
+        if (text.trim()) row.append(el('p', 'copy use-note',
+          el('small', 'cable-note-scope', scope + ' · '), el('span', '', text)));
+      }
+    }
     if (editing === key) {
-      const notes = input('动作备注', action.notes, 'textarea');
-      notes.name = 'notes';
-      notes.placeholder = '座椅高度、靠背角度或动作体会';
-      const fields = [hint('备注在所有 Cable Station 共享。'), field('动作备注', notes)];
-      if (action.notes) fields.push(button('清空备注', () => {
-        notes.value = '';
-        notes.focus({ preventScroll: true });
-      }, 'quiet-clear'));
-      row.append(inlineForm(label, fields, '保存',
-        (data) => setCableNotes(data, key, notes.value), key));
+      const fields = [];
+      function noteField(label, value, placeholder) {
+        const box = input(label, value, 'textarea');
+        box.rows = 2;
+        box.placeholder = placeholder;
+        fields.push(field(label, box));
+        if (value) fields.push(button('清空' + label, () => {
+          box.value = '';
+          box.focus({ preventScroll: true });
+        }, 'quiet-clear'));
+        return box;
+      }
+      const station = concrete && noteField('本器械备注', scopes.station, '仅这台绳索架，例如滑轮调到第几格');
+      const shared = noteField('通用备注', scopes.shared, '所有绳索架共用，例如发力提示');
+      // Textareas normalize CRLF to LF. Editing the other scope must never
+      // rewrite byte-for-byte legacy notes merely by opening this form.
+      const originalStation = station && station.value, originalShared = shared.value;
+      row.append(inlineForm(label, fields, '保存', (data) => {
+        if (station && station.value !== originalStation) setCableStationNotes(data, equipment.id, key, station.value);
+        if (shared.value !== originalShared) setCableNotes(data, key, shared.value);
+      }, key));
     } else if (editable && !editing) {
       const edit = button(label, () => change(key), 'quiet-detail-action');
       controls.set(key, edit);

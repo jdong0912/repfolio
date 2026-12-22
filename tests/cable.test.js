@@ -6,8 +6,8 @@ import { workoutHistory } from '../app/workout-model.js';
 import Ajv from 'ajv';
 import { unzipSync } from 'fflate';
 import { pack, unpack } from '../app/archive.js';
-import { cableBuiltins, cableDirectory, cableUses, catalogEquipment, genericCableStation } from '../app/cable-catalog.js';
-import { addCableDefinition, canImport, empty, remove, setCableNotes, validate, version } from '../app/model.js';
+import { cableBuiltins, cableDirectory, cableNoteScopes, cableUses, catalogEquipment, genericCableStation } from '../app/cable-catalog.js';
+import { addCableDefinition, canImport, empty, linkGyms, remove, setCableNotes, setCableStationNotes, validate, version } from '../app/model.js';
 import { schema } from '../app/schema.js';
 import { query } from '../app/query.js';
 
@@ -182,4 +182,48 @@ test('old v8 Cable overlaps restore without renaming, merging, dropping, or rewr
   assert.deepEqual(afterEdit.data.cable_metadata.find(row=>row.definition_id===old),
     { definition_id:old, notes:'', image:'media/synthetic-cable.png' });
   assert.ok(afterEdit.media.has('media/synthetic-cable.png'));
+});
+
+test('concrete station notes stay independent across names, edits, historical deletion and backup', async () => {
+  const {data,media}=fixture(), id='cable-face-pull', generic=genericCableStation.id;
+  Object.assign(data.equipment[1], {brand:'X'});
+  const read=(station, def=id)=>cableNoteScopes(data,station,def);
+  setCableNotes(data,id,' 共用\r\n技巧 ');
+  setCableStationNotes(data,'a',id,' 七格\n慢放 ');
+  setCableStationNotes(data,'b',id,'三格');
+  assert.deepEqual(read('a'),{station:' 七格\n慢放 ',shared:' 共用\r\n技巧 '});
+  assert.equal(read('a','cable-row-single-arm').station,'');
+  assert.equal(read('b').station,'三格');
+  assert.equal(read(generic).station,'');
+  for (const target of [generic,'missing']) assert.throws(()=>setCableStationNotes(data,target,id,'x'));
+  assert.throws(()=>setCableStationNotes(data,'a','missing','x'));
+  setCableStationNotes(data,'a',id,' ');
+  assert.equal(read('a').shared,' 共用\r\n技巧 ');
+  assert.equal(read('b').station,'三格');
+  setCableStationNotes(data,'b',id,'');
+  assert.equal(Object.hasOwn(data,'cable_station_notes'),false);
+  setCableStationNotes(data,'a',id,'七格');
+  data.cable_station_notes[0].future = { kept: true };
+  setCableStationNotes(data,'a',id,'八格');
+  assert.deepEqual(data.cable_station_notes[0].future,{kept:true});
+  data.equipment[0].name='新名称';
+  linkGyms(data,'a',new Set());
+  assert.equal(read('a').station,'八格');
+  remove(data,'equipment','a');
+  data.equipment.push({id:'replacement',type:'cable',name:'新名称',brand:'X'});
+  assert.equal(read('replacement').station,'');
+  assert.equal(read('a').station,'八格');
+  setCableNotes(data,id,'');
+  const round=await unpack(await pack({data,media}),async()=>{});
+  assert.equal(round.manifest.counts.cable_station_notes,1);
+  assert.deepEqual(round.data,data);
+  await assert.rejects(pack({data,media,manifest:{kind:'seed'}}),/初始资源包/);
+  const onlyNotes={...empty(),cable_station_notes:data.cable_station_notes};
+  assert.equal(canImport({data:onlyNotes,media}),false);
+  assert.equal(canImport({data:{...empty(),cable_station_notes:[]},media}),true);
+  const row={equipment_id:'a',definition_id:id,notes:'valid'};
+  for (const rows of [null,{},[null],[row,row],[{...row,equipment_id:generic}],
+    [{...row,equipment_id:'a:b'}],[{...row,definition_id:null}],[{...row,notes:0}],[{...row,notes:'  '}]]) {
+    assert.throws(()=>validate({...onlyNotes,cable_station_notes:rows},media));
+  }
 });
