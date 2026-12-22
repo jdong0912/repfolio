@@ -90,7 +90,7 @@ function gymDetail(id, { current, commit, commitLinks, openEquipment }) {
   const { data, media } = snapshot;
   const gym = data.gyms.find((row) => row.id === id);
   if (!gym) return;
-  const p = sheet(gym.name, '关闭');
+  const p = sheet(gym.name, '关闭', 'view');
   p.dialog.classList.add('gym-detail');
   const urls = photoURLs();
   p.dialog.addEventListener('close', () => urls.release(), { once: true });

@@ -60,7 +60,7 @@ export async function workoutCalendarFlow({
     {type:'stairs', id:'sample-stairs', date:mixedDate, duration_s:24 * 60, floors:68, created_at:120},
     {type:'run', id:'sample-run', date:mixedDate, duration_s:15 * 60, distance_km:2.4, created_at:110},
   ];
-  for (const [day, name] of [[4,'Upper'],[8,'Push'],[12,'Lower'],[16,'Core'],[21,'Upper']]) {
+  for (const [day, name] of [[4,'Upper'],[8,'Chest+Delt'],[12,'Push- 轻量'],[16,'Core'],[21,'Upper']]) {
     snapshot.data.workouts.push({...createWorkout(new Date(125)), date:'2028-02-' + String(day).padStart(2,'0'), name});
   }
   for (const [day, type] of [[1,'incline'],[4,'ride'],[7,'hike'],[13,'run'],[16,'stairs'],[24,'incline']]) {
@@ -131,6 +131,47 @@ export async function workoutCalendarFlow({
         assert(strengthColor.contrast >= 4.5 && cardioColor.contrast >= 4.5);
       }
 
+      const selectionInk = cell => cell.evaluate(n => [getComputedStyle(n).backgroundColor, getComputedStyle(n).boxShadow]);
+      assert.deepEqual(await selectionInk(badge), ['rgb(245, 246, 248)', 'rgb(100, 125, 168) 0px 0px 0px 1px inset']);
+      assert.equal((await selectionInk(day(p,'2028-02-04')))[1], 'none');
+      for (const [d, name] of [['08','Chest+Delt'],['12','Push- 轻量']]) {
+        const cell = day(p,'2028-02-' + d);
+        assert((await cell.getAttribute('aria-label')).includes(name), 'the full badge name is announced even when clipped');
+        const [current, legacy] = await cell.locator('.workout-day-session').evaluate(label => {
+          const grid = label.closest('table'), day = label.closest('button');
+          const measure = () => {
+            const style = getComputedStyle(label);
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            return {
+              room: label.getBoundingClientRect().width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+              ink: range.getBoundingClientRect().width,
+              size: parseFloat(style.fontSize), wrap: style.whiteSpace, overflow: style.textOverflow,
+            };
+          };
+          const current = measure();
+          // Compare the original geometry and typography with this very same
+          // font, viewport, title and engine. Glyph widths vary by device.
+          const settings = [[grid, 'margin-inline', '0'], [grid, 'width', '100%'],
+            [grid, 'border-spacing', '2px 3px'], [day, 'padding-inline', '1px'],
+            [label, 'padding-inline', '2px'], [label, 'font-size', '.67rem'], [label, 'letter-spacing', 'normal']];
+          const prior = settings.map(([node, property]) => node.style.getPropertyValue(property));
+          for (const [node, property, value] of settings) node.style.setProperty(property, value);
+          const legacy = measure();
+          settings.forEach(([node, property], i) => prior[i]
+            ? node.style.setProperty(property, prior[i]) : node.style.removeProperty(property));
+          return [current, legacy];
+        });
+        const evidence = `${width}px: ${name}: ${JSON.stringify({ current, legacy })}`;
+        assert(current.room >= legacy.room + 8, evidence);
+        assert(current.room / current.ink >= 1.24 * (legacy.room / legacy.ink), evidence);
+        assert(current.size >= 10, 'density must not come from overly shrinking the type: ' + evidence);
+        assert.equal(current.wrap, 'nowrap');
+        assert.equal(current.overflow, 'ellipsis');
+        await cell.tap();
+        assert.deepEqual(await rowNames(p), [name], 'full name remains available below the calendar');
+      }
+      await badge.tap();
       if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
         // Keep real CSS width, allow a full-height comparison without scrolling past the month.
         await p.setViewportSize({width,height:width === 390 ? 844 : 780});

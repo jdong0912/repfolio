@@ -156,6 +156,7 @@ function views(onChange) {
   }
   return {
     showLibrary: () => show('library'),
+    showRecords: () => show('records'),
     resetScroll: () => {
       scroll.clear();
       content.scrollTop = 0;
@@ -216,11 +217,13 @@ async function start() {
   const list = library({ current, detail, add: createForm });
   const gyms = mountGyms(document.getElementById('gyms-view'), { current, commit, commitLinks, openEquipment: inspectEquipment });
 
-  const workouts = mountWorkouts(document.getElementById('records-view'), { current, commit: commitWorkout });
+  const workouts = mountWorkouts(document.getElementById('records-view'), {
+    current, commit: commitWorkout, showRecords: view.showRecords,
+  });
 
   function workoutReady() {
     if (workouts.ready()) return true;
-    sheet('训练还未保存', '关闭').body.append(hint('请返回训练记录，等当前编辑保存成功后再试。'));
+    sheet('训练还未保存', '关闭', 'view').body.append(hint('请返回训练记录，等当前编辑保存成功后再试。'));
     return false;
   }
   const backup = document.getElementById('backup');

@@ -54,7 +54,7 @@ export function mountCatalog({
       selectOptions(label, choices, value[key] || '', pick);
       return;
     }
-    const p = sheet('选择' + label);
+    const p = sheet('选择' + label, '取消', 'picker');
     for (const [id, name] of choices) {
       const item = button(name, () => { p.dialog.close(); pick(id); }, 'menu');
       item.setAttribute('aria-pressed', String((value[key] || '') === id));

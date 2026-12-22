@@ -6,6 +6,7 @@ import { typeIcon } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { catalogEquipment, genericCableStation, isCableStation } from './cable-catalog.js';
 import { actionImage } from './photo-field.js';
+import { actionHistoryTrigger } from './action-history.js';
 import { cableDetail } from './cable-detail.js';
 
 const label = (action) => displayVariant(action.variant);
@@ -71,10 +72,12 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     // The equipment trigger is on the far right; confirmation is on the left
     // so a repeated tap at the trigger cannot immediately confirm deletion.
     const controls = equipment ? [proceed, back] : [back, proceed];
-    return el('div', equipment ? 'inline-equipment-editor equipment-delete-review' : 'inline-equipment-editor',
+    const review = el('div', equipment ? 'inline-equipment-editor equipment-delete-review' : 'inline-equipment-editor',
       el('h4', '', '确认' + caption), hint(description),
       el('div', 'tools inline-equipment-footer', ...controls)
     );
+    review.dataset.protectDismiss = '';
+    return review;
   }
 
   function render() {
@@ -112,6 +115,7 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
         else if (!named && multiple && part) labels.push(part);
         if (multiple && isDefault) labels.push('默认');
         if (labels.length) heading.append(' ', el('span', 'use-context', labels.join(' · ')));
+        if (editable && !mode) actionHistoryTrigger(panel,current,eq,action,named || (multiple ? '基础用法' : title(eq)),heading,urls.get(media.get(action.image)) || src);
         const header = el('div', 'use-line', heading);
         const row = el('section', 'action equipment-use', header);
         const editing = mode?.type === 'edit' && mode.id === action.id;
