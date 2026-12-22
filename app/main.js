@@ -1,4 +1,4 @@
-import { load, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
+import { load, loadBackupSnapshot, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
 import { library } from './list.js';
 import { mountGyms } from './gyms.js';
 import { mountWorkouts } from './workouts.js';
@@ -227,8 +227,14 @@ async function start() {
     sheet('训练还未保存', '关闭', 'view').body.append(hint('请返回训练记录，等当前编辑保存成功后再试。'));
     return false;
   }
+  // Wait behind this tab's writes, then capture only the committed database
+  // snapshot. ZIP creation/verification happens outside the write queue.
+  const captureBackup = () => serialized(async () => {
+    check(workouts.ready(), '训练还未保存，请返回训练记录后重试。');
+    return loadBackupSnapshot(current().revision);
+  });
   const backup = document.getElementById('backup');
-  backup.onclick = () => { if (workoutReady()) backups({ current, importInitial }); };
+  backup.onclick = () => { if (workoutReady()) backups({ current, captureBackup, importInitial }); };
   backup.disabled = false;
   const eraseButton = document.getElementById('erase-library');
   eraseButton.onclick = () => {

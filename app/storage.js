@@ -62,11 +62,11 @@ async function openExistingAfterConnectionLoss() {
   }
 }
 
-async function usingDatabase(operation) {
+async function usingDatabase(operation, allowUpgrade = true) {
   let db;
   let release;
   try {
-    db = await connect(indexedDB, true);
+    db = await connect(indexedDB, allowUpgrade);
   } catch (error) {
     const cause = error?.cause ?? error;
     if (cause?.name !== 'UnknownError' || cause.message !== lost) {
@@ -91,9 +91,11 @@ export class IncompatibleLocalData extends Error {
   }
 }
 
-export async function load() {
+async function readSnapshot(allowUpgrade) {
   const before = await usingDatabase((db, recovering) => new Promise((resolve, reject) => {
-    const tx = db.transaction(['state', 'media']);
+    // One transaction pins the catalog/records and all image blobs to one
+    // committed revision, even when another tab writes or deletes in parallel.
+    const tx = db.transaction(['state', 'media'], 'readonly');
     const current = tx.objectStore('state').get('current');
     const media = new Map();
     tx.objectStore('media').openCursor().onsuccess = ({ target }) => {
@@ -114,12 +116,22 @@ export async function load() {
         reject(e);
       }
     };
-  }));
+  }), allowUpgrade);
   const { data, media, revision } = before;
   if (Number.isInteger(data?.version) && data.version >= 1 && data.version < version)
     throw new IncompatibleLocalData(revision, data.version);
   validate(data, media);
   return before;
+}
+
+export const load = () => readSnapshot(true);
+
+export async function loadBackupSnapshot(minimumRevision) {
+  // Backups may read, but must not initialize a vanished database. A fresh,
+  // previously initialized empty library is valid; a rollback is not.
+  const snapshot = await readSnapshot(false);
+  check(snapshot.revision >= minimumRevision, '未读到此前已保存的资料。请重新打开后再试。');
+  return snapshot;
 }
 
 // Never await file reads mid-transaction. A revision check prevents lost writes across windows.

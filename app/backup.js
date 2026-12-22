@@ -2,11 +2,13 @@ import { pack, unpack } from './archive.js';
 import { el, field, button, hint, sheet, confirmChange } from './ui.js';
 import { canImport, check, importUnavailable } from './model.js';
 
-export function backups({ current, importInitial }) {
+export function backups({ current, captureBackup, importInitial }) {
   const p = sheet('备份与恢复', '关闭');
   const state = current();
   const status = el('p', 'hint');
-  const data = state.data;
+  status.setAttribute('role', 'status');
+  const summaryLine = hint('');
+  summaryLine.hidden = true;
   const ready = el('div', '');
   const picker = el('input');
   picker.type = 'file';
@@ -24,33 +26,48 @@ export function backups({ current, importInitial }) {
     media.size +
     ' 张图片';
   let url;
+  function clearDownload() {
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    ready.replaceChildren();
+    summaryLine.hidden = true;
+  }
   const generate = button(
     '生成完整备份',
     () =>
       p.run(async () => {
-        status.textContent = '正在检查并打包…';
+        // An older verified download must not masquerade as the result of
+        // this generation attempt if the new read or ZIP verification fails.
+        clearDownload();
+        status.textContent = '正在读取已保存的资料…';
         try {
-          const file = await pack(state);
-          // Re-read and decode before offering a complete backup.
-          await unpack(file);
-          if (url) URL.revokeObjectURL(url);
+          const snapshot = await captureBackup();
+          if (!p.dialog.open) return;
+          status.textContent = '正在检查并打包…';
+          let file;
+          try {
+            file = await pack(snapshot);
+            // Re-read and decode before offering a complete backup.
+            await unpack(file);
+          } catch {
+            throw new Error('备份校验失败，请检查图片和可用空间');
+          }
+          if (!p.dialog.open) return;
           url = URL.createObjectURL(file);
           const link = el('a', 'primary', '保存备份文件');
           link.download = 'Repfolio-' + new Date().toISOString().replaceAll(':', '-') + '.zip';
           link.href = url;
           ready.replaceChildren(link);
+          summaryLine.textContent = '本次备份：' + summary(snapshot);
+          summaryLine.hidden = false;
           status.textContent = '校验通过。请选择自己的私有文件夹。';
-        } catch {
-          throw new Error('备份校验失败，请检查图片和可用空间');
         } finally {
           if (!ready.childElementCount) status.textContent = '';
         }
       }),
     'menu accent'
   );
-  p.dialog.addEventListener('close', () => {
-    if (url) URL.revokeObjectURL(url);
-  });
+  p.dialog.addEventListener('close', clearDownload, { once: true });
   picker.onchange = () =>
     p.run(async () => {
       const file = picker.files[0];
@@ -70,10 +87,10 @@ export function backups({ current, importInitial }) {
       confirmChange(summary(next) + '。只保存在此设备。', '确认导入', () => importInitial(next));
     });
   p.body.append(
-    hint(summary(state)),
     hint('资料仅保存在本机，清理浏览器数据可能导致丢失。请定期将完整 ZIP 保存到私人云盘。'),
     generate,
     status,
+    summaryLine,
     ready,
     field('导入 ZIP', picker),
     hint(picker.disabled ? importUnavailable : '仅在空白库导入。请使用自己的 Repfolio 初始包或备份 ZIP。'),
