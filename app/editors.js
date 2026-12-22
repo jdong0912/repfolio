@@ -150,10 +150,13 @@ export function editors({ current, commit, commitLinks }) {
       prompt.hidden = Boolean(active);
       for (const [type, { group }] of hardwareForms) group.hidden = group.disabled = type !== active;
       freeGroup.hidden = freeGroup.disabled = !action;
-      if (action && !standalonePhoto.isConnected) usualAction.after(standalonePhoto);
-      if (!action) standalonePhoto.remove();
-      usualAction.hidden = usualAction.disabled = !action;
-      initialUse.hidden = initialUse.disabled = active !== 'equipment';
+      // Keep draft values on detached controls without giving the active
+      // form duplicate action labels, validators or keyboard targets.
+      usualAction.remove();
+      standalonePhoto.remove();
+      initialUse.remove();
+      if (action) freeGroup.after(usualAction, standalonePhoto);
+      else if (active === 'equipment') freeGroup.after(initialUse);
       p.dialog.querySelector('form button.primary').disabled = !active;
       p.dialog.querySelector('.error').textContent = '';
     }
