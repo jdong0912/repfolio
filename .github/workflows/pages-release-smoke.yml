@@ -44,6 +44,7 @@ jobs:
       - name: Check source and test syntax
         run: |
           set -euo pipefail
+          bash -n scripts/ci-browser-runtime.sh
           for f in app/*.js scripts/*.js tests/*.js; do node --check "$f"; done
 
   build:
@@ -85,10 +86,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-    # Avoid per-runner apt upgrades. Update the Noble image tag and digest
-    # together with the locked Playwright version.
-    container:
-      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
     defaults:
       run:
         shell: bash
@@ -114,6 +111,8 @@ jobs:
           [[ "$actual" == "$EXPECTED_DIGEST" ]] || { echo 'Release candidate content mismatch.'; exit 1; }
       - name: Install locked test dependencies
         run: npm ci --ignore-scripts
+      - name: Prepare pinned Playwright runtime for this engine
+        run: bash scripts/ci-browser-runtime.sh
       - name: Verify offline startup, upgrades and recovery with synthetic data
         id: coverage
         env:
