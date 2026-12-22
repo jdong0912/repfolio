@@ -75,15 +75,15 @@ jobs:
 
   # Each job ID is <engine>_<batch>. Named jobs let the final gate verify
   # every result independently, including on a rerun of just the failed jobs.
-  chromium_library: &browser
+  chromium_library: &chromium
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
-    outputs:
+    outputs: &browser-outputs
       tested: ${{ steps.coverage.outputs.tested }}
-    steps:
+    steps: &browser-steps
       - *checkout
       - &download-page
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -100,13 +100,15 @@ jobs:
           [[ "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ ]]
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -- | sha256sum | cut -d' ' -f1)
           [[ "$actual" == "$EXPECTED_DIGEST" ]] || { echo 'Release candidate content mismatch.'; exit 1; }
-      - name: Install the assigned browser
+      - name: Prepare the assigned browser
         run: |
           set -euo pipefail
           npm ci --ignore-scripts
-          engine=${GITHUB_JOB%%_*}
-          # All Chromium launches use Playwright's default headless shell.
-          ./node_modules/.bin/playwright install --with-deps --only-shell "$engine"
+          case "${GITHUB_JOB%%_*}" in
+            chromium) ./node_modules/.bin/playwright install --with-deps --only-shell chromium ;;
+            webkit) test -x "$(node -p "require('playwright').webkit.executablePath()")" ;;
+            *) exit 1 ;;
+          esac
       - name: Verify offline startup, upgrades and recovery with synthetic data
         id: coverage
         env:
@@ -122,11 +124,27 @@ jobs:
           ENGINE=${GITHUB_JOB%%_*} REPFOLIO_BROWSER_BATCH=${GITHUB_JOB#*_} npm run test:browser
           echo "tested=$DIGEST" >> "$GITHUB_OUTPUT"
 
-  chromium_gyms: *browser
-  chromium_workout: *browser
-  webkit_library: *browser
-  webkit_gyms: *browser
-  webkit_workout: *browser
+  chromium_gyms: *chromium
+  chromium_workout: *chromium
+
+  # The matching Noble image avoids installing ~180 WebKit system packages
+  # on each runner. Update this digest alongside Playwright in package-lock.json.
+  webkit_library: &webkit
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    container:
+      image: mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+    defaults:
+      run:
+        shell: bash
+    outputs: *browser-outputs
+    steps: *browser-steps
+
+  webkit_gyms: *webkit
+  webkit_workout: *webkit
 
   # A successful job with a skipped coverage step is also insufficient.
   test:
