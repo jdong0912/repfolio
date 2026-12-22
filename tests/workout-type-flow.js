@@ -58,7 +58,6 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await name(p, '动作库').tap();
     await strength(p).waitFor({ state: 'hidden' });
     assert(await plus(p).isVisible(), 'dismissal did not activate the covered library tab');
-    await openRecords(p);
     await strength(p).waitFor({ state: 'hidden' });
     await count(p, 0);
     await p.reload();
