@@ -200,6 +200,7 @@ async function start() {
   function commitWorkout(mutate) {
     return serialized(async () => {
       state = await edit(state, mutate);
+      gyms.refreshVisits();
       navigator.storage?.persist?.().catch(() => {});
     });
   }
