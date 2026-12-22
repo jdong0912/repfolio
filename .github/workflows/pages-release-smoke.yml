@@ -99,8 +99,28 @@ jobs:
             exit 1
           fi
           npm ci --ignore-scripts
-          ./node_modules/.bin/playwright install --with-deps "$ENGINE"
-          npm run test:browser
+          if [[ "$ENGINE" == chromium ]]; then
+            ./node_modules/.bin/playwright install --with-deps chromium
+            npm run test:browser
+          else
+            # Published by microsoft/playwright for the *same* locked browser ABI.
+            # A dependency bump must deliberately update both this tag and digest.
+            version=$(node -p "require('playwright/package.json').version")
+            [[ "$version" == '1.62.1' ]]
+            image='mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e'
+            echo "::group::Pull immutable WebKit runtime on fresh runner"
+            docker pull --platform linux/amd64 "$image"
+            echo "::endgroup::"
+            # Offline/restart coverage asserts a real IndexedDB.sqlite3 on disk.
+            # Each runner owns its own ephemeral profile dir, not tmpfs or a cache.
+            scratch=$(mktemp -d "$RUNNER_TEMP/repfolio-webkit.XXXXXXXX")
+            docker run --rm --pull never --platform linux/amd64 --init \
+              --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+              --read-only --mount "type=bind,source=$scratch,target=/tmp" --shm-size=1g \
+              --network none --mount "type=bind,source=$GITHUB_WORKSPACE,target=/work,readonly" \
+              -w /work -e HOME=/tmp -e XDG_CONFIG_HOME=/tmp/config -e XDG_CACHE_HOME=/tmp/cache \
+              -e ENGINE -e REPFOLIO_WEBKIT_BATCH "$image" npm run test:browser
+          fi
 
   webkit_first:
     needs: build
