@@ -1080,13 +1080,24 @@ async function createFlow(width = 320) {
     }
     await click(p, '新建');
     await select('器械');
-    await fields(['器械名称','品牌','型号','主力部位','动作备注']);
+    await fields(['器械名称','品牌','型号','用法名称（可选）','主力部位','动作备注']);
+    const useName = show('用法名称（可选）');
+    await panel.getByRole('group', {name:'默认动作',exact:true}).waitFor();
+    assert.equal(await useName.getAttribute('placeholder'),'如正握、对握');
     await shot('equipment-new-top');
     await shot('equipment-new-fields',true);
-    await show('器械名称').fill('合成器械');
+    const machineName = 'Synthetic Selection Series Long Shoulder Press';
+    await show('器械名称').fill(machineName);
     await show('品牌').fill('合成品牌');
     await show('型号').fill('X-1');
+    await useName.fill('  正握  ');
     await show('主力部位').selectOption('chest');
+    await show('动作备注').fill('默认动作备注');
+    await select('哑铃');
+    assert.equal(await useName.count(),0);
+    assert.equal(await show('动作备注').inputValue(),'');
+    assert.equal(await show('主力部位').inputValue(),'');
+    await show('动作备注').fill('独立草稿');
     await select('绳索');
     await panel.getByRole('heading', {name:'新建 Cable Station', exact:true}).waitFor();
     await fields(['器械名称','品牌','型号']);
@@ -1096,7 +1107,10 @@ async function createFlow(width = 320) {
     assert.equal(await show('型号').inputValue(), '');
     assert.equal(await show('主力部位').count(), 0);
     await select('器械');
-    assert.equal(await show('器械名称').inputValue(), '合成器械');
+    assert.equal(await show('器械名称').inputValue(), machineName);
+    assert.equal(await useName.inputValue(),'  正握  ');
+    assert.equal(await show('动作备注').inputValue(),'默认动作备注');
+    assert.equal(await show('主力部位').inputValue(),'chest');
     await click(panel, '保存');
     await saved(p);
     const { snapshot } = await exportBackup(p);
@@ -1106,12 +1120,30 @@ async function createFlow(width = 320) {
     assert.equal(snapshot.data.actions.length, 5);
     const defaults = snapshot.data.actions.find((a) => a.id === snapshot.data.equipment[0].default_action_id);
     assert.equal(defaults.equipment_id, snapshot.data.equipment[0].id);
+    assert.equal(defaults.variant,'正握');
+    assert.equal(defaults.notes,'默认动作备注');
+    assert(snapshot.data.actions.filter(a=>a.equipment_id===null).every(a=>!Object.hasOwn(a,'variant')));
     assert.equal(Object.hasOwn(defaults, 'type'), false);
     assert.deepEqual(snapshot.data.actions.slice(0, 4).map((a) => a.type),
       ['dumbbell', 'barbell', 'smith', 'other']);
     assert(snapshot.data.actions.slice(0, 4).every((a) => a.notes === '原文备注' && a.equipment_id === null));
     const machine = p.locator('#rows [data-equipment-id="' + snapshot.data.equipment[0].id + '"]');
+    assert.equal(await p.locator('#rows .title .note, #rows [aria-label="有备注"]').count(),0);
+    const title = machine.locator('.title');
+    assert.equal(await title.textContent(),'合成品牌 ' + machineName);
+    const wraps = await title.evaluate(n=>{
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      return new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size;
+    });
+    assert(wraps > 1,'noted machine label wraps naturally without a marker');
+    assert.equal(await title.evaluate(n=>n.childElementCount),0);
+    if(process.env.REPFOLIO_CREATE_SHOTS) await machine.screenshot({
+      path:process.env.REPFOLIO_CREATE_SHOTS+'/noted-row-'+browser.browserType().name()+'-'+width+'.png',
+    });
     await machine.tap();
+    await panel.getByText('默认动作备注',{exact:true}).waitFor();
+    await panel.getByRole('heading',{name:/^正握/}).waitFor();
     await panel.getByText('器械资料',{exact:true}).waitFor();
     await click(p,'编辑器械');
     await panel.getByRole('heading',{name:'编辑器械',exact:true}).waitFor();
@@ -1132,6 +1164,8 @@ async function createFlow(width = 320) {
     await saved(p);
 
     await click(p,'新建');
+    await select('器械');
+    await useName.fill('不能进入绳索的草稿');
     await select('绳索');
     await fields(['器械名称','品牌','型号']);
     await show('器械名称').fill('合成 Cable Station');
@@ -1139,8 +1173,9 @@ async function createFlow(width = 320) {
     await saved(p);
     const last=(await exportBackup(p)).snapshot.data;
     assert.equal(last.equipment.length,2);
+    assert.equal(last.actions.length,5);
     assert.equal(last.equipment.find(e=>e.type==='cable').name,'合成 Cable Station');
-    assert.equal(last.equipment.find(e=>e.type==='equipment').name,'合成器械');
+    assert.equal(last.equipment.find(e=>e.type==='equipment').name,machineName);
     assert.equal(last.actions.find(e=>e.type==='dumbbell').notes,'已编辑备注');
     console.log('compact create/edit: named fields, native keyboard and required validation, safe dismissal, exact saved types at '+width);
   } finally { await context.close(); }
@@ -1800,6 +1835,12 @@ async function equipmentUsesFlow() {
     const p = await open(context);
     await click(p, '新建');
     await chooseMachine(p);
+    await input(p, '用法名称（可选）').fill('取消的草稿');
+    await click(p,'取消');
+    await click(p,'新建');
+    await chooseMachine(p);
+    assert.equal(await input(p, '用法名称（可选）').inputValue(),'');
+    await input(p, '用法名称（可选）').fill('   ');
     await input(p, '器械名称').fill('Default Flow');
     await click(p, '保存');
     assert.equal(await input(p, '主力部位').evaluate((node) => node.validity.valueMissing), true);
@@ -1820,6 +1861,7 @@ async function equipmentUsesFlow() {
     const first = (await exportBackup(p)).snapshot.data;
     const original = first.equipment[0].default_action_id;
     assert.equal(original, first.actions[0].id);
+    assert.equal(first.actions[0].variant,null);
     await row.click();
 
     await click(p, '＋ 添加用法');
