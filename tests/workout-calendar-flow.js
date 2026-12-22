@@ -49,13 +49,26 @@ export async function workoutCalendarFlow({
   }
   // Synthetic mixed day: newer cardio records must not displace an older strength session.
   const mixedDate = '2028-02-18';
+  const gymName = '测试健身房名称甲乙丙丁戊己庚辛壬癸';
   const strength = Object.assign(createWorkout(new Date(90)), {
-    name: 'Pull', date: mixedDate, elapsed_ms: 48 * 60000,
+    name: 'Pull', date: mixedDate, elapsed_ms: 48 * 60000, gym_id:'g', gym_name:gymName,
     actions: [{ kind: 'historical_orphan', id: 'sample-row', name: '坐姿划船', source_label: '坐姿划船',
       sets: Array.from({length: 13}, (_, i) => ({id: 'sample-set-' + i, unit:'kg', weight:35, reps:10,
-        done:i < 12, warmup:i === 0})) }],
+        done:i < 12, warmup:i === 0 || i === 12})) }],
   });
   snapshot.data.workouts.push(strength);
+  for (const [date, name, sets] of [
+    ['2028-02-10', '只有正式', [{done:true, warmup:false}, {done:false, warmup:true}]],
+    ['2028-02-11', '只有热身', [{done:true, warmup:true}, {done:false, warmup:false}]],
+    ['2028-02-14', '都还没完成', [{done:false, warmup:true}, {done:false, warmup:false}]],
+  ]) {
+    const workout = createWorkout(new Date(145));
+    Object.assign(workout, {date, name, actions:[{
+      kind:'historical_orphan', id:'only-set', name:'坐姿划船', source_label:'坐姿划船',
+      sets:sets.map((set, i) => ({id:'only-' + i, unit:'kg', weight:35, reps:10, ...set})),
+    }]});
+    snapshot.data.workouts.push(workout);
+  }
   snapshot.data.cardio = [
     {type:'stairs', id:'sample-stairs', date:mixedDate, duration_s:24 * 60, floors:68, created_at:120},
     {type:'run', id:'sample-run', date:mixedDate, duration_s:15 * 60, distance_km:2.4, created_at:110},
@@ -105,7 +118,27 @@ export async function workoutCalendarFlow({
       assert.equal(await badge.locator('.workout-day-more').textContent(), '+1');
       assert.deepEqual(await rowNames(p), ['Pull', '爬楼机', '跑步']);
       assert.deepEqual(await p.locator('.workout-record-facts').allTextContents(),
-        ['12 组已完成 · 48 分钟', '24 分钟 · 68 层', '15 分钟 · 2.4 km']);
+        ['正式 11 组 · 热身 1 组 · 48 分钟 · ' + gymName, '24 分钟 · 68 层', '15 分钟 · 2.4 km']);
+      const strengthRow = p.getByRole('button', {
+        name:'Pull，力量训练，正式 11 组，热身 1 组，48 分钟，' + gymName, exact:true,
+      });
+      const layout = await strengthRow.evaluate(row => {
+        const facts = row.querySelector('.workout-record-facts');
+        const [work, warmup, duration, gym] = facts.children;
+        const boxes = [...facts.children].map(node => [...node.getClientRects()]);
+        const bounds = facts.getBoundingClientRect();
+        const fits = boxes.flat().every(b => b.left >= bounds.left - 1 && b.right <= bounds.right + 1 &&
+          b.top >= bounds.top - 1 && b.bottom <= bounds.bottom + 1);
+        return { fits, countsAndTimeTogether:new Set([work, warmup, duration].map(n => n.getBoundingClientRect().y)).size === 1,
+          gymAppears:getComputedStyle(gym).overflow !== 'hidden' };
+      });
+      assert.deepEqual(layout, {fits:true, countsAndTimeTogether:true, gymAppears:true});
+      for (const [d, name, fact] of [['10','只有正式','正式 1 组'], ['11','只有热身','热身 1 组'], ['14','都还没完成','']]) {
+        await day(p,'2028-02-' + d).tap();
+        const row = p.getByRole('button', {name:name + '，力量训练' + (fact ? '，' + fact : ''), exact:true});
+        assert.deepEqual(await row.locator('.workout-record-facts').allTextContents(), fact ? [fact] : []);
+      }
+      await badge.tap();
       const boxes = await p.locator('.workout-record-name').evaluateAll(nodes => nodes.map(n=>n.getBoundingClientRect().x));
       assert.equal(new Set(boxes).size, 1);
       assert.equal(await p.locator('.workout-record svg').count(), 3);

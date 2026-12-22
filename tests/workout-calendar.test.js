@@ -37,11 +37,23 @@ test('calendar groups use the existing created-at order and stable id tie-breake
   assert.deepEqual(source.map(({ id }) => id), ['d', 'a', 'b', 'c']);
 });
 
-test('read-only facts count finished sets, including historical warmups, and prefer one recorded cardio metric', () => {
-  const r = { elapsed_ms: 240000, actions: [{ sets: [{done:true}, {done:false}] },
-    {kind:'historical_orphan', sets:[{warmup:true, done:true}]}] };
-  assert.deepEqual(recordFacts(r), ['2 组已完成', '4 分钟']);
+test('strength summaries split completed sets by saved warmup flag, including orphan movements', () => {
+  const work = Object.freeze({ warmup:false, done:true });
+  const warmup = Object.freeze({ warmup:true, done:true });
+  const draftWarmup = Object.freeze({ warmup:true, done:false });
+  const draftWork = Object.freeze({ warmup:false, done:false });
+  const summary = (sets) => recordFacts({elapsed_ms:0, actions:[{sets}]});
+  const r = {elapsed_ms:240000, actions:[{sets:[work, draftWork, draftWarmup]},
+    {kind:'historical_orphan', sets:[work, warmup]}]};
+  assert.deepEqual(recordFacts(r), ['正式 2 组', '热身 1 组', '4 分钟']);
+  assert.deepEqual(summary([work, draftWarmup]), ['正式 1 组']);
+  assert.deepEqual(summary([warmup, draftWork]), ['热身 1 组']);
+  assert.deepEqual(summary([draftWarmup, draftWork]), []);
   assert.deepEqual(recordFacts({elapsed_ms:0, running_since:100, actions:[]}), []);
+  assert.deepEqual(recordFacts({elapsed_ms:60000, actions:[]}), ['1 分钟']);
+});
+
+test('cardio summaries continue to show one recorded metric with duration', () => {
   assert.deepEqual(recordFacts({cardio:true, type:'stairs', duration_s:56, floors:12, steps:320}), ['56 秒', '12 层']);
   assert.deepEqual(recordFacts({cardio:true, type:'hiit', duration_s:900, distance_km:40}), ['15 分钟']);
   assert.deepEqual(recordFacts({cardio:true, type:'run', duration_s:1500, distance_km:3.2}), ['25 分钟', '3.2 km']);
