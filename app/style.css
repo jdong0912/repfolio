@@ -779,6 +779,7 @@ fieldset {
   font-size: 0.78rem;
   font-weight: 450;
 }
+.cable-note-scope { font-size: .78rem; }
 .use-note {
   margin: 0 0 7px;
   color: var(--gray);

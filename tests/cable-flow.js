@@ -86,7 +86,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
   const note = async (p, action, value) => {
     await tap(use(p, action), '编辑动作');
     assert.equal(await p.locator('dialog[open]').count(), 1);
-    await input(p, '动作备注').fill(value);
+    await input(p, '通用备注').fill(value);
     await tap(use(p, action), '保存');
     await use(p, action).getByText(value, { exact: true }).waitFor();
   };
@@ -149,10 +149,13 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await panel(p).getByText('还没有已完成的历史组。', { exact: true }).waitFor();
     await tap(panel(p), '返回');
     await tap(oldUse, '编辑动作');
-    await input(p, '动作备注').fill('');
+    await input(p, '通用备注').fill('');
+    await input(p, '本器械备注').fill('自建专用：4 格');
     assert.equal(await oldUse.locator('input[type=file]').count(), 0);
     await tap(oldUse, '保存');
     await oldUse.getByRole('button', { name: '编辑动作' }).waitFor();
+    assert.equal(await oldUse.getByText('自建专用：4 格', {exact:true}).count(),1);
+    assert.equal(await stockUse.getByText('自建专用：4 格', {exact:true}).count(),0);
     await close(p);
     const edited = (await exportBackup(p)).snapshot;
     assert.deepEqual(edited.data.cable_definitions, old.data.cable_definitions);
@@ -203,6 +206,10 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     // The app's virtual station projects useful programs on an empty device without blocking restores.
     await mark(p, 'Generic Cable Station').tap();
     await expectGroups(p, 21);
+    await tap(use(p,'面拉'),'编辑动作');
+    assert.equal(await input(p,'本器械备注').count(),0);
+    assert.equal(await input(p,'通用备注').count(),1);
+    await tap(use(p,'面拉'),'取消');
     assert.equal(await btn(panel(p), '删除器械').count(), 0);
     assert.equal(await btn(panel(p), '编辑器械').count(), 0);
     await close(p);
@@ -237,9 +244,16 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     assert.equal(await panel(p).locator('.equipment-hero img').count(), 1);
     await note(p, '面拉', 'A 台肩部备注');
     await tap(use(p, '面拉'), '编辑动作');
-    await input(p, '动作备注').fill('不应保存');
+    assert.equal(await input(p,'本器械备注').inputValue(),'');
+    await input(p,'本器械备注').fill('旧草稿');
+    await input(p, '通用备注').fill('不应保存');
     await tap(use(p, '面拉'), '取消');
     assert.equal(await use(p, '面拉').getByText('A 台肩部备注', { exact: true }).count(), 1);
+    await tap(use(p,'面拉'),'编辑动作');
+    assert.equal(await input(p,'本器械备注').inputValue(),'');
+    await input(p,'本器械备注').fill('A：7 格');
+    await tap(use(p,'面拉'),'保存');
+    await use(p,'面拉').getByText('A：7 格',{exact:true}).waitFor();
     await addShared(p, '合成直臂下压', 'back');
     await addShared(p, '合成站姿转体', 'core');
     await expectGroups(p, 24, ['核心']);
@@ -265,7 +279,12 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
       await p.setViewportSize(small.viewport);
     }
     assert.equal(await use(p, '面拉').getByText('A 台肩部备注', { exact: true }).count(), 1);
-    await note(p, '面拉', 'B 台更新的共享备注');
+    await tap(use(p,'面拉'),'编辑动作');
+    assert.equal(await input(p,'本器械备注').inputValue(),'','a second real, unbranded station is independent');
+    await input(p,'本器械备注').fill('B：3 格');
+    await input(p,'通用备注').fill('B 台更新的共享备注');
+    await tap(use(p,'面拉'),'保存');
+    await use(p,'面拉').getByText('B：3 格',{exact:true}).waitFor();
     await close(p);
     await p.getByRole('button', { name: '部位', exact: true }).tap();
     await tap(panel(p), '肩');
@@ -284,6 +303,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await close(p);
     await connect(context);
     const { bytes, snapshot } = await exportBackup(p);
+    assert.deepEqual(snapshot.data.cable_station_notes.map(n=>n.notes),['A：7 格','B：3 格']);
     assert.equal(snapshot.data.actions.length, 0);
     assert.equal(snapshot.data.equipment.length, 2);
     assert.equal(snapshot.data.equipment.every((row) => row.type === 'cable' && !Object.hasOwn(row, 'default_action_id')), true);
@@ -303,6 +323,11 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     console.log('Cable parts: stable order, shared custom creation and notes, legacy exact history, unchanged restore (' + browser.browserType().name() + ')');
     assert.equal(await use(p, '面拉').getByText('B 台更新的共享备注', { exact: true }).count(), 1);
     assert.equal(await use(p, '面拉').getByText('A 台肩部备注', { exact: true }).count(), 0);
+    await tap(use(p,'面拉'),'编辑动作');
+    await tap(use(p,'面拉'),'清空本器械备注');
+    assert.equal(await input(p,'通用备注').inputValue(),'B 台更新的共享备注');
+    await tap(use(p,'面拉'),'保存');
+    await use(p,'面拉').getByRole('button',{name:'编辑动作'}).waitFor();
     await close(p);
   } finally {
     await connect(context);

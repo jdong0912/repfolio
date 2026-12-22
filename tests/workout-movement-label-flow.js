@@ -26,6 +26,10 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
     {id:'barbell-demo',name:'杠铃平板卧推',type:'barbell',equipment_id:null,muscle_tags:['chest']},
     {id:'db-demo',name:'哑铃上斜卧推',type:'dumbbell',equipment_id:null,muscle_tags:['chest']},
     {id:'other-demo',name:'负重健步蹲',type:'other',equipment_id:null,muscle_tags:['lower_body']});
+  data.cable_station_notes = [
+    {equipment_id:'a-cable',definition_id:'cable-lat-wide-overhand',notes:'第 5 格'},
+    {equipment_id:'long-cable',definition_id:'cable-lat-wide-overhand',notes:'第 2 格'},
+  ];
   const catalog = query(data);
   const action = (id, use) => {
     const machine = catalog.find(r => (r.equipment?.id ?? r.actions[0].id) === id);
@@ -110,6 +114,10 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
         assert.equal(await dialog.locator('.title').textContent(),title);
         assert.equal(await dialog.locator('.sub').textContent(),sub);
         await dialog.getByText(note,{exact:true}).waitFor();
+        assert.deepEqual(await dialog.locator('.history-note-panel h3').allTextContents(),
+          i === 4 ? ['本器械备注','通用备注'] : i === 5 ? ['通用备注'] : ['用法备注']);
+        assert.equal(await dialog.getByText('第 5 格',{exact:true}).count(),i === 4 ? 1 : 0);
+        assert.equal(await dialog.getByText('第 2 格',{exact:true}).count(),0);
         assert.deepEqual(await dialog.locator('.workout-history-set b').allTextContents(),[weight+' kg × 8']);
         await button(p,'关闭').tap();
         await toggle.tap();

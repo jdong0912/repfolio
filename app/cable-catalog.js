@@ -57,6 +57,15 @@ export function cableDirectory(data) {
   return directory;
 }
 
+// Never infer ownership from labels, brands or gym links. The virtual Generic
+// station represents no particular installation and has no settings of its own.
+export function cableNoteScopes(data, stationId, definitionId) {
+  const station = data.cable_station_notes?.find(n =>
+    n.equipment_id === stationId && n.definition_id === definitionId);
+  const shared = data.cable_metadata?.find(n => n.definition_id === definitionId);
+  return { station: station?.notes ?? '', shared: shared?.notes ?? '' };
+}
+
 export function cableUses(data, equipment, directory = cableDirectory(data)) {
   const metadata = new Map((data.cable_metadata ?? []).map((row) => [row.definition_id, row]));
   return directory.map(({ id, name, part, isPreset }) => ({

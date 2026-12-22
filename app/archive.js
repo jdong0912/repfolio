@@ -21,7 +21,7 @@ const cardioCount = (data) => data.cardio?.length ?? 0;
 const workoutCount = (data) => data.workouts?.length ?? 0;
 function verifySeed(manifest, data) {
   check(manifest.kind !== 'seed' || (customCount(data) === 0 &&
-    !(data.cable_metadata?.length) && !data.gym_order && workoutCount(data) === 0 && cardioCount(data) === 0),
+    !(data.cable_metadata?.length) && !(data.cable_station_notes?.length) && !data.gym_order && workoutCount(data) === 0 && cardioCount(data) === 0),
   '初始资源包不能包含自建目录用法、绳索动作资料、训练记录或私人排序');
 }
 async function digest(bytes) {
@@ -51,7 +51,9 @@ export async function pack({ data, media, manifest = {} }) {
     createdAt: new Date().toISOString(),
     schema: 'schema.json',
     counts: { ...counts(data, media), cable_definitions: customCount(data),
-      cable_metadata: data.cable_metadata?.length ?? 0, workouts: workoutCount(data), cardio: cardioCount(data) },
+      cable_metadata: data.cable_metadata?.length ?? 0,
+      ...(data.cable_station_notes?.length ? { cable_station_notes: data.cable_station_notes.length } : {}),
+      workouts: workoutCount(data), cardio: cardioCount(data) },
     files: hashes,
   });
   const zip = zipSync(files, { level: 0 });
@@ -170,6 +172,10 @@ export async function unpack(file, verify = verifyPhoto) {
   }
   validate(data, media);
   verifySeed(manifest, data);
+  // An older v8 exporter preserves unknown catalog fields but not their counts.
+  if (Object.hasOwn(manifest.counts, 'cable_station_notes')) {
+    check(manifest.counts.cable_station_notes === (data.cable_station_notes?.length ?? 0), '绳索器械备注数量不符');
+  }
   check(manifest.counts.workouts === workoutCount(data), '训练记录数量不符');
   check(manifest.counts.cardio === cardioCount(data), '有氧记录数量不符');
   check(manifest.counts.cable_definitions === customCount(data) &&
