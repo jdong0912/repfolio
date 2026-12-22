@@ -79,9 +79,10 @@ export function actionHistoryTrigger(panel, current, equipment, action, name, he
     // state included) independently of its new interactive child.
     heading.setAttribute('aria-label',heading.textContent.trim());
     const identity = el('span','history-action-name',...heading.childNodes);
-    const hint = el('span','history-affordance','历史与备注 ›');
-    hint.setAttribute('aria-hidden','true');
-    control.append(identity,hint); heading.replaceChildren(control);
+    const chevron = el('span','history-action-chevron');
+    chevron.setAttribute('aria-hidden','true');
+    control.append(identity,chevron);
+    heading.replaceChildren(control);
   } else control.textContent = '历史与备注 ›';
   return control;
 }

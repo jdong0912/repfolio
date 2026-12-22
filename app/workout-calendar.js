@@ -69,8 +69,16 @@ export function recordFacts(record) {
     const metric = Object.keys(metricText).find(k => fields.includes(k) && Number.isFinite(record[k]) && record[k] !== 0);
     return [compactDuration(record.duration_s), metric && metricText[metric](record[metric])].filter(Boolean);
   }
-  const sets = record.actions.reduce((total, action) => total + action.sets.filter(s => s.done).length, 0);
-  return [sets && sets + ' 组已完成', compactDuration(record.elapsed_ms / 1000)].filter(Boolean);
+  let work = 0, warmup = 0;
+  for (const action of record.actions) {
+    for (const set of action.sets) {
+      if (set.done !== true) continue;
+      if (set.warmup === true) warmup++;
+      else work++;
+    }
+  }
+  return [work && '正式 ' + work + ' 组', warmup && '热身 ' + warmup + ' 组',
+    compactDuration(record.elapsed_ms / 1000)].filter(Boolean);
 }
 
 function strengthGlyph() {
@@ -250,7 +258,10 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
       const label = el('span', 'workout-record-copy', el('span', 'workout-record-name', session.name));
       if (facts.length) {
         const line = el('span', 'workout-record-facts');
-        facts.forEach((fact, i) => line.append(i ? ' · ' : '', el('span', '', fact)));
+        facts.forEach((fact, i) => {
+          const gym = session.gym_name && i === facts.length - 1;
+          line.append(i ? ' · ' : '', el('span', gym ? 'workout-record-gym' : '', fact));
+        });
         label.append(line);
       }
       const row = button(cardio ? cardioGlyph(session.type) : strengthGlyph(), () => onOpen(session), 'workout-record');
