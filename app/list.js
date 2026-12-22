@@ -24,7 +24,8 @@ function icon(name) {
 
 // One catalog browser drives both library inspection and workout selection.
 export function mountCatalog({
-  current, search, filters, content, rows, summary, erase, showRow, selectOptions, groupHeadingTag = 'h2',
+  current, search, filters, content, rows, summary, erase, showRow, selectOptions,
+  groupHeadingTag = 'h2', equipmentPartHeadings = false,
 }) {
   const urls = photoURLs();
   let value = {},
@@ -117,7 +118,13 @@ export function mountCatalog({
       );
     }
     for (const row of result) {
-      if (row.groupStart) rows.append(catalogGroupHeading(groupHeadingTag, row.group));
+      const equipmentPart = equipmentPartHeadings && row.type === 'equipment' && parts[row.part];
+      if (row.groupStart || (equipmentPart && row.boundary)) {
+        const heading = catalogGroupHeading(groupHeadingTag,
+          equipmentPart ? row.group + ' · ' + equipmentPart : row.group);
+        if (row.boundary) heading.classList.add('catalog-part-heading');
+        rows.append(heading);
+      }
       rows.append(showRow(row, media, urls));
     }
   }
@@ -170,7 +177,7 @@ export function library({ current, detail, add }) {
   addButton.onclick = add;
   return mountCatalog({
     current, search: byId('search'), filters: byId('filters'), content: byId('content'),
-    rows: byId('rows'), summary: byId('summary'), erase: byId('erase'),
+    rows: byId('rows'), summary: byId('summary'), erase: byId('erase'), equipmentPartHeadings: true,
     showRow: (row, media, urls) => catalogRow(row, media, urls, detail),
   });
 }

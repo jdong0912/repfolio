@@ -310,6 +310,16 @@ h1 {
   font-weight: 650;
 }
 .catalog-group-heading:first-child { margin-top: 3px; border-top: 0; }
+/* The existing full-width divider belongs above the new part title. */
+.catalog-part-heading {
+  position: relative;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 0;
+}
+.catalog-part-heading + .row.boundary {
+  margin-top: 0;
+}
 .row {
   display: grid;
   width: 100%;
@@ -321,7 +331,8 @@ h1 {
   padding: 6px 0;
   position: relative;
 }
-.row + .row:before {
+.row + .row:before,
+.catalog-part-heading:before {
   content: '';
   position: absolute;
   inset: 0 0 auto 97px;
@@ -331,13 +342,15 @@ h1 {
 .row.boundary {
   margin-top: 6px;
 }
-.row + .boundary:before {
+.row + .boundary:before,
+.catalog-part-heading:before {
   top: -3px;
   left: 0;
   background: #ccd0d9;
 }
 @media (min-resolution: 2dppx) {
-  .row + .row:before {
+  .row + .row:before,
+  .catalog-part-heading:before {
     height: 0.66px;
   }
 }
