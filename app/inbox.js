@@ -12,8 +12,10 @@ async function request(path, method = 'GET', pairingKey, ifMatch) {
     const headers = {'X-Repfolio-Inbox':'1'};
     if (ifMatch) headers['If-Match'] = ifMatch;
     if (pairingKey) headers.Authorization = 'Bearer ' + pairingKey;
+    // Send only our origin as Referer, never a document path or query string.
+    // A no-referrer policy can turn the browser-generated Origin into "null".
     const res = await fetch(base + path, { method, headers, credentials:'same-origin',
-      cache:'no-store', mode:'same-origin', redirect:'error', referrerPolicy:'no-referrer', signal:abort.signal });
+      cache:'no-store', mode:'same-origin', redirect:'error', referrer:location.origin + '/', referrerPolicy:'same-origin', signal:abort.signal });
     if (!res.ok) {
       const reason = res.status === 401 || res.status === 403 ? (pairingKey ? '无法验证收件凭据。' : expired)
         : [404,410].includes(res.status) ? '这份候选已过期或已收取，请刷新列表。'
