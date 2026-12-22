@@ -1,0 +1,497 @@
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __esm = (fn, res, err) => function __init() {
+  if (err) throw err[0];
+  try {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  } catch (e) {
+    throw err = [e], e;
+  }
+};
+
+// app/cable-catalog.js
+var original, builtins, cableOriginalBuiltins, promoted, cableBuiltins, genericCableStation;
+var init_cable_catalog = __esm({
+  "app/cable-catalog.js"() {
+    original = [
+      ["lat-wide-overhand", "正握宽距高位下拉", "back"],
+      ["lat-narrow-underhand", "反手窄距高位下拉", "back"],
+      ["lat-narrow-neutral", "对握窄距高位下拉", "back"],
+      ["lat-wide-neutral", "对握宽距高位下拉", "back"],
+      ["row-narrow-neutral", "窄距对握坐姿划船", "back"],
+      ["row-wide-neutral", "宽距对握坐姿划船", "back"],
+      ["row-narrow-overhand", "窄距正握坐姿划船", "back"],
+      ["row-wide-overhand", "宽距正握坐姿划船", "back"],
+      ["row-single-arm", "单臂坐姿划船", "back"],
+      ["lateral-raise", "侧平举", "shoulders"],
+      ["rear-delt-fly", "后束飞鸟", "shoulders"],
+      ["face-pull", "面拉", "shoulders"],
+      ["fly-mid", "夹胸·中", "chest"],
+      ["fly-high", "夹胸·上", "chest"],
+      ["fly-low", "夹胸·下", "chest"]
+    ];
+    builtins = (definitions) => definitions.map(([id, name, part]) => Object.freeze({ id: "cable-" + id, name, part, isPreset: true }));
+    cableOriginalBuiltins = Object.freeze(builtins(original));
+    promoted = builtins([
+      ["custom-triceps-extension", "臂屈伸", "triceps"],
+      ["custom-single-arm-triceps-extension", "单臂臂屈伸", "triceps"],
+      ["custom-straight-bar-curl", "直杆弯举", "biceps"],
+      ["custom-bayesian-curl", "Bayesian Curl", "biceps"],
+      ["custom-overhead-triceps-extension", "过头臂屈伸", "triceps"],
+      ["custom-between-legs-front-raise", "胯下前平举", "shoulders"]
+    ]);
+    cableBuiltins = Object.freeze([...cableOriginalBuiltins, ...promoted]);
+    genericCableStation = Object.freeze({
+      id: "equipment-cable-station-unbranded",
+      name: "Generic Cable Station",
+      type: "cable"
+    });
+  }
+});
+
+// app/workout-model.js
+var init_workout_model = __esm({
+  "app/workout-model.js"() {
+    init_model();
+  }
+});
+
+// app/cardio-model.js
+var metrics, cardioTypes;
+var init_cardio_model = __esm({
+  "app/cardio-model.js"() {
+    init_model();
+    init_workout_model();
+    metrics = Object.freeze({
+      distance_km: Object.freeze({ label: "距离", unit: "km", max: 9999, decimals: 3 }),
+      slope_pct: Object.freeze({ label: "坡度", unit: "%", max: 100, decimals: 3, negative: true }),
+      speed_level: Object.freeze({ label: "速度档位", unit: "", max: 999, decimals: 3 }),
+      floors: Object.freeze({ label: "楼层", unit: "层", max: 99999, decimals: 0 }),
+      steps: Object.freeze({ label: "步数", unit: "步", max: 999999, decimals: 0 }),
+      elevation_m: Object.freeze({ label: "爬升", unit: "m", max: 99999, decimals: 1 }),
+      power_w: Object.freeze({ label: "平均功率", unit: "W", max: 9999, decimals: 1 }),
+      avg_hr_bpm: Object.freeze({ label: "平均心率", unit: "bpm", max: 300, min: 1, decimals: 0 })
+    });
+    cardioTypes = Object.freeze(Object.fromEntries([
+      ["incline", "爬坡", ["slope_pct", "distance_km"]],
+      ["stairs", "爬楼机", ["speed_level", "floors", "steps"]],
+      ["run", "跑步", ["distance_km", "slope_pct"]],
+      ["row", "划船", ["distance_km"]],
+      ["hike", "徒步", ["distance_km", "elevation_m"]],
+      ["ride", "骑行", ["distance_km", "power_w"]],
+      ["hiit", "HIIT", []],
+      ["hyrox", "HYROX", []],
+      ["kickboxing", "踢拳", []]
+    ].map(([id, label2, fields]) => [id, Object.freeze({ label: label2, fields: Object.freeze([...fields, "avg_hr_bpm"]) })])));
+  }
+});
+
+// app/model.js
+function check(condition, message = "数据格式或关联不正确，未写入") {
+  if (!condition) throw new Error(message);
+}
+var parts, catalogTypes, catalogTypeOrder, equipmentTypes, standaloneTypes, isRecord, maxBytes;
+var init_model = __esm({
+  "app/model.js"() {
+    init_cable_catalog();
+    init_cardio_model();
+    init_workout_model();
+    parts = Object.freeze({
+      chest: "胸",
+      shoulders: "肩",
+      back: "背",
+      biceps: "二头",
+      triceps: "三头",
+      core: "核心",
+      lower_body: "下肢"
+    });
+    catalogTypes = Object.freeze({
+      dumbbell: "哑铃",
+      barbell: "杠铃",
+      smith: "史密斯",
+      cable: "绳索",
+      equipment: "器械",
+      other: "其他"
+    });
+    catalogTypeOrder = Object.freeze(["equipment", "cable", "dumbbell", "barbell", "smith", "other"]);
+    equipmentTypes = Object.freeze(["cable", "equipment"]);
+    standaloneTypes = Object.freeze(Object.keys(catalogTypes).filter((type) => !equipmentTypes.includes(type)));
+    isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+    maxBytes = 64 * 1024 * 1024;
+  }
+});
+
+// app/inbox-candidate.js
+init_model();
+var maxImageBytes = 384 * 1024;
+var maxImageEdge = 1600;
+var maxCandidateBytes = 544 * 1024;
+var candidateIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+var invalid = "器械候选资料格式无效";
+var badPhoto = "候选图片格式无效或尺寸过大";
+var allowedKeys = (record, keys, optional = []) => isRecord(record) && keys.every((key) => Object.hasOwn(record, key)) && Object.keys(record).every((key) => keys.includes(key) || optional.includes(key));
+var label = (value, max) => typeof value === "string" && value.trim().length > 0 && value.length <= max && !/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(value);
+var normalized = (str) => String(str ?? "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+var imageTypes = ["image/jpeg", "image/png"];
+function imageBytes(image) {
+  check(allowedKeys(image, ["mime", "base64"]) && imageTypes.includes(image.mime), badPhoto);
+  const b64 = image.base64;
+  check(typeof b64 === "string" && b64.length > 0 && b64.length <= Math.ceil(maxImageBytes / 3) * 4 && b64.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(b64), badPhoto);
+  const binary = atob(b64);
+  check(binary.length <= maxImageBytes && btoa(binary) === b64, badPhoto);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+function imageDimensions(bytes, mime) {
+  check(bytes instanceof Uint8Array && bytes.length <= maxImageBytes, badPhoto);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let width, height;
+  const matches2 = (start, sequence) => sequence.every((byte, i) => bytes[start + i] === byte);
+  if (mime === "image/png") {
+    check(matches2(0, [137, 80, 78, 71, 13, 10, 26, 10]), badPhoto);
+    let offset = 8, first = true, foundEnd = false, foundData = false;
+    while (offset + 12 <= bytes.length) {
+      const length = view.getUint32(offset);
+      const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+      const end = offset + 12 + length;
+      check(end <= bytes.length && /^[A-Za-z]{4}$/.test(type), badPhoto);
+      if (first) {
+        check(type === "IHDR" && length === 13, badPhoto);
+        width = view.getUint32(offset + 8);
+        height = view.getUint32(offset + 12);
+        first = false;
+      } else {
+        check(type !== "IHDR" && !["acTL", "fcTL", "fdAT"].includes(type), badPhoto);
+      }
+      if (type === "IDAT") foundData = true;
+      if (type === "IEND") {
+        check(length === 0 && end === bytes.length && foundData, badPhoto);
+        foundEnd = true;
+        break;
+      }
+      offset = end;
+    }
+    check(foundEnd, badPhoto);
+  } else if (mime === "image/jpeg") {
+    check(matches2(0, [255, 216]) && matches2(bytes.length - 2, [255, 217]), badPhoto);
+    let offset = 2, foundScan = false, foundEnd = false, scanning = false;
+    while (offset < bytes.length) {
+      if (scanning) {
+        while (offset < bytes.length && bytes[offset] !== 255) offset++;
+      }
+      check(bytes[offset++] === 255, badPhoto);
+      while (bytes[offset] === 255) offset++;
+      const marker = bytes[offset++];
+      if (scanning && (marker === 0 || marker >= 208 && marker <= 215)) continue;
+      scanning = false;
+      if (marker === 217) {
+        check(offset === bytes.length && foundScan, badPhoto);
+        foundEnd = true;
+        break;
+      }
+      check(marker !== 0 && marker !== 216 && !(marker >= 208 && marker <= 215) && offset + 2 <= bytes.length, badPhoto);
+      const length = view.getUint16(offset), end = offset + length;
+      check(length >= 2 && end <= bytes.length, badPhoto);
+      if ([192, 193, 194, 195, 197, 198, 199, 201, 202, 203, 205, 206, 207].includes(marker)) {
+        check([192, 193, 194].includes(marker) && width === void 0 && !foundScan && length >= 8 && bytes[offset + 2] === 8, badPhoto);
+        height = view.getUint16(offset + 3);
+        width = view.getUint16(offset + 5);
+      }
+      if (marker === 218) {
+        check(width !== void 0, badPhoto);
+        foundScan = scanning = true;
+      }
+      offset = end;
+    }
+    check(foundScan && foundEnd, badPhoto);
+  } else {
+    throw new Error(badPhoto);
+  }
+  check(width > 0 && width <= maxImageEdge && height > 0 && height <= maxImageEdge, badPhoto);
+  return { width, height };
+}
+function validateCandidate(raw) {
+  check(allowedKeys(raw, ["version", "id", "brand", "name", "model", "actions", "image"], ["gym"]) && raw.version === 1 && typeof raw.id === "string" && candidateIdPattern.test(raw.id) && label(raw.brand, 80) && label(raw.name, 120) && label(raw.model, 80) && (!Object.hasOwn(raw, "gym") || label(raw.gym, 120)) && Array.isArray(raw.actions) && raw.actions.length >= 1 && raw.actions.length <= 8, invalid);
+  const names = /* @__PURE__ */ new Set();
+  for (const [index, action] of raw.actions.entries()) {
+    check(allowedKeys(action, ["muscle"], index === 0 ? ["name"] : []) || allowedKeys(action, ["name", "muscle"]), invalid);
+    check(typeof action.muscle === "string" && Object.hasOwn(parts, action.muscle), invalid);
+    if (!Object.hasOwn(action, "name")) {
+      check(index === 0, invalid);
+      continue;
+    }
+    check(label(action.name, 96) && !names.has(normalized(action.name)), invalid);
+    names.add(normalized(action.name));
+  }
+  imageDimensions(imageBytes(raw.image), raw.image.mime);
+  const clean = {
+    version: 1,
+    id: raw.id,
+    brand: raw.brand.trim(),
+    name: raw.name.trim(),
+    model: raw.model.trim(),
+    actions: raw.actions.map((action) => Object.hasOwn(action, "name") ? { name: action.name.trim(), muscle: action.muscle } : { muscle: action.muscle }),
+    image: { mime: raw.image.mime, base64: raw.image.base64 }
+  };
+  if (Object.hasOwn(raw, "gym")) clean.gym = raw.gym.trim();
+  return clean;
+}
+
+// relay/png.js
+var signature = [137, 80, 78, 71, 13, 10, 26, 10];
+var table = Uint32Array.from({ length: 256 }, (_, i) => {
+  for (let bit = 0; bit < 8; bit++) i = i & 1 ? 3988292384 ^ i >>> 1 : i >>> 1;
+  return i >>> 0;
+});
+function crc(bytes) {
+  let sum = 4294967295;
+  for (const b of bytes) sum = table[(sum ^ b) & 255] ^ sum >>> 8;
+  return (sum ^ 4294967295) >>> 0;
+}
+function check2(condition) {
+  if (!condition) throw new Error("Invalid PNG");
+}
+async function validatePng(bytes) {
+  check2(bytes.length <= 384 * 1024 && bytes.length >= 57 && signature.every((b, i) => bytes[i] === b));
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 8, count = 0, ended = false, width, height, channels;
+  const parts2 = [];
+  let compressedLength = 0;
+  while (offset < bytes.length) {
+    check2(++count <= 64 && offset + 12 <= bytes.length);
+    const length2 = view.getUint32(offset);
+    const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+    const start = offset + 8, end = start + length2;
+    check2(end + 4 <= bytes.length && crc(bytes.subarray(offset + 4, end)) === view.getUint32(end));
+    if (count === 1) {
+      check2(type === "IHDR" && length2 === 13);
+      width = view.getUint32(start);
+      height = view.getUint32(start + 4);
+      channels = bytes[start + 9] === 2 ? 3 : bytes[start + 9] === 6 ? 4 : 0;
+      check2(width > 0 && width <= 768 && height > 0 && height <= 768 && channels && bytes[start + 8] === 8 && bytes[start + 10] === 0 && bytes[start + 11] === 0 && bytes[start + 12] === 0);
+    } else if (type === "IDAT") {
+      check2(length2 > 0 && !ended);
+      parts2.push(bytes.subarray(start, end));
+      compressedLength += length2;
+    } else if (type === "IEND") {
+      check2(length2 === 0 && parts2.length && end + 4 === bytes.length);
+      ended = true;
+    } else check2(false);
+    offset = end + 4;
+  }
+  check2(ended);
+  const compressed = new Uint8Array(compressedLength);
+  let pos = 0;
+  for (const part of parts2) {
+    compressed.set(part, pos);
+    pos += part.length;
+  }
+  const reader = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate")).getReader();
+  const rowBytes = width * channels + 1, expected = height * rowBytes;
+  let length = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      check2(length + value.length <= expected);
+      let rowStart = (rowBytes - length % rowBytes) % rowBytes;
+      for (; rowStart < value.length; rowStart += rowBytes) check2(value[rowStart] <= 4);
+      length += value.length;
+    }
+    check2(length === expected);
+  } catch (error) {
+    await reader.cancel().catch(() => {
+    });
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+  return { width, height };
+}
+
+// relay/worker-core.js
+var TTL_MS = 3 * 864e5;
+var MAX_PENDING = 8;
+var MAX_TOTAL = 48;
+var MAX_BODY = 540 * 1024;
+var tokenPattern = /^[a-f0-9]{64}$/;
+var idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+var encoder = new TextEncoder();
+var digest = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)));
+function equalDigests(left, right) {
+  if (typeof crypto.subtle.timingSafeEqual === "function") return crypto.subtle.timingSafeEqual(left, right);
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left[i] ^ right[i];
+  return diff === 0;
+}
+var verifierBytes = (value) => Uint8Array.from(value.match(/.{2}/g), (b) => Number.parseInt(b, 16));
+async function matchesVerifier(token, verifier) {
+  return equalDigests(await digest(token), verifierBytes(verifier));
+}
+async function matches(a, b) {
+  const [left, right] = await Promise.all([digest(a), digest(b)]);
+  return equalDigests(left, right);
+}
+function decodeBase64(encoded) {
+  const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+var hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+var validOrigin = (value) => {
+  try {
+    const url = new URL(value);
+    return url.origin === value && url.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+var HttpError = class extends Error {
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+};
+function require2(condition, status, code) {
+  if (!condition) throw new HttpError(status, code);
+}
+async function cappedBody(request) {
+  const size = request.headers.get("content-length");
+  require2(!size || /^\d+$/.test(size) && Number(size) <= MAX_BODY, 413, "too_large");
+  require2(request.body, 400, "invalid_candidate");
+  const reader = request.body.getReader();
+  const chunks = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > MAX_BODY) {
+        await reader.cancel();
+        throw new HttpError(413, "too_large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    throw new HttpError(400, "invalid_candidate");
+  }
+}
+async function parse(request) {
+  require2(request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() === "application/json", 415, "unsupported_type");
+  try {
+    const candidate = validateCandidate(await cappedBody(request));
+    require2(idPattern.test(candidate.id) && candidate.image.mime === "image/png", 400, "invalid_candidate");
+    const decoded = typeof Uint8Array.fromBase64 === "function" ? Uint8Array.fromBase64(candidate.image.base64) : decodeBase64(candidate.image.base64);
+    require2(decoded.length <= 384 * 1024, 413, "too_large");
+    await validatePng(decoded);
+    return {
+      version: 1,
+      id: candidate.id,
+      brand: candidate.brand,
+      name: candidate.name,
+      model: candidate.model,
+      actions: candidate.actions.map(({ name, muscle }) => ({ name, muscle })),
+      image: { mime: candidate.image.mime, base64: candidate.image.base64 },
+      ...candidate.gym ? { gym: candidate.gym } : {}
+    };
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400, "invalid_candidate");
+  }
+}
+var purge = (db, now) => db.prepare("DELETE FROM inbox WHERE expiresAt <= ?").bind(now);
+async function handle(request, env, now = Date.now()) {
+  const origin = request.headers.get("origin");
+  const headers = new Headers({
+    "Cache-Control": "no-store",
+    "Content-Type": "application/json; charset=utf-8",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Resource-Policy": "same-origin"
+  });
+  const reply = (status, body) => new Response(body === void 0 ? null : JSON.stringify(body), { status, headers });
+  try {
+    const url = new URL(request.url);
+    require2(validOrigin(env.APP_ORIGIN) && validOrigin(env.RELAY_ORIGIN) && env.APP_ORIGIN !== env.RELAY_ORIGIN && tokenPattern.test(env.WRITE_VERIFIER || "") && tokenPattern.test(env.READ_TOKEN || "") && !await matchesVerifier(env.READ_TOKEN, env.WRITE_VERIFIER) && env.DB && env.RATE_LIMITER, 503, "unavailable");
+    require2(!url.search && !url.hash, 404, "not_found");
+    const list = url.pathname === "/v1/items";
+    const item = /^\/v1\/items\/([a-f0-9-]+)$/.exec(url.pathname)?.[1];
+    require2(list || item && idPattern.test(item), 404, "not_found");
+    const write = request.method === "POST" && list;
+    require2(write || request.method === "GET" || request.method === "DELETE" && !list, 405, "method_not_allowed");
+    require2(write ? url.origin === env.RELAY_ORIGIN && !origin : url.origin === env.APP_ORIGIN && (!origin || origin === env.APP_ORIGIN), 403, "forbidden");
+    const supplied = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("authorization") || "")?.[1];
+    require2(supplied && (write ? await matchesVerifier(supplied, env.WRITE_VERIFIER) : await matches(supplied, env.READ_TOKEN)), 401, "unauthorized");
+    const rate = await env.RATE_LIMITER.limit({ key: write ? "writer" : "reader" });
+    if (!rate.success) {
+      headers.set("Retry-After", "60");
+      return reply(429, { error: "rate_limited" });
+    }
+    const db = env.DB;
+    if (write) {
+      const candidate = await parse(request);
+      const payload = JSON.stringify(candidate);
+      const hash = hex(await digest(payload));
+      const [, insert, existing] = await db.batch([
+        purge(db, now),
+        db.prepare(`INSERT INTO inbox(id,createdAt,expiresAt,name,brand,model,payload,hash)
+          SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM inbox WHERE payload IS NOT NULL) < ?
+          AND (SELECT COUNT(*) FROM inbox) < ? ON CONFLICT(id) DO NOTHING`).bind(candidate.id, now, now + TTL_MS, candidate.name, candidate.brand, candidate.model, payload, hash, MAX_PENDING, MAX_TOTAL),
+        db.prepare("SELECT hash,expiresAt, payload IS NULL AS acknowledged FROM inbox WHERE id = ?").bind(candidate.id)
+      ]);
+      const row2 = existing.results?.[0];
+      require2(row2, 429, "inbox_full");
+      require2(row2.hash === hash, 409, "id_reused");
+      return reply(insert.meta?.changes ? 201 : 200, { id: candidate.id, expiresAt: row2.expiresAt, acknowledged: Boolean(row2.acknowledged) });
+    }
+    if (list) {
+      const { results } = await db.prepare("SELECT id,name,brand,model,expiresAt FROM inbox WHERE payload IS NOT NULL AND expiresAt > ? ORDER BY createdAt ASC,id ASC LIMIT ?").bind(now, MAX_PENDING).all();
+      return reply(200, { items: results });
+    }
+    if (request.method === "DELETE") {
+      const ifMatch = request.headers.get("if-match");
+      require2(ifMatch, 428, "receipt_required");
+      const hash = /^"([0-9a-f]{64})"$/.exec(ifMatch)?.[1];
+      require2(hash, 412, "receipt_mismatch");
+      const [, existing] = await db.batch([
+        db.prepare("UPDATE inbox SET name='',brand='',model='',payload=NULL WHERE id=? AND expiresAt>? AND hash=? AND payload IS NOT NULL").bind(item, now, hash),
+        db.prepare("SELECT hash FROM inbox WHERE id=? AND expiresAt>?").bind(item, now)
+      ]);
+      require2(!existing.results.length || existing.results[0].hash === hash, 412, "receipt_mismatch");
+      return reply(204);
+    }
+    const row = await db.prepare("SELECT payload,hash FROM inbox WHERE id=? AND expiresAt>? AND payload IS NOT NULL").bind(item, now).first();
+    require2(row, 404, "not_found");
+    headers.set("ETag", '"' + row.hash + '"');
+    return reply(200, JSON.parse(row.payload));
+  } catch (error) {
+    return error instanceof HttpError ? reply(error.status, { error: error.code }) : reply(503, { error: "unavailable" });
+  }
+}
+var worker_core_default = {
+  fetch(request, env) {
+    return handle(request, env);
+  },
+  async scheduled(_controller, env) {
+    await purge(env.DB, Date.now()).run();
+  }
+};
+
+// relay/worker.js
+var worker_default = worker_core_default;
+export {
+  worker_default as default
+};
