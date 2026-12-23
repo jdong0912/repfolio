@@ -1,5 +1,5 @@
 import { mountCardio } from './cardio.js';
-import { button, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
+import { button, removeButton, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
@@ -29,7 +29,6 @@ const icons = {
   check: 'm5 12 4 4L19 7',
   chevron: 'm6 9 6 6 6-6',
   more: 'M4 12h.1m7.9 0h.1m7.9 0h.1',
-  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7',
   grip: 'M9 5h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 19h.1m5.9 0h.1',
   strength: 'M3 8v8m4-10v12m10-12v12m4-10v8M7 12h10',
 };
@@ -971,7 +970,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
     // Preserve the existing grid and avoid implying this archive entry has any shared history or notes.
     if (orphan) head.append(Object.assign(el('span'), { ariaHidden: 'true' }));
     else head.append(tool('info', '查看' + label + '的详情', () => details(entry), 'accent'));
-    head.append(tool('trash', '移除' + label, () => removeMovement(entry)));
+    head.append(removeButton('移除' + label, () => removeMovement(entry)));
     frame.append(head);
     if (!open) return frame;
     if (orphan) {

@@ -57,6 +57,17 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await p.getByLabel('主力部位',{exact:true}).nth(0).selectOption('quads');
     await p.getByLabel('主力部位',{exact:true}).nth(1).selectOption('hamstrings');
     await f('正式组').fill('3');await f('热身组').fill('2');
+    const removeDir=(page,n)=>btn(page,'移除备选方向 '+n);
+    assert.doesNotMatch(await p.locator('dialog:modal').innerText(),/任选一个方向|移除/);
+    for(const row of await p.locator('.plan-direction').all()){
+      const [name,part,remove,icon]=await Promise.all(['input','select','button','button svg'].map(s=>row.locator(s).boundingBox()));
+      const cy=b=>b.y+b.height/2;
+      assert(remove.width>=44 && remove.height>=44 && Math.abs(cy(name)-cy(part))<1 && Math.abs(cy(name)-cy(remove))<1 && Math.abs(cy(name)-cy(icon))<1);
+      assert(name.x+name.width<=part.x && part.x+part.width<=remove.x && remove.x+remove.width<=width);
+    }
+    if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'-directions.png'});
+    await tap('＋ 添加备选方向');await removeDir(p,3).tap();
+    assert.equal(await f('方向名称').inputValue(),'合成方向乙');
     assert(await p.locator('dialog:modal').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
     await tap('保存'); await saved(p);
     await layout(p,false,'添加训练项');
@@ -65,7 +76,7 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await layout(p,true,'添加训练项');
     await tap('排序');await tap('合成心肺 上移');await tap('保存排序');await saved(p);
     assert.match(await p.locator('#plans-view .plan-row').first().innerText(),/合成心肺/);
-    await p.locator('#plans-view .plan-row').last().tap();await f('正式组').fill('17');await tap('取消');await saved(p);
+    await p.locator('#plans-view .plan-row').last().tap();await removeDir(p,2).tap();await f('正式组').fill('17');await tap('取消');await saved(p);
     assert.equal((await p.locator('.plan-capacity > .plan-section').textContent()).trim(),'正式组容量3 组');
     if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'.png'});
     await disconnect(ctx);
@@ -80,6 +91,13 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await openBackup(q);await pick(q,bytes);await btn(q,'确认导入').tap();await saved(q);
     await q.locator('#open-plans').tap();await q.getByRole('button',{name:/力量 \+ 心肺/}).tap();
     assert.deepEqual((await exportBackup(q)).snapshot.data,snapshot.data);
+    await q.locator('#open-plans').tap();await q.locator('#plans-view .plan-row').last().tap();await removeDir(q,1).tap();
+    assert.equal(await q.getByRole('button',{name:/^移除备选方向/}).count(),0);
+    assert.equal(await q.getByLabel('方向名称',{exact:true}).inputValue(),'合成方向乙');
+    await btn(q,'保存').tap();await saved(q);
+    const retained=(await exportBackup(q)).snapshot.data.training_ideas[0].days[0].items[1];
+    const original=idea.days[0].items[1];
+    assert.deepEqual(retained,{...original,directions:[original.directions[1]]});
     await p.locator('#open-plans').tap();await tap('训练日操作');
     assert.deepEqual(await p.locator('dialog:modal .body button').allTextContents(),['重命名','删除训练日']);
     await tap('重命名');assert.equal(await btn(p,'删除训练日').count(),0);

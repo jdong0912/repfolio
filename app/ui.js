@@ -13,6 +13,19 @@ export function button(label, click, cls = '') {
   return node;
 }
 
+export function removeButton(label, click) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  path.setAttribute('d', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7');
+  svg.append(path);
+  const node = button(svg, click, 'workout-tool');
+  node.setAttribute('aria-label', label);
+  return node;
+}
+
 export const input = (label, value = '', tag = 'input') => {
   const field = el(tag);
   field.setAttribute('aria-label', label);

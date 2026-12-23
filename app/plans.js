@@ -1,7 +1,7 @@
 import { sortIcon } from './list-order.js';
 import { newId, check } from './model.js';
 import { planParts, planCapacity, primaryIdea, selectIdea } from './plan-model.js';
-import { button, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
+import { button, removeButton, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
 
 const textField = (label, value = '') => {
   const ctl = input(label, value);
@@ -168,9 +168,9 @@ export function mountPlans(root, current, commit) {
         directions.append(field('主力部位',row.part),add);
       }
       else {
-        directions.append(section('备选方向',add),hint('任选一个方向，共用本项组数'));
-        for (const row of rows) {
-          const drop = button('移除',() => {rows.splice(rows.indexOf(row),1);refresh();},'plan-link');
+        directions.append(section('备选方向',add));
+        for (const [index,row] of rows.entries()) {
+          const drop = removeButton('移除备选方向 '+(index+1),() => {rows.splice(index,1);refresh();});
           directions.append(el('div','plan-direction',field('方向名称',row.label),field('主力部位',row.part),drop));
         }
       }
