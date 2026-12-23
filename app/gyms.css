@@ -53,13 +53,6 @@
   stroke-linejoin: round;
 }
 .gym-equipment-count > span { text-box: trim-both cap alphabetic; }
-.gym-locations .gym-row .title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-}
 .gym-row-accessories { display: inline-flex; align-items: center; gap: 18px; }
 .gym-visit-count {
   flex: none; display: inline-flex; align-items: center; gap: 4px;

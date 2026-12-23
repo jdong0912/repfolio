@@ -119,7 +119,21 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
         assert.equal(await gymRow(id).getByRole('img',{name:'已关联器械 '+n+' 项',exact:true}).count(),1);
       }
       assert.equal(await gymRow('g6').locator('.gym-equipment-count').count(),0);
-      assert.equal(Math.round((await gymRow('g5').boundingBox()).height),84);
+      assert.equal(await gymRow('g4').locator('.gym-row-subtitle .clip').count(),0);
+      // Compare the long row to the original title and plain-city caption
+      // at the same width. Only the city can visually elide; never the name.
+      const heights=await gymRow('g5').evaluate(row=>{
+        const before=row.cloneNode(true), sub=before.querySelector('.gym-row-subtitle');
+        sub.className='sub';
+        sub.textContent=sub.querySelector('.clip').textContent;
+        before.style.visibility='hidden';
+        row.parentElement.append(before);
+        const result=[row.getBoundingClientRect().height,before.getBoundingClientRect().height];
+        before.remove();
+        return result;
+      });
+      assert(heights[0]<=heights[1], 'count must not enlarge long rows');
+      assert.equal(await gymRow('g5').locator('.title').textContent(),seed.data.gyms.find(g=>g.id==='g5').name);
       const positions=await gymRow('g5').evaluate(row=>{
         const city=row.querySelector('.gym-row-subtitle .clip'),count=row.querySelector('.gym-equipment-count'),visit=row.querySelector('.gym-visit-count');
         return [city.scrollWidth>city.clientWidth,city.getBoundingClientRect().right<=count.getBoundingClientRect().left,count.getBoundingClientRect().right<visit.getBoundingClientRect().left];
