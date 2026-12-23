@@ -1,6 +1,6 @@
 import { cableBuiltins, cableDirectory, cableOriginalBuiltins, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
 import { validateCardio } from './cardio-model.js';
-import { validateWorkouts, workoutImages } from './workout-model.js';
+import { validWorkoutDate, validateWorkouts, workoutImages } from './workout-model.js';
 
 // The catalog format is independent of the IndexedDB and ZIP versions.
 // Only known fields change on edit. Never reconstruct a stored record from a form.
@@ -29,14 +29,17 @@ export const collections = ['equipment', 'actions', 'gyms', 'gym_equipment'];
 export const version = 8;
 export const empty = () => ({ version, equipment: [], actions: [], gyms: [], gym_equipment: [] });
 // Import is deliberately initialization only; a past revision is not library content.
+const isDayOrderMap = value => isRecord(value) && Object.prototype.toString.call(value) === '[object Object]';
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
 export const importUnavailable = '本机已有资料，只能在空白库导入。已有资料不会被覆盖。';
 export function canImport({ data, media }) {
   return media.size === 0 && collections.every((key) => data[key].length === 0) &&
     (data.cable_definitions?.length ?? 0) === 0 && (data.cable_metadata?.length ?? 0) === 0 &&
     (data.cable_station_notes?.length ?? 0) === 0 && (data.calendar_color_rules?.length ?? 0) === 0 &&
+    (!Object.hasOwn(data, 'session_day_order') || (isDayOrderMap(data.session_day_order) &&
+      Object.entries(data.session_day_order).every(([date, refs]) => date.length === 10 && validWorkoutDate(date) && Array.isArray(refs) && refs.length === 0))) &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) ||
-      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules') &&
+      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules' || key === 'session_day_order') &&
     (data.cardio?.length ?? 0) === 0 &&
     (data.workouts?.length ?? 0) === 0;
 }
@@ -155,6 +158,19 @@ export function validate(data, media) {
   }
   validateWorkouts(data);
   validateCardio(data);
+  if (Object.hasOwn(data, 'session_day_order')) {
+    const order = data.session_day_order;
+    const error = '当天训练排序格式无效';
+    check(isDayOrderMap(order), error);
+    // Old v8 clients understand neither this preference nor its references.
+    // The referenced session may therefore have been deleted or moved. Accept
+    // those stale references, but never show them for a different date or type.
+    for (const [date, refs] of Object.entries(order)) {
+      check(date.length === 10 && validWorkoutDate(date) && Array.isArray(refs) &&
+        Array.from(refs).every(ref => typeof ref === 'string' && /^(strength|cardio):[A-Za-z0-9_-]{1,160}$/.test(ref) && ref.trim() === ref) &&
+        new Set(refs).size === refs.length, error);
+    }
+  }
   const equipment = ids(data.equipment);
   const gyms = ids(data.gyms);
   if (Object.hasOwn(data, 'gym_order')) {

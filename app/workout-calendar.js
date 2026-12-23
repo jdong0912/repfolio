@@ -1,7 +1,9 @@
+import { orderedSessions } from './day-order.js';
+import { sortIcon } from './list-order.js';
 import { cardioTypes } from './cardio-model.js';
 import { cardioDisplayName, cardioGlyph } from './cardio.js';
 import { button, el, field, hint, input, sheet, submit } from './ui.js';
-import { workoutBadgeColor, localWorkoutDate, validWorkoutDate, workoutOrder } from './workout-model.js';
+import { workoutBadgeColor, localWorkoutDate, validWorkoutDate } from './workout-model.js';
 
 const iso = (year, month, day) => [String(year).padStart(4, '0'), String(month).padStart(2, '0'),
   String(day).padStart(2, '0')].join('-');
@@ -41,12 +43,13 @@ export function workoutMonthWeeks(date) {
     }));
 }
 
-export function groupWorkoutDates(workouts) {
+export function groupWorkoutDates(workouts, order) {
   const byDate = new Map();
-  for (const w of [...workouts].sort((a, b) => Number(a.cardio === true) - Number(b.cardio === true) || workoutOrder(a, b))) {
+  for (const w of workouts) {
     if (!byDate.has(w.date)) byDate.set(w.date, []);
     byDate.get(w.date).push(w);
   }
+  for (const [date, sessions] of byDate) byDate.set(date, orderedSessions(sessions, order?.[date]));
   return byDate;
 }
 
@@ -165,8 +168,8 @@ export function dateLabel(date) {
   return year + ' 年 ' + month + ' 月 ' + day + ' 日';
 }
 
-export function workoutCalendar({ selected, today, workouts, rules, onSelect, onOpen }) {
-  const entries = groupWorkoutDates(workouts);
+export function workoutCalendar({ selected, today, workouts, rules, dayOrder, onOrder, onSelect, onOpen }) {
+  const entries = groupWorkoutDates(workouts, dayOrder);
   let anchorDay = parts(selected)[2];
   const monthTitle = el('h2', 'workout-month-title');
   monthTitle.id = 'workout-month-title';
@@ -208,7 +211,10 @@ export function workoutCalendar({ selected, today, workouts, rules, onSelect, on
   listHeading.id = 'workout-day-heading';
   listHeading.setAttribute('aria-live', 'polite');
   const rows = el('div', 'workout-records');
-  const results = el('section', 'workout-day-results', listHeading, rows);
+  const sort = button(sortIcon(), () => onOrder(selected, entries.get(selected)), 'day-order-trigger accent');
+  sort.setAttribute('aria-label', '调整当天训练顺序');
+  const resultHeader = el('div', 'day-results-header', listHeading, sort);
+  const results = el('section', 'workout-day-results', resultHeader, rows);
   results.setAttribute('aria-labelledby', listHeading.id);
   const cal = el('div', 'workout-calendar', heading, grid, results);
   let selectedControl;
@@ -275,6 +281,7 @@ export function workoutCalendar({ selected, today, workouts, rules, onSelect, on
     const shownDay = el('time', '', dateLabel(selected));
     shownDay.dateTime = selected;
     listHeading.replaceChildren(shownDay);
+    sort.hidden = sessions.length < 2 || !onOrder;
     rows.replaceChildren();
     if (!sessions.length) {
       rows.append(hint('这天没有训练记录。'));

@@ -19,9 +19,12 @@ const counts = (data, media) =>
 const customCount = (data) => data.cable_definitions?.length ?? 0;
 const cardioCount = (data) => data.cardio?.length ?? 0;
 const workoutCount = (data) => data.workouts?.length ?? 0;
+// Empty preference values have no meaning and require no archive entry.
+const dayOrderEntries = data => Object.entries(data.session_day_order ?? {}).filter(([, refs]) => refs.length);
+const dayOrderCount = data => dayOrderEntries(data).length;
 function verifySeed(manifest, data) {
   check(manifest.kind !== 'seed' || (customCount(data) === 0 &&
-    !(data.cable_metadata?.length) && !(data.cable_station_notes?.length) && !data.calendar_color_rules?.length && !data.gym_order && workoutCount(data) === 0 && cardioCount(data) === 0),
+    !(data.cable_metadata?.length) && !(data.cable_station_notes?.length) && !data.calendar_color_rules?.length && !data.gym_order && dayOrderCount(data) === 0 && workoutCount(data) === 0 && cardioCount(data) === 0),
   '初始资源包不能包含自建目录用法、绳索动作资料、训练记录或私人排序');
 }
 async function digest(bytes) {
@@ -38,6 +41,9 @@ export async function pack({ data, media, manifest = {} }) {
     files['data/' + table + '.json'] = encode(data[table]);
     delete extra[table];
   }
+  const dayOrder = dayOrderEntries(data);
+  if (dayOrder.length) extra.session_day_order = Object.fromEntries(dayOrder);
+  else delete extra.session_day_order;
   files['data/catalog.json'] = encode(extra);
   for (const [path, blob] of media) files[path] = new Uint8Array(await blob.arrayBuffer());
   const hashes = {};
@@ -54,6 +60,7 @@ export async function pack({ data, media, manifest = {} }) {
       cable_metadata: data.cable_metadata?.length ?? 0,
       ...(data.cable_station_notes?.length ? { cable_station_notes: data.cable_station_notes.length } : {}),
       ...(data.calendar_color_rules?.length ? { calendar_color_rules: data.calendar_color_rules.length } : {}),
+      ...(dayOrder.length ? { session_day_order: dayOrder.length } : {}),
       workouts: workoutCount(data), cardio: cardioCount(data) },
     files: hashes,
   });
@@ -174,6 +181,9 @@ export async function unpack(file, verify = verifyPhoto) {
   validate(data, media);
   verifySeed(manifest, data);
   // An older v8 exporter preserves unknown catalog fields but not their counts.
+  if (Object.hasOwn(manifest.counts, 'session_day_order')) {
+    check(manifest.counts.session_day_order === dayOrderCount(data), '当天训练排序日期数量不符');
+  }
   if (Object.hasOwn(manifest.counts, 'calendar_color_rules')) {
     check(manifest.counts.calendar_color_rules === (data.calendar_color_rules?.length ?? 0), '日历颜色规则数量不符');
   }

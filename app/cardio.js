@@ -1,3 +1,4 @@
+import { forgetSessionPosition } from './day-order.js';
 import { button, el, hint, field, confirmChange } from './ui.js';
 import { gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
@@ -133,7 +134,10 @@ export function mountCardio(root, { current, write, returnCalendar }) {
       const edit = button('编辑', () => show(() => editor(r, true)), 'accent cardio-history-link');
       const remove = button('删除这次有氧', () => {
         confirmChange('这次有氧记录将从本机删除。', '删除有氧', async () => {
-          await write((data) => { data.cardio = data.cardio.filter((item) => item.id !== r.id); });
+          await write((data) => {
+            data.cardio = data.cardio.filter((item) => item.id !== r.id);
+            forgetSessionPosition(data, r.date, 'cardio:' + r.id);
+          });
           document.querySelector('dialog[open]')?.close();
           stack.pop();
           if (top()) {
@@ -247,6 +251,11 @@ export function mountCardio(root, { current, write, returnCalendar }) {
           else {
             const index = data.cardio.findIndex((r) => r.id === record.id);
             if (index < 0) throw new Error('这条有氧记录已删除');
+            const oldDate = data.cardio[index].date;
+            if (oldDate !== update.date) {
+              forgetSessionPosition(data, oldDate, 'cardio:' + record.id);
+              forgetSessionPosition(data, update.date, 'cardio:' + record.id);
+            }
             data.cardio[index] = update;
           }
         });

@@ -2012,6 +2012,8 @@ const scenarios = {
     console.log('history-only movement: restore, display, isolation, and round trip passed');
   },
   async workoutData() {
+    const { dayOrderFlow } = await import('./day-order-flow.js');
+    await dayOrderFlow({browser, options, open, openBackup, exportBackup, pick, saved});
     await workoutFlow({
       assertPeerOriginDisconnected, catalogRevision, browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {

@@ -260,10 +260,10 @@ function gymDetail(id, options, resume) {
   history.append(el('i', 'arrow'));
   function showHistory(position) {
     const detailScroll = p.dialog.scrollTop;
-    const groups = groupWorkoutDates(historySessions());
+    const groups = groupWorkoutDates(historySessions(), current().data.session_day_order);
     const body = el('div', 'gym-history', hint(gym.name));
-    // Mixed strength/cardio session ordering is calendar-specific within a
-    // date. Sort the DATE keys independently so cardio-only days stay in order.
+    // Share the calendar’s within-day session order, but keep gym-history
+    // DATE headings newest first, including cardio-only days.
     for (const date of [...groups.keys()].sort().reverse()) {
       const time = el('time', '', dateLabel(date));
       time.dateTime = date;

@@ -4,7 +4,9 @@ import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { historyDate as showDate, historyList, cableNotePanels } from './action-history.js';
-import { calendarSessions, workoutCalendar } from './workout-calendar.js';
+import { calendarSessions, workoutCalendar, dateLabel } from './workout-calendar.js';
+import { openDayOrder } from './day-order-sheet.js';
+import { forgetSessionPosition, saveDayOrder } from './day-order.js';
 import { orderGesture, sortIcon } from './list-order.js';
 import { catalogTypes, gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
@@ -509,7 +511,12 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     return enqueue((data) => {
       const w = (data.workouts ?? []).find((row) => row.id === id);
       if (!w) throw new Error('这次训练已不存在');
+      const date = w.date;
       mutate(w);
+      if (date !== w.date) {
+        forgetSessionPosition(data, date, 'strength:' + w.id);
+        forgetSessionPosition(data, w.date, 'strength:' + w.id);
+      }
     }, { after, key, sheetError });
   }
 
@@ -693,7 +700,10 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
         panel.dialog.close();
         confirmChange('将删除这次训练的所有动作和组。此操作无法撤销。', '删除训练', async () => {
           const confirm = document.querySelector('dialog[open]');
-          await enqueue((data) => { data.workouts = data.workouts.filter((item) => item.id !== w.id); },
+          await enqueue((data) => {
+            data.workouts = data.workouts.filter((item) => item.id !== w.id);
+            forgetSessionPosition(data, w.date, 'strength:' + w.id);
+          },
             { sheetError: true, after: leave });
           confirm?.close();
         });
@@ -1029,6 +1039,11 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       const data = current().data;
       const calendar = workoutCalendar({
         today, selected: selectedDate ?? today, workouts: calendarSessions(data), rules: data.calendar_color_rules,
+        dayOrder: data.session_day_order,
+        onOrder: (date, sessions) => openDayOrder(sessions, dateLabel(date), async (expected, order) => {
+          await enqueue(draft => saveDayOrder(draft, date, expected, order),
+            {sheetError:true, after:() => render()});
+        }),
         onSelect: (date) => { selectedDate = date; },
         onOpen: (session) => session.cardio === true ? enterCardio(() => cardio.detail(session)) : enter(session),
       });
