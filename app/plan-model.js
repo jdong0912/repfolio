@@ -48,9 +48,8 @@ export function validatePlans(ideas) {
     rows(idea.days, day => {
       require(validName(day.name));
       rows(day.items, item => {
-        require(validName(item.name));
         if (item.kind === 'cardio') {
-          require(integer(item.minutes,1) && !['directions','warmup_sets','work_sets'].some(k => Object.hasOwn(item,k)));
+          require(validName(item.name) && integer(item.minutes,1) && !['directions','warmup_sets','work_sets'].some(k => Object.hasOwn(item,k)));
         } else {
           require(item.kind === 'strength' && !Object.hasOwn(item,'minutes') &&
             integer(item.warmup_sets,0) && integer(item.work_sets,0));
@@ -61,6 +60,8 @@ export function validatePlans(ideas) {
     });
   });
 }
+export const planItemLabel = item => item.kind === 'strength' ? item.directions.map(d => d.name).join(' / ') : item.name;
+
 export function planCapacity(days) {
   const result = { working:0, warmup:0, minutes:0, parts:new Map(), choices:new Map() };
   for (const day of days) for (const item of day.items) {
