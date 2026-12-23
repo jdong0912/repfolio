@@ -1,3 +1,4 @@
+import { sortIcon } from './list-order.js';
 import { newId, check } from './model.js';
 import { planParts, planCapacity, primaryIdea, selectIdea } from './plan-model.js';
 import { button, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
@@ -27,14 +28,33 @@ const short = (day) => {
 };
 const action = (text, fn) => button(text,fn,'plan-link');
 const section = (title, ...controls) => el('div','plan-section',el('h3','',title),...controls);
-const capLabel = (n) => n + ' 组';
-function capacity(days, title) {
-  const c = planCapacity(days);
-  const node = el('section','plan-capacity',section(title,el('strong','',c.working + ' 正式组')));
-  const stats = el('div','plan-totals');
-  for (const [p,n] of c.parts) stats.append(el('span','',planParts[p] + ' ' + capLabel(n)));
-  for (const [key,n] of c.choices) stats.append(el('span','',key.split('|').map(k => planParts[k]).join(' / ') + ' 共 ' + capLabel(n) + '（择一）'));
-  node.append(stats,hint('仅统计主力部位的正式组，不含热身和有氧。'));
+function menuButton(label, fn) {
+  const more=button('⋯',fn,'plan-more');
+  more.setAttribute('aria-label',label);more.setAttribute('aria-haspopup','dialog');
+  return more;
+}
+function listHeading(title, count, onSort) {
+  const row=section(title);
+  if (count>1) {
+    const sort=button(sortIcon(),onSort,'plan-sort-trigger');
+    sort.setAttribute('aria-label','排序');sort.setAttribute('aria-haspopup','dialog');
+    row.append(sort);
+  }
+  return row;
+}
+const addRow=(label,fn)=>button('＋ '+label,fn,'plan-list-add');
+function capacity(days,title) {
+  const c=planCapacity(days), stats=el('dl','plan-totals');
+  const number=(n)=>el('span','plan-measure',el('b','',String(n)),el('small','',' 组'));
+  function metric(label,n,choice=false) {
+    const name=el('dt','',label);
+    if(choice)name.append(el('small','plan-conditional','择一'));
+    stats.append(el('div','plan-metric'+(choice?' plan-metric-choice':''),name,el('dd','',number(n))));
+  }
+  for(const [p,n] of c.parts)metric(planParts[p],n);
+  for(const [key,n] of c.choices)metric(key.split('|').map(k=>planParts[k]).join(' / '),n,true);
+  const node=el('section','plan-capacity',section(title,number(c.working)));
+  if(stats.childElementCount)node.append(stats);
   return node;
 }
 
@@ -64,14 +84,14 @@ export function mountPlans(root, current, commit) {
   function ideaMenu(idea) {
     const p = sheet('思路操作','关闭','menu');
     p.body.append(button('编辑思路',() => { p.dialog.close(); ideaEditor(idea); },'menu'),
-      button('删除思路',() => remove('删除思路','将删除「'+idea.name+'」和其中的全部训练日及训练项。不会更改训练记录。',() =>
+      button('删除思路',() => remove('删除思路','将删除「'+idea.name+'」和其中的全部训练日及训练项。不会更改训练记录',() =>
         change(idea,(all,i,data) => { all.splice(i,1); selectIdea(data,all[0]?.id ?? null); },() => {dayId=null;})),'menu danger'));
   }
   function ideaEditor(idea) {
     const p = sheet(idea ? '编辑思路' : '新建训练思路');
     const name = textField('思路名称',idea?.name);
     const cycle = quantity('循环天数',idea?.cycle_days,1,false);
-    submit(p,[field('思路名称',name),field('循环天数（可选）',cycle),hint('只定义每轮的长度，不安排日期或休息日。')], async () => {
+    submit(p,[field('思路名称',name),field('循环天数（可选）',cycle),hint('只定义每轮的长度，不安排日期或休息日')], async () => {
       const id = idea?.id ?? newId();
       await change(idea,(all,i,data) => {
         const row = idea ? all[i] : {id,days:[]};
@@ -98,7 +118,7 @@ export function mountPlans(root, current, commit) {
     }
   }
   function dayEditor(idea, day) {
-    const p = sheet(day ? '编辑训练日' : '添加训练日');
+    const p = sheet(day ? '重命名训练日' : '添加训练日');
     const name = textField('训练日名称',day?.name);
     submit(p,[field('训练日名称',name)],async () => {
       const id = day?.id ?? newId();
@@ -108,18 +128,12 @@ export function mountPlans(root, current, commit) {
       },() => {dayId = id;});
       p.dialog.close();
     });
-    if (!day) return;
-    p.body.append(button('复制训练日', () => p.run(async () => {
-      const copy = structuredClone(day);
-      copy.id = newId(); copy.name = day.name.slice(0,155) + '（副本）';
-      for (const item of copy.items) {
-        item.id = newId();
-        for (const d of item.directions ?? []) d.id = newId();
-      }
-      await saveIdea(idea,i => i.days.push(copy),() => {dayId = copy.id;});
-      p.dialog.close();
-    }),'menu accent'),button('删除训练日',() => remove('删除训练日','将删除这个训练日及其中的训练项。',() =>
-      saveIdea(idea,i => {i.days = i.days.filter(d => d.id !== day.id);},() => {dayId = null;})),'menu danger'));
+  }
+  function dayMenu(idea,day) {
+    const p=sheet('训练日操作','关闭','menu');
+    p.body.append(button('重命名',()=>{p.dialog.close();dayEditor(idea,day);},'menu'),
+      button('删除训练日',()=>remove('删除训练日','将删除「'+day.name+'」及其中的训练项。不会更改训练记录',()=>
+        saveIdea(idea,i=>{i.days=i.days.filter(d=>d.id!==day.id);},()=>{dayId=null;})),'menu danger'));
   }
   function itemEditor(idea, day, item) {
     const p = sheet(item ? '编辑训练项' : '添加训练项');
@@ -154,7 +168,7 @@ export function mountPlans(root, current, commit) {
         directions.append(field('主力部位',row.part),add);
       }
       else {
-        directions.append(section('备选方向',add),hint('任选一个方向，共用本项组数。'));
+        directions.append(section('备选方向',add),hint('任选一个方向，共用本项组数'));
         for (const row of rows) {
           const drop = button('移除',() => {rows.splice(rows.indexOf(row),1);refresh();},'plan-link');
           directions.append(el('div','plan-direction',field('方向名称',row.label),field('主力部位',row.part),drop));
@@ -179,7 +193,7 @@ export function mountPlans(root, current, commit) {
       });
       p.dialog.close();
     });
-    if (item) p.body.append(button('删除训练项',() => remove('删除训练项','只删除此思路内的训练项。',() =>
+    if (item) p.body.append(button('删除训练项',() => remove('删除训练项','只删除此思路内的训练项',() =>
       saveIdea(idea,i => {const d=i.days.find(d => d.id === day.id);d.items=d.items.filter(o=>o.id!==item.id);})), 'menu danger'));
   }
   function reorder(idea,day) {
@@ -213,9 +227,10 @@ export function mountPlans(root, current, commit) {
     title.id='plans-heading';title.tabIndex=-1;
     const header=el('header','plan-header');
     if (day && mode==='ideas') {
-      header.append(action('‹ '+idea.name,()=>go(()=>{dayId=null;})),el('div','heading',title,action('编辑训练日',()=>dayEditor(idea,day))));
+      header.classList.add('plan-day-header');
+      header.append(button('‹ '+idea.name,()=>go(()=>{dayId=null;}),'plan-back'),el('div','heading',title,menuButton('训练日操作',()=>dayMenu(idea,day))));
       const cap=planCapacity([day]);
-      header.append(hint(day.items.length+' 个训练项 · '+short(day)+(cap.warmup?' · 热身 '+cap.warmup+' 组':'')));
+      header.append(el('p','plan-meta',day.items.length+' 个训练项 · '+short(day)+(cap.warmup?' · 热身 '+cap.warmup+' 组':'')));
     } else {
       const tools=el('div','');
       if(mode==='ideas'){
@@ -239,16 +254,14 @@ export function mountPlans(root, current, commit) {
         toggle.setAttribute('aria-haspopup','dialog');
         heading.replaceChildren(toggle);
       }
-      const more=button('⋯',()=>ideaMenu(idea),'plan-more');
-      more.setAttribute('aria-label','思路操作');more.setAttribute('aria-haspopup','dialog');
-      root.append(el('div','plan-name',heading,more),
-        hint((idea.cycle_days ? '每 '+idea.cycle_days+' 天一循环 · ' : '')+idea.days.length+' 个训练日'),
-        section('训练日',...(idea.days.length>1?[action('排序',()=>reorder(idea,null))]:[]),action('＋ 添加训练日',()=>dayEditor(idea,null))));
+      root.append(el('div','plan-intro',el('div','plan-name',heading,menuButton('思路操作',()=>ideaMenu(idea))),
+        el('p','plan-meta',(idea.cycle_days ? '每 '+idea.cycle_days+' 天一循环 · ' : '')+idea.days.length+' 个训练日')),
+        listHeading('训练日',idea.days.length,()=>reorder(idea,null)));
       for(const d of idea.days)root.append(button(el('div','plan-row-content',el('strong','',d.name),el('small','',short(d)),el('span','plan-chevron','›')),()=>go(()=>{dayId=d.id;}),'plan-row'));
-      if(!idea.days.length)root.append(hint('尚未添加训练日。'));
-      root.append(capacity(idea.days,'每循环容量'));
+      if(!idea.days.length)root.append(hint('尚未添加训练日'));
+      root.append(addRow('添加训练日',()=>dayEditor(idea,null)),capacity(idea.days,'每循环正式组容量'));
     } else {
-      root.append(section('训练项',...(day.items.length>1?[action('排序',()=>reorder(idea,day))]:[]),action('＋ 添加训练项',()=>itemEditor(idea,day,null))));
+      root.append(listHeading('训练项',day.items.length,()=>reorder(idea,day)));
       if(day.items.some(i=>i.kind==='strength'))root.append(el('div','plan-columns plan-column-names',el('span','',''),el('span','','热身'),el('span','','正式')));
       day.items.forEach((item,idx)=>{
         const sub=item.kind==='strength'?(item.directions.length>1?item.directions.map(d=>d.name).join(' / ')+' · 择一':[item.directions[0].name===item.name?'':item.directions[0].name,planParts[item.directions[0].part]].filter(Boolean).join(' · ')):'有氧';
@@ -258,8 +271,8 @@ export function mountPlans(root, current, commit) {
         else content.append(el('span','plan-minutes',item.minutes+' 分钟'));
         root.append(button(content,()=>itemEditor(idea,day,item),'plan-row'));
       });
-      if(!day.items.length)root.append(hint('尚未添加训练项。'));
-      root.append(capacity([day],'主力部位容量'));
+      if(!day.items.length)root.append(hint('尚未添加训练项'));
+      root.append(addRow('添加训练项',()=>itemEditor(idea,day,null)),capacity([day],'正式组容量'));
     }
   }
   render();
