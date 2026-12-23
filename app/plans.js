@@ -1,7 +1,7 @@
 import { gripIcon, orderGesture, sortIcon } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
 import { newId, check } from './model.js';
-import { planParts, planItemLabel, planCapacity, primaryIdea, selectIdea } from './plan-model.js';
+import { planParts, planItemLabel, planCapacity, primaryIdea, selectIdea, pinnedIdea, pinIdea } from './plan-model.js';
 import { button, removeButton, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
 
 const textField = (label, value = '') => {
@@ -33,6 +33,19 @@ function menuButton(label, fn) {
   const more=button('⋯',fn,'plan-more');
   more.setAttribute('aria-label',label);more.setAttribute('aria-haspopup','dialog');
   return more;
+}
+function ideaName(idea,pinned) {
+  const label=el('span','plan-choice-name',el('span','',idea.name));
+  if (pinned) {
+    const ns='http://www.w3.org/2000/svg';
+    const pin=document.createElementNS(ns,'svg'), path=document.createElementNS(ns,'path');
+    pin.classList.add('plan-pin');pin.setAttribute('viewBox','0 0 24 24');
+    path.setAttribute('d','M7 2h10v2l-1.5 1v5L19 14v2h-6v4l-1 3-1-3v-4H5v-2l3.5-4V5L7 4z');
+    path.setAttribute('transform','rotate(35 12 12)');pin.append(path);
+    pin.setAttribute('role','img');pin.setAttribute('aria-label','已置顶');
+    label.append(pin);
+  }
+  return label;
 }
 function listHeading(title, count, onSort, items) {
   const group=el('div','plan-heading-group',el('h3','',title));
@@ -92,9 +105,16 @@ export function mountPlans(root, current, commit) {
   }
   function ideaMenu(idea) {
     const p = sheet('思路操作','关闭','menu');
-    p.body.append(button('编辑思路',() => { p.dialog.close(); ideaEditor(idea); },'menu'),
+    const previous=pinnedIdea(current().data)?.id, pinned=previous===idea.id;
+    p.body.append(button(pinned?'取消置顶':'置顶',()=>p.run(async()=>{
+      await change(idea,(_all,_i,data)=>{
+        check(pinnedIdea(data)?.id===previous,'置顶状态已更新，请关闭并重新打开');
+        pinIdea(data,pinned?null:idea.id);
+      });
+      p.dialog.close();
+    }),'menu'),button('编辑思路',() => { p.dialog.close(); ideaEditor(idea); },'menu'),
       button('删除思路',() => remove('删除思路','将删除「'+idea.name+'」和其中的全部训练日及训练项。不会更改训练记录',() =>
-        change(idea,(all,i,data) => { all.splice(i,1); selectIdea(data,all[0]?.id ?? null); },() => {dayId=null;})),'menu danger'));
+        change(idea,(all,i,data) => { if(pinnedIdea(data)?.id===idea.id) pinIdea(data,null); all.splice(i,1); selectIdea(data,all[0]?.id ?? null); },() => {dayId=null;})),'menu danger'));
   }
   function ideaEditor(idea) {
     const p = sheet(idea ? '编辑思路' : '新建训练思路');
@@ -114,9 +134,10 @@ export function mountPlans(root, current, commit) {
   }
   function switchIdea(currentIdea) {
     const p = sheet('切换思路','关闭','picker');
-    for (const idea of ideas()) {
+    const pin=pinnedIdea(current().data), all=ideas();
+    for (const idea of pin ? [pin,...all.filter(i=>i.id!==pin.id)] : all) {
       const active = idea.id === currentIdea.id;
-      const row = button(el('span','plan-choice-name',idea.name),() => p.run(async () => {
+      const row = button(ideaName(idea,idea.id===pin?.id),() => p.run(async () => {
         if (!active) await change(idea,(_all,_index,data) => selectIdea(data,idea.id),() => {dayId=null;});
         p.dialog.close();
         if (!active) scroller.scrollTop = 0;
@@ -296,11 +317,12 @@ export function mountPlans(root, current, commit) {
     if(mode==='venues'){root.append(el('p','plan-empty','暂无场馆方案'));return;}
     if(!idea){root.append(el('div','plan-empty',el('strong','','还没有训练思路'),action('创建训练思路',()=>ideaEditor(null))));return;}
     if(!day){
-      const heading=el('h2','',idea.name);
+      const pinned=pinnedIdea(current().data)?.id===idea.id;
+      const label=ideaName(idea,pinned), heading=el('h2','',label);
       if (all.length>1) {
-        const toggle=button(el('span','plan-choice-name',idea.name),()=>switchIdea(idea),'plan-switch');
+        const toggle=button(label,()=>switchIdea(idea),'plan-switch');
         toggle.append(el('span','workout-month-chevron'));
-        toggle.setAttribute('aria-label','切换思路：'+idea.name);
+        toggle.setAttribute('aria-label','切换思路：'+idea.name+(pinned?'，已置顶':''));
         toggle.setAttribute('aria-haspopup','dialog');
         heading.replaceChildren(toggle);
       }

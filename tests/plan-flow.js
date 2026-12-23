@@ -33,15 +33,34 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await tap('思路操作');await tap('删除思路');
     assert.match(await p.locator('dialog:modal').last().innerText(),/无固定天数.*全部训练日及训练项/);
     await tap('取消');await tap('关闭');await saved(p);
-    await tap('切换思路：无固定天数');
+    const pin=page=>page.locator('.plan-name .plan-pin');
+    await tap('思路操作');await tap('置顶');await saved(p);
+    assert.equal(await pin(p).count(),1);
+    await tap('切换思路：无固定天数，已置顶');
+    const choices=p.locator('dialog:modal .plan-choice');
+    assert.deepEqual(await choices.locator('.plan-choice-name > span').allTextContents(),['无固定天数','合成循环']);
+    assert.equal(await choices.first().locator('.plan-pin').count(),1);
     assert.equal(await p.locator('dialog:modal .body button').count(),2);
     const marked=p.locator('dialog:modal [aria-current=true]');
     assert.match(await marked.innerText(),/无固定天数.*当前使用/s);
     assert.doesNotMatch(await marked.evaluate(e=>getComputedStyle(e,'::after').content),/✓/);
     if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'-picker.png'});
     await tap('合成循环');await saved(p);
+    assert.equal(await pin(p).count(),0);
+    await tap('切换思路：合成循环');
+    assert.equal(await choices.first().locator('.plan-pin').count(),1);
+    assert.equal(await choices.nth(1).getAttribute('aria-current'),'true');
+    await tap('关闭');await saved(p);
+    await tap('思路操作');await tap('置顶');await saved(p);
+    await tap('切换思路：合成循环，已置顶');
+    assert.equal(await choices.locator('.plan-pin').count(),1);
+    assert.equal(await choices.first().locator('.plan-choice-name').innerText(),'合成循环');
+    await tap('关闭');await saved(p);
+    await tap('思路操作');await tap('取消置顶');await saved(p);
+    assert.equal(await pin(p).count(),0);
+    await tap('思路操作');await tap('置顶');await saved(p);
     await p.reload();await p.locator('#open-plans:enabled').tap();
-    assert.equal(await p.locator('.plan-switch').innerText(),'合成循环');
+    assert.equal(await p.locator('.plan-switch').innerText(),'合成循环');assert.equal(await pin(p).count(),1);
     if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'-main.png'});
     const layout=async(page,sort,add)=>{
       const head=page.locator('#plans-view > .plan-section'), plus=btn(page,'＋ '+add);
@@ -182,7 +201,7 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     assert.equal((await p.locator('.plan-capacity > .plan-section').textContent()).trim(),'正式组容量3 组');
     if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'.png'});
     await disconnect(ctx);
-    try { await p.reload();await p.locator('#open-plans:enabled').tap();await p.getByRole('button',{name:/力量 \+ 心肺.*18 分钟/}).tap();
+    try { await p.reload();await p.locator('#open-plans:enabled').tap();assert.equal(await pin(p).count(),1);await p.getByRole('button',{name:/力量 \+ 心肺.*18 分钟/}).tap();
       assert.match(await p.locator('.plan-metric-choice').textContent(),/股二 \/ 股四择一3 组/);
     } finally {await connect(ctx);}
     await openBackup(p);assert(await p.locator('input[type=file]').isDisabled());await tap('关闭');
@@ -192,7 +211,7 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     assert.equal(idea.days[0].items[1].work_sets,3);assert.equal(idea.days[0].items[1].warmup_sets,2);
     fresh=await testDevice(browser,options);const q=await open(fresh);
     await openBackup(q);await pick(q,bytes);await btn(q,'确认导入').tap();await saved(q);
-    await q.locator('#open-plans').tap();await q.getByRole('button',{name:/力量 \+ 心肺/}).tap();
+    await q.locator('#open-plans').tap();assert.equal(await pin(q).count(),1);await q.getByRole('button',{name:/力量 \+ 心肺/}).tap();
     assert.deepEqual((await exportBackup(q)).snapshot.data,snapshot.data);
     await q.locator('#open-plans').tap();await q.locator('#plans-view .plan-row').last().tap();await removeDir(q,1).tap();
     assert.equal(await q.getByRole('button',{name:/^移除动作/}).count(),0);
@@ -237,7 +256,10 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await p.locator('#open-plans').tap();await tap('思路操作');await tap('删除思路');
     await tap('删除思路');await saved(p);
     assert.equal(await p.locator('.plan-switch').count(),0);
-    assert.deepEqual((await exportBackup(p)).snapshot.data.training_ideas,snapshot.data.training_ideas.slice(1));
+    assert.equal(await pin(p).count(),0);
+    const afterDelete=(await exportBackup(p)).snapshot.data;
+    assert.deepEqual(afterDelete.training_ideas,snapshot.data.training_ideas.slice(1));
+    assert(!Object.hasOwn(afterDelete,'x-repfolio-plan-pin-v1'));
     // Real #98 writer, including formerly opaque keys: actual UI restore, switch, re-export.
     historical=await testDevice(browser,options);const h=await open(historical);
     const old=Buffer.from(await readFile(new URL('./historical/v8-32e3e58-plan-extensions.zip.b64',import.meta.url),'utf8'),'base64');

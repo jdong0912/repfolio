@@ -25,7 +25,9 @@
 .plan-switch .workout-month-chevron { flex:none; }
 .plan-more { flex:none;width:44px;height:44px;color:var(--gray);font-size:1.3rem; }
 .plan-choice { display:flex;align-items:center;gap:12px;justify-content:space-between; }
-.plan-choice-name { min-width:0;overflow-wrap:anywhere; }
+.plan-choice-name { display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;overflow-wrap:anywhere; }
+.plan-choice-name > span:first-child { min-width:0; }
+.plan-pin { flex:none;width:13px;height:13px;pointer-events:none;fill:#5d7087; }
 .plan-current { flex:none;color:#596a80;font-size:.82rem;font-weight:500; }
 .plan-empty > strong,.plan-empty > button { display:block;margin-inline:auto; }
 .plan-empty > strong + button { margin-top:6px; }
