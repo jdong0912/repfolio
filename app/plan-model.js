@@ -7,6 +7,30 @@ export const planParts = Object.freeze({
 });
 const validName = value => typeof value === 'string' && value.trim() && value.length <= 160;
 const integer = (v, min) => Number.isSafeInteger(v) && v >= min && v <= 9999;
+// A view preference, not a property of the idea. Version-8 extensions are
+// opaque: never validate or replace an unrecognized value in this namespace.
+export const planSelectionKey = 'x-repfolio-plan-selection-v1';
+const tag = 'repfolio/current-training-idea@1';
+const slot = key => /^x-repfolio-plan-selection-v1_*$/.test(key);
+const owned = value => value && typeof value === 'object' && !Array.isArray(value) &&
+  value.format === tag && (value.id === null || typeof value.id === 'string');
+export const isPlanPreference = (key,value) => slot(key) && owned(value);
+const currentSlot = data => Object.keys(data).find(k => isPlanPreference(k,data[k]));
+export const emptyPlanPreference = (key,value) => isPlanPreference(key,value) && Object.keys(value).length === 2;
+export function primaryIdea(data) {
+  const all = data.training_ideas ?? [], key = currentSlot(data);
+  return (key && all.find(i=>i.id===data[key].id)) || all[0];
+}
+export function selectIdea(data,id) {
+  let key = currentSlot(data);
+  if (!key) {
+    if (id === null || id === data.training_ideas?.[0]?.id) return; // first is the default
+    key = planSelectionKey;
+    while (Object.hasOwn(data,key)) key += '_'; // preserve even a pre-existing foreign extension
+    data[key] = {format:tag,id};
+  } else if (id === null && emptyPlanPreference(key,data[key])) delete data[key];
+  else data[key].id = id; // retain nested extension properties
+}
 export function validatePlans(ideas) {
   const require = test => { if (!test) throw new Error('训练思路格式无效，请检查名称、组数和主力部位'); };
   const rows = (arr, visit) => {
@@ -20,7 +44,7 @@ export function validatePlans(ideas) {
     }
   };
   rows(ideas, idea => {
-    require(validName(idea.name) && integer(idea.cycle_days,1));
+    require(validName(idea.name) && (!Object.hasOwn(idea,'cycle_days') || integer(idea.cycle_days,1)));
     rows(idea.days, day => {
       require(validName(day.name));
       rows(day.items, item => {

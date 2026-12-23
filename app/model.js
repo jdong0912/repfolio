@@ -1,4 +1,4 @@
-import { validatePlans } from './plan-model.js';
+import { validatePlans, emptyPlanPreference } from './plan-model.js';
 import { cableBuiltins, cableDirectory, cableOriginalBuiltins, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
 import { validateCardio } from './cardio-model.js';
 import { validWorkoutDate, validateWorkouts, workoutImages } from './workout-model.js';
@@ -39,7 +39,7 @@ export function canImport({ data, media }) {
     (data.cable_station_notes?.length ?? 0) === 0 && (data.calendar_color_rules?.length ?? 0) === 0 &&
     (!Object.hasOwn(data, 'session_day_order') || (isDayOrderMap(data.session_day_order) &&
       Object.entries(data.session_day_order).every(([date, refs]) => date.length === 10 && validWorkoutDate(date) && Array.isArray(refs) && refs.length === 0))) &&
-    Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) ||
+    Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) || emptyPlanPreference(key,data[key]) ||
       key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules' || key === 'session_day_order' || key === 'training_ideas') &&
     (!Object.hasOwn(data, 'training_ideas') || (Array.isArray(data.training_ideas) && data.training_ideas.length === 0)) &&
     (data.cardio?.length ?? 0) === 0 &&

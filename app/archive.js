@@ -9,6 +9,7 @@ import {
   maxBytes,
 } from './model.js';
 import { types, verifyPhoto } from './photos.js';
+import { isPlanPreference } from './plan-model.js';
 import { schema, readme } from './schema.js';
 
 const encoder = new TextEncoder(),
@@ -23,7 +24,7 @@ const workoutCount = (data) => data.workouts?.length ?? 0;
 const dayOrderEntries = data => Object.entries(data.session_day_order ?? {}).filter(([, refs]) => refs.length);
 const dayOrderCount = data => dayOrderEntries(data).length;
 function verifySeed(manifest, data) {
-  check(manifest.kind !== 'seed' || (customCount(data) === 0 && !data.training_ideas?.length &&
+  check(manifest.kind !== 'seed' || (customCount(data) === 0 && !data.training_ideas?.length && !Object.keys(data).some(k=>isPlanPreference(k,data[k])) &&
     !(data.cable_metadata?.length) && !(data.cable_station_notes?.length) && !data.calendar_color_rules?.length && !data.gym_order && dayOrderCount(data) === 0 && workoutCount(data) === 0 && cardioCount(data) === 0),
   '初始资源包不能包含自建目录用法、绳索动作资料、训练记录或私人排序');
 }

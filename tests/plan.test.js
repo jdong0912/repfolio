@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Ajv from 'ajv';
 import { zipSync, unzipSync } from 'fflate';
 import { empty, canImport, validate } from '../app/model.js';
-import { planCapacity } from '../app/plan-model.js';
+import { planCapacity, primaryIdea, selectIdea, planSelectionKey } from '../app/plan-model.js';
 import { pack, unpack } from '../app/archive.js';
 import { schema } from '../app/schema.js';
 import { fixture } from './fixture.js';
@@ -47,4 +47,32 @@ test('malformed ideas reject before commit; old snapshots need no ideas field',(
     p=>p[0].days[0].items[0].directions[0].part='toString',p=>p[0].days[0].items[2].minutes=0,
     p=>p[0].days[0].items[2].work_sets=1,
   ]){const p=plan();mutate(p);assert.throws(()=>validate({...empty(),training_ideas:p},media),/思路格式/);}
+});
+
+test('optional cycle length and current designation survive ZIP without a default or reordering',async()=>{
+  const s=fixture(); const original=plan()[0];
+  const flexible={...structuredClone(original),id:'flex',current:false};
+  delete flexible.cycle_days;
+  s.data.training_ideas=[original,flexible];
+  const conforms=new Ajv().compile(schema);
+  assert(conforms(s.data));assert.deepEqual(planCapacity(original.days),planCapacity(flexible.days));
+  const copy=await unpack(await pack(s),async()=>{});
+  assert.deepEqual(copy.data,s.data);
+  assert.deepEqual(await copy.media.get('media/sample.png').arrayBuffer(),await s.media.get('media/sample.png').arrayBuffer());
+  for(const value of [null,0,-1,0.5,'7',false,10000]){
+    const bad=structuredClone(s.data);bad.training_ideas[1].cycle_days=value;
+    assert.equal(conforms(bad),false);assert.throws(()=>validate(bad,s.media));
+  }
+  // #98 accepted these generic fields and unrelated values in previously unclaimed namespaces.
+  for (const historic of [false,true,null,{untouched:'old'}]) {
+    const data=structuredClone(s.data);for(const idea of data.training_ideas)idea.current=historic;
+    data[planSelectionKey]={future:'opaque'};validate(data,s.media);
+    selectIdea(data,'flex');assert.equal(primaryIdea(data).id,'flex');
+    assert.deepEqual(data[planSelectionKey],{future:'opaque'});
+    const newCopy=(await unpack(await pack({...s,data}),async()=>{})).data;
+    assert.deepEqual(newCopy,data);assert.deepEqual(newCopy.training_ideas.map(i=>i.current),[historic,historic]);
+    const selection=newCopy[planSelectionKey+'_'];selection.future='keep';selectIdea(newCopy,'p');
+    assert.equal(primaryIdea(newCopy).id,'p');assert.equal(selection.future,'keep');
+    newCopy.training_ideas.shift();assert.equal(primaryIdea(newCopy).id,'flex'); // deletion in an older editor
+  }
 });
