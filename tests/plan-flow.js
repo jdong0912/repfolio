@@ -220,8 +220,18 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await p.locator('#plans-view .plan-row').last().tap();await removeDir(p,2).tap();await f('正式组').fill('17');await tap('取消');await saved(p);
     assert.equal((await p.locator('.plan-capacity > .plan-section').textContent()).trim(),'正式组容量3 组');
     if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'.png'});
+    await tap('＋ 添加训练项');
+    const kinds=p.locator('dialog:modal .plan-segments button');
+    assert.deepEqual(await kinds.allTextContents(),['力量','有氧','心肺训练']);
+    assert(await kinds.evaluateAll(bs=>bs.every(e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().top===bs[0].getBoundingClientRect().top)));
+    await tap('心肺训练');await f('训练项名称').fill('合成间歇');await f('时长（分钟）').fill('0');
+    assert.equal(await f('时长（分钟）').evaluate(e=>e.validity.rangeUnderflow),true);
+    await f('时长（分钟）').fill('12');await tap('保存');await saved(p);
+    await p.locator('#plans-view .plan-row').last().tap();await f('时长（分钟）').fill('13');await tap('保存');await saved(p);
+    assert.match(await p.locator('.plan-day-intro .plan-meta').textContent(),/3 正式组 · 有氧 18 分钟 · 心肺训练 13 分钟/);
+    assert.match(await p.locator('#plans-view .plan-row').last().innerText(),/心肺训练/);
     await disconnect(ctx);
-    try { await p.reload();await p.locator('#open-plans:enabled').tap();assert.equal(await pin(p).count(),1);await p.getByRole('button',{name:/力量 \+ 心肺.*18 分钟/}).tap();
+    try { await p.reload();await p.locator('#open-plans:enabled').tap();assert.equal(await pin(p).count(),1);await p.getByRole('button',{name:/力量 \+ 心肺.*有氧 18 分钟.*心肺训练 13 分钟/}).tap();
       assert.match(await p.locator('.plan-metric-choice').textContent(),/股二 \/ 股四择一3 组/);
     } finally {await connect(ctx);}
     await openBackup(p);assert(await p.locator('input[type=file]').isDisabled());await tap('关闭');
@@ -233,7 +243,10 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await openBackup(q);await pick(q,bytes);await btn(q,'确认导入').tap();await saved(q);
     await q.locator('#open-plans').tap();assert.equal(await pin(q).count(),1);await q.getByRole('button',{name:/力量 \+ 心肺/}).tap();
     assert.deepEqual((await exportBackup(q)).snapshot.data,snapshot.data);
-    await q.locator('#open-plans').tap();await q.locator('#plans-view .plan-row').last().tap();await removeDir(q,1).tap();
+    await q.locator('#open-plans').tap();await q.locator('#plans-view .plan-row').last().tap();
+    await btn(q,'删除训练项').tap();await btn(q,'删除训练项').tap();await saved(q);
+    assert.doesNotMatch(await q.locator('.plan-day-intro .plan-meta').textContent(),/心肺训练/);
+    await q.locator('#plans-view .plan-row').last().tap();await removeDir(q,1).tap();
     assert.equal(await q.getByRole('button',{name:/^移除动作/}).count(),0);
     assert.equal(await q.getByLabel('动作名称',{exact:true}).inputValue(),'合成方向乙');
     await btn(q,'＋ 添加备选动作').tap();

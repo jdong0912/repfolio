@@ -5,6 +5,9 @@ export const planParts = Object.freeze({
   back: '背', biceps: '二头', triceps: '三头', lower_body: '下肢', quads: '股四',
   hamstrings: '股二', glutes: '臀', lower_back: '下背', core: '核心',
 });
+// Timed plan kinds are not workout-record types and never contribute sets.
+export const timedPlanKinds = Object.freeze({cardio:'有氧',conditioning:'心肺训练'});
+export const isTimedPlanKind = kind => typeof kind === 'string' && Object.hasOwn(timedPlanKinds,kind);
 const validName = value => typeof value === 'string' && value.trim() && value.length <= 160;
 const integer = (v, min) => Number.isSafeInteger(v) && v >= min && v <= 9999;
 // A view preference, not a property of the idea. Version-8 extensions are
@@ -61,7 +64,7 @@ export function validatePlans(ideas) {
     rows(idea.days, day => {
       require(validName(day.name));
       rows(day.items, item => {
-        if (item.kind === 'cardio') {
+        if (isTimedPlanKind(item.kind)) {
           require(validName(item.name) && integer(item.minutes,1) && !['directions','warmup_sets','work_sets'].some(k => Object.hasOwn(item,k)));
         } else {
           require(item.kind === 'strength' && !Object.hasOwn(item,'minutes') &&
@@ -76,9 +79,13 @@ export function validatePlans(ideas) {
 export const planItemLabel = item => item.kind === 'strength' ? item.directions.map(d => d.name).join(' / ') : item.name;
 
 export function planCapacity(days) {
-  const result = { working:0, warmup:0, minutes:0, parts:new Map(), choices:new Map() };
+  const result = { working:0, warmup:0, minutes:0, conditioningMinutes:0, parts:new Map(), choices:new Map() };
   for (const day of days) for (const item of day.items) {
-    if (item.kind === 'cardio') { result.minutes += item.minutes; continue; }
+    if (isTimedPlanKind(item.kind)) {
+      if (item.kind === 'conditioning') result.conditioningMinutes += item.minutes;
+      else result.minutes += item.minutes;
+      continue;
+    }
     result.working += item.work_sets;
     result.warmup += item.warmup_sets;
     if (!item.work_sets) continue;
