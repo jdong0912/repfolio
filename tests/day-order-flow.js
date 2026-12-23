@@ -87,8 +87,17 @@ export async function dayOrderFlow({browser, options, open, openBackup, exportBa
           'reorder controls must fit at ' + width + 'px');
       }
       // Actual pointer movement across a strength/cardio boundary. Chromium
-      // exposes trusted touch sequences; WebKit has mouse drag and touch taps.
-      const client = engine === 'chromium' ? await context.newCDPSession(p) : null;
+      // exposes CDP, and the pinned Playwright WebKit has a page-proxy input
+      // session for real WPE touch sequences (its public API only exposes tap).
+      // Keep mouse drag coverage as well on the wide WebKit viewport.
+      const client = engine === 'chromium' ? await context.newCDPSession(p)
+        : width === 320 ? p._connection.toImpl(p).delegate._pageProxySession : null;
+      let lastTouchPoints=[];
+      async function sendTouch(type,points) {
+        const actual = engine === 'webkit' && type === 'touchEnd' && !points.length ? lastTouchPoints : points;
+        lastTouchPoints=points;
+        await client.send('Input.dispatchTouchEvent',{type,touchPoints:actual});
+      }
       async function dragRunFirst() {
         const source = await grip(p,'跑步').boundingBox();
         const first = await grip(p,'Alpha').boundingBox();
@@ -96,8 +105,7 @@ export async function dayOrderFlow({browser, options, open, openBackup, exportBa
         const y0 = Math.round(source.y+source.height/2);
         const y1 = Math.round(first.y+first.height/4);
         if (client) {
-          const touch = (type, y) => client.send('Input.dispatchTouchEvent', {type,
-            touchPoints:y === undefined ? [] : [{x,y,id:1}]});
+          const touch = (type,y) => sendTouch(type,y === undefined ? [] : [{x,y,id:1}]);
           await touch('touchStart', y0);
           for(let i=1;i<=6;i++) await touch('touchMove',Math.round(y0+i*(y1-y0)/6));
           await touch('touchEnd');
@@ -110,12 +118,59 @@ export async function dayOrderFlow({browser, options, open, openBackup, exportBa
       const handleLabels = async () => (await handles.evaluateAll(nodes => nodes.map(n=>n.getAttribute('aria-label'))))
         .map(label => label.slice('调整 '.length,-' 的顺序'.length));
       const dragged = ['跑步','Alpha','Bravo','Charlie','爬楼机'];
+      async function invalidGesture(reason,before) {
+        // A trusted gesture after a captured drag must never convert a
+        // long press, multiple fingers, scrolling or cancellation into Done.
+        const box = await btn(dialog(p),'完成').boundingBox();
+        const pt = {id:1,x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
+        if (reason === 'Multiple fingers') await p.evaluate(() => {
+          window.testMultiTouchCount = 0;
+          window.testMultiTouch = new AbortController();
+          document.addEventListener('touchstart',e=>{
+            if(e.isTrusted) window.testMultiTouchCount=Math.max(window.testMultiTouchCount,e.touches.length);
+          },{capture:true,signal:window.testMultiTouch.signal});
+        });
+        await sendTouch('touchStart',[pt]);
+        if (reason === 'Long press') {
+          // Actual gesture duration matters; virtual app time cannot produce
+          // a real browser long-press. Deliberately hold one physical contact.
+          await p.waitForTimeout(1000);
+        } else if (reason === 'Multiple fingers') {
+          await sendTouch('touchStart',[pt,{id:2,x:pt.x-55,y:pt.y+20}]);
+        } else if (reason === 'Scroll gesture') {
+          for (let i=1;i<=6;i++) await sendTouch('touchMove',[{...pt,y:pt.y+i*8}]);
+        }
+        await sendTouch(reason === 'Cancelled touch' ? 'touchCancel' : 'touchEnd',[]);
+        if (reason === 'Multiple fingers') assert.equal(await p.evaluate(()=>{
+          window.testMultiTouch.abort();
+          return window.testMultiTouchCount;
+        }),2,'the browser received a genuine two-finger contact');
+        const live = await p.locator('dialog[open]').evaluateAll(ds=>ds.map(d=>({busy:d.ariaBusy})));
+        assert.equal(live.length,1,reason + ' must not close the order draft');
+        assert.notEqual(live[0].busy,'true',reason + ' must not start saving');
+        assert.deepEqual(await handleLabels(),dragged,reason + ' must not modify the draft');
+        assert.deepEqual(await read(p),before,reason + ' must not write');
+      }
       assert.deepEqual(await handleLabels(),dragged);
       assert.deepEqual(await read(p),start,'draft reorder must not write');
       await btn(dialog(p),'取消').tap();
       await saved(p);
       assert.deepEqual(await rows(p),initial);
       assert.deepEqual(await read(p),start,'cancel preserves all persisted data');
+
+      if (client && width === 320) {
+        // Re-arm the post-drag click repair separately for every negative
+        // gesture; an earlier rejected contact cannot mask a later regression.
+        for (const reason of ['Multiple fingers','Scroll gesture',...(engine==='chromium'? ['Cancelled touch'] : [])]) {
+          await orderTrigger(p).tap();
+          await dragRunFirst();
+          assert.deepEqual(await handleLabels(),dragged);
+          await invalidGesture(reason,start);
+          await btn(dialog(p),'取消').tap(); await saved(p);
+          assert.deepEqual(await rows(p),initial);
+          assert.deepEqual(await read(p),start);
+        }
+      }
 
       await orderTrigger(p).tap();
       await grip(p,'跑步').tap();
@@ -150,6 +205,12 @@ export async function dayOrderFlow({browser, options, open, openBackup, exportBa
         await dragRunFirst();
         assert.deepEqual(await handleLabels(),dragged);
         assert.deepEqual(await read(p),committed);
+        if (client) {
+          // A subsequent short Done must work immediately even after the
+          // rejected long press, with exactly one durable revision.
+          await invalidGesture('Long press',committed);
+        }
+        // A subsequent ordinary short tap must still work, exactly once.
         await btn(dialog(p),'完成').tap(); await saved(p);
         await checkOrder(p,date,dragged);
         const stored = await read(p);

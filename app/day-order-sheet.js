@@ -7,35 +7,44 @@ import { sessionRef } from './day-order.js';
 // without its click. Only consume an actual single-finger tap on a button in
 // this sheet after a touch drop; leave scrolling, mouse and keyboard native.
 function postDragTap(dialog) {
-  let armed = false, tap;
+  // Both engines can omit contextmenu for a stationary hold. Non-taps never
+  // activate a sheet control, even if Chromium supplies a compatibility click.
+  const shortTapMs = 350;
+  let afterDrop = false, armed = false, tap;
   dialog.addEventListener('touchstart', e => {
-    tap = null;
-    if (!armed || !e.isTrusted || e.touches.length !== 1) return;
+    if (!afterDrop || !e.isTrusted) return;
+    const repair = armed;
+    armed = false; // One new gesture consumes the fallback, even when invalid.
+    if (e.touches.length !== 1 || e.changedTouches.length !== 1) {
+      if (tap) tap.invalid = true;
+      return;
+    }
     const target = e.target.closest?.('button');
-    if (!target || target.disabled) return;
     const {clientX:x, clientY:y, identifier:id} = e.touches[0];
-    tap = {target,x,y,id};
+    tap = target && !target.disabled ? {target,x,y,id,repair,start:performance.now()} : null;
   }, {passive:true});
-  function valid(touch) {
-    return tap && touch?.identifier === tap.id && Math.hypot(touch.clientX-tap.x,touch.clientY-tap.y) <= 8;
-  }
+  const matches = t => t?.identifier === tap.id && Math.hypot(t.clientX-tap.x,t.clientY-tap.y) <= 8;
   dialog.addEventListener('touchmove', e => {
-    if (e.touches.length !== 1 || !valid(e.touches[0])) tap = null;
+    if (tap && e.isTrusted && (e.touches.length !== 1 || !matches(e.touches[0]))) tap.invalid = true;
   }, {passive:true});
-  for (const type of ['touchcancel','contextmenu','scroll']) dialog.addEventListener(type, () => { tap = null; });
+  for (const type of ['touchcancel','contextmenu','scroll']) dialog.addEventListener(type, () => {
+    if (tap) tap.invalid = true;
+  }, {capture:true});
   dialog.addEventListener('touchend', e => {
-    const point = e.changedTouches[0];
-    const target = tap?.target;
-    const complete = valid(point) && !e.touches.length && e.changedTouches.length === 1;
+    if (!tap || !e.isTrusted) return;
+    if (e.touches.length) { tap.invalid = true; return; }
+    const point = e.changedTouches[0], {target,repair} = tap;
+    const eligible = !tap.invalid && performance.now() - tap.start <= shortTapMs &&
+      e.changedTouches.length === 1 && matches(point) && dialog.open && !target.disabled &&
+      dialog.ariaBusy !== 'true' && target.contains(document.elementFromPoint(point.clientX,point.clientY));
+    const start = {clientX:tap.x, clientY:tap.y};
     tap = null;
-    if (!complete || !e.isTrusted || !dialog.open || target.disabled || !e.cancelable || e.defaultPrevented || dialog.ariaBusy === 'true' ||
-        !target.contains(document.elementFromPoint(point.clientX,point.clientY))) return;
-    armed = false;
+    if (!e.cancelable || e.defaultPrevented || (eligible && !repair)) return;
     e.preventDefault();
-    guardTouchClick(point);
-    target.click();
+    guardTouchClick(start);
+    if (eligible) target.click();
   }, {passive:false});
-  return () => { armed = true; };
+  return () => { afterDrop = armed = true; };
 }
 
 // All moves are local to this protected sheet until the user taps Done.
