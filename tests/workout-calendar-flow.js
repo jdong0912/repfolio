@@ -91,6 +91,9 @@ export async function workoutCalendarFlow({
     snapshot.data.workouts.find(w => w.date === '2028-02-' + date).calendar_color = key;
   // Unknown future palette keys are safe to display but cannot be selected. Never discard them on restore.
   snapshot.data.workouts.find(w => w.date === '2028-02-21').calendar_color = 'future-tone';
+  for (let i = 0; i < 4; i++) snapshot.data.workouts.push({
+    ...createWorkout(new Date(400 + i)), date:'2028-02-06', name:'四次训练 ' + (i + 1),
+  });
   const bytes = Buffer.from(await (await pack(snapshot)).arrayBuffer());
   for (const [width, height, zone, today] of [
     [320, 545, 'Pacific/Pago_Pago', '2028-01-31'],
@@ -125,8 +128,8 @@ export async function workoutCalendarFlow({
 
       await selectWorkoutDate(p, mixedDate);
       const badge = day(p, mixedDate);
-      assert.deepEqual(await badge.locator('.workout-day-session').allTextContents(), ['Pull', '爬楼机']);
-      assert.equal(await badge.locator('.workout-day-more').textContent(), '+1');
+      assert.deepEqual(await badge.locator('.workout-day-session').allTextContents(), ['Pull', '爬楼机', '跑步']);
+      assert.equal(await badge.locator('.workout-day-more').count(), 0);
       assert.deepEqual(await rowNames(p), ['Pull', '爬楼机', '跑步']);
       assert.deepEqual(await p.locator('.workout-record-facts').allTextContents(),
         ['正式 11 组 · 热身 1 组 · 48 分钟 · ' + gymName, '24 分钟 · 68 层', '15 分钟 · 2.4 km']);
@@ -150,6 +153,31 @@ export async function workoutCalendarFlow({
         assert.deepEqual(await row.locator('.workout-record-facts').allTextContents(), fact ? [fact] : []);
       }
       await badge.tap();
+      // Five-week February vs six-week January: rows grow for density, not for every week.
+      const verifyCalendarDay = async (date, count) => {
+        const cell = day(p, date);
+        const geometry = await cell.evaluate(el => {
+          const box = n => n.getBoundingClientRect();
+          const bounds = box(el), week = box(el.closest('tr')), date = box(el.querySelector('time'));
+          const labels = [...el.querySelectorAll('.workout-day-session,.workout-day-more')];
+          const positions = labels.map(box);
+          return { count:el.querySelectorAll('.workout-day-session').length,
+            more:el.querySelector('.workout-day-more')?.textContent ?? null, dateHeight:date.height,
+            fits:positions.every((r,i) => r.top >= (i ? positions[i-1].bottom : date.bottom) + 1 &&
+              r.bottom <= Math.min(week.bottom, bounds.bottom) - 4 && r.left >= bounds.left && r.right <= bounds.right),
+            height:week.height, datesAligned:[...el.closest('tr').querySelectorAll('time')].every(t => box(t).top === date.top) };
+        });
+        assert.equal(geometry.count, Math.min(3,count)); assert.equal(geometry.more, count > 3 ? '+' + (count-3) : null);
+        assert.equal(geometry.dateHeight, 21); assert(geometry.fits && geometry.datesAligned, JSON.stringify(geometry));
+        if (count >= 4) assert(geometry.height >= 93, JSON.stringify(geometry));
+      };
+      assert.equal(await p.locator('.workout-month-grid tbody tr').count(), 5);
+      for (const [date,count] of [['02',1],['04',2],['18',3],['06',4]]) await verifyCalendarDay('2028-02-' + date,count);
+      const shape = await badge.evaluate(el => {
+        const strength = el.querySelector('[data-workout-color]'), cardio = el.querySelector('[data-cardio]');
+        return [strength.offsetWidth, cardio.offsetWidth, cardio.scrollWidth, cardio.clientWidth];
+      });
+      assert(shape[1] < shape[0] && shape[2] <= shape[3], 'short cardio fits inside a narrower capsule: ' + shape);
       const boxes = await p.locator('.workout-record-name').evaluateAll(nodes => nodes.map(n=>n.getBoundingClientRect().x));
       assert.equal(new Set(boxes).size, 1);
       assert.equal(await p.locator('.workout-record svg').count(), 3);
@@ -170,8 +198,8 @@ export async function workoutCalendarFlow({
       for (const [strengthColor, cardioColor] of [await colors(day(p, '2028-02-04')), await colors(badge)]) {
         assert(strengthColor.fill < cardioColor.fill,
           'strength chips only get a stronger background tint in ordinary and selected states');
-        assert.deepEqual([strengthColor.color, cardioColor.color], ['rgb(57, 72, 103)', 'rgb(40, 87, 184)']);
-        assert.deepEqual([strengthColor.weight, cardioColor.weight], [600, 600]);
+        assert.deepEqual([strengthColor.color, cardioColor.color], ['rgb(24, 33, 46)', 'rgb(41, 92, 85)']);
+        assert.deepEqual([strengthColor.weight, cardioColor.weight], [650, 550]);
         assert(strengthColor.contrast >= 4.5 && cardioColor.contrast >= 4.5);
       }
 
@@ -181,7 +209,7 @@ export async function workoutCalendarFlow({
         const [ordinary] = await colors(cell);
         await cell.tap();
         const [pressed] = await colors(cell);
-        assert(pressed.fill < ordinary.fill && pressed.contrast >= 4.5 && ordinary.contrast >= 4.5, key);
+        assert(pressed.fill < ordinary.fill && pressed.contrast >= 8 && ordinary.contrast >= 8, key);
       }
       await badge.tap();
       const selectionInk = cell => cell.evaluate(n => [getComputedStyle(n).backgroundColor, getComputedStyle(n).boxShadow]);
@@ -386,8 +414,10 @@ export async function workoutCalendarFlow({
       assert.deepEqual(await rowNames(p), [longTitle, '训练四', '训练三', '训练二', '训练一']);
       await p.locator('.workout-record').first().getByText('测试馆', { exact: true }).waitFor();
       const crowded = day(p, '2028-01-29');
-      assert.deepEqual(await crowded.locator('.workout-day-session').allTextContents(), [longTitle, '训练四']);
-      assert.equal(await crowded.locator('.workout-day-more').textContent(), '+3');
+      assert.deepEqual(await crowded.locator('.workout-day-session').allTextContents(), [longTitle, '训练四', '训练三']);
+      assert.equal(await crowded.locator('.workout-day-more').textContent(), '+2');
+      assert.equal(await p.locator('.workout-month-grid tbody tr').count(), 6);
+      await verifyCalendarDay('2028-01-29',5);
       assert.equal(await selected(p).getAttribute('data-date'), '2028-01-29');
       assert.equal(await currentDay(p).count(), width === 320 ? 1 : 0);
       const geometry = await p.evaluate(() => {
