@@ -11,7 +11,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
   // Native popovers are visible before their queued toggle handler moves focus.
   const focused = (p, button) => button.and(p.locator(':focus')).waitFor({ timeout: 3000 });
   async function openRecords(p) {
-    await name(p, '训练').click();
+    if (await p.locator('#open-records').isVisible()) await name(p, '训练').click();
     await plus(p).waitFor();
   }
   async function count(p, quantity) {

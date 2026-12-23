@@ -141,6 +141,10 @@ async function open(context, page) {
   p.on('pageerror', (e) => failures.push(e.message));
   await p.goto(base);
   await p.waitForSelector('body[data-offline=ready]');
+  await p.locator('#records-view .workout-calendar').waitFor();
+  assert.equal(await p.locator('nav [aria-current="page"]:visible').innerText(), '训练');
+  // Catalog fixtures and legacy journeys use the library as their starting screen.
+  await click(p, '动作库');
   await p.waitForSelector('#search:enabled');
   await p.getByRole('heading', { name: '动作库', exact: true }).waitFor();
   return p;
@@ -1213,6 +1217,7 @@ async function conflictsAndSeed() {
   assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
   await p.getByText('本机已有资料，只能在空白库导入。', { exact: false }).waitFor();
   await p.reload();
+  await click(p, '动作库');
   await p.locator('#rows .row').first().click();
   assert.equal(await p.locator('.copy').first().textContent(), '已确认备注');
   await context.close();
@@ -1311,6 +1316,7 @@ async function lifecycle() {
   await click(p, '保存');
   await savedInline(p);
   await p.reload();
+  await click(p, '动作库');
   await p.waitForSelector('#search:enabled');
   const cleared = await exportBackup(p);
   assert.equal(cleared.snapshot.data.actions[0].notes, '');

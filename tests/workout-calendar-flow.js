@@ -101,7 +101,7 @@ export async function workoutCalendarFlow({
       await saved(p);
       const tabLabels = () => p.locator('.dock nav > :not([hidden])').allTextContents();
       assert.deepEqual(await tabLabels(), ['训练', '动作库', '健身房', '计划', '更多']);
-      assert.equal(await p.locator('#library-current').isVisible(), true, 'tab order does not change startup view');
+      assert.equal(await p.locator('#library-current').isVisible(), true, 'successful import explicitly returns to the library');
       await btn(p, '训练').tap();
       await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
       assert.deepEqual(await tabLabels(), ['训练', '动作库', '健身房', '计划', '更多']);
@@ -444,7 +444,7 @@ export async function workoutCalendarFlow({
         path:process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/tints-' + browser.browserType().name() + '-' + width + '.png',
       });
       await p.reload();
-      await btn(p, '训练').tap();
+      await p.locator('#records-view .workout-calendar').waitFor();
       await selectWorkoutDate(p, twinDate);
       await openColors(0);
       assert.equal(await palette.getByRole('button', {pressed:true}).innerText(), '玫瑰粉');
@@ -509,7 +509,7 @@ export async function workoutCalendarFlow({
       await btn(p, '返回训练记录').tap();
       assert.equal(await selected(p).getAttribute('data-date'), '2028-02-03');
       await p.reload();
-      await btn(p, '训练').tap();
+      await p.locator('#records-view .workout-calendar').waitFor();
       assert.equal(await selected(p).getAttribute('data-date'), today);
       assert.deepEqual(await rowNames(p), width === 390 ? ['训练', '今天训练'] : ['训练']);
       const final = await exportBackup(p);
