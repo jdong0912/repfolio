@@ -19,6 +19,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
   for (const machine of source.data.equipment) delete machine.image;
   source.media.clear();
   source.data.actions.push({ id: 'press', equipment_id: 'chest-press', variant: '正握', muscle_tags: ['chest'] });
+  source.data.actions.push({id:'archive-use',equipment_id:'e0',variant:'Archived only',muscle_tags:['back'],archived:true});
   const p = await open(context);
   const library = p.locator('#rows');
   const filters = p.locator('#filters');
@@ -30,13 +31,26 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await saved(p);
     if (!(await library.isVisible())) await exact(p, '动作库').tap();
 
-    const headings = () => library.locator('.catalog-group-heading').allTextContents();
+    const headings = () => library.locator('.catalog-group-heading').evaluateAll(nodes => nodes.map(n=>n.firstChild.textContent));
+    const counts = () => library.locator('.catalog-group-count').allTextContents().then(values=>values.map(Number));
+    const choiceCount = async (name, expected) => {
+      const option=exact(dialog(p),name);
+      assert.equal(await option.locator('.facet-count').textContent(),String(expected));
+      assert.equal(await option.getAttribute('aria-description'),expected+' 项');
+      assert.equal(await option.isEnabled(),true);
+    };
     const equipmentHeadings = ['器械 · 胸', '器械 · 肩'];
     const ordered = [...equipmentHeadings, '绳索', '哑铃', '杠铃', '史密斯', '其他'];
     assert.deepEqual(await headings(), ordered);
+    assert.deepEqual(await counts(), [2,1,2,1,2,1,3]);
+    assert.equal(await library.locator('.row .facet-count').count(),0);
+    assert.equal(await filters.locator('.facet-count').count(),0);
+    await exact(filters,'类型').tap();
+    for(const [name,count] of [['全部类型',12],['器械',3],['绳索',2],['哑铃',1],['杠铃',2],['史密斯',1],['其他',3]]) await choiceCount(name,count);
+    await exact(dialog(p),'取消').tap();
     for (const width of [320, 390]) {
       await p.setViewportSize({ width, height: 700 });
-      const visibleParts = () => library.getByRole('heading', { level: 2, name: /^器械 · / }).allTextContents();
+      const visibleParts = () => library.getByRole('heading', { level: 2, name: /^器械 · / }).evaluateAll(nodes=>nodes.map(n=>n.firstChild.textContent));
       assert.deepEqual(await visibleParts(), equipmentHeadings);
       assert.deepEqual(await library.locator('.row').evaluateAll(rows => rows.slice(0,3).map(r => r.dataset.equipmentId)),
         ['e0', 'chest-press', 'e1']);
@@ -71,10 +85,29 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
       await search.pressSequentially('对握');
       assert.deepEqual(await visibleParts(), ['器械 · 背']);
       assert.equal(await library.locator('.row[data-equipment-id="e0"]').getAttribute('data-action-ids'), 'b');
+      assert.equal(await library.locator('.catalog-part-heading,.catalog-group-heading').first().locator('.catalog-group-count').textContent(),' 1');
       assert.equal(await search.evaluate(node => node === document.activeElement), true);
       assert.equal(await scroll(), 0);
       await search.press('Enter');
       assert.equal(await search.evaluate(node => node === document.activeElement), false);
+      // Multi-use machine plus both cable stations match the same action text.
+      await exact(filters,'部位').tap();
+      await choiceCount('全部部位',3); await choiceCount('背',3); await choiceCount('胸',0);
+      await exact(dialog(p),'背').tap();
+      await exact(filters,'品牌').tap();
+      await choiceCount('全部品牌',3); await choiceCount('A',1); await choiceCount('B',0);
+      await exact(dialog(p),'A').tap();
+      assert.equal(await library.locator('.row').count(),1);
+      await exact(filters,'健身房').tap();
+      await choiceCount('全部健身房',1); await choiceCount('测试馆 · 北区',1);
+      await exact(dialog(p),'测试馆 · 北区').tap();
+      await exact(filters,'类型').tap();
+      await choiceCount('全部类型',1); await choiceCount('器械',1); await choiceCount('绳索',0);
+      await exact(dialog(p),'绳索').tap();
+      assert.equal(await library.locator('.row').count(),0);
+      await exact(p,'清空搜索和筛选').tap();
+      await search.fill('Archived only');
+      assert.equal(await library.locator('.row').count(),0);
       await search.fill('没有这个动作');
       assert.deepEqual(await visibleParts(), []);
       await search.fill('');
@@ -122,6 +155,10 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     assert.deepEqual(await picker.locator('.catalog-group-heading').allTextContents(),
       ['器械', '绳索', '哑铃', '杠铃', '史密斯', '其他']);
     assert.equal(await picker.locator('.catalog-part-heading').count(), 0);
+    assert.equal(await picker.locator('.catalog-group-count').count(),0);
+    await picker.getByRole('button',{name:/^类型(?:，|$)/}).tap();
+    assert.equal(await dialog(p).locator('.facet-count').count(),0);
+    await exact(dialog(p),'取消').tap();
     await type(picker, p, '哑铃');
     const row = picker.locator('[data-action-ids="fw-db"]');
     assert.equal(await row.getAttribute('aria-pressed'), 'false');

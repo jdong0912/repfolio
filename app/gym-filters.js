@@ -36,7 +36,32 @@ export function matchingGyms(data, ordered, cities, equipment) {
     (!equipment.size || matches.get(gym.id)?.size === equipment.size));
 }
 
-function chooseFilter({ label, searchable, options, selected, invoker, apply }) {
+// Counts replace this facet with a single candidate, retaining the other
+// committed facet. They don't predict toggles of the current draft set.
+function facetCounts(data, ordered, selection, key) {
+  const scoped = matchingGyms(data, ordered,
+    key === 'cities' ? new Set() : selection.cities,
+    key === 'equipment' ? new Set() : selection.equipment);
+  const counts = new Map();
+  if (key === 'cities') {
+    for (const gym of scoped) {
+      const id = cityKey(gym);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  } else {
+    const ids = new Set(scoped.map(gym => gym.id));
+    const distinct = new Map();
+    for (const {gym_id, equipment_id} of data.gym_equipment) {
+      if (!ids.has(gym_id)) continue;
+      if (!distinct.has(equipment_id)) distinct.set(equipment_id, new Set());
+      distinct.get(equipment_id).add(gym_id);
+    }
+    for (const [id, gyms] of distinct) counts.set(id, gyms.size);
+  }
+  return { counts, total: scoped.length };
+}
+
+function chooseFilter({ label, searchable, options, selected, invoker, apply, counts, total }) {
   const p = sheet('选择' + label, '取消', 'picker');
   p.dialog.classList.add('gym-filter-picker');
   const draft = new Set(selected);
@@ -61,8 +86,10 @@ function chooseFilter({ label, searchable, options, selected, invoker, apply }) 
     search.spellcheck = false;
     search.enterKeyHint = 'search';
   }
+  const all = el('span', 'facet-count', '全部' + label + ' ' + total);
   p.body.append(el('div', 'link-picker gym-filter-picker-body',
-    ...(search ? [field('搜索品牌、器械或型号', search)] : []), prompt, count, rows));
+    ...(search ? [field('搜索品牌、器械或型号', search)] : []), prompt,
+    el('div', 'gym-filter-count-line', count, all), rows));
 
   const entries = options.map(option => ({...option, keywords:fold([option.label, option.detail].filter(Boolean).join(' '))}));
   function updateChoices() {
@@ -80,7 +107,11 @@ function chooseFilter({ label, searchable, options, selected, invoker, apply }) 
       };
       const caption = el('span', '', label);
       if (detail) caption.append(el('small', 'link-choice-detail', detail));
-      return el('label', 'check link-choice', box, caption);
+      const matches = counts.get(id) ?? 0;
+      const number = el('span', 'facet-count', String(matches));
+      number.setAttribute('aria-hidden', 'true');
+      box.setAttribute('aria-description', matches + ' 家健身房');
+      return el('label', 'check link-choice', box, caption, number);
     }));
     if (!hits.length) rows.append(hint(entries.length ? '没有匹配的器械。' : '动作库里还没有可选器械。'));
   }
@@ -102,6 +133,7 @@ function chooseFilter({ label, searchable, options, selected, invoker, apply }) 
 
 export function mountGymFilters(onChange) {
   let options = {cities:[], equipment:[]};
+  let latestData, latestOrder = [];
   let selection = {cities:new Set(), equipment:new Set()};
   const bar = el('div', 'catalog-filters gym-filter-bar');
   bar.setAttribute('role', 'group');
@@ -122,6 +154,7 @@ export function mountGymFilters(onChange) {
     arrow.setAttribute('aria-hidden', 'true');
     const open = button('', () => chooseFilter({
       label, searchable:key === 'equipment', options:options[key], selected:selection[key], invoker:open,
+      ...facetCounts(latestData, latestOrder, selection, key),
       apply:next => { selection[key] = next; onChange(); },
     }));
     open.setAttribute('aria-haspopup', 'dialog');
@@ -140,6 +173,8 @@ export function mountGymFilters(onChange) {
   return {
     element,
     select(data, ordered) {
+      latestData = data;
+      latestOrder = ordered;
       if (!ordered.length) selection = {cities:new Set(), equipment:new Set()};
       options = gymFilterOptions(data);
       for (const control of controls) {
