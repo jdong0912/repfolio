@@ -115,6 +115,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
       };
     }), { data: old.data, image, bytes: [...originalBytes] });
     await p.reload();
+    await p.locator('#open-library').tap();
     await mark(p, '合成绳索 A').waitFor();
     const reopened = (await exportBackup(p)).snapshot;
     assert.deepEqual(reopened.data, old.data);

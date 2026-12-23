@@ -179,6 +179,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await click(editor(), '取消');
     await saved(page);
     await breakPrimaryOnReload(page);
+    await click(page, '动作库');
     await page.waitForSelector('#search:enabled');
     assert.equal(await page.locator('iframe').count(), 0);
     assert.equal(await rows().getByText('未知确认不重复', { exact: true }).count(), 1);
@@ -194,6 +195,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await click(page.getByRole('dialog',{name:'确认抹掉全部数据',exact:true}),'抹掉全部数据');
     await saved(page);
     await page.reload();
+    await click(page, '动作库');
     await page.waitForSelector('#search:enabled');
     assert.equal(await rows().count(),1);
     await rows().getByText(genericCableStation.name, { exact: true }).waitFor();
@@ -265,7 +267,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     // Create only the normal versioned schema once more, then force loss on
     // page startup. A recovered blank schema must not expose UI as first run.
     await clean.reload();
-    await clean.waitForSelector('#search:enabled');
+    await clean.locator('#records-view .workout-calendar').waitFor();
     await breakPrimaryOnReload(clean);
     await clean.getByText(/无法读取资料。/).waitFor();
     assert.equal(await clean.locator('#search').isEnabled(),false);
@@ -317,7 +319,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await click(older, '抹掉旧版资料');
     await click(first(), '继续');
     await click(second(), '抹掉旧版资料');
-    await older.locator('#search:enabled').waitFor();
+    await older.locator('#records-view .workout-calendar').waitFor();
     assert.deepEqual(await inspect(null), {
       current: { revision: 6, data: { version, equipment: [], actions: [], gyms: [], gym_equipment: [] } },
       hasPhoto: false,

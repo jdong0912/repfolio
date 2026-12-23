@@ -190,7 +190,7 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
 
       await disconnect(ctx);
       await p.reload();
-      await btn(p,'训练').waitFor();
+      await p.locator('#records-view .workout-calendar').waitFor();
       await p.clock.setFixedTime(new Date(stamp.getTime()+61000));
       await resume(name).waitFor();
       await p.waitForFunction(()=>document.querySelector('.workout-mini-time').textContent==='53:04');

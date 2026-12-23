@@ -234,8 +234,7 @@ export async function workoutFlow({
     await click(p, '返回训练记录');
     await disconnect(context);
     await p.reload();
-    await p.locator('#open-records:enabled').waitFor();
-    await click(p, '训练');
+    await p.locator('#records-view .workout-calendar').waitFor();
     await selectWorkoutDate(p, '2026-12-01');
     await p.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     await editor(p).waitFor();
@@ -243,8 +242,7 @@ export async function workoutFlow({
     await click(p, '停止训练计时');
     await ready(p);
     await p.reload();
-    await p.locator('#open-records:enabled').waitFor();
-    await click(p, '训练');
+    await p.locator('#records-view .workout-calendar').waitFor();
     await selectWorkoutDate(p, '2026-12-01');
     await p.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     await button(p, '开始训练计时').waitFor();
@@ -384,8 +382,7 @@ export async function workoutFlow({
     await p.getByText(/资料已在其他窗口更新/).waitFor();
     assert.equal(await first.getByLabel('第 1 组重量', { exact: true }).inputValue(), '49');
     await stale.reload();
-    await stale.locator('#open-records:enabled').waitFor();
-    await click(stale, '训练');
+    await stale.locator('#records-view .workout-calendar').waitFor();
     await selectWorkoutDate(stale, '2026-12-01');
     await stale.locator('.workout-record').filter({ hasText: '上肢记录' }).click();
     await stale.locator('.workout-action-header .row').first().click();
@@ -452,7 +449,7 @@ async function workoutScrollAndAlignment(runtime) {
   workout.actions[0].sets.push(blank(), { ...blank(), weight: 0, reps: 4 });
   seed.data.workouts = [workout];
   async function reopen() {
-    await click('训练');
+    if (await p.locator('#open-records').isVisible()) await click('训练');
     await p.locator('.workout-record').filter({ hasText: workout.name }).click();
     assert.equal(await p.locator('.workout-action-header .row[aria-expanded="true"]').count(), 0);
     await p.locator('.workout-action-header .row').first().tap();
@@ -869,7 +866,7 @@ async function workoutScrollAndAlignment(runtime) {
     assert.equal(await p.locator('.workout-sort-grip').count(), 0);
     await disconnect(context);
     await p.reload();
-    await p.locator('#open-records:enabled').waitFor();
+    await p.locator('#records-view .workout-calendar').waitFor();
     await reopen();
     assert.deepEqual(await ids(movementRows, 'workoutAction'), after);
     await click('返回训练记录');
@@ -880,7 +877,7 @@ async function workoutScrollAndAlignment(runtime) {
     for (const action of result.actions) assert.deepEqual(action, original.get(action.id), 'sorting cannot alter attached sets or metadata');
     await p.evaluate(() => localStorage.setItem('test:workout-native-only', '1'));
     await p.reload();
-    await p.locator('#open-records:enabled').waitFor();
+    await p.locator('#records-view .workout-calendar').waitFor();
     await reopen();
     assert.equal(await p.evaluate(() => typeof window.visualViewport), 'undefined');
     await nativeRotation(320, 545, 305, 182);

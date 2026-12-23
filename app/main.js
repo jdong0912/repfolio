@@ -135,7 +135,7 @@ function views(onChange) {
   const content = byId('content');
   const names = ['library', 'gyms', 'records', 'more'];
   const scroll = new Map();
-  let active = 'library';
+  let active = names.find((name) => !byId(name + '-view').hidden);
   function show(next) {
     if (next === active) return;
     scroll.set(active, content.scrollTop);
@@ -271,6 +271,9 @@ async function start() {
 fitVisualViewport();
 install();
 start().catch((error) => {
+  // If the database cannot load, navigation is still disabled. Keep recovery
+  // controls on the visible launch screen; never initialize an empty catalog.
+  const status = document.getElementById('startup-status') ?? document.getElementById('records-view');
   if (error instanceof IncompatibleLocalData) {
     const reset = () => {
       const panel = sheet('抹掉旧版资料');
@@ -286,14 +289,14 @@ start().catch((error) => {
         ), 'primary')
       );
     };
-    document.querySelector('#rows').replaceChildren(
+    status.replaceChildren(
       hint('新版 Repfolio 不能读取旧版资料。旧资料没有被更改。'),
       button('抹掉旧版资料', reset, 'menu accent'),
       button('重试', () => location.reload(), 'menu accent')
     );
     return;
   }
-  document.querySelector('#rows').replaceChildren(
+  status.replaceChildren(
     '无法读取资料。请检查存储权限、版本并关闭其他窗口。原资料未被重置。',
     button('重试', () => location.reload(), 'menu accent')
   );

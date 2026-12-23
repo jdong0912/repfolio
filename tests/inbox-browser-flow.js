@@ -352,7 +352,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     // Simulate relaunch after DB commit and lost acknowledgement: no second
     // local insertion and no repeated model/feature changes are permitted.
     await page.reload();
-    await page.waitForSelector('#search:enabled');
+    await enterLibrary(page);
     await openCandidate(page,first.name);
     await modal(page).getByText('已添加到本机',{exact:false}).waitFor();
     const secondAck = page.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().endsWith(first.id));
@@ -364,7 +364,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     queue.set(duplicate.id,duplicate);
     queue.set(extra.id,extra);
     await page.reload();
-    await page.waitForSelector('#search:enabled');
+    await enterLibrary(page);
     await openCandidate(page,duplicate.name);
     await modal(page).getByText('动作库已有同品牌、同型号的器械。未修改现有资料。',{exact:false}).waitFor();
     assert.equal(await btn(modal(page),'加入动作库').count(),0);
@@ -376,7 +376,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     // writer cannot erase that change, and a failed attempt cannot consume
     // its relay item. Exercise the real gym editor in the other tab.
     await page.reload();
-    await page.waitForSelector('#search:enabled');
+    await enterLibrary(page);
     await openCandidate(page,extra.name);
     const writer = await open(context);
     try {
@@ -396,7 +396,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
       assert.equal(access.filter(a=>a.method==='DELETE'&&a.key===extra.id).length,0);
       await writer.close();
       await page.reload();
-      await page.waitForSelector('#search:enabled');
+      await enterLibrary(page);
       await openCandidate(page,extra.name);
       const extraAck = page.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().endsWith(extra.id));
       await choose(page,'加入动作库');
@@ -414,7 +414,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     // never change the existing machine, images or local revision.
     const beforeIgnore = await committed(page);
     await page.reload();
-    await page.waitForSelector('#search:enabled');
+    await enterLibrary(page);
     await openCandidate(page,duplicate.name);
     await choose(page,'忽略此项');
     const ignoreAck = page.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().endsWith(duplicate.id));
@@ -428,7 +428,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     queue.set(invalid.id,invalid);
     const afterExtra = await committed(page);
     await page.reload();
-    await page.waitForSelector('#search:enabled');
+    await enterLibrary(page);
     await page.getByRole('button',{name:/^待收器械 · \d+$/}).tap();
     await modal(page).locator('.error').filter({hasText:/格式|图片|无效/}).waitFor();
     assert.deepEqual(await committed(page),afterExtra);
@@ -437,7 +437,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     // Unavailable relay must not block ordinary offline app launch/export.
     offline = true;
     await page.reload();
-    await page.waitForSelector('#search:enabled');
+    await enterLibrary(page);
     await page.locator('#rows').getByText(first.name,{exact:false}).waitFor();
     const backup = await exportBackup(page);
     const restoredContext = await testDevice(browser,options);
@@ -503,7 +503,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
 
     offline=false;
     await page.bringToFront();
-    await page.reload();await page.waitForSelector('#search:enabled');
+    await page.reload();await enterLibrary(page);
     await page.getByRole('button',{name:'待收器械 · 1',exact:true}).waitFor();
     await openDisconnect();
     const successfulLogout=pairDelete();
