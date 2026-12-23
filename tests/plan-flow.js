@@ -22,6 +22,7 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     assert.equal(await f('循环天数').inputValue(),'');
     await f('思路名称').fill('合成循环');await f('循环天数').fill('9');await tap('保存');await saved(p);
     assert.equal(await p.locator('.plan-switch').count(),0);
+    assert.equal(await p.locator('.plan-capacity-strip').count(),0);
     await tap('新建训练思路');await f('思路名称').fill('无固定天数');await tap('保存');await saved(p);
     assert.doesNotMatch(await p.locator('#plans-view').innerText(),/当前思路|天一循环|切换思路/);
     await tap('思路操作');await tap('编辑思路');
@@ -36,10 +37,13 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     const pin=page=>page.locator('.plan-name .plan-pin');
     await tap('思路操作');await tap('置顶');await saved(p);
     assert.equal(await pin(p).count(),1);
+    const pinColor=await pin(p).evaluate(e=>getComputedStyle(e).fill);
+    assert.equal(pinColor,'rgb(34, 90, 244)');
     await tap('切换思路：无固定天数，已置顶');
     const choices=p.locator('dialog:modal .plan-choice');
     assert.deepEqual(await choices.locator('.plan-choice-name > span').allTextContents(),['无固定天数','合成循环']);
     assert.equal(await choices.first().locator('.plan-pin').count(),1);
+    assert.equal(await choices.first().locator('.plan-pin').evaluate(e=>getComputedStyle(e).fill),pinColor);
     assert.equal(await p.locator('dialog:modal .body button').count(),2);
     const marked=p.locator('dialog:modal [aria-current=true]');
     assert.match(await marked.innerText(),/无固定天数.*当前使用/s);
@@ -63,11 +67,26 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     assert.equal(await p.locator('.plan-switch').innerText(),'合成循环');assert.equal(await pin(p).count(),1);
     if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'-main.png'});
     const layout=async(page,sort,add)=>{
-      const head=page.locator('#plans-view > .plan-section'), plus=btn(page,'＋ '+add);
+      const head=page.locator(add==='添加训练项'?'#plans-view > .plan-section':'.plan-overview-actions'), plus=btn(page,'＋ '+add);
+      if(add!=='添加训练项'){
+        assert.equal(await page.locator('#plans-view > .plan-section').count(),0);
+        const intro=page.locator('.plan-intro');
+        assert.equal(await intro.evaluate(e=>getComputedStyle(e).borderBottomWidth),'1px');
+        assert.match(await intro.innerText(),/个训练日/);
+        assert.equal(await intro.locator('.plan-sort-trigger').count(),0);
+        assert.equal(await head.locator('.plan-sort-trigger').count(),sort?1:0);
+        assert(await plus.evaluate(e=>e.parentElement.previousElementSibling?.matches('.plan-row,.hint') && e.getBoundingClientRect().height>=44));
+        if(sort){
+          const arrow=await head.locator('.plan-sort-trigger').boundingBox(), menu=await page.locator('.plan-name .plan-more').boundingBox();
+          const addBounds=await plus.boundingBox();
+          assert(Math.abs(arrow.x-menu.x)<1 && arrow.width>=44 && arrow.height>=44);
+          assert(Math.abs(arrow.y-addBounds.y)<1 && addBounds.x+addBounds.width<=arrow.x);
+        }
+        return;
+      }
       assert.equal(await head.locator('button').count(),sort?1:0);
       if(sort) assert.equal(await head.getByRole('button',{name:'排序',exact:true}).locator('svg').count(),1);
       assert(await plus.evaluate(e=>e.previousElementSibling?.matches('.plan-row,.hint') && e.getBoundingClientRect().height>=44));
-      if(add!=='添加训练项')return;
       const cells=page.locator('.plan-row .plan-warm').first(), labels=head.locator('.plan-column-label');
       assert.deepEqual(await labels.allTextContents(),await cells.count()?['热身','正式']:[]);
       if(await cells.count()){
@@ -281,6 +300,10 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
       directions:parts.map((part,j)=>({id:'dir'+j,name:'合成 '+part,part}))
     }));
     big.data.training_ideas=[{id:'long-idea',name:'长列表',days}];
+    big.data.calendar_color_rules=[
+      {id:'rule-first',pattern:'训练日 1',color:'violet'},
+      {id:'rule-second',pattern:'训练日 1*',color:'orange'}
+    ];
     await historical.close();historical=await testDevice(browser,{...options,viewport:{width,height:540}});
     const long=await open(historical);
     await openBackup(long);await pick(long,Buffer.from(await (await pack(big)).arrayBuffer()));await btn(long,'确认导入').tap();await saved(long);
@@ -307,13 +330,40 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
       const metrics=long.locator('.plan-totals > div');
       assert.deepEqual(await metrics.locator('dt').allTextContents(),['股二 / 股四择一','胸','背','臀','核心']);
       assert.deepEqual(await metrics.locator('dd b').allTextContents(),['5','3','3','2','1']);
+      const chart=await long.locator('.plan-capacity-strip').evaluate(e=>({
+        hidden:e.getAttribute('aria-hidden'), width:e.getBoundingClientRect().width,
+        gap:parseFloat(getComputedStyle(e).columnGap), segments:[...e.children].map(seg=>({
+          width:seg.getBoundingClientRect().width,color:getComputedStyle(seg).backgroundColor,key:seg.dataset.planPart
+        }))
+      }));
+      const dots=await metrics.locator('.plan-metric-dot').evaluateAll(nodes=>nodes.map(e=>({
+        color:getComputedStyle(e).backgroundColor,key:e.dataset.planPart,hidden:e.getAttribute('aria-hidden')
+      })));
+      assert.equal(chart.hidden,'true');assert.equal(chart.segments.length,5);
+      for(const [i,n] of [5,3,3,2,1].entries()){
+        const seg=chart.segments[i],dot=dots[i];
+        assert(Math.abs(seg.width-((chart.width-4*chart.gap)*n/14))<1);
+        assert.equal(seg.key,dot.key);assert.equal(seg.color,dot.color);assert.equal(dot.hidden,'true');
+        assert.notEqual(seg.color,'rgba(0, 0, 0, 0)');
+      }
       const positions=await metrics.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y];}));
       assert(positions[0][1]===positions[1][1] && positions[1][0]>positions[0][0] &&
         positions[2][0]===positions[0][0] && positions[2][1]>positions[0][1]);
     };
+    const preVisual=await persisted(long);
     await ranking();
-    await long.locator('#plans-view .plan-row').nth(1).tap();await ranking();await layout(long,true,'添加训练项');
+    const markers=long.locator('.plan-day-mark');
+    assert.equal(await markers.count(),23);
+    assert.equal(await markers.nth(0).getAttribute('data-cardio'),'');
+    assert.equal(await markers.nth(1).getAttribute('data-workout-color'),'violet');
+    assert.equal(await markers.nth(2).getAttribute('data-workout-color'),'blue');
+    assert.equal(await markers.nth(10).getAttribute('data-workout-color'),'orange');
+    await long.locator('#plans-view .plan-row').nth(1).tap();await ranking();
+    assert.deepEqual(await persisted(long),preVisual);await layout(long,true,'添加训练项');
     if(process.env.PLAN_TOUCH_SHOTS)await long.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+engine+'-'+width+'-rank.png'});
+    await btn(long,'‹ 长列表').tap();
+    await long.locator('#plans-view .plan-row').first().tap();
+    assert.equal(await long.locator('.plan-capacity-strip').count(),0);
     await btn(long,'‹ 长列表').tap();await btn(long,'排序').tap();
     // Pan from the caption, NOT the grip; it must scroll rather than move rows.
     const caption=await panel().locator('.plan-sort-row > strong').nth(3).boundingBox();
