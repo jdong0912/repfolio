@@ -15,11 +15,45 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
     const context = await testDevice(browser,{...options,viewport:{width,height:740}});
     try {
       const p=await open(context);
+      const tabIds=['records','plans','library','gyms','more'];
+      const labels=['训练','计划','动作库','健身房','更多'];
+      const checkDock=async current=>{
+        const dock=p.locator('nav > :visible');
+        assert.deepEqual(await dock.allTextContents(),labels);
+        const geometry=await dock.evaluateAll(rows=>rows.map(n=>({
+          id:n.id,x:n.getBoundingClientRect().x,right:n.getBoundingClientRect().right,
+          current:n.getAttribute('aria-current'),tabIndex:n.tabIndex
+        })));
+        assert.deepEqual(geometry.map((n,i)=>n.id),tabIds.map(id=>id===current?id+'-current':'open-'+id));
+        assert.deepEqual(geometry.map((n,i)=>n.current==='page'?i:-1).filter(i=>i>=0),[tabIds.indexOf(current)]);
+        for(let i=0;i<geometry.length;i++) {
+          assert(geometry[i].x>=0&&geometry[i].right<=width+1);
+          if(i) assert(geometry[i].x>=geometry[i-1].right-.55);
+          assert.equal(geometry[i].tabIndex,tabIds[i]===current?-1:0);
+        }
+      };
+      await p.reload();
+      await p.locator('#open-plans:enabled').waitFor();
+      await checkDock('records');
+      await p.locator('#open-plans').focus();
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'open-plans');
+      // Native sequential focus follows source order, not a CSS order override.
+      for(const id of ['open-library','open-gyms','open-more']) {
+        await p.keyboard.press('Tab');
+        assert.equal(await p.evaluate(()=>document.activeElement.id),id);
+      }
+      await p.keyboard.press('Shift+Tab');
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'open-gyms');
+      await p.keyboard.press('Enter');
+      await checkDock('gyms');
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'gyms-heading');
       await openBackup(p); await pick(p,bytes); await btn(p,'确认导入').tap(); await saved(p);
+      await checkDock('library'); // successful import still returns to the action library
       const nav = async tab => {
         const button=p.locator('#open-'+tab);
         if (await button.isVisible()) await button.tap();
         await p.locator('#'+tab+'-view:visible').waitFor();
+        await checkDock(tab);
       };
       const metrics = tab => p.locator('#'+tab+'-heading').evaluate(h=>{
         const marker=document.createElement('span');
@@ -47,7 +81,7 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
           for (const key of ['x','y','height','baseline']) near(m[key],ref[key],tab+' '+key);
           assert.equal(m.font,ref.font); assert.equal(m.width,m.viewport);
         };
-        for (const tab of ['records','library','gyms','plans','more']) {
+        for (const tab of tabIds) {
           await nav(tab); await check(tab);
           const snap=async suffix=>{
             if(process.env.PRIMARY_TITLE_SHOTS && inset===0)
