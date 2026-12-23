@@ -25,7 +25,7 @@ export const image = (src) => Object.assign(el('img'), { src, alt: '', decoding:
 
 // A completed modal touch consumes its default mouse events. Also cover a
 // tardy compatibility event; a new physical press always owns its own click.
-function guardTouchClick({ clientX, clientY }) {
+export function guardTouchClick({ clientX, clientY }) {
   const guard = new AbortController();
   const options = { capture: true, signal: guard.signal };
   const stop = () => { clearTimeout(expiry); guard.abort(); };

@@ -41,6 +41,8 @@ const app = [
   'cardio.css',
   'workout-model.js',
   'action-history.js',
+  'day-order.js',
+  'day-order-sheet.js',
   'workout-calendar.js',
   'workout-calendar.css',
   'workouts.js',
