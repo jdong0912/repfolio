@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Ajv from 'ajv';
 import { zipSync, unzipSync } from 'fflate';
 import { empty, canImport, validate } from '../app/model.js';
-import { planCapacity } from '../app/plan-model.js';
+import { planCapacity, primaryIdea, selectIdea, planSelectionKey } from '../app/plan-model.js';
 import { pack, unpack } from '../app/archive.js';
 import { schema } from '../app/schema.js';
 import { fixture } from './fixture.js';
@@ -51,7 +51,7 @@ test('malformed ideas reject before commit; old snapshots need no ideas field',(
 
 test('optional cycle length and current designation survive ZIP without a default or reordering',async()=>{
   const s=fixture(); const original=plan()[0];
-  const flexible={...structuredClone(original),id:'flex',current:true};
+  const flexible={...structuredClone(original),id:'flex',current:false};
   delete flexible.cycle_days;
   s.data.training_ideas=[original,flexible];
   const conforms=new Ajv().compile(schema);
@@ -63,10 +63,16 @@ test('optional cycle length and current designation survive ZIP without a defaul
     const bad=structuredClone(s.data);bad.training_ideas[1].cycle_days=value;
     assert.equal(conforms(bad),false);assert.throws(()=>validate(bad,s.media));
   }
-  for(const value of [null,false,1,'true']){
-    const bad=structuredClone(s.data);bad.training_ideas[1].current=value;
-    assert.equal(conforms(bad),false);assert.throws(()=>validate(bad,s.media));
+  // #98 accepted these generic fields and unrelated values in previously unclaimed namespaces.
+  for (const historic of [false,true,null,{untouched:'old'}]) {
+    const data=structuredClone(s.data);for(const idea of data.training_ideas)idea.current=historic;
+    data[planSelectionKey]={future:'opaque'};validate(data,s.media);
+    selectIdea(data,'flex');assert.equal(primaryIdea(data).id,'flex');
+    assert.deepEqual(data[planSelectionKey],{future:'opaque'});
+    const newCopy=(await unpack(await pack({...s,data}),async()=>{})).data;
+    assert.deepEqual(newCopy,data);assert.deepEqual(newCopy.training_ideas.map(i=>i.current),[historic,historic]);
+    const selection=newCopy[planSelectionKey+'_'];selection.future='keep';selectIdea(newCopy,'p');
+    assert.equal(primaryIdea(newCopy).id,'p');assert.equal(selection.future,'keep');
+    newCopy.training_ideas.shift();assert.equal(primaryIdea(newCopy).id,'flex'); // deletion in an older editor
   }
-  const multiple=structuredClone(s.data);multiple.training_ideas[0].current=true;
-  assert.throws(()=>validate(multiple,s.media));
 });

@@ -1,4 +1,4 @@
-import { planParts } from './plan-model.js';
+import { planParts, planSelectionKey } from './plan-model.js';
 import { genericCableStation } from './cable-catalog.js';
 import { cardioTypes, cardioMetrics, maxDuration } from './cardio-model.js';
 import { historicalOrphanKind } from './workout-model.js';
@@ -60,8 +60,9 @@ export const schema = {
         type: m.decimals ? 'number' : 'integer', minimum: m.min ?? (m.negative ? -m.max : 0), maximum: m.max,
       }])),
     }),
+    [planSelectionKey]: { description:'Optional namespaced current-idea preference; unknown extension shapes are preserved.' },
     training_ideas: table(['id','name','days'], {
-      id, name:planName, cycle_days:amount(1), current:{const:true}, days:table(['id','name','items'], { id,name:planName,items:planItems }),
+      id, name:planName, cycle_days:amount(1), days:table(['id','name','items'], { id,name:planName,items:planItems }),
     }),
     session_day_order: {
       type: 'object',
@@ -153,7 +154,7 @@ calendar_color_rules 可选，仅存于完整备份：有序的 {id, pattern, co
 可选 session_day_order 以本地日期 YYYY-MM-DD 为键，值为有序训练引用数组：strength:<训练 ID> 或 cardio:<有氧 ID>。
 两种记录的 ID 空间相互独立。缺失或空排序按默认显示：力量优先，各自按创建时间倒序；未列出的新训练按默认顺序追加。
 已删除或换日训练的旧引用不显示，仍可从旧版备份恢复。非空排序仅存于私人完整备份，manifest.counts.session_day_order 表示非空排序日期数。
-可选 training_ideas 存放私人训练思路：可选 cycle_days 为循环天数，未设置时省略，不影响容量。可选 current:true 标记当前使用的思路（至多一条，无标记时取第一条）。days 为可自由命名的训练日，不是日程。items 是有序训练项；力量项整项共享 warmup_sets 和 work_sets，从 directions 中选择一个主力部位方向；有氧项 minutes 以分钟计。所有层级均保留稳定 ID。
+可选 training_ideas 存放私人训练思路：可选 cycle_days 为循环天数，未设置时省略，不影响容量。顶层可选 x-repfolio-plan-selection-v1 以 {format:"repfolio/current-training-idea@1",id} 标记当前思路，无有效引用时取第一条；同名扩展值保持不变，必要时为键追加下划线。days 为可自由命名的训练日，不是日程。items 是有序训练项；力量项整项共享 warmup_sets 和 work_sets，从 directions 中选择一个主力部位方向；有氧项 minutes 以分钟计。所有层级均保留稳定 ID。
 训练日期是本地日历日期（没有时区）；计时保存手动启停；每组原始重量和单位不转换。
 历史引用允许库中原器械、用法或场馆已删除，名称及图片作为快照保留。
 仅历史用法使用 kind=historical_orphan，保存 id、name、source_label、sets，不含目录 ID；不参与动作历史统计。

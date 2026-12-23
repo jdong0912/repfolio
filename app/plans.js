@@ -1,5 +1,5 @@
 import { newId, check } from './model.js';
-import { planParts, planCapacity } from './plan-model.js';
+import { planParts, planCapacity, primaryIdea, selectIdea } from './plan-model.js';
 import { button, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
 
 const textField = (label, value = '') => {
@@ -51,7 +51,7 @@ export function mountPlans(root, current, commit) {
       const index = before ? all.findIndex(i => i.id === before.id) : -1;
       if (before) check(index >= 0 && JSON.stringify(all[index]) === JSON.stringify(before),
         '思路已更新，请取消并重新打开');
-      apply(all,index);
+      apply(all,index,data);
       if (!all.length) delete data.training_ideas;
     });
     after?.();
@@ -61,17 +61,11 @@ export function mountPlans(root, current, commit) {
   function remove(label, message, fn) {
     confirmChange(message,label,async () => { await fn(); closeAll(); });
   }
-  function markCurrent(rows, id) {
-    for (const row of rows) {
-      if (row.id === id) row.current = true;
-      else delete row.current;
-    }
-  }
   function ideaMenu(idea) {
     const p = sheet('思路操作','关闭','menu');
     p.body.append(button('编辑思路',() => { p.dialog.close(); ideaEditor(idea); },'menu'),
       button('删除思路',() => remove('删除思路','将删除「'+idea.name+'」和其中的全部训练日及训练项。不会更改训练记录。',() =>
-        change(idea,(all,i) => all.splice(i,1),() => {dayId=null;})),'menu danger'));
+        change(idea,(all,i,data) => { all.splice(i,1); selectIdea(data,all[0]?.id ?? null); },() => {dayId=null;})),'menu danger'));
   }
   function ideaEditor(idea) {
     const p = sheet(idea ? '编辑思路' : '新建训练思路');
@@ -79,12 +73,12 @@ export function mountPlans(root, current, commit) {
     const cycle = quantity('循环天数',idea?.cycle_days,1,false);
     submit(p,[field('思路名称',name),field('循环天数（可选）',cycle),hint('只定义每轮的长度，不安排日期或休息日。')], async () => {
       const id = idea?.id ?? newId();
-      await change(idea,(all,i) => {
+      await change(idea,(all,i,data) => {
         const row = idea ? all[i] : {id,days:[]};
         row.name = name.value.trim();
         if (cycle.value === '') delete row.cycle_days;
         else row.cycle_days = cycle.valueAsNumber;
-        if (!idea) { all.push(row); markCurrent(all,id); }
+        if (!idea) { all.push(row); selectIdea(data,id); }
       },() => { dayId = null; });
       p.dialog.close();
     });
@@ -94,7 +88,7 @@ export function mountPlans(root, current, commit) {
     for (const idea of ideas()) {
       const active = idea.id === currentIdea.id;
       const row = button(el('span','plan-choice-name',idea.name),() => p.run(async () => {
-        if (!active) await change(idea,all => markCurrent(all,idea.id),() => {dayId=null;});
+        if (!active) await change(idea,(_all,_index,data) => selectIdea(data,idea.id),() => {dayId=null;});
         p.dialog.close();
         if (!active) scroller.scrollTop = 0;
       }),'menu plan-choice');
@@ -212,7 +206,7 @@ export function mountPlans(root, current, commit) {
     }),'primary'));
   }
   function render() {
-    const all = ideas(), idea = all.find(i=>i.current===true) ?? all[0];
+    const all = ideas(), idea = primaryIdea(current().data);
     const day=idea?.days.find(d=>d.id===dayId);
     if (!day) dayId=null;
     const title=el('h1','',day && mode==='ideas'?day.name:'计划');
