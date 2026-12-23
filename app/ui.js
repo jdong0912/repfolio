@@ -221,7 +221,7 @@ export function submit(panel, fields, fn, label = '保存') {
 }
 
 export function confirmChange(message, label, fn) {
-  const p = sheet('确认' + label);
+  const p = sheet(label.startsWith('确认') ? label : '确认' + label);
   p.body.append(
     el('p', 'copy', message),
     button(label, () => p.run(fn), 'danger primary')
