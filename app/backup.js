@@ -23,6 +23,7 @@ export function backups({ current, captureBackup, importInitial }) {
     ' 家健身房 · ' +
     ((data.workouts?.length ?? 0) + (data.cardio?.length ?? 0)) +
     ' 次训练 · ' +
+    (data.training_ideas?.length ? data.training_ideas.length + ' 套训练思路 · ' : '') +
     media.size +
     ' 张图片';
   let url;

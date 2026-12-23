@@ -1,5 +1,6 @@
 import { load, loadBackupSnapshot, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
 import { library } from './list.js';
+import { mountPlans } from './plans.js';
 import { mountGyms } from './gyms.js';
 import { mountWorkouts } from './workouts.js';
 import { openColorRules } from './color-rules.js';
@@ -134,7 +135,7 @@ function fitVisualViewport() {
 function views(onChange) {
   const byId = (id) => document.getElementById(id);
   const content = byId('content');
-  const names = ['library', 'gyms', 'records', 'more'];
+  const names = ['library', 'gyms', 'records', 'plans', 'more'];
   const scroll = new Map();
   let active = names.find((name) => !byId(name + '-view').hidden);
   function show(next) {
@@ -186,6 +187,7 @@ async function start() {
       list.clear();
       view.resetScroll();
       workouts.reset();
+      plans.reset();
     } else list.refresh();
     gyms.render();
     const msg = document.querySelector('#message');
@@ -231,6 +233,8 @@ async function start() {
   const workouts = mountWorkouts(document.getElementById('records-view'), {
     current, commit: commitWorkout, showRecords: view.showRecords, refreshCatalog: () => list.refresh(),
   });
+
+  const plans = mountPlans(document.getElementById('plans-view'), current, commitLinks);
 
   inbox = mountInbox({ current, commit: (mutate) => commit(mutate, false, true) });
 

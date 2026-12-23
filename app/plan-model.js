@@ -1,0 +1,52 @@
+// Deliberately independent of the exercise catalog, actual workouts and dates.
+// Stable storage keys, not UI labels. Broad choices work without a subdivision.
+export const planParts = Object.freeze({
+  chest: '胸', shoulders: '肩', side_delts: '肩中束', rear_delts: '肩后束', rotator_cuff: '肩袖',
+  back: '背', biceps: '二头', triceps: '三头', lower_body: '下肢', quads: '股四',
+  hamstrings: '股二', glutes: '臀', lower_back: '下背', core: '核心',
+});
+const validName = value => typeof value === 'string' && value.trim() && value.length <= 160;
+const integer = (v, min) => Number.isSafeInteger(v) && v >= min && v <= 9999;
+export function validatePlans(ideas) {
+  const require = test => { if (!test) throw new Error('训练思路格式无效，请检查名称、组数和主力部位'); };
+  const rows = (arr, visit) => {
+    require(Array.isArray(arr));
+    const ids = new Set();
+    for (const row of arr) {
+      require(row && typeof row === 'object' && !Array.isArray(row) && typeof row.id === 'string' &&
+        /^[a-zA-Z0-9_-]{1,160}$/.test(row.id) && row.id.trim() === row.id && !ids.has(row.id));
+      ids.add(row.id);
+      visit(row);
+    }
+  };
+  rows(ideas, idea => {
+    require(validName(idea.name) && integer(idea.cycle_days,1));
+    rows(idea.days, day => {
+      require(validName(day.name));
+      rows(day.items, item => {
+        require(validName(item.name));
+        if (item.kind === 'cardio') {
+          require(integer(item.minutes,1) && !['directions','warmup_sets','work_sets'].some(k => Object.hasOwn(item,k)));
+        } else {
+          require(item.kind === 'strength' && !Object.hasOwn(item,'minutes') &&
+            integer(item.warmup_sets,0) && integer(item.work_sets,0));
+          rows(item.directions,d => require(validName(d.name) && typeof d.part === 'string' && Object.hasOwn(planParts,d.part)));
+          require(item.directions.length > 0);
+        }
+      });
+    });
+  });
+}
+export function planCapacity(days) {
+  const result = { working:0, warmup:0, minutes:0, parts:new Map(), choices:new Map() };
+  for (const day of days) for (const item of day.items) {
+    if (item.kind === 'cardio') { result.minutes += item.minutes; continue; }
+    result.working += item.work_sets;
+    result.warmup += item.warmup_sets;
+    if (!item.work_sets) continue;
+    const keys = [...new Set(item.directions.map(d => d.part))].sort();
+    const map = keys.length === 1 ? result.parts : result.choices, key = keys.join('|');
+    map.set(key,(map.get(key) ?? 0) + item.work_sets);
+  }
+  return result;
+}

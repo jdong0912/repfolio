@@ -1,0 +1,246 @@
+import { newId, check } from './model.js';
+import { planParts, planCapacity } from './plan-model.js';
+import { button, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
+
+const textField = (label, value = '') => {
+  const ctl = input(label, value);
+  ctl.maxLength = 160; ctl.required = true; ctl.autocomplete = 'off';
+  return ctl;
+};
+function quantity(label, value, min) {
+  const ctl = input(label);
+  Object.assign(ctl,{type:'number',inputMode:'numeric',min:String(min),max:'9999',step:'1',required:true,value:String(value)});
+  return ctl;
+}
+function partSelect(value) {
+  const select = el('select');
+  select.setAttribute('aria-label','主力部位');
+  select.required = true;
+  select.add(new Option('选择主力部位',''));
+  for (const [key,name] of Object.entries(planParts)) select.add(new Option(name,key));
+  select.value = value;
+  return select;
+}
+const short = (day) => {
+  const c = planCapacity([day]);
+  return [c.working || !c.minutes ? c.working + ' 正式组' : '',c.minutes ? '有氧 ' + c.minutes + ' 分钟' : ''].filter(Boolean).join(' · ');
+};
+const action = (text, fn) => button(text,fn,'plan-link');
+const section = (title, ...controls) => el('div','plan-section',el('h3','',title),...controls);
+const capLabel = (n) => n + ' 组';
+function capacity(days, title) {
+  const c = planCapacity(days);
+  const node = el('section','plan-capacity',section(title,el('strong','',c.working + ' 正式组')));
+  const stats = el('div','plan-totals');
+  for (const [p,n] of c.parts) stats.append(el('span','',planParts[p] + ' ' + capLabel(n)));
+  for (const [key,n] of c.choices) stats.append(el('span','',key.split('|').map(k => planParts[k]).join(' / ') + ' 共 ' + capLabel(n) + '（择一）'));
+  node.append(stats,hint('仅统计主力部位的正式组，不含热身和有氧。'));
+  return node;
+}
+
+// Editors mutate only a private draft. All successful saves go through the
+// same revision-checked IndexedDB write as the rest of the catalog.
+export function mountPlans(root, current, commit) {
+  let mode = 'ideas', ideaId = null, dayId = null;
+  const ideas = () => current().data.training_ideas ?? [];
+  const scroller = root.closest('main');
+  function go(fn) { fn(); render(); scroller.scrollTop = 0; }
+  async function change(before, apply, after) {
+    await commit(data => {
+      const all = data.training_ideas ??= [];
+      const index = before ? all.findIndex(i => i.id === before.id) : -1;
+      if (before) check(index >= 0 && JSON.stringify(all[index]) === JSON.stringify(before),
+        '思路已更新，请取消并重新打开');
+      apply(all,index);
+      if (!all.length) delete data.training_ideas;
+    });
+    after?.();
+    render();
+  }
+  function saveIdea(idea, mut, after) { return change(idea,(rows,i) => mut(rows[i]),after); }
+  function remove(label, message, fn) {
+    confirmChange(message,label,async () => { await fn(); closeAll(); });
+  }
+  function ideaEditor(idea) {
+    const p = sheet(idea ? '编辑思路' : '新建训练思路');
+    const name = textField('思路名称',idea?.name);
+    const cycle = quantity('循环天数',idea?.cycle_days ?? 7,1);
+    submit(p,[field('思路名称',name),field('循环天数',cycle),hint('只定义每轮的长度，不安排日期或休息日。')], async () => {
+      const values = {name:name.value.trim(),cycle_days:cycle.valueAsNumber};
+      const id = idea?.id ?? newId();
+      await change(idea,(all,i) => idea ? Object.assign(all[i],values) : all.push({id,...values,days:[]}),
+        () => { ideaId = id; dayId = null; });
+      p.dialog.close();
+    });
+    if (idea) p.body.append(button('删除思路',() => remove('删除思路','将删除此思路及其中的训练日。不会更改训练记录。',() =>
+      change(idea,(all,i) => all.splice(i,1),() => {ideaId = null;dayId = null;})),'menu danger'));
+  }
+  function switchIdea() {
+    const p = sheet('切换思路','关闭','picker');
+    for (const idea of ideas()) {
+      const row = button(idea.name,() => {p.dialog.close();go(() => {ideaId = idea.id;dayId = null;});},'menu');
+      row.setAttribute('aria-pressed',String(idea.id === ideaId));
+      p.body.append(row);
+    }
+    p.body.append(action('＋ 新建思路',() => {p.dialog.close();ideaEditor(null);}));
+  }
+  function dayEditor(idea, day) {
+    const p = sheet(day ? '编辑训练日' : '添加训练日');
+    const name = textField('训练日名称',day?.name);
+    submit(p,[field('训练日名称',name)],async () => {
+      const id = day?.id ?? newId();
+      await saveIdea(idea,i => {
+        if (day) i.days.find(d => d.id === id).name = name.value.trim();
+        else i.days.push({id,name:name.value.trim(),items:[]});
+      },() => {dayId = id;});
+      p.dialog.close();
+    });
+    if (!day) return;
+    p.body.append(button('复制训练日', () => p.run(async () => {
+      const copy = structuredClone(day);
+      copy.id = newId(); copy.name = day.name.slice(0,155) + '（副本）';
+      for (const item of copy.items) {
+        item.id = newId();
+        for (const d of item.directions ?? []) d.id = newId();
+      }
+      await saveIdea(idea,i => i.days.push(copy),() => {dayId = copy.id;});
+      p.dialog.close();
+    }),'menu accent'),button('删除训练日',() => remove('删除训练日','将删除这个训练日及其中的训练项。',() =>
+      saveIdea(idea,i => {i.days = i.days.filter(d => d.id !== day.id);},() => {dayId = null;})),'menu danger'));
+  }
+  function itemEditor(idea, day, item) {
+    const p = sheet(item ? '编辑训练项' : '添加训练项');
+    let kind = item?.kind ?? 'strength';
+    const name = textField('训练项名称',item?.name);
+    const warm = quantity('热身组',item?.warmup_sets ?? 0,0), work = quantity('正式组',item?.work_sets ?? 1,0);
+    const duration = quantity('时长（分钟）',item?.minutes ?? 30,1);
+    const initial = item?.directions ?? [{id:newId(),name:'',part:''}];
+    const rows = initial.map(d => makeDir(d));
+    function makeDir(d) {
+      const label = textField('方向名称',d.name);
+      label.placeholder = '方向名称';
+      return {d,label,part:partSelect(d.part)};
+    }
+    const fields = el('div','plan-kind-fields');
+    const type = el('div','plan-segments');
+    const refresh = () => {
+      type.replaceChildren(...[['strength','力量'],['cardio','有氧']].map(([k,label]) => {
+        const b = button(label,() => {kind = k;refresh();});
+        b.setAttribute('aria-pressed',String(kind === k)); return b;
+      }));
+      if (kind === 'cardio') {fields.replaceChildren(field('时长（分钟）',duration));return;}
+      const add = action('＋ 添加备选方向',() => {
+        if (rows.length === 1 && !rows[0].label.value) rows[0].label.value = name.value;
+        rows.push(makeDir({id:newId(),name:'',part:rows[0].part.value})); refresh();
+        rows.at(-1).label.focus();
+      });
+      const directions = el('div','');
+      if (rows.length === 1) {
+        const row=rows[0];
+        if (row.label.value && row.label.value !== name.value) directions.append(field('方向名称',row.label));
+        directions.append(field('主力部位',row.part),add);
+      }
+      else {
+        directions.append(section('备选方向',add),hint('任选一个方向，共用本项组数。'));
+        for (const row of rows) {
+          const drop = button('移除',() => {rows.splice(rows.indexOf(row),1);refresh();},'plan-link');
+          directions.append(el('div','plan-direction',field('方向名称',row.label),field('主力部位',row.part),drop));
+        }
+      }
+      fields.replaceChildren(directions,el('div','plan-two',field('热身组',warm),field('正式组',work)));
+    };
+    refresh();
+    // Existing kind is preserved; converting kinds would throw away kind-
+    // specific fields. New drafts may freely switch between the two.
+    const controls = item ? [] : [type];
+    submit(p,[...controls,field('训练项名称',name),fields],async () => {
+      const label = name.value.trim();
+      const values = kind === 'cardio' ? {minutes:duration.valueAsNumber} : {
+        warmup_sets:warm.valueAsNumber,work_sets:work.valueAsNumber,
+        directions:rows.map(({d,label:dir,part}) => ({...d,name:rows.length === 1 && (!dir.value.trim() || dir.value === item?.name) ? label : dir.value.trim(),part:part.value})),
+      };
+      await saveIdea(idea,i => {
+        const items = i.days.find(d => d.id === day.id).items;
+        if (item) Object.assign(items.find(o => o.id === item.id),{name:label,...values});
+        else items.push({id:newId(),kind,name:label,...values});
+      });
+      p.dialog.close();
+    });
+    if (item) p.body.append(button('删除训练项',() => remove('删除训练项','只删除此思路内的训练项。',() =>
+      saveIdea(idea,i => {const d=i.days.find(d => d.id === day.id);d.items=d.items.filter(o=>o.id!==item.id);})), 'menu danger'));
+  }
+  function reorder(idea,day) {
+    const p = sheet(day ? '调整训练项顺序' : '调整训练日显示顺序');
+    const original = day ? day.items : idea.days, ids = original.map(r=>r.id), byId = new Map(original.map(r=>[r.id,r]));
+    const list = el('div','');
+    function draw() {
+      list.replaceChildren();
+      ids.forEach((id,idx) => {
+        const name=byId.get(id).name;
+        const move=(by,dir) => {
+          const b=button(dir,() => { [ids[idx],ids[idx+by]]=[ids[idx+by],ids[idx]];draw(); },'plan-link');
+          b.disabled=idx+by<0 || idx+by>=ids.length; b.setAttribute('aria-label',name+' '+dir); return b;
+        };
+        list.append(el('div','plan-sort-row',el('strong','',name),move(-1,'上移'),move(1,'下移')));
+      });
+    }
+    draw();
+    p.body.append(list,button('保存排序',()=>p.run(async()=>{
+      await saveIdea(idea,i => {
+        const parent=day?i.days.find(d=>d.id===day.id):i, prop=day?'items':'days';
+        const map=new Map(parent[prop].map(r=>[r.id,r]));parent[prop]=ids.map(id=>map.get(id));
+      });p.dialog.close();
+    }),'primary'));
+  }
+  function render() {
+    const all = ideas(), idea = all.find(i=>i.id===ideaId) ?? all[0];
+    ideaId=idea?.id ?? null;
+    const day=idea?.days.find(d=>d.id===dayId);
+    if (!day) dayId=null;
+    const title=el('h1','',day && mode==='ideas'?day.name:'计划');
+    title.id='plans-heading';title.tabIndex=-1;
+    const header=el('header','plan-header');
+    if (day && mode==='ideas') {
+      header.append(action('‹ '+idea.name,()=>go(()=>{dayId=null;})),el('div','heading',title,action('编辑训练日',()=>dayEditor(idea,day))));
+      const cap=planCapacity([day]);
+      header.append(hint(day.items.length+' 个训练项 · '+short(day)+(cap.warmup?' · 热身 '+cap.warmup+' 组':'')));
+    } else {
+      const tools=el('div','');
+      if(mode==='ideas'){
+        const plus=button('＋',()=>ideaEditor(null),'plan-add');plus.setAttribute('aria-label','新建训练思路');tools.append(plus);
+      }
+      const tabs=el('div','plan-segments');
+      for (const [key,label] of [['ideas','训练思路'],['venues','场馆方案']]){
+        const b=button(label,()=>go(()=>{mode=key;dayId=null;}));b.setAttribute('aria-pressed',String(mode===key));tabs.append(b);
+      }
+      header.append(el('div','heading',title,tools),tabs);
+    }
+    root.replaceChildren(header);
+    if(mode==='venues'){root.append(el('p','plan-empty','暂无场馆方案'));return;}
+    if(!idea){root.append(el('div','plan-empty',el('strong','','还没有训练思路'),hint('先创建一个思路，再添加训练日。'),action('创建训练思路',()=>ideaEditor(null))));return;}
+    if(!day){
+      root.append(section('当前思路',...(all.length>1?[action('切换思路',switchIdea)]:[])),
+        el('div','plan-name',el('h2','',idea.name),action('编辑',()=>ideaEditor(idea))),
+        hint('每 '+idea.cycle_days+' 天一循环 · '+idea.days.length+' 个训练日'),
+        section('训练日',...(idea.days.length>1?[action('排序',()=>reorder(idea,null))]:[]),action('＋ 添加训练日',()=>dayEditor(idea,null))));
+      for(const d of idea.days)root.append(button(el('div','plan-row-content',el('strong','',d.name),el('small','',short(d)),el('span','plan-chevron','›')),()=>go(()=>{dayId=d.id;}),'plan-row'));
+      if(!idea.days.length)root.append(hint('尚未添加训练日。'));
+      root.append(capacity(idea.days,'每循环容量'));
+    } else {
+      root.append(section('训练项',...(day.items.length>1?[action('排序',()=>reorder(idea,day))]:[]),action('＋ 添加训练项',()=>itemEditor(idea,day,null))));
+      if(day.items.some(i=>i.kind==='strength'))root.append(el('div','plan-columns plan-column-names',el('span','',''),el('span','','热身'),el('span','','正式')));
+      day.items.forEach((item,idx)=>{
+        const sub=item.kind==='strength'?(item.directions.length>1?item.directions.map(d=>d.name).join(' / ')+' · 择一':[item.directions[0].name===item.name?'':item.directions[0].name,planParts[item.directions[0].part]].filter(Boolean).join(' · ')):'有氧';
+        const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(idx+1).padStart(2,'0')),el('div','',el('strong','',item.name),el('small','',sub)));
+        const content=el('div','plan-columns',copy);
+        if(item.kind==='strength')content.append(el('span','plan-warm',String(item.warmup_sets)),el('strong','',String(item.work_sets)));
+        else content.append(el('span','plan-minutes',item.minutes+' 分钟'));
+        root.append(button(content,()=>itemEditor(idea,day,item),'plan-row'));
+      });
+      if(!day.items.length)root.append(hint('尚未添加训练项。'));
+      root.append(capacity([day],'主力部位容量'));
+    }
+  }
+  render();
+  return {reset(){mode='ideas';ideaId=dayId=null;render();}};
+}
