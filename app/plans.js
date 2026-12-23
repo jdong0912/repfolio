@@ -256,7 +256,7 @@ export function mountPlans(root, current, commit) {
       root.append(listHeading('训练项',day.items.length,()=>reorder(idea,day)));
       if(day.items.some(i=>i.kind==='strength'))root.append(el('div','plan-columns plan-column-names',el('span','',''),el('span','','热身'),el('span','','正式')));
       day.items.forEach((item,idx)=>{
-        const sub=item.kind==='cardio'?'有氧':[...new Set(item.directions.map(d=>planParts[d.part]))].join(' / ')+(item.directions.length>1?' · 择一':'');
+        const sub=item.kind==='cardio'?'有氧':[...new Set(item.directions.map(d=>planParts[d.part]))].join(' / ');
         const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(idx+1).padStart(2,'0')),el('div','',el('strong','',planItemLabel(item)),el('small','',sub)));
         const content=el('div','plan-columns',copy);
         if(item.kind==='strength')content.append(el('span','plan-warm',String(item.warmup_sets)),el('strong','',String(item.work_sets)));
