@@ -3,19 +3,15 @@ import math
 import struct
 import zlib
 
-# Approved 02 雾蓝 artwork on a 100 x 100 design grid.
-# Each face is a vertical-sided parallelogram: (x0, top0, x1, top1, height, RGB).
+# Approved 01 净钴蓝 artwork on a 100 x 100 design grid.
+# Three flat parallelograms: (x0, top0, x1, top1, height, RGB).
 # Keep an opaque, full-square tile; iOS applies its own icon mask.
-BACKGROUND = (249, 250, 255)
-FRONT = (69, 101, 210)
-SIDE = (41, 68, 151)
+BACKGROUND = (250, 251, 255)  # #FAFBFF
+FRONT = (37, 76, 183)       # #254CB7
 FACES = (
-    (22, 40, 34, 36, 36, FRONT),
-    (34, 36, 37, 39, 36, SIDE),
-    (42, 27, 54, 23, 51, FRONT),
-    (54, 23, 57, 26, 51, SIDE),
-    (62, 39, 74, 35, 37, FRONT),
-    (74, 35, 77, 38, 37, SIDE),
+    (15, 39, 33, 33, 38, FRONT),
+    (41, 23, 59, 17, 57, FRONT),
+    (67, 38, 85, 32, 38, FRONT),
 )
 
 
@@ -24,9 +20,9 @@ def block(kind, data):
 
 
 def render(size):
-    # Integrate the exact vertical overlap at eight equally spaced samples
-    # across each covered pixel column. Accumulate both faces against the same
-    # background before rounding (no background seam where facets join).
+    # Integrate vertical overlap at eight equally spaced samples across each
+    # covered pixel column, directly at the requested size. Only pixels crossed
+    # by a geometric edge blend with the background; no resize or filter pass.
     scale = size / 100
     pixels = list(BACKGROUND) * (size * size)
     for x0, top0, x1, top1, height, color in FACES:
