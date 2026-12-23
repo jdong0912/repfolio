@@ -306,9 +306,13 @@ export function workoutCalendar({ selected, today, workouts, rules, onSelect, on
         number.dateTime = date;
         const summary = el('span', 'workout-day-summaries');
         summary.setAttribute('aria-hidden', 'true');
-        const shown = sessions.slice(0, 2);
+        const shown = sessions.slice(0, 3);
         for (const session of shown) {
           const badge = el('span', 'workout-day-session', session.name);
+          // A narrow long-name treatment preserves the full title where possible;
+          // HTML still contains the original, unmodified name on every width.
+          if (Array.from(session.name).reduce((n, ch) => n + (ch.codePointAt(0) > 255 ? 2 : 1), 0) > 7)
+            badge.dataset.long = '';
           if (session.cardio === true) badge.dataset.cardio = '';
           else badge.dataset.workoutColor = workoutBadgeColor(session, rules);
           summary.append(badge);
