@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { testDevice } from './test-device.js';
+import { fixture } from './fixture.js';
+import { pack } from '../app/archive.js';
 
 export async function planFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,connect}) {
   // Cross-engine touch entry, offline reopening and an actual empty-device ZIP restore.
@@ -79,7 +81,64 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     assert.match(await p.locator('#plans-view .plan-row').first().innerText(),/合成方向甲 \/ 合成方向乙/);
     assert.equal(await p.locator('.plan-item-copy > div > small').first().textContent(),'股四 / 股二');
     assert.doesNotMatch(await p.locator('.plan-row').first().innerText(),/择一/);
-    await tap('排序');assert.equal(await btn(p,'合成方向甲 / 合成方向乙 下移').count(),1);await tap('合成心肺 上移');await tap('保存排序');await saved(p);
+    await tap('排序');
+    const grip=name=>btn(p,'调整 '+name+' 的顺序');
+    const orderRows=()=>p.locator('.plan-sort-list .plan-sort-row > strong').allTextContents();
+    const engine=browser.browserType().name();
+    const client=engine==='chromium'?await ctx.newCDPSession(p):p._connection.toImpl(p).delegate._pageProxySession;
+    let last=[];
+    const touch=async(type,points)=>{const actual=engine==='webkit'&&type==='touchEnd'&&!points.length?last:points;last=points;await client.send('Input.dispatchTouchEvent',{type,touchPoints:actual});};
+    async function dragFirst(source,first){
+      const a=await grip(source).boundingBox(),b=await grip(first).boundingBox();
+      assert(a.width>=44&&a.height>=44&&a.x+a.width<=width);
+      const x=Math.round(a.x+a.width/2),y0=Math.round(a.y+a.height/2),y1=Math.round(b.y+b.height/4);
+      await touch('touchStart',[{x,y:y0,id:1}]);
+      for(let k=1;k<=7;k++)await touch('touchMove',[{x,y:Math.round(y0+k*(y1-y0)/7),id:1}]);
+      await touch('touchEnd',[]);
+    }
+    const persisted=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
+      const req=indexedDB.open('repfolio');req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{const db=req.result;const tx=db.transaction('state');const get=tx.objectStore('state').get('current');
+        tx.oncomplete=()=>{db.close();resolve({revision:get.result.revision,data:get.result.data});};
+        tx.onabort=()=>reject(tx.error);};
+    }));
+    const labels=['合成方向甲 / 合成方向乙','合成心肺'];
+    const initial=await persisted(p);
+    assert.deepEqual(await orderRows(),labels);
+    assert.equal(await p.locator('.plan-sort-list button').count(),2);
+    await dragFirst(labels[1],labels[0]);assert.deepEqual(await orderRows(),labels.toReversed());
+    const settled=()=>p.waitForFunction(()=>document.querySelector('dialog[open]')?.ariaBusy==='false');
+    await settled();
+    const durable=await persisted(p);
+    const expectedInner=structuredClone(initial.data);
+    expectedInner.training_ideas[0].days[0].items.reverse();
+    assert.deepEqual(durable,{revision:initial.revision+1,data:expectedInner});
+    // A genuine stationary hold after a drag must not close the sheet.
+    const b=await btn(p,'完成').boundingBox();
+    await touch('touchStart',[{id:1,x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)}]);
+    await p.waitForTimeout(1000);
+    await touch('touchEnd',[]);
+    assert.deepEqual(await orderRows(),labels.toReversed());
+    await tap('完成');await saved(p);assert.deepEqual(await persisted(p),durable);
+    await tap('排序');
+    assert.deepEqual(await orderRows(),labels.toReversed());
+    // Release outside the valid drop area: no DOM or persistence change.
+    const first=await grip(labels[1]).boundingBox(),second=await grip(labels[0]).boundingBox();
+    const x=Math.round(first.x+first.width/2),y=Math.round(first.y+first.height/2);
+    await touch('touchStart',[{x,y,id:1}]);
+    await touch('touchMove',[{x,y:Math.round(second.y+second.height/2),id:1}]);
+    await touch('touchMove',[{x:1,y:Math.round(second.y+second.height/2),id:1}]);
+    await touch('touchEnd',[]);
+    assert.deepEqual(await orderRows(),labels.toReversed());
+    assert.deepEqual(await persisted(p),durable);
+    if(engine==='chromium'){
+      await touch('touchStart',[{x,y,id:1}]);
+      await touch('touchMove',[{x,y:Math.round(second.y+second.height-5),id:1}]);
+      await touch('touchCancel',[]);
+      assert.deepEqual(await orderRows(),labels.toReversed());
+      assert.deepEqual(await persisted(p),durable);
+    }
+    await tap('完成');await saved(p);
     assert.match(await p.locator('#plans-view .plan-row').first().innerText(),/合成心肺/);
     await p.locator('#plans-view .plan-row').last().tap();await removeDir(p,2).tap();await f('正式组').fill('17');await tap('取消');await saved(p);
     assert.equal((await p.locator('.plan-capacity > .plan-section').textContent()).trim(),'正式组容量3 组');
@@ -122,7 +181,11 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     assert.equal(await p.locator('.plan-capacity > .plan-section').textContent(),'每循环正式组容量3 组');
     await tap('＋ 添加训练日');await f('训练日名称').fill('新日');await tap('保存');await saved(p);
     await tap('‹ 合成循环');await layout(p,true,'添加训练日');
-    await tap('排序');await tap('新日 上移');await tap('保存排序');await saved(p);
+    await tap('排序');
+    await dragFirst('新日','合成重命名');await settled();assert.deepEqual(await orderRows(),['新日','合成重命名']);
+    await grip('新日').press('ArrowDown');await settled();assert.deepEqual(await orderRows(),['合成重命名','新日']);
+    await grip('新日').tap();await tap('向上移');await settled();assert.deepEqual(await orderRows(),['新日','合成重命名']);
+    await tap('完成');await saved(p);
     assert.match(await p.locator('#plans-view .plan-row').first().innerText(),/新日/);
     await p.locator('#plans-view .plan-row').last().tap();
     await tap('训练日操作');await tap('删除训练日');await tap('删除训练日');await saved(p);
@@ -141,6 +204,92 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     assert.deepEqual(restored.data.training_ideas.map(i=>[i.id,i.current,i.cycle_days]),[['x',false,9],['y',true,3],['z',true,1]]);
     assert.deepEqual(restored.data['x-repfolio-plan-selection-v1'],{foreign:'preserve'});
     assert.equal(restored.data['x-repfolio-plan-selection-v1_'].id,'y');
+    // A separate empty installed device with a long synthetic day and idea,
+    // allowing the pointer to traverse a real clipped/scrollable sheet.
+    const big=fixture(1);
+    const item=(i)=>({id:'item-'+i,kind:'cardio',name:'项目 '+i,minutes:i+1,unknown:{i}});
+    const days=Array.from({length:23},(_,i)=>({id:'day-'+i,name:'训练日 '+i,items:i===0?Array.from({length:23},(_,j)=>item(j)):[],unknown:i}));
+    big.data.training_ideas=[{id:'long-idea',name:'长列表',days}];
+    await historical.close();historical=await testDevice(browser,{...options,viewport:{width,height:540}});
+    const long=await open(historical);
+    await openBackup(long);await pick(long,Buffer.from(await (await pack(big)).arrayBuffer()));await btn(long,'确认导入').tap();await saved(long);
+    const lc=engine==='chromium'?await historical.newCDPSession(long):long._connection.toImpl(long).delegate._pageProxySession;
+    let prior=[];
+    async function send(type,points){
+      const actual=engine==='webkit'&&type==='touchEnd'&&!points.length?prior:points;prior=points;
+      await lc.send('Input.dispatchTouchEvent',{type,touchPoints:actual});
+    }
+    const panel=()=>long.locator('dialog[open]').last();
+    const order=()=>panel().locator('.plan-sort-row').evaluateAll(rows=>rows.map(r=>r.dataset.id));
+    const fullDrag=async(prefix)=>{
+      const target=panel().locator('.gym-sort-grip').first(), box=await target.boundingBox(), d=await panel().boundingBox();
+      const x=Math.round(box.x+box.width/2), y0=Math.round(box.y+box.height/2), y=Math.round(d.y+d.height-8);
+      await send('touchStart',[{x,y:y0,id:1}]);
+      for(let k=1;k<=6;k++)await send('touchMove',[{x,y:Math.round(y0+k*(y-y0)/6),id:1}]);
+      await long.waitForFunction(()=>{const d=document.querySelector('dialog[open]');return d.scrollTop>=d.scrollHeight-d.clientHeight-2;});
+      assert.deepEqual(await order(),Array.from({length:23},(_,i)=>prefix+i),'preview is not a committed order');
+      await send('touchEnd',[]);
+      assert.deepEqual(await order(),[...Array.from({length:22},(_,i)=>prefix+(i+1)),prefix+'0']);
+    };
+    await long.locator('#open-plans').tap();await btn(long,'排序').tap();
+    // Pan from the caption, NOT the grip; it must scroll rather than move rows.
+    const caption=await panel().locator('.plan-sort-row > strong').nth(3).boundingBox();
+    const panX=Math.round(caption.x+12), panY=Math.round(caption.y+caption.height/2);
+    await send('touchStart',[{id:1,x:panX,y:panY}]);
+    for(let k=1;k<=6;k++)await send('touchMove',[{id:1,x:panX,y:panY-k*14}]);
+    await send('touchEnd',[]);
+    if(engine==='webkit'){
+      // WPE exposes real touch pointer streams for dragging, but its injected
+      // touch input does not always synthesize a native scroll gesture.
+      assert(await panel().locator('.plan-sort-row > strong').first().evaluate(e=>{for(let n=e;n;n=n.parentElement){if(getComputedStyle(n).touchAction==='none')return false;if(n.matches('dialog'))return true;}return false;}));
+      if(await panel().evaluate(e=>e.scrollTop===0)){
+        // Verify the same scroll track reaches offscreen content;
+        // mobile WPE also does not support wheel events.
+        await panel().locator('.plan-sort-row > strong').last().scrollIntoViewIfNeeded();
+      }
+    }
+    await long.waitForFunction(()=>document.querySelector('dialog[open]').scrollTop>0);
+    assert.deepEqual(await order(),days.map(d=>d.id));
+    // Wait for native fling momentum to settle; the first tap during an
+    // active fling can be consumed by the browser to stop scrolling.
+    await panel().evaluate(e=>new Promise(resolve=>{
+      let top=e.scrollTop,stable=performance.now();
+      const frame=now=>{if(e.scrollTop!==top){top=e.scrollTop;stable=now;}
+        if(now-stable>=200)resolve();else requestAnimationFrame(frame);};
+      requestAnimationFrame(frame);
+    }));
+    // A pan has not saved. Reopen before making a valid drag.
+    await btn(long,'完成').tap();await saved(long);await btn(long,'排序').tap();
+    await fullDrag('day-');
+    await long.waitForFunction(()=>document.querySelector('dialog[open]')?.ariaBusy==='false');await btn(long,'完成').tap();await saved(long);
+    await long.locator('#plans-view .plan-row').filter({hasText:/^训练日 0/}).tap();
+    await btn(long,'排序').tap();await fullDrag('item-');
+    await long.waitForFunction(()=>document.querySelector('dialog[open]')?.ariaBusy==='false');await btn(long,'完成').tap();await saved(long);
+    const result=(await exportBackup(long)).snapshot;
+    const expected=structuredClone(big.data);
+    const ordered=expected.training_ideas[0].days;
+    const firstDay=ordered.shift();firstDay.items.push(firstDay.items.shift());ordered.push(firstDay);
+    assert.deepEqual(result.data,expected);
+    assert.deepEqual(await result.media.get('media/sample.png').arrayBuffer(),await big.media.get('media/sample.png').arrayBuffer());
+    // Verify the stored winner survives rejection of an outdated sheet.
+    await long.reload();await long.locator('#open-plans:enabled').tap();
+    await btn(long,'排序').tap();
+    const oldOrder=await order(), peer=await open(historical);
+    try{
+      await peer.locator('#open-plans').tap();
+      await peer.locator('#plans-view .plan-row').first().tap();
+      await btn(peer,'训练日操作').tap();await btn(peer,'重命名').tap();
+      await peer.getByLabel('训练日名称',{exact:true}).fill('并发修改');await btn(peer,'保存').tap();await saved(peer);
+      const winner=await persisted(peer);
+      await panel().locator('.gym-sort-grip').first().press('ArrowDown');
+      await panel().getByRole('alert').filter({hasText:/资料已在其他窗口更新/}).waitFor();
+      assert.deepEqual(await order(),oldOrder);
+      assert.deepEqual(await persisted(long),winner);
+      await btn(long,'完成').tap();await saved(long);
+      await long.reload();await long.locator('#open-plans:enabled').tap();
+      assert.match(await long.locator('#plans-view .plan-row').first().innerText(),/并发修改/);
+    }finally{await peer.close();}
+
     console.log('Plans: mixed items, shared alternatives, mobile editing, cancellation, reorder, offline and ZIP UI restore',width);
   } finally {await historical?.close();await fresh?.close();await ctx.close();}
 }
