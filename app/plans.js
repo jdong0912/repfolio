@@ -2,7 +2,7 @@ import { gripIcon, orderGesture, sortIcon } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
 import { newId, check } from './model.js';
 import { calendarColor, matchesColorPattern } from './workout-model.js';
-import { planParts, planItemLabel, planCapacity, primaryIdea, selectIdea, pinnedIdea, pinIdea } from './plan-model.js';
+import { timedPlanKinds, isTimedPlanKind, planParts, planItemLabel, planCapacity, primaryIdea, selectIdea, pinnedIdea, pinIdea } from './plan-model.js';
 import { button, removeButton, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
 
 const textField = (label, value = '') => {
@@ -26,7 +26,9 @@ function partSelect(value) {
 }
 const short = (day) => {
   const c = planCapacity([day]);
-  return [c.working || !c.minutes ? c.working + ' 正式组' : '',c.minutes ? '有氧 ' + c.minutes + ' 分钟' : ''].filter(Boolean).join(' · ');
+  return [c.working || !(c.minutes || c.conditioningMinutes) ? c.working + ' 正式组' : '',
+    c.minutes ? '有氧 ' + c.minutes + ' 分钟' : '',
+    c.conditioningMinutes ? '心肺训练 ' + c.conditioningMinutes + ' 分钟' : ''].filter(Boolean).join(' · ');
 };
 // The plan and calendar share the same ordered name rules. An unmatched
 // pure cardio day borrows the cardio color; every other unmatched day
@@ -35,7 +37,7 @@ function dayName(day,rules) {
   const stripe=el('span','plan-day-mark');
   stripe.setAttribute('aria-hidden','true');
   const matched=rules.find(rule=>matchesColorPattern(day.name,rule.pattern));
-  if(!matched && day.items.length && day.items.every(item=>item.kind==='cardio')) stripe.dataset.cardio='';
+  if(!matched && day.items.length && day.items.every(item=>isTimedPlanKind(item.kind))) stripe.dataset.cardio='';
   else stripe.dataset.workoutColor=calendarColor(matched?.color);
   return el('strong','plan-day-name',stripe,el('span','',day.name));
 }
@@ -195,7 +197,7 @@ export function mountPlans(root, current, commit) {
   function itemEditor(idea, day, item) {
     const p = sheet(item ? '编辑训练项' : '添加训练项');
     let kind = item?.kind ?? 'strength';
-    const cardioName = textField('训练项名称',item?.kind === 'cardio' ? item.name : '');
+    const timedName = textField('训练项名称',isTimedPlanKind(item?.kind) ? item.name : '');
     const warm = quantity('热身组',item?.warmup_sets ?? 0,0), work = quantity('正式组',item?.work_sets ?? 1,0);
     const duration = quantity('时长（分钟）',item?.minutes ?? 30,1);
     const initial = item?.directions ?? [{id:newId(),name:'',part:''}];
@@ -207,11 +209,11 @@ export function mountPlans(root, current, commit) {
     const fields = el('div','plan-kind-fields');
     const type = el('div','plan-segments');
     const refresh = () => {
-      type.replaceChildren(...[['strength','力量'],['cardio','有氧']].map(([k,label]) => {
+      type.replaceChildren(...[['strength','力量'],...Object.entries(timedPlanKinds)].map(([k,label]) => {
         const b = button(label,() => {kind = k;refresh();});
         b.setAttribute('aria-pressed',String(kind === k)); return b;
       }));
-      if (kind === 'cardio') {fields.replaceChildren(field('训练项名称',cardioName),field('时长（分钟）',duration));return;}
+      if (isTimedPlanKind(kind)) {fields.replaceChildren(field('训练项名称',timedName),field('时长（分钟）',duration));return;}
       const directions = el('div','');
       for (const [index,row] of rows.entries()) {
         const node = el('div','plan-direction',field('动作名称',row.label),field('主力部位',row.part));
@@ -226,10 +228,10 @@ export function mountPlans(root, current, commit) {
     };
     refresh();
     // Existing kind is preserved; converting kinds would throw away kind-
-    // specific fields. New drafts may freely switch between the two.
+    // specific fields. New drafts may freely switch between categories.
     const controls = item ? [] : [type];
     submit(p,[...controls,fields],async () => {
-      const values = kind === 'cardio' ? {name:cardioName.value.trim(),minutes:duration.valueAsNumber} : {
+      const values = isTimedPlanKind(kind) ? {name:timedName.value.trim(),minutes:duration.valueAsNumber} : {
         warmup_sets:warm.valueAsNumber,work_sets:work.valueAsNumber,
         directions:rows.map(({d,label:dir,part}) => ({...d,name:dir.value.trim(),part:part.value})),
       };
@@ -363,7 +365,7 @@ export function mountPlans(root, current, commit) {
     } else {
       root.append(listHeading('训练项',day.items.length,()=>reorder(idea,day),day.items));
       day.items.forEach((item,idx)=>{
-        const sub=item.kind==='cardio'?'有氧':[...new Set(item.directions.map(d=>planParts[d.part]))].join(' / ');
+        const sub=isTimedPlanKind(item.kind)?timedPlanKinds[item.kind]:[...new Set(item.directions.map(d=>planParts[d.part]))].join(' / ');
         const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(idx+1).padStart(2,'0')),el('div','',el('strong','',planItemLabel(item)),el('small','',sub)));
         const content=el('div','plan-columns',copy);
         if(item.kind==='strength')content.append(el('span','plan-warm',String(item.warmup_sets)),el('strong','',String(item.work_sets)));

@@ -17,6 +17,25 @@ test('each abstract slot is counted once; conditionals share one formal-set budg
   assert.deepEqual([c.working,c.warmup,c.minutes],[6,2,20]);
   assert.deepEqual([...c.parts],[['chest',3]]);assert.deepEqual([...c.choices],[['hamstrings|quads',3]]);
 });
+test('conditioning and cardio count independent minutes, retain stable identities and only accept positive integers',async()=>{
+  const s=fixture();s.data.training_ideas=plan();
+  const day=s.data.training_ideas[0].days[0], timed={kind:'conditioning',name:'合成间歇',id:'timed',minutes:12,future:{keep:true}};
+  day.items.push(timed);
+  const valid=new Ajv().compile(schema);
+  assert(valid(s.data));validate(s.data,s.media);
+  const c=planCapacity([day]);
+  assert.deepEqual([c.working,c.warmup,c.minutes,c.conditioningMinutes],[6,2,20,12]);
+  assert.deepEqual([...c.parts],[['chest',3]]);assert.deepEqual([...c.choices],[['hamstrings|quads',3]]);
+  const a=await unpack(await pack(s),async()=>{});
+  assert.deepEqual(a.data,s.data);assert.deepEqual((await unpack(await pack(a),async()=>{})).data,s.data);
+  assert.deepEqual(await a.media.get('media/sample.png').arrayBuffer(),await s.media.get('media/sample.png').arrayBuffer());
+  for(const bad of [{minutes:0},{minutes:1.1},{minutes:'12'},{minutes:10000},{name:' '},{directions:[]},{work_sets:0},{kind:'other'},{kind:['conditioning']}]){
+    day.items[3]={...timed,...bad};assert.throws(()=>validate(s.data,s.media));assert(!valid(s.data));
+  }
+  day.items=[timed,{...timed,id:'extra'}];
+  const only=planCapacity([day]);assert.deepEqual([only.working,only.warmup,only.minutes,only.conditioningMinutes,only.parts.size,only.choices.size],[0,0,0,24,0,0]);
+  assert.equal(planCapacity([]).conditioningMinutes,0);
+});
 test('private ideas-only library blocks initial import; archive validates optional count and keeps old-v8 extension fields',async()=>{
   const snapshot=fixture();snapshot.data.training_ideas=plan();
   const media=new Map();assert.equal(canImport({data:{...empty(),training_ideas:plan()},media}),false);
