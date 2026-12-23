@@ -229,7 +229,7 @@ async function start() {
   });
 
   const workouts = mountWorkouts(document.getElementById('records-view'), {
-    current, commit: commitWorkout, showRecords: view.showRecords,
+    current, commit: commitWorkout, showRecords: view.showRecords, refreshCatalog: () => list.refresh(),
   });
 
   inbox = mountInbox({ current, commit: (mutate) => commit(mutate, false, true) });

@@ -1,7 +1,7 @@
 import { cableNoteScopes } from './cable-catalog.js';
 import { typeIcon } from './catalog-row.js';
-import { button, el, hint, image } from './ui.js';
-import { actionTarget, catalogHistory, workoutNotes } from './workout-model.js';
+import { button, el, field, hint, image, input, submit } from './ui.js';
+import { actionTarget, catalogHistory, saveWorkoutNote, workoutNoteFields, workoutNotes } from './workout-model.js';
 import { catalogTypes, parts, title } from './model.js';
 
 export const historyDate = (date, withYear = false) => {
@@ -36,12 +36,13 @@ export function historyList(events) {
   return items;
 }
 
-function notePanel(notes, title = '用法备注') {
+function notePanel(notes, title = '用法备注', clamp = true) {
   const section = el('section','workout-detail-section history-note-panel',
     el('div','history-section-title',el('h3','',title)));
   if (!notes?.trim()) { section.append(hint('暂无备注')); return section; }
   const p = el('p','workout-note',notes);
   section.append(p);
+  if (!clamp) return section;
   // Decide from the actual three-line box at its mounted width; never trim or
   // change stored text, and do not offer a dead "more" on a one-line note.
   p.classList.add('history-note-preview');
@@ -66,6 +67,40 @@ export function cableNotePanels(data, target) {
   if (station.trim()) panels.push(notePanel(station, '本器械备注'));
   if (shared.trim()) panels.push(notePanel(shared, '通用备注'));
   return panels.length ? panels : [notePanel('')];
+}
+
+// The workout is not re-rendered. A protected editor replaces the contents
+// of this same native sheet, then returns to the very same history rows.
+export function workoutNotePanels(panel, current, entry, write) {
+  return workoutNoteFields(current().data, entry).map(({key, label, value, editable}) => {
+    let section = notePanel(value, label, key !== 'use');
+    if (!editable) return section;
+    const edit = button('编辑', () => {
+      const control = input(label, value, 'textarea');
+      control.name = 'notes';
+      control.rows = 4;
+      const original = control.value; // Textareas normalize legacy CRLF on read.
+      const back = panel.replace('编辑' + label, hint([entry.name, entry.use].filter(Boolean).join(' · ')), null, edit);
+      submit(panel, [field(label, control)], async () => {
+        const next = control.value;
+        if (next !== original) {
+          await write(data => saveWorkoutNote(data, entry, key, value, next));
+          value = workoutNoteFields(current().data, entry).find(f => f.key === key).value;
+        }
+        back();
+        const updated = notePanel(value, label, key !== 'use');
+        updated.firstElementChild.append(edit);
+        section.replaceWith(updated);
+        section = updated;
+        // panel.run releases inert only after this handler completes.
+        requestAnimationFrame(() => { if (edit.isConnected && panel.dialog.open) edit.focus({ preventScroll:true }); });
+      });
+      control.focus({preventScroll:true});
+    }, 'accent workout-note-edit');
+    edit.setAttribute('aria-label', '编辑' + label);
+    section.firstElementChild.append(edit);
+    return section;
+  });
 }
 
 export function actionHistoryTrigger(panel, current, equipment, action, name, heading = null, src = null) {

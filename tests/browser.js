@@ -2005,7 +2005,12 @@ const scenarios = {
         if (engine === chromium) await context.setOffline(false);
       },
     });
-    await workoutMovementLabelFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
+    await workoutMovementLabelFlow({ browser, options, open, openBackup, exportBackup, saved, pick, disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
     const { overlayFlow } = await import('./overlay-flow.js');
     await overlayFlow({ browser, options, open, openBackup, saved, pick });
     await workoutOrphanFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
