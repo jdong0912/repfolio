@@ -84,6 +84,10 @@ export async function workoutCalendarFlow({
   for (const ms of [201, 202]) snapshot.data.workouts.push({
     ...createWorkout(new Date(ms)), id:'twin-' + ms, date:twinDate, name:'Upper', extension:{unchanged:true},
   });
+  // Use existing synthetic days so calendar snapshots exercise the full fixed palette.
+  const colorDates = Object.entries({ '04':'blue', '08':'violet', '10':'rose', '12':'orange', '11':'gold', '14':'aqua' });
+  for (const [date, key] of colorDates)
+    snapshot.data.workouts.find(w => w.date === '2028-02-' + date).calendar_color = key;
   // Unknown future palette keys are safe to display but cannot be selected. Never discard them on restore.
   snapshot.data.workouts.find(w => w.date === '2028-02-21').calendar_color = 'future-tone';
   const bytes = Buffer.from(await (await pack(snapshot)).arrayBuffer());
@@ -170,6 +174,15 @@ export async function workoutCalendarFlow({
         assert(strengthColor.contrast >= 4.5 && cardioColor.contrast >= 4.5);
       }
 
+      for (const [date, key] of colorDates) {
+        const cell = day(p, '2028-02-' + date);
+        assert.equal(await cell.locator('.workout-day-session').first().getAttribute('data-workout-color'), key);
+        const [ordinary] = await colors(cell);
+        await cell.tap();
+        const [pressed] = await colors(cell);
+        assert(pressed.fill < ordinary.fill && pressed.contrast >= 4.5 && ordinary.contrast >= 4.5, key);
+      }
+      await badge.tap();
       const selectionInk = cell => cell.evaluate(n => [getComputedStyle(n).backgroundColor, getComputedStyle(n).boxShadow]);
       assert.deepEqual(await selectionInk(badge), ['rgb(245, 246, 248)', 'rgb(100, 125, 168) 0px 0px 0px 1px inset']);
       assert.equal((await selectionInk(day(p,'2028-02-04')))[1], 'none');
@@ -418,7 +431,7 @@ export async function workoutCalendarFlow({
         await p.locator('dialog[open]').waitFor({ state:'hidden' });
         await btn(p, '返回训练记录').tap();
       };
-      assert.deepEqual(await fills(), Array(2).fill('rgb(198, 214, 255)'));
+      assert.deepEqual(await fills(), Array(2).fill('rgb(167, 188, 250)'));
       await openColors(0);
       const palette = p.getByRole('dialog', {name:'日历颜色'});
       assert.equal(await palette.getByRole('button', {pressed:true}).getAttribute('aria-pressed'), 'true');
@@ -435,10 +448,10 @@ export async function workoutCalendarFlow({
       });
       await act('玫瑰粉');
       await openColors(1); await act('杏橙');
-      assert.deepEqual(await fills(), ['rgb(242, 197, 211)','rgb(243, 204, 173)']);
+      assert.deepEqual(await fills(), ['rgb(241, 162, 188)','rgb(245, 173, 116)']);
       await openColors(1); await act('默认蓝');
       await day(p, '2028-02-21').tap();
-      assert.deepEqual(await fills(), ['rgb(248, 220, 228)','rgb(220, 229, 255)']);
+      assert.deepEqual(await fills(), ['rgb(245, 173, 196)','rgb(182, 200, 255)']);
       assert.equal(await day(p,'2028-02-21').locator('.workout-day-session').getAttribute('data-workout-color'),'blue');
       if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) await p.screenshot({
         path:process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/tints-' + browser.browserType().name() + '-' + width + '.png',
