@@ -1,6 +1,7 @@
 import { gripIcon, orderGesture, sortIcon } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
 import { newId, check } from './model.js';
+import { calendarColor, matchesColorPattern } from './workout-model.js';
 import { planParts, planItemLabel, planCapacity, primaryIdea, selectIdea, pinnedIdea, pinIdea } from './plan-model.js';
 import { button, removeButton, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
 
@@ -27,6 +28,17 @@ const short = (day) => {
   const c = planCapacity([day]);
   return [c.working || !c.minutes ? c.working + ' 正式组' : '',c.minutes ? '有氧 ' + c.minutes + ' 分钟' : ''].filter(Boolean).join(' · ');
 };
+// The plan and calendar share the same ordered name rules. An unmatched
+// pure cardio day borrows the cardio color; every other unmatched day
+// uses the calendar's default blue. No new choices are saved.
+function dayName(day,rules) {
+  const stripe=el('span','plan-day-mark');
+  stripe.setAttribute('aria-hidden','true');
+  const matched=rules.find(rule=>matchesColorPattern(day.name,rule.pattern));
+  if(!matched && day.items.length && day.items.every(item=>item.kind==='cardio')) stripe.dataset.cardio='';
+  else stripe.dataset.workoutColor=calendarColor(matched?.color);
+  return el('strong','plan-day-name',stripe,el('span','',day.name));
+}
 const action = (text, fn) => button(text,fn,'plan-link');
 const section = (title, ...controls) => el('div','plan-section',el('h3','',title),...controls);
 function menuButton(label, fn) {
@@ -47,13 +59,16 @@ function ideaName(idea,pinned) {
   }
   return label;
 }
+function sortButton(onSort) {
+  const sort=button(sortIcon(),onSort,'plan-sort-trigger');
+  sort.setAttribute('aria-label','排序');sort.setAttribute('aria-haspopup','dialog');
+  return sort;
+}
 function listHeading(title, count, onSort, items) {
   const group=el('div','plan-heading-group',el('h3','',title));
   const row=el('div','plan-section',group);
   if (count>1) {
-    const sort=button(sortIcon(),onSort,'plan-sort-trigger');
-    sort.setAttribute('aria-label','排序');sort.setAttribute('aria-haspopup','dialog');
-    (items ? group : row).append(sort);
+    (items ? group : row).append(sortButton(onSort));
   }
   if (items?.some(item=>item.kind==='strength')) {
     row.classList.add('plan-columns');
@@ -65,18 +80,30 @@ const addRow=(label,fn)=>button('＋ '+label,fn,'plan-list-add');
 function capacity(days,title) {
   const c=planCapacity(days), stats=el('dl','plan-totals');
   const number=(n)=>el('span','plan-measure',el('b','',String(n)),el('small','',' 组'));
-  function metric(label,n,choice=false) {
-    const name=el('dt','',label);
-    if(choice)name.append(el('small','plan-conditional','择一'));
+  // One color per body-part key, consistent between cycle and day.
+  // Alternatives are a separate allocation bucket, never assigned to an
+  // arbitrary individual muscle. Their neutral slate accents are decorative.
+  const strip=el('div','plan-capacity-strip');
+  strip.setAttribute('aria-hidden','true'); // The existing labeled dl provides every exact value.
+  const entries=[...c.parts,...c.choices].sort((a,b)=>b[1]-a[1]);
+  if(entries.length>12)strip.classList.add('plan-capacity-dense');
+  for(const [key,n] of entries) {
+    const choice=c.choices.has(key), label=key.split('|').map(k=>planParts[k]).join(' / ');
+    const colorKey=choice?'choice':key;
+    const segment=el('span','plan-capacity-segment');
+    segment.dataset.planPart=colorKey;
+    segment.style.flexGrow=String(n);
+    strip.append(segment);
+    const dot=el('span','plan-metric-dot');
+    dot.dataset.planPart=colorKey;
+    dot.setAttribute('aria-hidden','true');
+    const text=el('span','plan-metric-label',label);
+    if(choice)text.append(el('small','plan-conditional','择一'));
+    const name=el('dt','',dot,text);
     stats.append(el('div','plan-metric'+(choice?' plan-metric-choice':''),name,el('dd','',number(n))));
   }
-  // Rank the display only. Stable ties retain the previous breakdown order.
-  const entries=[...c.parts,...c.choices];
-  for(const [key,n] of entries.sort((a,b)=>b[1]-a[1])) {
-    metric(key.split('|').map(k=>planParts[k]).join(' / '),n,c.choices.has(key));
-  }
   const node=el('section','plan-capacity',section(title,number(c.working)));
-  if(stats.childElementCount)node.append(stats);
+  if(stats.childElementCount)node.append(strip,stats);
   return node;
 }
 
@@ -327,11 +354,12 @@ export function mountPlans(root, current, commit) {
         heading.replaceChildren(toggle);
       }
       root.append(el('div','plan-intro',el('div','plan-name',heading,menuButton('思路操作',()=>ideaMenu(idea))),
-        el('p','plan-meta',(idea.cycle_days ? '每 '+idea.cycle_days+' 天一循环 · ' : '')+idea.days.length+' 个训练日')),
-        listHeading('训练日',idea.days.length,()=>reorder(idea,null)));
-      for(const d of idea.days)root.append(button(el('div','plan-row-content',el('strong','',d.name),el('small','plan-row-stats',...short(d).split(' · ').map(label=>el('span','',label))),el('span','plan-chevron','›')),()=>go(()=>{dayId=d.id;}),'plan-row'));
+        el('p','plan-meta',(idea.cycle_days ? '每 '+idea.cycle_days+' 天一循环 · ' : '')+idea.days.length+' 个训练日')));
+      for(const d of idea.days)root.append(button(el('div','plan-row-content',dayName(d,current().data.calendar_color_rules??[]),el('small','plan-row-stats',...short(d).split(' · ').map(label=>el('span','',label))),el('span','plan-chevron','›')),()=>go(()=>{dayId=d.id;}),'plan-row'));
       if(!idea.days.length)root.append(hint('尚未添加训练日'));
-      root.append(addRow('添加训练日',()=>dayEditor(idea,null)),capacity(idea.days,'每循环正式组容量'));
+      const actions=el('div','plan-overview-actions',addRow('添加训练日',()=>dayEditor(idea,null)));
+      if(idea.days.length>1)actions.append(sortButton(()=>reorder(idea,null)));
+      root.append(actions,capacity(idea.days,'每循环正式组容量'));
     } else {
       root.append(listHeading('训练项',day.items.length,()=>reorder(idea,day),day.items));
       day.items.forEach((item,idx)=>{
