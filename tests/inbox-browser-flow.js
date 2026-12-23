@@ -233,6 +233,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
         wrong.push({method,path:url.pathname});
         return respond(400,{},'unexpected request');
       }
+      if (key && queue.get(key)?.version === 2 && req.headers['x-repfolio-candidate-version'] !== '2') return respond(404);
       if (offline) return req.socket.destroy();
       const json = (body,status=200) => respond(status,{'Content-Type':'application/json','Cache-Control':'no-store'},JSON.stringify(body));
       if (method === 'GET' && !key) {
@@ -264,7 +265,8 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
       const remote = queue.get(key);
       const machine = observed.data.equipment.find(m=>m.model===remote.model);
       if (!machine || !observed.photos[machine.image] ||
-          observed.data.actions.filter(a=>a.equipment_id===machine.id).length !== remote.actions.length) {
+          machine.type !== (remote.kind ?? 'equipment') ||
+          observed.data.actions.filter(a=>a.equipment_id===machine.id).length !== (remote.actions?.length ?? 0)) {
         wrong.push({method,key,reason:'ack before local commit'});
         return json({},409);
       }
@@ -422,6 +424,19 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     assert.equal((await ignoreAck).status(),204);
     assert.deepEqual(await committed(page),beforeIgnore);
     assert(!queue.has(duplicate.id));
+
+    // Import through the real mobile detail sheet, not the model helper.
+    const cable={version:2,kind:'cable',id:'00000000-0000-4000-8000-000000000105',
+      brand:'Synthetic Inbox',name:'合成绳索站',model:'IB-C',image};
+    queue.set(cable.id,cable);
+    await page.reload(); await enterLibrary(page);
+    await openCandidate(page,cable.name);
+    await modal(page).getByText('绳索站 · 使用动作库中的共享绳索动作',{exact:true}).waitFor();
+    const cableAck=page.waitForResponse(r=>r.request().method()==='DELETE'&&r.url().endsWith(cable.id));
+    await choose(page,'加入动作库'); assert.equal((await cableAck).status(),204);
+    const afterCable=await committed(page), station=afterCable.data.equipment.find(e=>e.model===cable.model);
+    assert.equal(station.type,'cable'); assert(!Object.hasOwn(station,'default_action_id'));
+    assert.deepEqual(afterCable.data.actions,beforeIgnore.data.actions); assert(afterCable.photos[station.image]);
 
     // A malformed candidate must remain a remote item; opening the preview
     // must not write a local record or discard the item.

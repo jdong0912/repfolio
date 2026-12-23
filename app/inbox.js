@@ -9,7 +9,7 @@ const expired = '收件凭据已失效，请在「更多」重新配对。';
 async function request(path, method = 'GET', pairingKey, ifMatch) {
   const abort = new AbortController(), timeout = setTimeout(() => abort.abort(), 10000);
   try {
-    const headers = {'X-Repfolio-Inbox':'1'};
+    const headers = {'X-Repfolio-Inbox':'1', 'X-Repfolio-Candidate-Version':'2'};
     if (ifMatch) headers['If-Match'] = ifMatch;
     if (pairingKey) headers.Authorization = 'Bearer ' + pairingKey;
     // Send only our origin as Referer, never a document path or query string.
@@ -188,7 +188,7 @@ export function mountInbox({current,commit}) {
     const img = el('img','inbox-photo'); img.alt = c.name; const url = URL.createObjectURL(prepared.photo.file); img.src = url;
     p.dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});
     const product = el('div','inbox-product',el('p','',c.brand),el('h3','',c.name),el('p','',c.model));
-    const actions = c.actions.map((a,i)=>el('div','inbox-action',
+    const actions = c.kind === 'cable' ? [hint('绳索站 · 使用动作库中的共享绳索动作')] : c.actions.map((a,i)=>el('div','inbox-action',
       el('span','', a.name || '默认动作'), el('small','',!i && a.name ? '默认 · '+parts[a.muscle] : parts[a.muscle])));
     p.body.append(img,product,...actions);
     const status = candidateStatus(current().data,c,tag);

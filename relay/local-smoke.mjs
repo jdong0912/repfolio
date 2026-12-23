@@ -84,11 +84,21 @@ async function main() {
     const base='https://repfolio-7vc.pages.dev/api/equipment-inbox/';
     const pair=await harness.viaGateway(new Request(base+'pair',{method:'POST',headers:{Authorization:'Bearer '+harness.receiveToken,'X-Repfolio-Inbox':'1'}}));assert.equal(pair.status,204);
     const cookie=pair.headers.get('set-cookie').split(';')[0];
-    const receive=(path,method='GET',etag)=>harness.viaGateway(new Request(base+'v1/items'+path,{method,headers:{Cookie:cookie,'X-Repfolio-Inbox':'1',...(etag?{'If-Match':etag}:{})}}));
+    const receive=(path,method='GET',etag,optIn=false)=>harness.viaGateway(new Request(base+'v1/items'+path,{method,headers:{Cookie:cookie,'X-Repfolio-Inbox':'1',...(optIn?{'X-Repfolio-Candidate-Version':'2'}:{}),...(etag?{'If-Match':etag}:{})}}));
     assert.equal((await (await receive('')).json()).items[0].id,meta.id);
     const preview=await receive('/'+meta.id);const etag=preview.headers.get('etag');assert.match(etag,/^"[0-9a-f]{64}"$/);const detail=await preview.json();assert.equal(detail.image.mime,'image/png');assert.equal(detail.model,meta.model);
     assert.equal((await receive('/'+meta.id,'DELETE',etag)).status,204);assert.deepEqual((await(await receive('')).json()).items,[]);
     assert.equal((await harness.send(meta,image)).acknowledged,true);
+    const cable={version:2,kind:'cable',id:randomUUID(),brand:'Synthetic',name:'Cable fixture',model:'SM-C'};
+    assert.equal((await harness.send(cable,image)).id,cable.id);
+    assert.deepEqual((await (await receive('')).json()).items,[]);
+    assert.equal((await (await receive('','GET',null,true)).json()).items[0].id,cable.id);
+    assert.equal((await receive('/'+cable.id)).status,404);
+    const previewCable=await receive('/'+cable.id,'GET',null,true), cableTag=previewCable.headers.get('x-repfolio-receipt');
+    assert.equal((await previewCable.json()).kind,'cable');assert.match(cableTag,/^"[0-9a-f]{64}"$/);
+    assert.equal((await receive('/'+cable.id,'DELETE',cableTag)).status,404);
+    assert.equal((await receive('/'+cable.id,'DELETE',cableTag,true)).status,204);
+    assert.equal((await harness.send(cable,image)).acknowledged,true);
     console.log('Synthetic CLI -> local HTTPS -> relay -> gateway -> ack + replay: PASS');
   } finally {await harness.close();}
 }
