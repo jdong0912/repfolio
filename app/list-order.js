@@ -23,10 +23,49 @@ export function sortIcon() {
 
 // Drag by the grip only. The host's content track remains normally scrollable
 // from every other part of the row. A preview never changes DOM/storage order.
-export function orderGesture({ list, header, scroller, place, announce, grip, enabled = () => true }) {
+export function orderGesture({ list, header, scroller, place, announce, grip, enabled = () => true, singleTouch = false }) {
   let drag = null, raf = 0, suppressClick = false;
   const listens = new AbortController();
   const options = { signal: listens.signal };
+  let touchOwner = false, multiple = false, blockClicks = false;
+  // Immediate-save lists opt in: a second contact anywhere in the document
+  // cancels the first grip drag and suppresses this entire contact sequence.
+  // A new genuine primary press after all contacts lift restores interaction.
+  if (singleTouch) {
+    const capture = {...options,capture:true};
+    function rejectMultiple() {
+      multiple = blockClicks = true;
+      finish(false);
+    }
+    document.addEventListener('pointerdown', event => {
+      if (!event.isTrusted) return;
+      if (event.pointerType === 'touch' && touchOwner) {
+        rejectMultiple();
+      } else if (event.isPrimary && !multiple) {
+        blockClicks = touchOwner = false;
+      }
+    }, capture);
+    const checkContacts = event => {
+      if (event.isTrusted && touchOwner && event.touches.length > 1) rejectMultiple();
+    };
+    document.addEventListener('touchstart',checkContacts,{...capture,passive:true});
+    document.addEventListener('touchmove',checkContacts,{...capture,passive:true});
+    function endContacts(event) {
+      if (!event.isTrusted) return;
+      if (touchOwner && (event.type === 'touchcancel' || event.touches.length || event.changedTouches.length !== 1)) rejectMultiple();
+      if (multiple && event.cancelable) event.preventDefault();
+      if (!event.touches.length) touchOwner = multiple = false;
+    }
+    document.addEventListener('touchend',endContacts,{...capture,passive:false});
+    document.addEventListener('touchcancel',endContacts,{...capture,passive:false});
+    document.addEventListener('keydown',event=>{if(event.isTrusted&&!multiple)blockClicks=false;},capture);
+    document.addEventListener('click',event=>{
+      if (blockClicks && event.isTrusted) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },capture);
+  }
   const rect = () => scroller.getBoundingClientRect();
   function verticalEdges() {
     const box = rect();
@@ -92,11 +131,12 @@ export function orderGesture({ list, header, scroller, place, announce, grip, en
     if (drag || event.target.closest(grip)) event.preventDefault();
   }, options);
   list.addEventListener('pointerdown', (event) => {
-    if (drag || !enabled() || !event.isPrimary || event.button !== 0) return;
+    if (drag || multiple || !enabled() || !event.isPrimary || event.button !== 0) return;
     const handle = event.target.closest(grip);
     if (!handle) return;
     suppressClick = false;
     try { handle.setPointerCapture(event.pointerId); } catch { return; }
+    if (singleTouch && event.pointerType === 'touch') touchOwner = true;
     drag = { id: event.pointerId, handle, row: handle.parentElement, y0: event.clientY,
       y: event.clientY, scroll0: scroller.scrollTop, next: handle.parentElement.nextElementSibling };
   }, options);

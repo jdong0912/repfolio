@@ -228,7 +228,7 @@ export function mountPlans(root, current, commit) {
     const armTap=postDragTap(p.dialog);
     const gesture=orderGesture({list,header:bar,scroller:p.dialog,announce,
       place:(...args)=>{if(touchGrip)armTap();place(...args);},
-      grip:'.gym-sort-grip',enabled:()=>p.dialog.ariaBusy!=='true'});
+      grip:'.gym-sort-grip',singleTouch:true,enabled:()=>p.dialog.ariaBusy!=='true'});
     p.dialog.addEventListener('close',()=>gesture.dispose(),{once:true});
     for(const entry of original){
       const name=day?planItemLabel(entry):entry.name;

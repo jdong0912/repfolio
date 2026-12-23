@@ -96,6 +96,23 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
       for(let k=1;k<=7;k++)await touch('touchMove',[{x,y:Math.round(y0+k*(y1-y0)/7),id:1}]);
       await touch('touchEnd',[]);
     }
+    async function multiGrip(source,target,secondOutside=false){
+      const a=await grip(source).boundingBox(),b=await grip(target).boundingBox();
+      const x=Math.round(a.x+a.width/2), y0=Math.round(a.y+a.height/2), y=Math.round(b.y+b.height/4);
+      await p.evaluate(()=>{window.multiSeen=0;document.addEventListener('touchstart',e=>{window.multiSeen=Math.max(window.multiSeen,e.touches.length);},{capture:true,once:false});});
+      await touch('touchStart',[{id:1,x,y:y0}]);
+      await touch('touchMove',[{id:1,x,y}]);
+      assert.equal(await p.locator('.plan-sort-list.is-dragging').count(),1);
+      const second={id:2,x:x-60,y:secondOutside?20:y0};
+      // A second actual contact, including outside the dialogue, invalidates
+      // the entire drag. The original finger can still end at a valid drop.
+      await touch('touchStart',[{id:1,x,y},second]);
+      await touch('touchMove',[{id:1,x,y:y+2},second]);
+      await touch('touchEnd',[]);
+      assert.equal(await p.evaluate(()=>window.multiSeen),2);
+      assert.equal(await p.locator('.plan-sort-list.is-dragging').count(),0);
+      assert.equal(await p.locator('dialog[open]').count(),1);
+    }
     const persisted=page=>page.evaluate(()=>new Promise((resolve,reject)=>{
       const req=indexedDB.open('repfolio');req.onerror=()=>reject(req.error);
       req.onsuccess=()=>{const db=req.result;const tx=db.transaction('state');const get=tx.objectStore('state').get('current');
@@ -106,6 +123,11 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     const initial=await persisted(p);
     assert.deepEqual(await orderRows(),labels);
     assert.equal(await p.locator('.plan-sort-list button').count(),2);
+    for(const outside of [false,true]){
+      await multiGrip(labels[1],labels[0],outside);
+      assert.deepEqual(await orderRows(),labels);
+      assert.deepEqual(await persisted(p),initial);
+    }
     await dragFirst(labels[1],labels[0]);assert.deepEqual(await orderRows(),labels.toReversed());
     const settled=()=>p.waitForFunction(()=>document.querySelector('dialog[open]')?.ariaBusy==='false');
     await settled();
@@ -182,6 +204,12 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await tap('＋ 添加训练日');await f('训练日名称').fill('新日');await tap('保存');await saved(p);
     await tap('‹ 合成循环');await layout(p,true,'添加训练日');
     await tap('排序');
+    const beforeOuter=await persisted(p);
+    for(const outside of [false,true]){
+      await multiGrip('新日','合成重命名',outside);
+      assert.deepEqual(await orderRows(),['合成重命名','新日']);
+      assert.deepEqual(await persisted(p),beforeOuter);
+    }
     await dragFirst('新日','合成重命名');await settled();assert.deepEqual(await orderRows(),['新日','合成重命名']);
     await grip('新日').press('ArrowDown');await settled();assert.deepEqual(await orderRows(),['合成重命名','新日']);
     await grip('新日').tap();await tap('向上移');await settled();assert.deepEqual(await orderRows(),['新日','合成重命名']);
