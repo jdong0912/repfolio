@@ -1,4 +1,5 @@
-import { sortIcon } from './list-order.js';
+import { gripIcon, orderGesture, sortIcon } from './list-order.js';
+import { postDragTap } from './day-order-sheet.js';
 import { newId, check } from './model.js';
 import { planParts, planItemLabel, planCapacity, primaryIdea, selectIdea } from './plan-model.js';
 import { button, removeButton, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
@@ -70,7 +71,7 @@ export function mountPlans(root, current, commit) {
       const all = data.training_ideas ??= [];
       const index = before ? all.findIndex(i => i.id === before.id) : -1;
       if (before) check(index >= 0 && JSON.stringify(all[index]) === JSON.stringify(before),
-        '思路已更新，请取消并重新打开');
+        '思路已更新，请关闭并重新打开');
       apply(all,index,data);
       if (!all.length) delete data.training_ideas;
     });
@@ -187,28 +188,77 @@ export function mountPlans(root, current, commit) {
       saveIdea(idea,i => {const d=i.days.find(d => d.id === day.id);d.items=d.items.filter(o=>o.id!==item.id);})), 'menu danger'));
   }
   function reorder(idea,day) {
-    const p = sheet(day ? '调整训练项顺序' : '调整训练日显示顺序');
-    const original = day ? day.items : idea.days, ids = original.map(r=>r.id), byId = new Map(original.map(r=>[r.id,r]));
-    const list = el('div','');
-    function draw() {
-      list.replaceChildren();
-      ids.forEach((id,idx) => {
-        const row=byId.get(id), name=day?planItemLabel(row):row.name;
-        const move=(by,dir) => {
-          const b=button(dir,() => { [ids[idx],ids[idx+by]]=[ids[idx+by],ids[idx]];draw(); },'plan-link');
-          b.disabled=idx+by<0 || idx+by>=ids.length; b.setAttribute('aria-label',name+' '+dir); return b;
-        };
-        list.append(el('div','plan-sort-row',el('strong','',name),move(-1,'上移'),move(1,'下移')));
+    const p = sheet(day ? '调整训练项顺序' : '调整训练日显示顺序','完成');
+    let before=structuredClone(idea);
+    const original = day ? day.items : idea.days;
+    const list = el('ol','day-order-list gym-locations plan-sort-list');
+    const live = el('span','gym-order-live');
+    live.setAttribute('aria-live','polite');
+    const announce = text => { live.textContent = text; };
+    const bar = p.heading.closest('.bar');
+    const ids = () => [...list.children].map(row => row.dataset.id);
+    function place(row,next,handle,focus) {
+      if(row.nextElementSibling===next || p.dialog.ariaBusy==='true' || !p.dialog.open)return;
+      const previous=row.nextElementSibling;
+      list.insertBefore(row,next);
+      const order=ids();
+      // One valid drop (or fallback move) is one atomic write. If storage
+      // rejects it, restore the last durable DOM order before surfacing the error.
+      let saved=false;
+      p.run(async()=>{
+        try {
+          await saveIdea(before,i=>{
+            const parent=day?i.days.find(d=>d.id===day.id):i,prop=day?'items':'days';
+            const map=new Map(parent[prop].map(r=>[r.id,r]));parent[prop]=order.map(id=>map.get(id));
+          });
+          before=structuredClone(ideas().find(i=>i.id===idea.id));
+          saved=true;
+          announce(row.firstElementChild.textContent+'，第 '+(order.indexOf(row.dataset.id)+1)+' 项');
+        } catch(error) {
+          list.insertBefore(row,previous);
+          announce('未保存排序');
+          throw error;
+        }
+      }).then(()=>{
+        if(saved&&focus&&p.dialog.open){handle.focus({preventScroll:true});row.scrollIntoView({block:'nearest'});}
       });
     }
-    draw();
-    p.body.append(list,button('保存排序',()=>p.run(async()=>{
-      await saveIdea(idea,i => {
-        const parent=day?i.days.find(d=>d.id===day.id):i, prop=day?'items':'days';
-        const map=new Map(parent[prop].map(r=>[r.id,r]));parent[prop]=ids.map(id=>map.get(id));
-      });p.dialog.close();
-    }),'primary'));
+    let touchGrip=false;
+    list.addEventListener('pointerdown',e=>{if(e.isPrimary)touchGrip=e.pointerType==='touch';});
+    const armTap=postDragTap(p.dialog);
+    const gesture=orderGesture({list,header:bar,scroller:p.dialog,announce,
+      place:(...args)=>{if(touchGrip)armTap();place(...args);},
+      grip:'.gym-sort-grip',singleTouch:true,enabled:()=>p.dialog.ariaBusy!=='true'});
+    p.dialog.addEventListener('close',()=>gesture.dispose(),{once:true});
+    for(const entry of original){
+      const name=day?planItemLabel(entry):entry.name;
+      const row=el('li','gym-sort-item plan-sort-row',el('strong','',name));
+      row.dataset.id=entry.id;
+      const nudge=delta=>{
+        const adjacent=delta<0?row.previousElementSibling:row.nextElementSibling;
+        if(adjacent)place(row,delta<0?adjacent:adjacent.nextElementSibling,grip,true);
+      };
+      const grip=button(gripIcon(),()=>{
+        if(gesture.takeClick())return;
+        const menu=sheet(day?'移动训练项':'移动训练日','取消','menu');
+        for(const [delta,text,neighbor] of [[-1,'向上移',row.previousElementSibling],[1,'向下移',row.nextElementSibling]]){
+          const control=button(text,()=>{menu.dialog.close();nudge(delta);},'menu');
+          control.disabled=!neighbor;
+          menu.body.append(control);
+        }
+      },'gym-sort-grip');
+      grip.setAttribute('aria-label','调整 '+name+' 的顺序');
+      grip.onkeydown=event=>{
+        if(event.key!=='ArrowUp'&&event.key!=='ArrowDown')return;
+        event.preventDefault();
+        nudge(event.key==='ArrowUp'?-1:1);
+      };
+      row.append(grip);
+      list.append(row);
+    }
+    p.body.append(list,live);
   }
+
   function render() {
     const all = ideas(), idea = primaryIdea(current().data);
     const day=idea?.days.find(d=>d.id===dayId);

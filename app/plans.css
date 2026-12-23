@@ -8,9 +8,9 @@
 .plan-segments button[aria-pressed=true] { color:var(--blue);background:white;box-shadow:0 1px 4px #12162512; }
 .plan-link { color:var(--blue);font-size:.88rem;min-height:40px; }
 .plan-link:disabled { color:var(--gray);opacity:.5; }
-.plan-section,.plan-name,.plan-sort-row { display:flex;gap:12px;align-items:center; }
+.plan-section,.plan-name { display:flex;gap:12px;align-items:center; }
 .plan-section { min-height:44px;margin-top:12px;border-bottom:1px solid var(--line); }
-.plan-section h3,.plan-name h2,.plan-sort-row strong { margin:0 auto 0 0; }
+.plan-section h3,.plan-name h2 { margin:0 auto 0 0; }
 .plan-intro { margin:14px 0 17px; }
 .plan-name { min-height:44px;gap:8px; }
 .plan-name h2,.plan-day-intro h1 { font-size:1.64rem;line-height:1.18;font-weight:740;letter-spacing:-.025em; }
@@ -71,6 +71,6 @@
 .plan-direction .field { grid-row:1 / 3;display:grid;grid-template-rows:subgrid;min-width:0;margin:0; }
 .plan-direction :is(input,select) { min-width:0;max-width:100%;margin:0; }
 .plan-direction .workout-tool { grid-area:2 / 3;align-self:center; }
-.plan-sort-row { min-height:50px;border-bottom:1px solid var(--line); }
+.plan-sort-list .plan-sort-row { min-height:50px; }
 .plan-sort-row strong { min-width:0;overflow-wrap:anywhere; }
-.plan-sort-row button { flex:none; }
+.plan-sort-list .gym-sort-item { scroll-margin-block:0; }

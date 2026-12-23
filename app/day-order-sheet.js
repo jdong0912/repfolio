@@ -6,7 +6,7 @@ import { sessionRef } from './day-order.js';
 // After a captured touch drag Chromium can deliver a full subsequent tap
 // without its click. Only consume an actual single-finger tap on a button in
 // this sheet after a touch drop; leave scrolling, mouse and keyboard native.
-function postDragTap(dialog) {
+export function postDragTap(dialog) {
   // Both engines can omit contextmenu for a stationary hold. Non-taps never
   // activate a sheet control, even if Chromium supplies a compatibility click.
   const shortTapMs = 350;
