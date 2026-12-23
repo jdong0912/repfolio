@@ -74,5 +74,5 @@ test('calendar palette is closed for edits, forgiving for reads and isolated to 
     assert.equal(calendarColor(record.calendar_color), color);
   }
   setCalendarColor(record, 'blue');
-  assert.deepEqual(record, original);
+  assert.deepEqual(record, {...original, calendar_color:'blue'});
 });

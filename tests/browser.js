@@ -577,7 +577,7 @@ async function currentLibraryTab() {
   assert.equal(navigations, 0);
   await toMore(p);
   assert.equal(await p.locator('#more-view h1').innerText(), '更多');
-  assert.deepEqual(await p.locator('#more-view button').allTextContents(), ['器械收件箱','备份与恢复','抹掉全部数据']);
+  assert.deepEqual(await p.locator('#more-view button').allTextContents(), ['日历颜色规则','器械收件箱','备份与恢复','抹掉全部数据']);
   await toLibrary(p);
   assert.deepEqual(await snapshot(), { ...before, focus: 'H1' });
 

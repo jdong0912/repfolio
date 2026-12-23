@@ -34,9 +34,9 @@ export const importUnavailable = '本机已有资料，只能在空白库导入�
 export function canImport({ data, media }) {
   return media.size === 0 && collections.every((key) => data[key].length === 0) &&
     (data.cable_definitions?.length ?? 0) === 0 && (data.cable_metadata?.length ?? 0) === 0 &&
-    (data.cable_station_notes?.length ?? 0) === 0 &&
+    (data.cable_station_notes?.length ?? 0) === 0 && (data.calendar_color_rules?.length ?? 0) === 0 &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) ||
-      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order') &&
+      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules') &&
     (data.cardio?.length ?? 0) === 0 &&
     (data.workouts?.length ?? 0) === 0;
 }
@@ -146,6 +146,13 @@ export function validate(data, media) {
   check(
     isRecord(data) && data.version === version && collections.every((k) => Array.isArray(data[k]))
   );
+  if (Object.hasOwn(data, 'calendar_color_rules')) {
+    const rules = data.calendar_color_rules;
+    check(Array.isArray(rules), '日历颜色规则格式无效');
+    ids(rules);
+    for (const rule of rules) check(required(rule.pattern) && rule.pattern.length <= 120 && required(rule.color),
+      '日历颜色规则格式无效');
+  }
   validateWorkouts(data);
   validateCardio(data);
   const equipment = ids(data.equipment);

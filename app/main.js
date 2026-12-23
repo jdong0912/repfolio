@@ -2,6 +2,7 @@ import { load, loadBackupSnapshot, save, edit, erase, eraseIncompatible, Incompa
 import { library } from './list.js';
 import { mountGyms } from './gyms.js';
 import { mountWorkouts } from './workouts.js';
+import { openColorRules } from './color-rules.js';
 import { mountInbox } from './inbox.js';
 import { editors } from './editors.js';
 import { backups } from './backup.js';
@@ -244,6 +245,9 @@ async function start() {
     check(workouts.ready(), '训练还未保存，请返回训练记录后重试。');
     return loadBackupSnapshot(current().revision);
   });
+  const rules = document.getElementById('calendar-rules');
+  rules.disabled = false;
+  rules.onclick = () => { if (workoutReady()) openColorRules(current, commitLinks); };
   const backup = document.getElementById('backup');
   backup.onclick = () => { if (workoutReady()) backups({ current, captureBackup, importInitial }); };
   backup.disabled = false;

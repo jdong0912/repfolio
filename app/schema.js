@@ -51,6 +51,7 @@ export const schema = {
         type: m.decimals ? 'number' : 'integer', minimum: m.min ?? (m.negative ? -m.max : 0), maximum: m.max,
       }])),
     }),
+    calendar_color_rules: table(['id', 'pattern', 'color'], { id, pattern: { ...text, maxLength: 120 }, color: text }),
     workouts: table(['id', 'name', 'date', 'created_at', 'gym_id', 'gym_name', 'elapsed_ms', 'running_since', 'actions'], {
       id, name: text, date: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
       created_at: { type: 'integer', minimum: 0 }, gym_id: { anyOf: [id, { type: 'null' }] },
@@ -127,7 +128,8 @@ data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_meta
 更名不改变备注归属；删除后保留原始 ID，不按同名器械或动作重新匹配。初始资源包不含此表。
 通用绳索站与预置用法均由应用提供，不是用户记录；绳索训练按站点与定义 ID 记录。
 data/catalog.json 的 workouts 是私人的训练记录。
-可选 calendar_color 仅属于该次力量训练：缺省为默认蓝；violet、rose、orange、gold、aqua 分别为藤紫、玫瑰粉、杏橙、麦黄、湖青。未知值保留，显示按默认蓝处理。
+可选 calendar_color 仅属于该次力量训练：未设置时按 calendar_color_rules 列表自上而下取首个匹配，未匹配时默认蓝；blue 明确指定蓝色；violet、rose、orange、gold、aqua 分别为藤紫、玫瑰粉、杏橙、麦黄、湖青。未知值保留，显示按默认蓝处理。
+calendar_color_rules 可选，仅存于完整备份：有序的 {id, pattern, color} 列表。名称忽略首尾空白和大小写，只有 * 表示任意文本（包括空文本），有氧不应用规则。
 训练日期是本地日历日期（没有时区）；计时保存手动启停；每组原始重量和单位不转换。
 历史引用允许库中原器械、用法或场馆已删除，名称及图片作为快照保留。
 仅历史用法使用 kind=historical_orphan，保存 id、name、source_label、sets，不含目录 ID；不参与动作历史统计。

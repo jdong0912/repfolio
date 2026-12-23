@@ -1,7 +1,7 @@
 import { standaloneTypes, check, displayVariant, isRecord, newId, validPath } from './model.js';
 
-// Stable, per-record preferences. Missing or unrecognized values render the legacy blue;
-// never normalize an imported record merely by reading it.
+// Stored colors are optional manual overrides. Unknown values render the legacy
+// blue and survive reads/exports; absence follows the current ordered rules.
 export const calendarPalette = Object.freeze({
   blue: '默认蓝', violet: '藤紫', rose: '玫瑰粉', orange: '杏橙', gold: '麦黄', aqua: '湖青',
 });
@@ -10,8 +10,32 @@ export function calendarColor(value) {
 }
 export function setCalendarColor(workout, value) {
   if (typeof value !== 'string' || !Object.hasOwn(calendarPalette, value)) throw new Error('未知日历颜色');
-  if (value === 'blue') delete workout.calendar_color;
-  else workout.calendar_color = value;
+  workout.calendar_color = value;
+}
+
+// Only '*' is special. Anchor both ends, then consume literal middle pieces
+// left-to-right without regular expressions or recursive backtracking.
+export function matchesColorPattern(name, pattern) {
+  const title = name.trim().toLowerCase();
+  const parts = pattern.trim().toLowerCase().split('*');
+  if (parts.length === 1) return title === parts[0];
+  const start = parts.shift(), end = parts.pop();
+  if (!title.startsWith(start) || !title.endsWith(end)) return false;
+  let offset = start.length;
+  const limit = title.length - end.length;
+  for (const part of parts) {
+    if (!part) continue;
+    const at = title.indexOf(part, offset);
+    if (at < 0) return false;
+    offset = at + part.length;
+    if (offset > limit) return false;
+  }
+  return offset <= limit;
+}
+
+export function workoutBadgeColor(workout, rules = []) {
+  if (Object.hasOwn(workout, 'calendar_color')) return calendarColor(workout.calendar_color);
+  return calendarColor(rules.find(rule => matchesColorPattern(workout.name, rule.pattern))?.color);
 }
 
 export const workoutUnits = ['kg', 'lb'];
