@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Ajv from 'ajv';
 import { zipSync, unzipSync } from 'fflate';
 import { empty, canImport, validate } from '../app/model.js';
-import { planCapacity, planItemLabel, primaryIdea, selectIdea, planSelectionKey } from '../app/plan-model.js';
+import { planCapacity, planItemLabel, primaryIdea, selectIdea, planSelectionKey, pinnedIdea, pinIdea, planPinKey } from '../app/plan-model.js';
 import { pack, unpack } from '../app/archive.js';
 import { schema } from '../app/schema.js';
 import { fixture } from './fixture.js';
@@ -89,4 +89,28 @@ test('the ordered peer actions are the only strength label; a released redundant
   const restored=await unpack(await pack(snapshot),async()=>{});
   assert.deepEqual(restored.data,snapshot.data);
   assert.deepEqual(await restored.media.get('media/sample.png').arrayBuffer(),await snapshot.media.get('media/sample.png').arrayBuffer());
+});
+
+test('one optional pin survives backup and remains separate from selection and physical idea order',async()=>{
+  const s=fixture(),data=s.data;
+  const a=plan()[0], b={...structuredClone(a),id:'b'}, c={...structuredClone(a),id:'c'};
+  data.training_ideas=[a,b,c];
+  const original=structuredClone(data.training_ideas);
+  assert.equal(pinnedIdea(data),undefined);
+  data[planPinKey]={future:'opaque'};
+  pinIdea(data,'b');selectIdea(data,'c');
+  const slot=planPinKey+'_';
+  data[slot].future={keep:[1,2]};
+  assert.equal(pinnedIdea(data).id,'b');assert.equal(primaryIdea(data).id,'c');
+  const read=await unpack(await pack(s),async()=>{});
+  assert.deepEqual(read.data,data);assert.deepEqual(read.data.training_ideas,original);
+  assert.equal(pinnedIdea(read.data).id,'b');
+  pinIdea(data,a.id);assert.equal(pinnedIdea(data).id,a.id);assert.equal(primaryIdea(data).id,'c');
+  data.training_ideas.shift();assert.equal(pinnedIdea(data),undefined); // deletion by older editor
+  pinIdea(data,null);assert.deepEqual(data[slot].future,{keep:[1,2]});assert.equal(data[slot].id,null);
+  assert.deepEqual(data[planPinKey],{future:'opaque'});
+  const clean=empty();pinIdea(clean,null);assert.deepEqual(clean,empty());
+  pinIdea(clean,'missing');assert(!canImport({data:clean,media:new Map()}));
+  await assert.rejects(pack({data:clean,media:new Map(),manifest:{kind:'seed'}}),/初始资源包/);
+  pinIdea(clean,null);assert.deepEqual(clean,empty());
 });

@@ -10,27 +10,40 @@ const integer = (v, min) => Number.isSafeInteger(v) && v >= min && v <= 9999;
 // A view preference, not a property of the idea. Version-8 extensions are
 // opaque: never validate or replace an unrecognized value in this namespace.
 export const planSelectionKey = 'x-repfolio-plan-selection-v1';
-const tag = 'repfolio/current-training-idea@1';
-const slot = key => /^x-repfolio-plan-selection-v1_*$/.test(key);
-const owned = value => value && typeof value === 'object' && !Array.isArray(value) &&
-  value.format === tag && (value.id === null || typeof value.id === 'string');
-export const isPlanPreference = (key,value) => slot(key) && owned(value);
-const currentSlot = data => Object.keys(data).find(k => isPlanPreference(k,data[k]));
-export const emptyPlanPreference = (key,value) => isPlanPreference(key,value) && Object.keys(value).length === 2;
-export function primaryIdea(data) {
-  const all = data.training_ideas ?? [], key = currentSlot(data);
-  return (key && all.find(i=>i.id===data[key].id)) || all[0];
+export const planPinKey = 'x-repfolio-plan-pin-v1';
+const selectionTag = 'repfolio/current-training-idea@1';
+const pinTag = 'repfolio/pinned-training-idea@1';
+function preferenceKind(key,value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      (value.id !== null && typeof value.id !== 'string')) return;
+  const base = key.replace(/_+$/,'');
+  if (base === planSelectionKey && value.format === selectionTag) return base;
+  if (base === planPinKey && value.format === pinTag) return base;
 }
-export function selectIdea(data,id) {
-  let key = currentSlot(data);
+export const isPlanPreference = (key,value) => Boolean(preferenceKind(key,value));
+const findSlot = (data,base) => Object.keys(data).find(k => preferenceKind(k,data[k]) === base);
+export const emptyPlanPreference = (key,value) => isPlanPreference(key,value) && Object.keys(value).length === 2 &&
+  (preferenceKind(key,value) === planSelectionKey || value.id === null);
+function referencedIdea(data,base) {
+  const key = findSlot(data,base);
+  return key && data.training_ideas?.find(i=>i.id===data[key].id);
+}
+export function primaryIdea(data) {
+  return referencedIdea(data,planSelectionKey) ?? data.training_ideas?.[0];
+}
+export const pinnedIdea = data => referencedIdea(data,planPinKey);
+function setReference(data,base,tag,id,defaultId) {
+  let key = findSlot(data,base);
   if (!key) {
-    if (id === null || id === data.training_ideas?.[0]?.id) return; // first is the default
-    key = planSelectionKey;
+    if (id === null || id === defaultId) return;
+    key = base;
     while (Object.hasOwn(data,key)) key += '_'; // preserve even a pre-existing foreign extension
     data[key] = {format:tag,id};
-  } else if (id === null && emptyPlanPreference(key,data[key])) delete data[key];
+  } else if (id === null && Object.keys(data[key]).length === 2) delete data[key];
   else data[key].id = id; // retain nested extension properties
 }
+export const selectIdea = (data,id) => setReference(data,planSelectionKey,selectionTag,id,data.training_ideas?.[0]?.id);
+export const pinIdea = (data,id) => setReference(data,planPinKey,pinTag,id);
 export function validatePlans(ideas) {
   const require = test => { if (!test) throw new Error('训练思路格式无效，请检查名称、组数和主力部位'); };
   const rows = (arr, visit) => {
