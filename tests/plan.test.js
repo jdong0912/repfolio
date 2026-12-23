@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import Ajv from 'ajv';
 import { zipSync, unzipSync } from 'fflate';
 import { empty, canImport, validate } from '../app/model.js';
-import { planCapacity, primaryIdea, selectIdea, planSelectionKey } from '../app/plan-model.js';
+import { planCapacity, planItemLabel, primaryIdea, selectIdea, planSelectionKey } from '../app/plan-model.js';
 import { pack, unpack } from '../app/archive.js';
 import { schema } from '../app/schema.js';
 import { fixture } from './fixture.js';
 const direction = (id,part) => ({id,name:'方向 '+id,part,extension:{demo:true}});
-const item = (id,parts) => ({id,kind:'strength',name:'合成项目 '+id,warmup_sets:1,work_sets:3,directions:parts.map((p,i)=>direction('o'+i,p))});
+const item = (id,parts) => ({id,kind:'strength',warmup_sets:1,work_sets:3,directions:parts.map((p,i)=>direction('o'+i,p))});
 const plan = () => [{id:'p',name:'合成思路',cycle_days:9,days:[{id:'d',name:'自由名称',items:[
   item('a',['chest','chest']),item('b',['quads','hamstrings']),{id:'c',name:'有氧项目',kind:'cardio',minutes:20}
 ]}]}];
@@ -45,7 +45,8 @@ test('malformed ideas reject before commit; old snapshots need no ideas field',(
     p=>p[0].days[0].items[0].work_sets=-1,p=>p[0].days[0].items[0].warmup_sets='2',
     p=>p[0].days[0].items[0].directions=[],p=>p[0].days[0].items[0].directions[1].id='o0',
     p=>p[0].days[0].items[0].directions[0].part='toString',p=>p[0].days[0].items[2].minutes=0,
-    p=>p[0].days[0].items[2].work_sets=1,
+    p=>p[0].days[0].items[2].work_sets=1,p=>delete p[0].days[0].items[2].name,
+    p=>p[0].days[0].items[0].directions[0].name='  ',
   ]){const p=plan();mutate(p);assert.throws(()=>validate({...empty(),training_ideas:p},media),/思路格式/);}
 });
 
@@ -75,4 +76,17 @@ test('optional cycle length and current designation survive ZIP without a defaul
     assert.equal(primaryIdea(newCopy).id,'p');assert.equal(selection.future,'keep');
     newCopy.training_ideas.shift();assert.equal(primaryIdea(newCopy).id,'flex'); // deletion in an older editor
   }
+});
+
+test('the ordered peer actions are the only strength label; a released redundant name stays opaque',async()=>{
+  const snapshot=fixture();snapshot.data.training_ideas=plan();
+  const [first,,cardio]=snapshot.data.training_ideas[0].days[0].items;
+  assert(!Object.hasOwn(first,'name'));
+  assert.equal(planItemLabel(first),'方向 o0 / 方向 o1');
+  assert.equal(planItemLabel(cardio),cardio.name);
+  first.name='旧的独立称谓';first.directions[0].name='新动作';
+  assert.equal(planItemLabel(first),'新动作 / 方向 o1');
+  const restored=await unpack(await pack(snapshot),async()=>{});
+  assert.deepEqual(restored.data,snapshot.data);
+  assert.deepEqual(await restored.media.get('media/sample.png').arrayBuffer(),await snapshot.media.get('media/sample.png').arrayBuffer());
 });

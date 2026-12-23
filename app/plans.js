@@ -1,6 +1,6 @@
 import { sortIcon } from './list-order.js';
 import { newId, check } from './model.js';
-import { planParts, planCapacity, primaryIdea, selectIdea } from './plan-model.js';
+import { planParts, planItemLabel, planCapacity, primaryIdea, selectIdea } from './plan-model.js';
 import { button, removeButton, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
 
 const textField = (label, value = '') => {
@@ -138,14 +138,13 @@ export function mountPlans(root, current, commit) {
   function itemEditor(idea, day, item) {
     const p = sheet(item ? '编辑训练项' : '添加训练项');
     let kind = item?.kind ?? 'strength';
-    const name = textField('训练项名称',item?.name);
+    const cardioName = textField('训练项名称',item?.kind === 'cardio' ? item.name : '');
     const warm = quantity('热身组',item?.warmup_sets ?? 0,0), work = quantity('正式组',item?.work_sets ?? 1,0);
     const duration = quantity('时长（分钟）',item?.minutes ?? 30,1);
     const initial = item?.directions ?? [{id:newId(),name:'',part:''}];
     const rows = initial.map(d => makeDir(d));
     function makeDir(d) {
-      const label = textField('方向名称',d.name);
-      label.placeholder = '方向名称';
+      const label = textField('动作名称',d.name);
       return {d,label,part:partSelect(d.part)};
     }
     const fields = el('div','plan-kind-fields');
@@ -155,41 +154,32 @@ export function mountPlans(root, current, commit) {
         const b = button(label,() => {kind = k;refresh();});
         b.setAttribute('aria-pressed',String(kind === k)); return b;
       }));
-      if (kind === 'cardio') {fields.replaceChildren(field('时长（分钟）',duration));return;}
-      const add = action('＋ 添加备选方向',() => {
-        if (rows.length === 1 && !rows[0].label.value) rows[0].label.value = name.value;
+      if (kind === 'cardio') {fields.replaceChildren(field('训练项名称',cardioName),field('时长（分钟）',duration));return;}
+      const directions = el('div','');
+      for (const [index,row] of rows.entries()) {
+        const node = el('div','plan-direction',field('动作名称',row.label),field('主力部位',row.part));
+        if (rows.length > 1) node.append(removeButton('移除动作 '+(index+1),() => {rows.splice(index,1);refresh();}));
+        directions.append(node);
+      }
+      directions.append(action('＋ 添加备选动作',() => {
         rows.push(makeDir({id:newId(),name:'',part:rows[0].part.value})); refresh();
         rows.at(-1).label.focus();
-      });
-      const directions = el('div','');
-      if (rows.length === 1) {
-        const row=rows[0];
-        if (row.label.value && row.label.value !== name.value) directions.append(field('方向名称',row.label));
-        directions.append(field('主力部位',row.part),add);
-      }
-      else {
-        directions.append(section('备选方向',add));
-        for (const [index,row] of rows.entries()) {
-          const drop = removeButton('移除备选方向 '+(index+1),() => {rows.splice(index,1);refresh();});
-          directions.append(el('div','plan-direction',field('方向名称',row.label),field('主力部位',row.part),drop));
-        }
-      }
+      }));
       fields.replaceChildren(directions,el('div','plan-two',field('热身组',warm),field('正式组',work)));
     };
     refresh();
     // Existing kind is preserved; converting kinds would throw away kind-
     // specific fields. New drafts may freely switch between the two.
     const controls = item ? [] : [type];
-    submit(p,[...controls,field('训练项名称',name),fields],async () => {
-      const label = name.value.trim();
-      const values = kind === 'cardio' ? {minutes:duration.valueAsNumber} : {
+    submit(p,[...controls,fields],async () => {
+      const values = kind === 'cardio' ? {name:cardioName.value.trim(),minutes:duration.valueAsNumber} : {
         warmup_sets:warm.valueAsNumber,work_sets:work.valueAsNumber,
-        directions:rows.map(({d,label:dir,part}) => ({...d,name:rows.length === 1 && (!dir.value.trim() || dir.value === item?.name) ? label : dir.value.trim(),part:part.value})),
+        directions:rows.map(({d,label:dir,part}) => ({...d,name:dir.value.trim(),part:part.value})),
       };
       await saveIdea(idea,i => {
         const items = i.days.find(d => d.id === day.id).items;
-        if (item) Object.assign(items.find(o => o.id === item.id),{name:label,...values});
-        else items.push({id:newId(),kind,name:label,...values});
+        if (item) Object.assign(items.find(o => o.id === item.id),values);
+        else items.push({id:newId(),kind,...values});
       });
       p.dialog.close();
     });
@@ -203,7 +193,7 @@ export function mountPlans(root, current, commit) {
     function draw() {
       list.replaceChildren();
       ids.forEach((id,idx) => {
-        const name=byId.get(id).name;
+        const row=byId.get(id), name=day?planItemLabel(row):row.name;
         const move=(by,dir) => {
           const b=button(dir,() => { [ids[idx],ids[idx+by]]=[ids[idx+by],ids[idx]];draw(); },'plan-link');
           b.disabled=idx+by<0 || idx+by>=ids.length; b.setAttribute('aria-label',name+' '+dir); return b;
@@ -266,8 +256,8 @@ export function mountPlans(root, current, commit) {
       root.append(listHeading('训练项',day.items.length,()=>reorder(idea,day)));
       if(day.items.some(i=>i.kind==='strength'))root.append(el('div','plan-columns plan-column-names',el('span','',''),el('span','','热身'),el('span','','正式')));
       day.items.forEach((item,idx)=>{
-        const sub=item.kind==='strength'?(item.directions.length>1?item.directions.map(d=>d.name).join(' / ')+' · 择一':[item.directions[0].name===item.name?'':item.directions[0].name,planParts[item.directions[0].part]].filter(Boolean).join(' · ')):'有氧';
-        const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(idx+1).padStart(2,'0')),el('div','',el('strong','',item.name),el('small','',sub)));
+        const sub=item.kind==='cardio'?'有氧':[...new Set(item.directions.map(d=>planParts[d.part]))].join(' / ')+(item.directions.length>1?' · 择一':'');
+        const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(idx+1).padStart(2,'0')),el('div','',el('strong','',planItemLabel(item)),el('small','',sub)));
         const content=el('div','plan-columns',copy);
         if(item.kind==='strength')content.append(el('span','plan-warm',String(item.warmup_sets)),el('strong','',String(item.work_sets)));
         else content.append(el('span','plan-minutes',item.minutes+' 分钟'));
