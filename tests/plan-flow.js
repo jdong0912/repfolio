@@ -37,13 +37,14 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     const pin=page=>page.locator('.plan-name .plan-pin');
     await tap('思路操作');await tap('置顶');await saved(p);
     assert.equal(await pin(p).count(),1);
-    const pinColor=await pin(p).evaluate(e=>getComputedStyle(e).fill);
-    assert.equal(pinColor,'rgb(34, 90, 244)');
+    const pinStyle=icon=>icon.locator('path').evaluate(e=>({fill:getComputedStyle(e).fill,stroke:getComputedStyle(e).stroke}));
+    const pinColor=await pinStyle(pin(p));
+    assert.deepEqual(pinColor,{fill:'rgb(34, 90, 244)',stroke:'none'});
     await tap('切换思路：无固定天数，已置顶');
     const choices=p.locator('dialog:modal .plan-choice');
     assert.deepEqual(await choices.locator('.plan-choice-name > span').allTextContents(),['无固定天数','合成循环']);
     assert.equal(await choices.first().locator('.plan-pin').count(),1);
-    assert.equal(await choices.first().locator('.plan-pin').evaluate(e=>getComputedStyle(e).fill),pinColor);
+    assert.deepEqual(await pinStyle(choices.first().locator('.plan-pin')),pinColor);
     assert.equal(await p.locator('dialog:modal .body button').count(),2);
     const marked=p.locator('dialog:modal [aria-current=true]');
     assert.match(await marked.innerText(),/无固定天数.*当前使用/s);

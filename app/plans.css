@@ -28,7 +28,7 @@
 .plan-choice { display:flex;align-items:center;gap:12px;justify-content:space-between; }
 .plan-choice-name { display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;overflow-wrap:anywhere; }
 .plan-choice-name > span:first-child { min-width:0; }
-.plan-pin { flex:none;width:13px;height:13px;pointer-events:none;fill:var(--blue); }
+.plan-pin { flex:none;width:13px;height:13px;pointer-events:none;fill:var(--blue);stroke:none; }
 .plan-current { flex:none;color:#596a80;font-size:.82rem;font-weight:500; }
 .plan-empty > strong,.plan-empty > button { display:block;margin-inline:auto; }
 .plan-empty > strong + button { margin-top:6px; }
