@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import Ajv from 'ajv';
+import { zipSync, unzipSync } from 'fflate';
+import { empty, canImport, validate } from '../app/model.js';
+import { planCapacity } from '../app/plan-model.js';
+import { pack, unpack } from '../app/archive.js';
+import { schema } from '../app/schema.js';
+import { fixture } from './fixture.js';
+const direction = (id,part) => ({id,name:'方向 '+id,part,extension:{demo:true}});
+const item = (id,parts) => ({id,kind:'strength',name:'合成项目 '+id,warmup_sets:1,work_sets:3,directions:parts.map((p,i)=>direction('o'+i,p))});
+const plan = () => [{id:'p',name:'合成思路',cycle_days:9,days:[{id:'d',name:'自由名称',items:[
+  item('a',['chest','chest']),item('b',['quads','hamstrings']),{id:'c',name:'有氧项目',kind:'cardio',minutes:20}
+]}]}];
+test('each abstract slot is counted once; conditionals share one formal-set budget',()=>{
+  const c=planCapacity(plan()[0].days);
+  assert.deepEqual([c.working,c.warmup,c.minutes],[6,2,20]);
+  assert.deepEqual([...c.parts],[['chest',3]]);assert.deepEqual([...c.choices],[['hamstrings|quads',3]]);
+});
+test('private ideas-only library blocks initial import; archive validates optional count and keeps old-v8 extension fields',async()=>{
+  const snapshot=fixture();snapshot.data.training_ideas=plan();
+  const media=new Map();assert.equal(canImport({data:{...empty(),training_ideas:plan()},media}),false);
+  for(const data of [empty(),{...empty(),training_ideas:[]}])assert(canImport({data,media}));
+  const file=await pack(snapshot),read=f=>unpack(f,async()=>{});
+  const restored=await read(file);
+  assert.deepEqual(restored.data,snapshot.data);
+  assert.deepEqual(await restored.media.get('media/sample.png').arrayBuffer(),await snapshot.media.get('media/sample.png').arrayBuffer());
+  assert.equal(restored.manifest.counts.training_ideas,1);
+  assert.deepEqual((await read(await pack(restored))).data,snapshot.data);
+  assert(new Ajv().validate(schema,snapshot.data));
+  await assert.rejects(pack({...snapshot,manifest:{kind:'seed'}}));
+  const files=unzipSync(new Uint8Array(await file.arrayBuffer()));
+  const manifest=JSON.parse(new TextDecoder().decode(files['manifest.json']));
+  async function withManifest(){files['manifest.json']=new TextEncoder().encode(JSON.stringify(manifest));return read(new Blob([zipSync(files,{level:0})]));}
+  delete manifest.counts.training_ideas;assert.deepEqual((await withManifest()).data,snapshot.data);
+  manifest.counts.training_ideas=2;await assert.rejects(withManifest(),/数量不符/);
+  manifest.counts.training_ideas=1;manifest.kind='seed';await assert.rejects(withManifest(),/初始资源包/);
+});
+test('malformed ideas reject before commit; old snapshots need no ideas field',()=>{
+  const media=new Map();validate(empty(),media);
+  for(const replace of [null,{},false,[null],new Array(2)])assert.throws(()=>validate({...empty(),training_ideas:replace},media));
+  for(const mutate of [
+    p=>p.push({...p[0]}),p=>p[0].cycle_days=0,p=>p[0].cycle_days=2.5,p=>p[0].name=' ',
+    p=>p[0].days.push(p[0].days[0]),p=>p[0].days[0].items.push(p[0].days[0].items[0]),
+    p=>p[0].days[0].items[0].work_sets=-1,p=>p[0].days[0].items[0].warmup_sets='2',
+    p=>p[0].days[0].items[0].directions=[],p=>p[0].days[0].items[0].directions[1].id='o0',
+    p=>p[0].days[0].items[0].directions[0].part='toString',p=>p[0].days[0].items[2].minutes=0,
+    p=>p[0].days[0].items[2].work_sets=1,
+  ]){const p=plan();mutate(p);assert.throws(()=>validate({...empty(),training_ideas:p},media),/思路格式/);}
+});

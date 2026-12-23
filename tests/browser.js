@@ -2028,6 +2028,11 @@ const scenarios = {
     });
   },
   async cardio() {
+    const { planFlow } = await import('./plan-flow.js');
+    await planFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,async connect(context) {
+      networkDown = false;
+      if (engine === chromium) await context.setOffline(false);
+    }});
     await horizontalFitFlow({ browser, options, open, openBackup, pick, saved });
     await cardioFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect, assertPeerOriginDisconnected,

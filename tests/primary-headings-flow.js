@@ -47,7 +47,7 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
           for (const key of ['x','y','height','baseline']) near(m[key],ref[key],tab+' '+key);
           assert.equal(m.font,ref.font); assert.equal(m.width,m.viewport);
         };
-        for (const tab of ['records','library','gyms','more']) {
+        for (const tab of ['records','library','gyms','plans','more']) {
           await nav(tab); await check(tab);
           const snap=async suffix=>{
             if(process.env.PRIMARY_TITLE_SHOTS && inset===0)

@@ -23,7 +23,7 @@ const workoutCount = (data) => data.workouts?.length ?? 0;
 const dayOrderEntries = data => Object.entries(data.session_day_order ?? {}).filter(([, refs]) => refs.length);
 const dayOrderCount = data => dayOrderEntries(data).length;
 function verifySeed(manifest, data) {
-  check(manifest.kind !== 'seed' || (customCount(data) === 0 &&
+  check(manifest.kind !== 'seed' || (customCount(data) === 0 && !data.training_ideas?.length &&
     !(data.cable_metadata?.length) && !(data.cable_station_notes?.length) && !data.calendar_color_rules?.length && !data.gym_order && dayOrderCount(data) === 0 && workoutCount(data) === 0 && cardioCount(data) === 0),
   '初始资源包不能包含自建目录用法、绳索动作资料、训练记录或私人排序');
 }
@@ -60,6 +60,7 @@ export async function pack({ data, media, manifest = {} }) {
       cable_metadata: data.cable_metadata?.length ?? 0,
       ...(data.cable_station_notes?.length ? { cable_station_notes: data.cable_station_notes.length } : {}),
       ...(data.calendar_color_rules?.length ? { calendar_color_rules: data.calendar_color_rules.length } : {}),
+      ...(data.training_ideas?.length ? { training_ideas: data.training_ideas.length } : {}),
       ...(dayOrder.length ? { session_day_order: dayOrder.length } : {}),
       workouts: workoutCount(data), cardio: cardioCount(data) },
     files: hashes,
@@ -181,6 +182,7 @@ export async function unpack(file, verify = verifyPhoto) {
   validate(data, media);
   verifySeed(manifest, data);
   // An older v8 exporter preserves unknown catalog fields but not their counts.
+  if (Object.hasOwn(manifest.counts, 'training_ideas')) check(manifest.counts.training_ideas === (data.training_ideas?.length ?? 0), '训练思路数量不符');
   if (Object.hasOwn(manifest.counts, 'session_day_order')) {
     check(manifest.counts.session_day_order === dayOrderCount(data), '当天训练排序日期数量不符');
   }
