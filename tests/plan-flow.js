@@ -77,6 +77,8 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await tap('保存');await saved(p);
     await layout(p,true,'添加训练项');
     assert.match(await p.locator('#plans-view .plan-row').first().innerText(),/合成方向甲 \/ 合成方向乙/);
+    assert.equal(await p.locator('.plan-item-copy > div > small').first().textContent(),'股四 / 股二');
+    assert.doesNotMatch(await p.locator('.plan-row').first().innerText(),/择一/);
     await tap('排序');assert.equal(await btn(p,'合成方向甲 / 合成方向乙 下移').count(),1);await tap('合成心肺 上移');await tap('保存排序');await saved(p);
     assert.match(await p.locator('#plans-view .plan-row').first().innerText(),/合成心肺/);
     await p.locator('#plans-view .plan-row').last().tap();await removeDir(p,2).tap();await f('正式组').fill('17');await tap('取消');await saved(p);
@@ -98,6 +100,12 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await q.locator('#open-plans').tap();await q.locator('#plans-view .plan-row').last().tap();await removeDir(q,1).tap();
     assert.equal(await q.getByRole('button',{name:/^移除动作/}).count(),0);
     assert.equal(await q.getByLabel('动作名称',{exact:true}).inputValue(),'合成方向乙');
+    await btn(q,'＋ 添加备选动作').tap();
+    await q.getByLabel('动作名称',{exact:true}).last().fill('合成牵引');
+    await btn(q,'保存').tap();await saved(q);
+    assert.equal(await q.locator('.plan-item-copy > div > small').last().textContent(),'股二');
+    assert.doesNotMatch(await q.locator('#plans-view .plan-row').last().innerText(),/择一/);
+    await q.locator('#plans-view .plan-row').last().tap();await removeDir(q,2).tap();
     await btn(q,'保存').tap();await saved(q);
     const retained=(await exportBackup(q)).snapshot.data.training_ideas[0].days[0].items[1];
     const original=idea.days[0].items[1];
