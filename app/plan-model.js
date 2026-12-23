@@ -19,8 +19,13 @@ export function validatePlans(ideas) {
       visit(row);
     }
   };
+  let marked = false;
   rows(ideas, idea => {
-    require(validName(idea.name) && integer(idea.cycle_days,1));
+    require(validName(idea.name) && (!Object.hasOwn(idea,'cycle_days') || integer(idea.cycle_days,1)));
+    if (Object.hasOwn(idea,'current')) {
+      require(idea.current === true && !marked);
+      marked = true;
+    }
     rows(idea.days, day => {
       require(validName(day.name));
       rows(day.items, item => {

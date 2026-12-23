@@ -48,3 +48,25 @@ test('malformed ideas reject before commit; old snapshots need no ideas field',(
     p=>p[0].days[0].items[2].work_sets=1,
   ]){const p=plan();mutate(p);assert.throws(()=>validate({...empty(),training_ideas:p},media),/思路格式/);}
 });
+
+test('optional cycle length and current designation survive ZIP without a default or reordering',async()=>{
+  const s=fixture(); const original=plan()[0];
+  const flexible={...structuredClone(original),id:'flex',current:true};
+  delete flexible.cycle_days;
+  s.data.training_ideas=[original,flexible];
+  const conforms=new Ajv().compile(schema);
+  assert(conforms(s.data));assert.deepEqual(planCapacity(original.days),planCapacity(flexible.days));
+  const copy=await unpack(await pack(s),async()=>{});
+  assert.deepEqual(copy.data,s.data);
+  assert.deepEqual(await copy.media.get('media/sample.png').arrayBuffer(),await s.media.get('media/sample.png').arrayBuffer());
+  for(const value of [null,0,-1,0.5,'7',false,10000]){
+    const bad=structuredClone(s.data);bad.training_ideas[1].cycle_days=value;
+    assert.equal(conforms(bad),false);assert.throws(()=>validate(bad,s.media));
+  }
+  for(const value of [null,false,1,'true']){
+    const bad=structuredClone(s.data);bad.training_ideas[1].current=value;
+    assert.equal(conforms(bad),false);assert.throws(()=>validate(bad,s.media));
+  }
+  const multiple=structuredClone(s.data);multiple.training_ideas[0].current=true;
+  assert.throws(()=>validate(multiple,s.media));
+});

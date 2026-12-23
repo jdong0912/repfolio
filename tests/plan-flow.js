@@ -12,8 +12,33 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     const f=(name)=>p.getByLabel(name,{exact:true}).last();
     await p.locator('#open-plans').tap(); await tap('场馆方案');
     assert.equal(await p.locator('#plans-view button').count(),2);
-    await tap('训练思路'); await tap('创建训练思路');
+    await tap('训练思路');
+    assert.doesNotMatch(await p.locator('#plans-view').innerText(),/先创建一个思路/);
+    await tap('创建训练思路');
+    assert.equal(await f('循环天数').inputValue(),'');
     await f('思路名称').fill('合成循环');await f('循环天数').fill('9');await tap('保存');await saved(p);
+    assert.equal(await p.locator('.plan-switch').count(),0);
+    await tap('新建训练思路');await f('思路名称').fill('无固定天数');await tap('保存');await saved(p);
+    assert.doesNotMatch(await p.locator('#plans-view').innerText(),/当前思路|天一循环|切换思路/);
+    await tap('思路操作');await tap('编辑思路');
+    assert.equal(await btn(p,'删除思路').count(),0);
+    await f('循环天数').fill('5');await tap('保存');await saved(p);
+    assert.match(await p.locator('#plans-view').innerText(),/每 5 天一循环/);
+    await tap('思路操作');await tap('编辑思路');await f('循环天数').fill('');await tap('保存');await saved(p);
+    assert.doesNotMatch(await p.locator('#plans-view').innerText(),/天一循环/);
+    await tap('思路操作');await tap('删除思路');
+    assert.match(await p.locator('dialog:modal').last().innerText(),/无固定天数.*全部训练日及训练项/);
+    await tap('取消');await tap('关闭');await saved(p);
+    await tap('切换思路：无固定天数');
+    assert.equal(await p.locator('dialog:modal .body button').count(),2);
+    const marked=p.locator('dialog:modal [aria-current=true]');
+    assert.match(await marked.innerText(),/无固定天数.*当前使用/s);
+    assert.doesNotMatch(await marked.evaluate(e=>getComputedStyle(e,'::after').content),/✓/);
+    if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'-picker.png'});
+    await tap('合成循环');await saved(p);
+    await p.reload();await p.locator('#open-plans:enabled').tap();
+    assert.equal(await p.locator('.plan-switch').innerText(),'合成循环');
+    if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'-main.png'});
     await tap('＋ 添加训练日');await f('训练日名称').fill('力量 + 心肺');await tap('保存');await saved(p);
     await tap('＋ 添加训练项');await f('训练项名称').fill('合成孤立');
     await tap('＋ 添加备选方向');
@@ -37,6 +62,7 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     } finally {await connect(ctx);}
     await openBackup(p);assert(await p.locator('input[type=file]').isDisabled());await tap('关闭');
     const {bytes,snapshot}=await exportBackup(p);const idea=snapshot.data.training_ideas[0];
+    assert.deepEqual(snapshot.data.training_ideas.map(i=>[i.name,i.cycle_days,i.current]),[['合成循环',9,true],['无固定天数',undefined,undefined]]);
     assert.equal(idea.days[0].items[1].work_sets,3);assert.equal(idea.days[0].items[1].warmup_sets,2);
     fresh=await testDevice(browser,options);const q=await open(fresh);
     await openBackup(q);await pick(q,bytes);await btn(q,'确认导入').tap();await saved(q);
@@ -45,6 +71,10 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await p.locator('#open-plans').tap();await tap('编辑训练日');await tap('删除训练日');await tap('取消');await tap('取消');await saved(p);
     await tap('编辑训练日');await tap('删除训练日');await tap('删除训练日');await saved(p);
     assert.equal((await exportBackup(p)).snapshot.data.training_ideas[0].days.length,0);
+    await p.locator('#open-plans').tap();await tap('思路操作');await tap('删除思路');
+    await tap('删除思路');await saved(p);
+    assert.equal(await p.locator('.plan-switch').count(),0);
+    assert.deepEqual((await exportBackup(p)).snapshot.data.training_ideas,snapshot.data.training_ideas.slice(1));
     console.log('Plans: mixed items, shared alternatives, mobile editing, cancellation, reorder, offline and ZIP UI restore',width);
   } finally {await fresh?.close();await ctx.close();}
 }

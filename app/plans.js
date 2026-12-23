@@ -7,9 +7,9 @@ const textField = (label, value = '') => {
   ctl.maxLength = 160; ctl.required = true; ctl.autocomplete = 'off';
   return ctl;
 };
-function quantity(label, value, min) {
+function quantity(label, value, min, required=true) {
   const ctl = input(label);
-  Object.assign(ctl,{type:'number',inputMode:'numeric',min:String(min),max:'9999',step:'1',required:true,value:String(value)});
+  Object.assign(ctl,{type:'number',inputMode:'numeric',min:String(min),max:'9999',step:'1',required,value:value == null ? '' : String(value)});
   return ctl;
 }
 function partSelect(value) {
@@ -41,7 +41,7 @@ function capacity(days, title) {
 // Editors mutate only a private draft. All successful saves go through the
 // same revision-checked IndexedDB write as the rest of the catalog.
 export function mountPlans(root, current, commit) {
-  let mode = 'ideas', ideaId = null, dayId = null;
+  let mode = 'ideas', dayId = null;
   const ideas = () => current().data.training_ideas ?? [];
   const scroller = root.closest('main');
   function go(fn) { fn(); render(); scroller.scrollTop = 0; }
@@ -61,28 +61,47 @@ export function mountPlans(root, current, commit) {
   function remove(label, message, fn) {
     confirmChange(message,label,async () => { await fn(); closeAll(); });
   }
+  function markCurrent(rows, id) {
+    for (const row of rows) {
+      if (row.id === id) row.current = true;
+      else delete row.current;
+    }
+  }
+  function ideaMenu(idea) {
+    const p = sheet('思路操作','关闭','menu');
+    p.body.append(button('编辑思路',() => { p.dialog.close(); ideaEditor(idea); },'menu'),
+      button('删除思路',() => remove('删除思路','将删除「'+idea.name+'」和其中的全部训练日及训练项。不会更改训练记录。',() =>
+        change(idea,(all,i) => all.splice(i,1),() => {dayId=null;})),'menu danger'));
+  }
   function ideaEditor(idea) {
     const p = sheet(idea ? '编辑思路' : '新建训练思路');
     const name = textField('思路名称',idea?.name);
-    const cycle = quantity('循环天数',idea?.cycle_days ?? 7,1);
-    submit(p,[field('思路名称',name),field('循环天数',cycle),hint('只定义每轮的长度，不安排日期或休息日。')], async () => {
-      const values = {name:name.value.trim(),cycle_days:cycle.valueAsNumber};
+    const cycle = quantity('循环天数',idea?.cycle_days,1,false);
+    submit(p,[field('思路名称',name),field('循环天数（可选）',cycle),hint('只定义每轮的长度，不安排日期或休息日。')], async () => {
       const id = idea?.id ?? newId();
-      await change(idea,(all,i) => idea ? Object.assign(all[i],values) : all.push({id,...values,days:[]}),
-        () => { ideaId = id; dayId = null; });
+      await change(idea,(all,i) => {
+        const row = idea ? all[i] : {id,days:[]};
+        row.name = name.value.trim();
+        if (cycle.value === '') delete row.cycle_days;
+        else row.cycle_days = cycle.valueAsNumber;
+        if (!idea) { all.push(row); markCurrent(all,id); }
+      },() => { dayId = null; });
       p.dialog.close();
     });
-    if (idea) p.body.append(button('删除思路',() => remove('删除思路','将删除此思路及其中的训练日。不会更改训练记录。',() =>
-      change(idea,(all,i) => all.splice(i,1),() => {ideaId = null;dayId = null;})),'menu danger'));
   }
-  function switchIdea() {
+  function switchIdea(currentIdea) {
     const p = sheet('切换思路','关闭','picker');
     for (const idea of ideas()) {
-      const row = button(idea.name,() => {p.dialog.close();go(() => {ideaId = idea.id;dayId = null;});},'menu');
-      row.setAttribute('aria-pressed',String(idea.id === ideaId));
+      const active = idea.id === currentIdea.id;
+      const row = button(el('span','plan-choice-name',idea.name),() => p.run(async () => {
+        if (!active) await change(idea,all => markCurrent(all,idea.id),() => {dayId=null;});
+        p.dialog.close();
+        if (!active) scroller.scrollTop = 0;
+      }),'menu plan-choice');
+      if (active) row.setAttribute('aria-current','true');
+      if (active) row.append(el('span','plan-current','当前使用'));
       p.body.append(row);
     }
-    p.body.append(action('＋ 新建思路',() => {p.dialog.close();ideaEditor(null);}));
   }
   function dayEditor(idea, day) {
     const p = sheet(day ? '编辑训练日' : '添加训练日');
@@ -193,8 +212,7 @@ export function mountPlans(root, current, commit) {
     }),'primary'));
   }
   function render() {
-    const all = ideas(), idea = all.find(i=>i.id===ideaId) ?? all[0];
-    ideaId=idea?.id ?? null;
+    const all = ideas(), idea = all.find(i=>i.current===true) ?? all[0];
     const day=idea?.days.find(d=>d.id===dayId);
     if (!day) dayId=null;
     const title=el('h1','',day && mode==='ideas'?day.name:'计划');
@@ -217,11 +235,20 @@ export function mountPlans(root, current, commit) {
     }
     root.replaceChildren(header);
     if(mode==='venues'){root.append(el('p','plan-empty','暂无场馆方案'));return;}
-    if(!idea){root.append(el('div','plan-empty',el('strong','','还没有训练思路'),hint('先创建一个思路，再添加训练日。'),action('创建训练思路',()=>ideaEditor(null))));return;}
+    if(!idea){root.append(el('div','plan-empty',el('strong','','还没有训练思路'),action('创建训练思路',()=>ideaEditor(null))));return;}
     if(!day){
-      root.append(section('当前思路',...(all.length>1?[action('切换思路',switchIdea)]:[])),
-        el('div','plan-name',el('h2','',idea.name),action('编辑',()=>ideaEditor(idea))),
-        hint('每 '+idea.cycle_days+' 天一循环 · '+idea.days.length+' 个训练日'),
+      const heading=el('h2','',idea.name);
+      if (all.length>1) {
+        const toggle=button(el('span','plan-choice-name',idea.name),()=>switchIdea(idea),'plan-switch');
+        toggle.append(el('span','workout-month-chevron'));
+        toggle.setAttribute('aria-label','切换思路：'+idea.name);
+        toggle.setAttribute('aria-haspopup','dialog');
+        heading.replaceChildren(toggle);
+      }
+      const more=button('⋯',()=>ideaMenu(idea),'plan-more');
+      more.setAttribute('aria-label','思路操作');more.setAttribute('aria-haspopup','dialog');
+      root.append(el('div','plan-name',heading,more),
+        hint((idea.cycle_days ? '每 '+idea.cycle_days+' 天一循环 · ' : '')+idea.days.length+' 个训练日'),
         section('训练日',...(idea.days.length>1?[action('排序',()=>reorder(idea,null))]:[]),action('＋ 添加训练日',()=>dayEditor(idea,null))));
       for(const d of idea.days)root.append(button(el('div','plan-row-content',el('strong','',d.name),el('small','',short(d)),el('span','plan-chevron','›')),()=>go(()=>{dayId=d.id;}),'plan-row'));
       if(!idea.days.length)root.append(hint('尚未添加训练日。'));
@@ -242,5 +269,5 @@ export function mountPlans(root, current, commit) {
     }
   }
   render();
-  return {reset(){mode='ideas';ideaId=dayId=null;render();}};
+  return {reset(){mode='ideas';dayId=null;render();}};
 }
