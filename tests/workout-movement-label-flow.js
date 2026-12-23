@@ -13,7 +13,7 @@ const station = 'Atlantis Cable Station';
 const longStation = 'Atlantis Cable Station International Performance Centre Double Tower';
 const lat = '正握宽距高位下拉', row = '窄距对握坐姿划船';
 
-export async function workoutMovementLabelFlow({browser,options,open,openBackup,exportBackup,saved,pick}) {
+export async function workoutMovementLabelFlow({browser,options,open,openBackup,exportBackup,saved,pick,disconnect,connect}) {
   const source = fixture(2), data = source.data;
   Object.assign(data.equipment[0], { brand:'PRIME', name:'Seated Row' });
   Object.assign(data.equipment[1], { brand:'Panatta', name:'Hack Squat' });
@@ -35,7 +35,7 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
     const machine = catalog.find(r => (r.equipment?.id ?? r.actions[0].id) === id);
     return workoutAction(machine,use ? machine.actions.find(a=>a.variant === use) : machine.actions[0]);
   };
-  const current = {...createWorkout(date(day)),date:day,name:'Upper · 训练动作示例'};
+  const current = {...createWorkout(date(day)),date:day,name:'Upper · 训练动作示例',running_since:date(day).getTime()};
   current.actions = [
     action('db-demo'), action('barbell-demo'), action('smith-demo'), action('other-demo'),
     action('a-cable',lat), action('equipment-cable-station-unbranded',lat), action('a-cable',row),
@@ -97,6 +97,7 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       assert.equal(new Set(layout.map(([,left])=>left)).size,1);
       assert.equal(await p.evaluate(()=>document.getElementById('content').scrollWidth),width);
       assert.equal(await headers.nth(0).locator('.thumb img').getAttribute('src'),'./icon-dumbbell.svg');
+      if (width===320) await connect(ctx);
       assert.equal(await headers.nth(9).locator('.thumb img').getAttribute('src'),'./icon-other.svg');
       if (process.env.REPFOLIO_MOVEMENT_SCREENSHOTS) {
         await p.locator('#message:empty').waitFor({state:'attached'});
@@ -117,9 +118,9 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
         const dialog=p.locator('.workout-details[open]');
         assert.equal(await dialog.locator('.title').textContent(),title);
         assert.equal(await dialog.locator('.sub').textContent(),sub);
-        await dialog.getByText(note,{exact:true}).waitFor();
+        await dialog.getByText(note,{exact:true}).first().waitFor();
         assert.deepEqual(await dialog.locator('.history-note-panel h3').allTextContents(),
-          i === 4 ? ['本器械备注','通用备注'] : i === 5 ? ['通用备注'] : ['用法备注']);
+          i === 5 ? ['通用备注'] : ['本器械备注','通用备注']);
         assert.equal(await dialog.getByText('第 5 格',{exact:true}).count(),i === 4 ? 1 : 0);
         assert.equal(await dialog.getByText('第 2 格',{exact:true}).count(),0);
         assert.deepEqual(await dialog.locator('.workout-history-set b').allTextContents(),[weight+' kg × 8']);
@@ -127,10 +128,111 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
         await toggle.tap();
         assert.equal(await card.locator('.sub').textContent(),sub+' · '+formal);
       }
+      // Start in the running workout, not the Action Library. No second sheet or navigation.
+      const info = index => headers.nth(index).getByRole('button',{name:/^查看.*的详情$/}).tap();
+      const dialog = p.locator('.workout-details[open]');
+      const tap = name => dialog.getByRole('button',{name,exact:true}).tap();
+      const edit = async (label, text, commit = true) => {
+        await tap('编辑'+label);
+        await dialog.getByRole('textbox',{name:label}).fill(text);
+        await tap(commit ? '保存' : '取消');
+        await dialog.getByRole('heading',{name:'历史与备注',exact:true}).waitFor();
+      };
+      const expected = structuredClone(data);
+      const active = headers.nth(7).locator('button.row');
+      await active.tap();
+      await info(7);
+      if (width===320) await disconnect(ctx);
+      await edit('用法备注','取消这一条',false);
+      await dialog.getByText('暂无备注',{exact:true}).waitFor();
+      await edit('用法备注','座位 3 格\n脚稍靠前');
+      await dialog.getByText('座位 3 格 脚稍靠前',{exact:true}).waitFor();
+      await edit('用法备注','');
+      await dialog.getByText('暂无备注',{exact:true}).waitFor();
+      await edit('用法备注','座位 4 格');
+      expected.actions.find(a=>a.id==='a0').notes='座位 4 格';
+      await tap('关闭');
+      assert.equal(await active.getAttribute('aria-expanded'),'true','expanded sets survive editing');
+      await info(4);
+      await edit('本器械备注','第 7 格');
+      expected.cable_station_notes[0].notes='第 7 格';
+      await dialog.getByText('共享下拉备注',{exact:true}).waitFor();
+      await edit('通用备注','共享修改');
+      expected.cable_metadata[0].notes='共享修改';
+      await tap('关闭');
+      await info(10);
+      await dialog.getByText('第 2 格',{exact:true}).waitFor();
+      await dialog.getByText('共享修改',{exact:true}).waitFor();
+      await tap('关闭');
+      await info(5);
+      assert.equal(await dialog.getByRole('button',{name:'编辑本器械备注'}).count(),0);
+      await dialog.getByText('共享修改',{exact:true}).waitFor();
+      await tap('关闭');
+      if (width===320) await connect(ctx);
+      assert.equal(await headers.nth(9).getByRole('button',{name:/^查看.*的详情$/}).count(),0);
+      // A failed write doesn't dismiss the editor or lose the text.
+      if (width===320) {
+        await info(7);
+        await tap('编辑用法备注');
+        await dialog.getByRole('textbox',{name:'用法备注'}).fill('失败后重试');
+        await p.evaluate(()=>{
+          const previous=IDBDatabase.prototype.transaction;
+          IDBDatabase.prototype.transaction=function(names,mode,...args) {
+            const tx=previous.call(this,names,mode,...args);
+            if (mode==='readwrite') {
+              IDBDatabase.prototype.transaction=previous;
+              queueMicrotask(()=>tx.abort());
+            }
+            return tx;
+          };
+        });
+        await tap('保存');
+        await dialog.getByRole('alert').filter({hasText:/保存失败/}).waitFor();
+        assert.equal(await dialog.getByRole('textbox',{name:'用法备注'}).inputValue(),'失败后重试');
+        await tap('保存');
+        await dialog.getByText('失败后重试',{exact:true}).waitFor();
+        expected.actions.find(a=>a.id==='a0').notes='失败后重试';
+        await tap('关闭');
+      }
+      // Concurrent real IndexedDB writer wins; stale sheet retains its draft and cannot overwrite it.
+      if (width===390) {
+        await info(7);
+        await tap('编辑用法备注');
+        const draft=dialog.getByRole('textbox',{name:'用法备注'});
+        await draft.fill('未保存的草稿');
+        const peer=await open(ctx);
+        await peer.evaluate(async()=>{
+          const {load,edit} = await import('/storage.js');
+          await edit(await load(),d=>{d.actions.find(a=>a.id==='a0').notes='另一个窗口';});
+        });
+        await peer.close();
+        await tap('保存');
+        await dialog.getByText('资料已在其他窗口更新，请重新打开后再试',{exact:true}).waitFor();
+        assert.equal(await draft.inputValue(),'未保存的草稿');
+        expected.actions.find(a=>a.id==='a0').notes='另一个窗口';
+        await tap('取消');
+        await tap('关闭');
+      }
       await button(p,'返回训练记录').tap();
       const backup = await exportBackup(p);
-      assert.deepEqual(backup.snapshot.data.workouts,data.workouts);
-      assert.deepEqual(backup.snapshot.data.cable_metadata,data.cable_metadata);
+      assert.deepEqual(backup.snapshot.data,expected,'only explicitly edited notes changed, not sets/timer/snapshots');
+      if (width===390) {
+        const restored=await browser.newContext({...options,viewport:{width,height:865}});
+        try {
+          const next=await open(restored);
+          await openBackup(next);
+          await pick(next,backup.bytes);
+          await button(next,'确认导入').tap();
+          await saved(next);
+          await next.reload();
+          const again=await exportBackup(next);
+          assert.deepEqual(again.snapshot.data,expected);
+          assert.deepEqual(again.snapshot.manifest.extension,source.manifest.extension);
+          assert.deepEqual([...again.snapshot.media.keys()],[...source.media.keys()]);
+          for (const [key,blob] of source.media) assert.deepEqual(
+            await again.snapshot.media.get(key).arrayBuffer(), await blob.arrayBuffer());
+        } finally { await restored.close(); }
+      }
     } finally {
       await ctx.close();
     }

@@ -3,7 +3,7 @@ import { button, el, field, hint, input, sheet, submit, confirmChange, outsideTa
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
-import { historyDate as showDate, historyList, cableNotePanels } from './action-history.js';
+import { historyDate as showDate, historyList, workoutNotePanels } from './action-history.js';
 import { calendarSessions, workoutCalendar, dateLabel } from './workout-calendar.js';
 import { openDayOrder } from './day-order-sheet.js';
 import { forgetSessionPosition, saveDayOrder } from './day-order.js';
@@ -14,7 +14,7 @@ import { normalizeCableName } from './cable-catalog.js';
 import {
   calendarPalette, setCalendarColor,
   actionTarget, workoutActionKey, workoutAction, workoutDisplayImage, createWorkout, createWorkoutSet,
-  localWorkoutDate, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
+  localWorkoutDate, workoutHistory, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
   validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
 } from './workout-model.js';
 
@@ -299,7 +299,7 @@ function chooseMovements({ current, add, existing }) {
   panel.dialog.addEventListener('close', catalog.release, { once: true });
 }
 
-export function mountWorkouts(root, { current, commit, showRecords }) {
+export function mountWorkouts(root, { current, commit, showRecords, refreshCatalog }) {
   const urls = photoURLs();
   let opened = null, tick = null, reordering = false;
   let returnToGym = null, gymBack = null;
@@ -639,8 +639,8 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
     box.replaceWith(label);
     const section = (title, child) => el('section', 'workout-detail-section', el('h3', '', title), child);
     const data = current().data;
-    if (entry.cable_definition_id) panel.body.append(...cableNotePanels(data, entry));
-    else panel.body.append(section('用法备注', el('p', 'workout-note', workoutNotes(data, entry) || '暂无备注')));
+    panel.body.append(...workoutNotePanels(panel, current, entry,
+      mutate => enqueue(mutate, {sheetError:true, after:refreshCatalog})));
     panel.body.append(section('动作历史', historyList(workoutHistory(data, opened, entry))));
   }
 

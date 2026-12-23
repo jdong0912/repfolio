@@ -525,6 +525,10 @@ dialog.workout-picker:modal {
 .catalog-action-history .workout-detail-section h3 { margin:0 0 6px; }
 .catalog-action-history .workout-note { margin:0; overflow-wrap:anywhere; }
 .history-note-preview { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; }
+.workout-details .history-section-title { align-items:center; }
+.workout-details .history-section-title h3 { margin:0; }
+.workout-note-edit { min-inline-size:44px; min-block-size:44px; font-size:.875rem; }
+.workout-details .workout-note { overflow-wrap:anywhere; }
 .history-note-toggle[hidden] { display:none; }
 @media (max-width: 365px) {
   .workout-choice + .workout-choice::before { inset-inline-start: 78px; }

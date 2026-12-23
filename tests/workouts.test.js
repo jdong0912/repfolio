@@ -6,7 +6,7 @@ import { pack, unpack } from '../app/archive.js';
 import { canImport, empty, references, remove, validate } from '../app/model.js';
 import { query } from '../app/query.js';
 import {
-  workoutAction, workoutDisplayImage, workoutHistory, catalogHistory, workoutNotes, createWorkout, createWorkoutSet, elapsedWorkout,
+  workoutAction, workoutDisplayImage, workoutHistory, catalogHistory, workoutNotes, workoutNoteFields, saveWorkoutNote, createWorkout, createWorkoutSet, elapsedWorkout,
   toggleWorkoutTimer, validWorkoutDate, workoutOrder, switchDraftSetUnit,
 } from '../app/workout-model.js';
 
@@ -278,4 +278,31 @@ test('new equipment snapshots use station images; legacy variant images are disp
   assert.equal(workoutDisplayImage(data,{ ...machine, action_id:'unrelated' }),'media/use.png');
   assert.equal(machine.image,'media/use.png');
   assert.equal(station.image,'media/rope-use.png');
+});
+
+test('quick notes write only to live stable owners, never a detached or similarly named use', () => {
+  const {data, movement} = scenario();
+  const machine = movement('e0','正握'), other = movement('e0','对握'), standalone = movement('a2','俯卧撑');
+  const shared = 'cable-face-pull', station = {equipment_id:'e1',cable_definition_id:shared};
+  const generic = {...station,equipment_id:'equipment-cable-station-unbranded'};
+  saveWorkoutNote(data,machine,'use','正握备注','座位 3');
+  assert.equal(workoutNotes(data,other),'对握备注');
+  assert.throws(()=>saveWorkoutNote(data,machine,'use','正握备注','覆盖'),/已更新/);
+  saveWorkoutNote(data,standalone,'use','','呼吸提示');
+  assert.equal(workoutNotes(data,standalone),'呼吸提示');
+  saveWorkoutNote(data,station,'station','','高度 4');
+  saveWorkoutNote(data,generic,'shared','面拉备注','通用');
+  assert.deepEqual(workoutNoteFields(data,{...station,equipment_id:'e2'}).map(x=>x.value),['','通用']);
+  assert.deepEqual(workoutNoteFields(data,generic).map(x=>x.key),['shared']);
+  assert.throws(()=>saveWorkoutNote(data,generic,'station','','假设'),/不存在/);
+  assert.deepEqual(workoutNoteFields(data,{kind:'historical_orphan'}),[]);
+  assert.throws(()=>saveWorkoutNote(data,{...machine,equipment_id:'e2'},'use','','错配'),/不存在/);
+  data.actions.find(a=>a.id==='a0').archived=true;
+  assert.deepEqual(workoutNoteFields(data,machine).map(x=>[x.value,x.editable]),[['座位 3',false]]);
+  assert.throws(()=>saveWorkoutNote(data,machine,'use','座位 3','覆盖'),/不存在/);
+  data.equipment=data.equipment.filter(e=>e.id!=='e1');
+  const before=structuredClone(data);
+  assert.deepEqual(workoutNoteFields(data,station).map(x=>[x.value,x.editable]),[['高度 4',false],['通用',false]]);
+  for (const key of ['station','shared']) assert.throws(()=>saveWorkoutNote(data,station,key,'','误建'),/不存在/);
+  assert.deepEqual(data,before);
 });

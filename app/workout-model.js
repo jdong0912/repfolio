@@ -1,4 +1,5 @@
-import { standaloneTypes, check, displayVariant, isRecord, newId, validPath } from './model.js';
+import { cableDirectory, cableNoteScopes, genericCableStation } from './cable-catalog.js';
+import { standaloneTypes, check, displayVariant, isRecord, newId, validPath, setCableNotes, setCableStationNotes } from './model.js';
 
 // Stored colors are optional manual overrides. Unknown values render the legacy
 // blue and survive reads/exports; absence follows the current ordered rules.
@@ -137,6 +138,33 @@ export function workoutNotes(data, entry) {
   }
   return data.actions.find((a) => a.id === entry.action_id &&
     (a.equipment_id ?? null) === entry.equipment_id)?.notes ?? '';
+}
+
+// Labels/snapshots are not identity. Resolve the live owner again inside each
+// transaction; a retained/detached history row must never recreate a use.
+export function workoutNoteFields(data, entry) {
+  if (isHistoricalOrphan(entry)) return [];
+  if (entry.cable_definition_id) {
+    const generic = entry.equipment_id === genericCableStation.id;
+    const live = (generic || data.equipment.some(e => e.id === entry.equipment_id && e.type === 'cable')) &&
+      cableDirectory(data).some(d => d.id === entry.cable_definition_id);
+    const { station, shared } = cableNoteScopes(data, entry.equipment_id, entry.cable_definition_id);
+    return [
+      ...(!generic && (live || station.trim()) ? [{ key:'station', label:'本器械备注', value:station, editable:live }] : []),
+      { key:'shared', label:'通用备注', value:shared, editable:live },
+    ];
+  }
+  const action = data.actions.find(a => a.id === entry.action_id && a.equipment_id === entry.equipment_id);
+  return [{ key:'use', label:'用法备注', value:action?.notes ?? '', editable:!!action && !action.archived }];
+}
+
+export function saveWorkoutNote(data, entry, key, expected, value) {
+  const field = workoutNoteFields(data, entry).find(f => f.key === key);
+  check(field?.editable, '原动作或器械已不存在，无法保存备注');
+  check(field.value === expected, '备注已更新，请取消后重新编辑');
+  if (key === 'station') setCableStationNotes(data, entry.equipment_id, entry.cable_definition_id, value);
+  else if (key === 'shared') setCableNotes(data, entry.cable_definition_id, value);
+  else data.actions.find(a => a.id === entry.action_id).notes = value;
 }
 
 export function workoutHistory(data, currentId, target) {
