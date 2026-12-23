@@ -192,3 +192,28 @@ test('receipt tag binds acknowledgement to immutable content; mismatch or absent
   delete eq.inbox_candidate_tag;
   assert.equal(candidateStatus(roundTrip.data,c,receiptTag).state,'conflict');
 });
+
+test('cable intake creates only a branded station and preserves shared definitions, notes, media and receipts',async()=>{
+  const {cableUses,cableNoteScopes}=await import('../app/cable-catalog.js');
+  const {setCableNotes,setCableStationNotes}=await import('../app/model.js');
+  const source=candidate({version:2,kind:'cable',gym:'测试馆'});
+  delete source.actions;
+  for (const overrides of [{actions:[]},{version:1},{kind:'station'},{default_action_id:'x'},{notes:'extra'}])
+    assert.throws(()=>validateCandidate({...source,...overrides}),/候选/);
+  const {data,media}=fixture(), prepared={candidate:source,photo:photo(source)};
+  setCableNotes(data,'cable-lateral-raise','共有备注');
+  const previous=structuredClone(data);
+  const id=appendCandidate(data,media,prepared,{receiptTag,gymId:'gym-1'});
+  const station=data.equipment.at(-1);
+  assert.equal(station.type,'cable'); assert(!Object.hasOwn(station,'default_action_id'));
+  assert.deepEqual(data.actions,previous.actions); assert.deepEqual(data.cable_metadata,previous.cable_metadata);
+  assert.equal(data.cable_definitions,undefined); assert(cableUses(data,station).some(a=>a.notes==='共有备注'));
+  assert.deepEqual(data.gym_equipment.at(-1),{gym_id:'gym-1',equipment_id:id});
+  setCableStationNotes(data,id,'cable-lateral-raise','合成站位');
+  const restored=await unpack(await pack({data,media}),async()=>{});
+  assert.deepEqual(restored.data,data); assert.deepEqual(await restored.media.get(station.image).arrayBuffer(),await prepared.photo.file.arrayBuffer());
+  assert.deepEqual(cableNoteScopes(restored.data,id,'cable-lateral-raise'),{shared:'共有备注',station:'合成站位'});
+  assert.equal(appendCandidate(restored.data,restored.media,prepared,{receiptTag}),id);
+  assert.equal(candidateStatus(data,{...source,id:crypto.randomUUID()}).state,'duplicate');
+  assert.deepEqual(restored.data,data);
+});

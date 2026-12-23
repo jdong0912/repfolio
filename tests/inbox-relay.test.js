@@ -142,3 +142,24 @@ test('synthetic enrollment prints verifier only, never overwrites or follows uns
     assert.notEqual(read.status,0);
   } finally {await rm(dir,{recursive:true,force:true});}
 });
+
+test('mixed pending items: v1 can neither preview nor consume a cable item, but ordinary items remain available',async()=>{
+  const env=setup(), v1=candidate(), cable={...candidate(),version:2,kind:'cable'};
+  delete cable.actions;
+  const cap={'X-Repfolio-Candidate-Version':'2'}, opted={headers:cap}, path='/v1/items/'+cable.id;
+  assert.equal((await call(env,'POST',undefined,cable)).status,400);
+  assert.equal((await call(env,'POST',undefined,cable,opted)).status,201);
+  assert.equal((await call(env,'POST',undefined,cable,opted)).status,200);
+  assert.equal((await call(env,'POST',undefined,v1)).status,201);
+  const ids=async(options)=>(await (await call(env,'GET',undefined,undefined,options)).json()).items.map(i=>i.id);
+  assert.deepEqual(await ids(),[v1.id]); assert.deepEqual(new Set(await ids(opted)),new Set([v1.id,cable.id]));
+  assert.equal((await call(env,'GET',path)).status,404);
+  const detail=await call(env,'GET',path,undefined,opted),tag=detail.headers.get('ETag');
+  assert.deepEqual(await detail.json(),cable);
+  assert.equal((await call(env,'DELETE',path,undefined,{headers:{'If-Match':tag}})).status,404);
+  assert.equal((await call(env,'DELETE',path,undefined,{headers:{...cap,'If-Match':'"'+ '0'.repeat(64) +'"'}})).status,412);
+  assert.equal((await acknowledge(env,v1.id)).status,204);
+  assert.deepEqual(await ids(),[]);assert.deepEqual(await ids(opted),[cable.id]);
+  assert.equal((await call(env,'DELETE',path,undefined,{headers:{...cap,'If-Match':tag}})).status,204);
+  assert.equal((await (await call(env,'POST',undefined,cable,opted)).json()).acknowledged,true);
+});

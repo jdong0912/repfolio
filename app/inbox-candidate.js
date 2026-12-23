@@ -112,13 +112,15 @@ export function imageDimensions(bytes, mime) {
 }
 
 export function validateCandidate(raw) {
-  check(allowedKeys(raw, ['version','id','brand','name','model','actions','image'], ['gym']) &&
-    raw.version === 1 && typeof raw.id === 'string' && candidateIdPattern.test(raw.id) &&
+  const cable = raw?.version === 2 && raw.kind === 'cable';
+  check((cable || raw?.version === 1) &&
+    allowedKeys(raw, ['version','id','brand','name','model',cable ? 'kind' : 'actions','image'], ['gym']) &&
+    typeof raw.id === 'string' && candidateIdPattern.test(raw.id) &&
     label(raw.brand, 80) && label(raw.name, 120) && label(raw.model, 80) &&
     (!Object.hasOwn(raw, 'gym') || label(raw.gym, 120)) &&
-    Array.isArray(raw.actions) && raw.actions.length >= 1 && raw.actions.length <= 8, invalid);
+    (cable || (Array.isArray(raw.actions) && raw.actions.length >= 1 && raw.actions.length <= 8)), invalid);
   const names = new Set();
-  for (const [index, action] of raw.actions.entries()) {
+  for (const [index, action] of (raw.actions ?? []).entries()) {
     check(allowedKeys(action, ['muscle'], index === 0 ? ['name'] : []) ||
       allowedKeys(action, ['name','muscle']), invalid);
     check(typeof action.muscle === 'string' && Object.hasOwn(parts, action.muscle), invalid);
@@ -133,9 +135,9 @@ export function validateCandidate(raw) {
   // Return only the accepted vocabulary, without carrying unknown properties
   // or object identities. Original spelling is preserved, apart from trim.
   const clean = {
-    version: 1, id: raw.id, brand: raw.brand.trim(), name: raw.name.trim(),
-    model: raw.model.trim(), actions: raw.actions.map(action => Object.hasOwn(action, 'name') ?
-      { name: action.name.trim(), muscle: action.muscle } : { muscle: action.muscle }),
+    version: raw.version, id: raw.id, brand: raw.brand.trim(), name: raw.name.trim(),
+    model: raw.model.trim(), ...(cable ? {kind:'cable'} : {actions: raw.actions.map(action => Object.hasOwn(action, 'name') ?
+      { name: action.name.trim(), muscle: action.muscle } : { muscle: action.muscle })}),
     image: { mime: raw.image.mime, base64: raw.image.base64 },
   };
   if (Object.hasOwn(raw, 'gym')) clean.gym = raw.gym.trim();
@@ -208,12 +210,12 @@ export function appendCandidate(data, media, prepared, { gymId = null, receiptTa
     photo.file.size > 0 && photo.file.size <= 10 * 1024 * 1024 &&
     validPath(photo.key) && !media.has(photo.key), badPhoto);
   const equipmentId = newId();
-  const actions = candidate.actions.map(({name, muscle}) => ({
+  const actions = (candidate.actions ?? []).map(({name, muscle}) => ({
     id: newId(), equipment_id: equipmentId, variant: name ?? null, muscle_tags: [muscle], notes: '',
   }));
   data.equipment.push({
-    id: equipmentId, type: 'equipment', brand: candidate.brand, name: candidate.name,
-    model: candidate.model, default_action_id: actions[0].id, image: photo.key,
+    id: equipmentId, type: candidate.kind ?? 'equipment', brand: candidate.brand, name: candidate.name,
+    model: candidate.model, ...(actions.length ? {default_action_id:actions[0].id} : {}), image: photo.key,
     // A relay id is not the equipment id. The receipt remains on normal edits
     // and in complete backups so an interrupted acknowledgement is harmless.
     inbox_candidate_id: candidate.id, inbox_candidate_tag: receiptTag,

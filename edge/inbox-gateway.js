@@ -43,6 +43,9 @@ export default {
     // Only explicit same-origin non-simple requests. No cross-origin preflight, cookies from
     // another path, URL credentials, redirects, public relay, or caller-supplied fetch targets.
     if (!(await emptyBody(req))) return reply(400);
+    // Negotiate candidate vocabulary only, never a new authorization or origin.
+    const capability = req.headers.get('X-Repfolio-Candidate-Version');
+    if (capability !== null && capability !== '2') return reply(400);
     const path = url.pathname.slice(BASE.length), pair = path === 'pair';
     if (pair && req.method === 'DELETE') return reply(204, {'Set-Cookie':cookie('', 0)});
     const list = path === 'v1/items';
@@ -58,7 +61,7 @@ export default {
     if (!env.EQUIPMENT_INBOX) return reply(503);
     try {
       const res = await env.EQUIPMENT_INBOX.fetch(new Request(APP + '/' + (pair ? 'v1/items' : path), {
-        method:pair ? 'GET' : req.method, headers:{Authorization:'Bearer '+key, ...(one && req.method === 'DELETE' ? {'If-Match':expectedTag} : {})}, redirect:'manual'
+        method:pair ? 'GET' : req.method, headers:{Authorization:'Bearer '+key, ...(!pair && capability ? {'X-Repfolio-Candidate-Version':'2'} : {}), ...(one && req.method === 'DELETE' ? {'If-Match':expectedTag} : {})}, redirect:'manual'
       }));
       // Older Workers do not support redirect:error. Never follow or expose a redirect.
       if (!res.ok) return reply([401,403,404,409,410,412,428,429,503].includes(res.status) ? res.status : 502);

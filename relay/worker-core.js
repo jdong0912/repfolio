@@ -46,7 +46,7 @@ async function cappedBody(request) {
   try { return JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes)); }
   catch { throw new HttpError(400, 'invalid_candidate'); }
 }
-async function parse(request) {
+async function parse(request, supportsCable) {
   require(request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json', 415, 'unsupported_type');
   try {
     const candidate = validateCandidate(await cappedBody(request));
@@ -54,9 +54,8 @@ async function parse(request) {
     const decoded = typeof Uint8Array.fromBase64 === 'function' ? Uint8Array.fromBase64(candidate.image.base64) : decodeBase64(candidate.image.base64);
     require(decoded.length <= 384 * 1024, 413, 'too_large');
     await validatePng(decoded);
-    return {version: 1, id: candidate.id, brand: candidate.brand, name: candidate.name, model: candidate.model,
-      actions: candidate.actions.map(({name,muscle}) => ({name,muscle})),
-      image: {mime: candidate.image.mime, base64: candidate.image.base64}, ...(candidate.gym ? {gym: candidate.gym} : {})};
+    require(candidate.version === 1 || supportsCable,400,'invalid_candidate');
+    return candidate;
   } catch (error) {
     if (error instanceof HttpError) throw error;
     throw new HttpError(400, 'invalid_candidate');
@@ -83,9 +82,15 @@ export async function handle(request, env, now = Date.now()) {
     // Invalid credentials never reach storage; legitimate callers also have a bounded per-role rate.
     const rate = await env.RATE_LIMITER.limit({key: write ? 'writer' : 'reader'});
     if (!rate.success) { headers.set('Retry-After','60'); return reply(429, {error:'rate_limited'}); }
+    const capability = request.headers.get('X-Repfolio-Candidate-Version');
+    require(capability === null || capability === '2',400,'invalid_version');
+    const supportsCable = capability === '2';
+    // D1 holds at most eight active payloads. No schema migration or new binding.
+    // v1 clients can list, fetch and acknowledge only v1 active payloads.
+    const visible = supportsCable ? '1' : "json_extract(payload,'$.version') = 1";
     const db = env.DB;
     if (write) {
-      const candidate = await parse(request);
+      const candidate = await parse(request, supportsCable);
       const payload = JSON.stringify(candidate);
       const hash = hex(await digest(payload));
       // Atomic D1 batch: hard caps, insertion or exact idempotent response, and expiry cleanup.
@@ -102,7 +107,7 @@ export async function handle(request, env, now = Date.now()) {
       return reply(insert.meta?.changes ? 201 : 200,{id:candidate.id,expiresAt:row.expiresAt,acknowledged:Boolean(row.acknowledged)});
     }
     if (list) {
-      const {results} = await db.prepare('SELECT id,name,brand,model,expiresAt FROM inbox WHERE payload IS NOT NULL AND expiresAt > ? ORDER BY createdAt ASC,id ASC LIMIT ?').bind(now,MAX_PENDING).all();
+      const {results} = await db.prepare(`SELECT id,name,brand,model,expiresAt FROM inbox WHERE payload IS NOT NULL AND ${visible} AND expiresAt > ? ORDER BY createdAt ASC,id ASC LIMIT ?`).bind(now,MAX_PENDING).all();
       return reply(200,{items:results});
     }
     if (request.method === 'DELETE') {
@@ -112,13 +117,14 @@ export async function handle(request, env, now = Date.now()) {
       const hash = /^"([0-9a-f]{64})"$/.exec(ifMatch)?.[1];
       require(hash,412,'receipt_mismatch');
       const [,existing] = await db.batch([
-        db.prepare("UPDATE inbox SET name='',brand='',model='',payload=NULL WHERE id=? AND expiresAt>? AND hash=? AND payload IS NOT NULL").bind(item,now,hash),
-        db.prepare('SELECT hash FROM inbox WHERE id=? AND expiresAt>?').bind(item,now)
+        db.prepare(`UPDATE inbox SET name='',brand='',model='',payload=NULL WHERE id=? AND expiresAt>? AND hash=? AND payload IS NOT NULL AND ${visible}`).bind(item,now,hash),
+        db.prepare(`SELECT hash, (payload IS NULL OR ${visible}) AS visible FROM inbox WHERE id=? AND expiresAt>?`).bind(item,now)
       ]);
+      require(!existing.results.length || existing.results[0].visible,404,'not_found');
       require(!existing.results.length || existing.results[0].hash===hash,412,'receipt_mismatch');
       return reply(204);
     }
-    const row = await db.prepare('SELECT payload,hash FROM inbox WHERE id=? AND expiresAt>? AND payload IS NOT NULL').bind(item,now).first();
+    const row = await db.prepare(`SELECT payload,hash FROM inbox WHERE id=? AND expiresAt>? AND payload IS NOT NULL AND ${visible}`).bind(item,now).first();
     require(row,404,'not_found');
     headers.set('ETag','"'+row.hash+'"');
     return reply(200,JSON.parse(row.payload));

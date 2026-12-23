@@ -13,7 +13,7 @@ export async function prepareCandidate(metadataFile, imageFile) {
     if (!(await handle.stat()).isFile() || (await handle.stat()).size>16*1024) throw new Error('Invalid candidate metadata');
     meta=JSON.parse(await handle.readFile('utf8'));
   } finally { await handle.close(); }
-  if (!meta || Object.keys(meta).some((key)=>!['version','id','brand','name','model','actions','gym'].includes(key))) throw new Error('Invalid candidate metadata');
+  if (!meta || Object.keys(meta).some((key)=>!['version','id','brand','name','model','actions','kind','gym'].includes(key))) throw new Error('Invalid candidate metadata');
   const converted=spawnSync('python3',[fileURLToPath(new URL('./normalize-image.py',import.meta.url)),imageFile],{encoding:null,maxBuffer:400*1024,timeout:20000});
   if (converted.status!==0) throw new Error('Image normalization failed');
   await validatePng(converted.stdout);
@@ -21,7 +21,7 @@ export async function prepareCandidate(metadataFile, imageFile) {
 }
 export async function publish(candidate,profile) {
   const response=await fetch(`${profile.origin}/v1/items`,{method:'POST',redirect:'error',
-    signal:AbortSignal.timeout(30000),headers:{authorization:`Bearer ${profile.token}`,'content-type':'application/json'},body:JSON.stringify(candidate)});
+    signal:AbortSignal.timeout(30000),headers:{authorization:`Bearer ${profile.token}`,'content-type':'application/json',...(candidate.version === 2 ? {'X-Repfolio-Candidate-Version':'2'} : {})},body:JSON.stringify(candidate)});
   if (![200,201].includes(response.status)) throw new Error(`Relay rejected submission (${response.status})`);
   const result=await response.json();
   if (result.id!==candidate.id || !Number.isSafeInteger(result.expiresAt) || typeof result.acknowledged!=='boolean') throw new Error('Unverified relay receipt');
