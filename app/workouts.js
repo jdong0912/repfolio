@@ -10,7 +10,7 @@ import { catalogTypes, gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { normalizeCableName } from './cable-catalog.js';
 import {
-  calendarColor, calendarPalette, setCalendarColor,
+  calendarPalette, setCalendarColor,
   actionTarget, workoutActionKey, workoutAction, workoutDisplayImage, createWorkout, createWorkoutSet,
   localWorkoutDate, workoutHistory, workoutNotes, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
   validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
@@ -661,12 +661,18 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
   function chooseCalendarColor(w) {
     const panel = sheet('日历颜色', '取消', 'picker');
     const palette = el('div', 'workout-color-palette');
-    const selected = calendarColor(w.calendar_color);
+    const follows = !Object.hasOwn(w, 'calendar_color');
+    const selected = !follows && typeof w.calendar_color === 'string' && Object.hasOwn(calendarPalette, w.calendar_color) ? w.calendar_color : null;
+    const follow = button('跟随规则', () => panel.run(async () => {
+      if (!follows) await edit(next => { delete next.calendar_color; }, {sheetError: true, after: () => {}});
+      panel.dialog.close();
+    }), 'menu');
+    follow.setAttribute('aria-pressed', String(follows));
     for (const [key, label] of Object.entries(calendarPalette)) {
       const sample = el('span', 'workout-color-sample', key === selected ? icon('check') : '');
       sample.dataset.workoutColor = key;
       const choice = button(sample, () => panel.run(async () => {
-        if (key !== selected || (key === 'blue' && Object.hasOwn(w, 'calendar_color'))) {
+        if (key !== selected) {
           await edit(next => setCalendarColor(next, key), {sheetError: true, after: () => {}});
         }
         panel.dialog.close();
@@ -675,7 +681,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       choice.append(el('span', '', label));
       palette.append(choice);
     }
-    panel.body.append(palette);
+    panel.body.append(palette, follow);
   }
 
   function workoutMenu(w) {
@@ -1022,7 +1028,7 @@ export function mountWorkouts(root, { current, commit, showRecords }) {
       const today = localWorkoutDate();
       const data = current().data;
       const calendar = workoutCalendar({
-        today, selected: selectedDate ?? today, workouts: calendarSessions(data),
+        today, selected: selectedDate ?? today, workouts: calendarSessions(data), rules: data.calendar_color_rules,
         onSelect: (date) => { selectedDate = date; },
         onOpen: (session) => session.cardio === true ? enterCardio(() => cardio.detail(session)) : enter(session),
       });

@@ -1,7 +1,7 @@
 import { cardioTypes } from './cardio-model.js';
 import { cardioDisplayName, cardioGlyph } from './cardio.js';
 import { button, el, field, hint, input, sheet, submit } from './ui.js';
-import { calendarColor, localWorkoutDate, validWorkoutDate, workoutOrder } from './workout-model.js';
+import { workoutBadgeColor, localWorkoutDate, validWorkoutDate, workoutOrder } from './workout-model.js';
 
 const iso = (year, month, day) => [String(year).padStart(4, '0'), String(month).padStart(2, '0'),
   String(day).padStart(2, '0')].join('-');
@@ -165,7 +165,7 @@ export function dateLabel(date) {
   return year + ' 年 ' + month + ' 月 ' + day + ' 日';
 }
 
-export function workoutCalendar({ selected, today, workouts, onSelect, onOpen }) {
+export function workoutCalendar({ selected, today, workouts, rules, onSelect, onOpen }) {
   const entries = groupWorkoutDates(workouts);
   let anchorDay = parts(selected)[2];
   const monthTitle = el('h2', 'workout-month-title');
@@ -310,7 +310,7 @@ export function workoutCalendar({ selected, today, workouts, onSelect, onOpen })
         for (const session of shown) {
           const badge = el('span', 'workout-day-session', session.name);
           if (session.cardio === true) badge.dataset.cardio = '';
-          else badge.dataset.workoutColor = calendarColor(session.calendar_color);
+          else badge.dataset.workoutColor = workoutBadgeColor(session, rules);
           summary.append(badge);
         }
         if (sessions.length > shown.length) summary.append(el('span', 'workout-day-more', '+' + (sessions.length - shown.length)));

@@ -1093,3 +1093,9 @@ fieldset {
 .inbox-setup { margin-block: 8px 12px; }
 .inbox-setup summary { min-height: 44px; padding-block: 10px; color: var(--blue); cursor: pointer; }
 .inbox-setup [hidden], .inbox-setup [role='status']:empty { display: none; }
+
+/* Personal calendar rules: current selection is visible directly in the ordered list. */
+.calendar-rule-list { position: relative; list-style: none; padding: 0; margin: 0; }
+.calendar-rule-list li { border-bottom: 1px solid var(--line); }
+.calendar-rule-open { display: flex; gap: 12px; align-items: center; min-width: 0; min-height: 48px; text-align: start; overflow-wrap: anywhere; }
+.calendar-rule-dot { width: 20px; height: 20px; flex: none; border-radius: 6px; background: var(--strength-badge-fill); }

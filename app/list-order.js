@@ -1,3 +1,15 @@
+export function gripIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const lines = document.createElementNS(ns, 'path');
+  lines.setAttribute('d', 'M6 7h12M6 12h12M6 17h12');
+  svg.append(lines);
+  return svg;
+}
+
 export function sortIcon() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');

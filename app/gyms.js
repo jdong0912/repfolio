@@ -6,7 +6,7 @@ import { photoURLs } from './photos.js';
 import { genericCableStation } from './cable-catalog.js';
 import { query } from './query.js';
 import { catalogRow } from './catalog-row.js';
-import { orderGesture, sortIcon } from './list-order.js';
+import { orderGesture, sortIcon, gripIcon } from './list-order.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { calendarSessions, dateLabel, groupWorkoutDates, workoutRecordRow } from './workout-calendar.js';
 import { mountGymFilters } from './gym-filters.js';
@@ -312,18 +312,6 @@ function gymDetail(id, options, resume) {
 
 // The shell owns navigation, visibility and scroll. Mount once and pass the
 // normal app snapshot/update callbacks so all edits use the same transaction.
-function gripIcon() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const lines = document.createElementNS(ns, 'path');
-  lines.setAttribute('d', 'M6 7h12M6 12h12M6 17h12');
-  svg.append(lines);
-  return svg;
-}
-
 export function mountGyms(container, options) {
   const { current, commit } = options;
   const heading = el('h1', '', '健身房');

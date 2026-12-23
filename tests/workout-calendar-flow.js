@@ -1,3 +1,4 @@
+import { colorRuleFlow } from './color-rules-flow.js';
 import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
@@ -435,7 +436,7 @@ export async function workoutCalendarFlow({
       await openColors(0);
       const palette = p.getByRole('dialog', {name:'日历颜色'});
       assert.equal(await palette.getByRole('button', {pressed:true}).getAttribute('aria-pressed'), 'true');
-      assert.equal(await palette.getByRole('button', {pressed:true}).innerText(), '默认蓝');
+      assert.equal(await palette.getByRole('button', {pressed:true}).innerText(), '跟随规则');
       const presentation = await palette.locator('.workout-color-choice').evaluateAll(choices => choices.map(c => {
         const box = c.getBoundingClientRect(), sample = c.querySelector('.workout-color-sample');
         return [box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth,
@@ -462,9 +463,11 @@ export async function workoutCalendarFlow({
       await openColors(0);
       assert.equal(await palette.getByRole('button', {pressed:true}).innerText(), '玫瑰粉');
       await act('取消');
+      const rules = await colorRuleFlow({p,ctx,width,browser,openColors,act,twinDate,selectWorkoutDate,catalogRevision});
       const check = await exportBackup(p);
       const expected = structuredClone(unchanged.snapshot.data);
-      expected.workouts.find(w => w.id === 'twin-202').calendar_color = 'rose';
+      expected.calendar_color_rules = rules;
+      expected.workouts.find(w => w.id === 'twin-201').calendar_color = 'blue';
       assert.deepEqual(check.snapshot.data, expected);
       if (width === 390) {
         // Restore the real export through the UI in a separate empty browser, not over the source.

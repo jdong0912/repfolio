@@ -6,6 +6,7 @@ const app = [
   'index.html',
   'style.css',
   'main.js',
+  'color-rules.js',
   'inbox.js',
   'inbox-candidate.js',
   'storage.js',
