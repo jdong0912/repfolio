@@ -40,6 +40,11 @@ export async function overlayFlow({ browser, options, open, openBackup, saved, p
       };
       // Nested restore confirmation and its file safety screen cannot be discarded.
       await openBackup(p); await pick(p, bytes);
+      await modal.getByRole('heading', { name: '确认导入', exact: true }).waitFor();
+      await btn('取消', modal).tap(); await count(1);
+      assert(await p.getByLabel('导入 ZIP', { exact: true }).isEnabled());
+      await pick(p, bytes);
+      await modal.getByRole('heading', { name: '确认导入', exact: true }).waitFor();
       await btn('确认导入').waitFor(); await tapOutside(); await count(2);
       await btn('确认导入').tap(); await saved(p);
       await p.locator('#library-view').waitFor();
