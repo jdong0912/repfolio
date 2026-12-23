@@ -48,6 +48,22 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
       assert.equal(await head.locator('button').count(),sort?1:0);
       if(sort) assert.equal(await head.getByRole('button',{name:'排序',exact:true}).locator('svg').count(),1);
       assert(await plus.evaluate(e=>e.previousElementSibling?.matches('.plan-row,.hint') && e.getBoundingClientRect().height>=44));
+      if(add!=='添加训练项')return;
+      const cells=page.locator('.plan-row .plan-warm').first(), labels=head.locator('.plan-column-label');
+      assert.deepEqual(await labels.allTextContents(),await cells.count()?['热身','正式']:[]);
+      if(await cells.count()){
+        const center=b=>b.x+b.width/2, bounds=await head.boundingBox();
+        for(const [i,cell] of [cells,cells.locator('xpath=following-sibling::strong')].entries()){
+          const label=await labels.nth(i).boundingBox();
+          assert(Math.abs(center(label)-center(await cell.boundingBox()))<1);
+          assert(label.y>=bounds.y && label.y+label.height<=bounds.y+bounds.height);
+        }
+        assert.equal(await head.evaluate(e=>getComputedStyle(e).borderBottomWidth),'1px');
+      }
+      if(sort){
+        const title=await head.locator('h3').boundingBox(), grip=await head.locator('button').boundingBox();
+        assert(grip.width>=44 && grip.height>=44 && grip.x>=title.x+title.width-1 && grip.x-(title.x+title.width)<=8);
+      }
     };
     await layout(p,false,'添加训练日');
     await tap('＋ 添加训练日');await f('训练日名称').fill('力量 + 心肺');await tap('保存');await saved(p);
@@ -237,6 +253,11 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     const big=fixture(1);
     const item=(i)=>({id:'item-'+i,kind:'cardio',name:'项目 '+i,minutes:i+1,unknown:{i}});
     const days=Array.from({length:23},(_,i)=>({id:'day-'+i,name:'训练日 '+i,items:i===0?Array.from({length:23},(_,j)=>item(j)):[],unknown:i}));
+    // Deliberately shuffled; ties retain display order, and the OR bucket ranks once.
+    days[1].items=[['chest'],['core'],['back'],['quads','hamstrings'],['glutes']].map((parts,i)=>({
+      id:'s'+i,kind:'strength',work_sets:[3,1,3,5,2][i],warmup_sets:1,
+      directions:parts.map((part,j)=>({id:'dir'+j,name:'合成 '+part,part}))
+    }));
     big.data.training_ideas=[{id:'long-idea',name:'长列表',days}];
     await historical.close();historical=await testDevice(browser,{...options,viewport:{width,height:540}});
     const long=await open(historical);
@@ -259,7 +280,19 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
       await send('touchEnd',[]);
       assert.deepEqual(await order(),[...Array.from({length:22},(_,i)=>prefix+(i+1)),prefix+'0']);
     };
-    await long.locator('#open-plans').tap();await btn(long,'排序').tap();
+    await long.locator('#open-plans').tap();
+    const ranking=async()=>{
+      const metrics=long.locator('.plan-totals > div');
+      assert.deepEqual(await metrics.locator('dt').allTextContents(),['股二 / 股四择一','胸','背','臀','核心']);
+      assert.deepEqual(await metrics.locator('dd b').allTextContents(),['5','3','3','2','1']);
+      const positions=await metrics.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y];}));
+      assert(positions[0][1]===positions[1][1] && positions[1][0]>positions[0][0] &&
+        positions[2][0]===positions[0][0] && positions[2][1]>positions[0][1]);
+    };
+    await ranking();
+    await long.locator('#plans-view .plan-row').nth(1).tap();await ranking();await layout(long,true,'添加训练项');
+    if(process.env.PLAN_TOUCH_SHOTS)await long.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+engine+'-'+width+'-rank.png'});
+    await btn(long,'‹ 长列表').tap();await btn(long,'排序').tap();
     // Pan from the caption, NOT the grip; it must scroll rather than move rows.
     const caption=await panel().locator('.plan-sort-row > strong').nth(3).boundingBox();
     const panX=Math.round(caption.x+12), panY=Math.round(caption.y+caption.height/2);
@@ -291,6 +324,7 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await fullDrag('day-');
     await long.waitForFunction(()=>document.querySelector('dialog[open]')?.ariaBusy==='false');await btn(long,'完成').tap();await saved(long);
     await long.locator('#plans-view .plan-row').filter({hasText:/^训练日 0/}).tap();
+    await layout(long,true,'添加训练项');
     await btn(long,'排序').tap();await fullDrag('item-');
     await long.waitForFunction(()=>document.querySelector('dialog[open]')?.ariaBusy==='false');await btn(long,'完成').tap();await saved(long);
     const result=(await exportBackup(long)).snapshot;

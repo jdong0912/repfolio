@@ -34,12 +34,17 @@ function menuButton(label, fn) {
   more.setAttribute('aria-label',label);more.setAttribute('aria-haspopup','dialog');
   return more;
 }
-function listHeading(title, count, onSort) {
-  const row=section(title);
+function listHeading(title, count, onSort, items) {
+  const group=el('div','plan-heading-group',el('h3','',title));
+  const row=el('div','plan-section',group);
   if (count>1) {
     const sort=button(sortIcon(),onSort,'plan-sort-trigger');
     sort.setAttribute('aria-label','排序');sort.setAttribute('aria-haspopup','dialog');
-    row.append(sort);
+    (items ? group : row).append(sort);
+  }
+  if (items?.some(item=>item.kind==='strength')) {
+    row.classList.add('plan-columns');
+    for (const label of ['热身','正式']) row.append(el('span','plan-column-label',label));
   }
   return row;
 }
@@ -52,8 +57,11 @@ function capacity(days,title) {
     if(choice)name.append(el('small','plan-conditional','择一'));
     stats.append(el('div','plan-metric'+(choice?' plan-metric-choice':''),name,el('dd','',number(n))));
   }
-  for(const [p,n] of c.parts)metric(planParts[p],n);
-  for(const [key,n] of c.choices)metric(key.split('|').map(k=>planParts[k]).join(' / '),n,true);
+  // Rank the display only. Stable ties retain the previous breakdown order.
+  const entries=[...c.parts,...c.choices];
+  for(const [key,n] of entries.sort((a,b)=>b[1]-a[1])) {
+    metric(key.split('|').map(k=>planParts[k]).join(' / '),n,c.choices.has(key));
+  }
   const node=el('section','plan-capacity',section(title,number(c.working)));
   if(stats.childElementCount)node.append(stats);
   return node;
@@ -303,8 +311,7 @@ export function mountPlans(root, current, commit) {
       if(!idea.days.length)root.append(hint('尚未添加训练日'));
       root.append(addRow('添加训练日',()=>dayEditor(idea,null)),capacity(idea.days,'每循环正式组容量'));
     } else {
-      root.append(listHeading('训练项',day.items.length,()=>reorder(idea,day)));
-      if(day.items.some(i=>i.kind==='strength'))root.append(el('div','plan-columns plan-column-names',el('span','',''),el('span','','热身'),el('span','','正式')));
+      root.append(listHeading('训练项',day.items.length,()=>reorder(idea,day),day.items));
       day.items.forEach((item,idx)=>{
         const sub=item.kind==='cardio'?'有氧':[...new Set(item.directions.map(d=>planParts[d.part]))].join(' / ');
         const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(idx+1).padStart(2,'0')),el('div','',el('strong','',planItemLabel(item)),el('small','',sub)));
