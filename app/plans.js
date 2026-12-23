@@ -225,12 +225,13 @@ export function mountPlans(root, current, commit) {
     if (!day) dayId=null;
     const title=el('h1','',day && mode==='ideas'?day.name:'计划');
     title.id='plans-heading';title.tabIndex=-1;
-    const header=el('header','plan-header');
+    const header=el('header','plan-header'),intro=el('div','plan-day-intro');
     if (day && mode==='ideas') {
       header.classList.add('plan-day-header');
-      header.append(button('‹ '+idea.name,()=>go(()=>{dayId=null;}),'plan-back'),el('div','heading',title,menuButton('训练日操作',()=>dayMenu(idea,day))));
+      header.append(button('‹ '+idea.name,()=>go(()=>{dayId=null;}),'plan-back'));
+      intro.append(el('div','heading',title,menuButton('训练日操作',()=>dayMenu(idea,day))));
       const cap=planCapacity([day]);
-      header.append(el('p','plan-meta',day.items.length+' 个训练项 · '+short(day)+(cap.warmup?' · 热身 '+cap.warmup+' 组':'')));
+      intro.append(el('p','plan-meta',day.items.length+' 个训练项 · '+short(day)+(cap.warmup?' · 热身 '+cap.warmup+' 组':'')));
     } else {
       const tools=el('div','');
       if(mode==='ideas'){
@@ -243,6 +244,7 @@ export function mountPlans(root, current, commit) {
       header.append(el('div','heading',title,tools),tabs);
     }
     root.replaceChildren(header);
+    if(day && mode==='ideas')root.append(intro);
     if(mode==='venues'){root.append(el('p','plan-empty','暂无场馆方案'));return;}
     if(!idea){root.append(el('div','plan-empty',el('strong','','还没有训练思路'),action('创建训练思路',()=>ideaEditor(null))));return;}
     if(!day){
@@ -257,7 +259,7 @@ export function mountPlans(root, current, commit) {
       root.append(el('div','plan-intro',el('div','plan-name',heading,menuButton('思路操作',()=>ideaMenu(idea))),
         el('p','plan-meta',(idea.cycle_days ? '每 '+idea.cycle_days+' 天一循环 · ' : '')+idea.days.length+' 个训练日')),
         listHeading('训练日',idea.days.length,()=>reorder(idea,null)));
-      for(const d of idea.days)root.append(button(el('div','plan-row-content',el('strong','',d.name),el('small','',short(d)),el('span','plan-chevron','›')),()=>go(()=>{dayId=d.id;}),'plan-row'));
+      for(const d of idea.days)root.append(button(el('div','plan-row-content',el('strong','',d.name),el('small','plan-row-stats',...short(d).split(' · ').map(label=>el('span','',label))),el('span','plan-chevron','›')),()=>go(()=>{dayId=d.id;}),'plan-row'));
       if(!idea.days.length)root.append(hint('尚未添加训练日'));
       root.append(addRow('添加训练日',()=>dayEditor(idea,null)),capacity(idea.days,'每循环正式组容量'));
     } else {
