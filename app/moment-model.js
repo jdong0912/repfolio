@@ -34,6 +34,13 @@ export function validateMoments(data, media) {
   }
 }
 // Groups deliberately use a detached venue snapshot: removing a gym cannot erase a visit.
+export function momentVenue(original, id, venues) {
+  if (!id) return {gym_id:null,gym_name:'',city:''};
+  if (id === original?.gym_id) return {gym_id:id,gym_name:original.gym_name,city:original.city};
+  const venue=venues.find(g=>g.id===id);
+  require(venue, '健身房已变更，请重新选择');
+  return {gym_id:id,gym_name:venue.name,city:venue.city ?? ''};
+}
 export function writeMoment(data, media, original, next, files = new Map()) {
   const rows = data.moments ?? [];
   const previous = rows.find(x => x.id === next.id);

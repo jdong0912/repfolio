@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {empty, validate, references, canImport, remove} from '../app/model.js';
-import {writeMoment, deleteMoment, momentPaths} from '../app/moment-model.js';
+import {writeMoment, deleteMoment, momentPaths, momentVenue} from '../app/moment-model.js';
 import {pack,unpack} from '../app/archive.js';
 import {unzipSync,zipSync} from 'fflate';
 
@@ -39,4 +39,13 @@ test('full ZIP guards missing, shared, oversized media and verifies exact privat
   const large=new Map(m);large.set(g.items[0].path,new Blob([new Uint8Array(64*1024*1024)],{type:'image/png'}));
   assert.throws(()=>validate(d,large),/备份|媒体|附件/);
   await assert.rejects(unpack(await pack({data:d,media:new Map([...m].map(([k,v])=>[k,k.endsWith('.jpg')?new Blob(['bad'],{type:v.type}):v]))})),/损坏/);
+});
+
+test('editing media does not refresh detached venue name or city after a rename',()=>{
+  const old={gym_id:'a',gym_name:'Original venue',city:'Original city'};
+  const venues=[{id:'a',name:'Renamed',city:'Changed'},{id:'b',name:'Other'}];
+  assert.deepEqual(momentVenue(old,'a',venues),old);assert.deepEqual(momentVenue(old,'a',[]),old);
+  assert.deepEqual(momentVenue(old,'b',venues),{gym_id:'b',gym_name:'Other',city:''});
+  assert.deepEqual(momentVenue(old,'',venues),{gym_id:null,gym_name:'',city:''});
+  assert.throws(()=>momentVenue(old,'missing',venues),/重新选择/);
 });

@@ -2,7 +2,7 @@ import { el, button, field, sheet, submit, confirmChange } from './ui.js';
 import { photoURLs } from './photos.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { localWorkoutDate } from './workout-model.js';
-import { writeMoment, deleteMoment, isVideoMoment } from './moment-model.js';
+import { writeMoment, deleteMoment, isVideoMoment, momentVenue } from './moment-model.js';
 import { prepareMoment } from './moment-media.js';
 
 function action(symbol, label, fn, cls = 'moment-tool') {
@@ -101,9 +101,7 @@ function editor(current, commit, original = null) {
   };
   submit(p,[el('div','moment-edit-fields',field('日期',date),field('健身房',gym)),strip,picker,choose,help],async()=>{
     draft.date=date.value;
-    const g=venues.find(v=>v.id===gym.value);
-    draft.gym_id=gym.value || null;draft.gym_name=g?.name ?? (gym.value ? original?.gym_name ?? '' : '');
-    draft.city=g?.city ?? (gym.value ? original?.city ?? '' : '');
+    Object.assign(draft,momentVenue(original,gym.value,venues));
     await commit((d,m)=>writeMoment(d,m,original,draft,files)); p.dialog.close();
   });
   if(original) p.body.append(button('删除这组回忆',()=>confirmChange('这组照片和视频将从回忆录移除，其他记录不受影响','删除回忆',async()=>{
