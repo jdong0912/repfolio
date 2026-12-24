@@ -350,6 +350,7 @@ export async function workoutFlow({
     assert.equal(record.actions[1].sets[0].reps, 11);
     await click(p, '抹掉全部数据');
     await click(p, '继续');
+    await p.getByRole('dialog',{name:'确认抹掉全部数据'}).getByRole('textbox').fill('抹掉全部数据');
     await click(p, '抹掉全部数据');
     await noDialog(p);
     await openBackup(p);

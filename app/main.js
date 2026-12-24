@@ -9,7 +9,41 @@ import { mountInbox } from './inbox.js';
 import { editors } from './editors.js';
 import { backups } from './backup.js';
 import { canImport, check, importUnavailable } from './model.js';
-import { button, closeAll, sheet, hint, confirmChange } from './ui.js';
+import { button, closeAll, sheet, hint, el, field } from './ui.js';
+
+// Only the two full-device erases use typed confirmation. The first warning,
+// revision guard and atomic storage transaction remain separate safeguards.
+function confirmErase(message, phrase, eraseConfirmed) {
+  const panel = sheet('确认' + phrase);
+  const entry = el('input');
+  entry.type = 'text';
+  entry.autocomplete = 'off';
+  entry.spellcheck = false;
+  let composing = false;
+  const exact = () => !composing && entry.value === phrase;
+  const reset = () => { composing = false; entry.value = ''; action.disabled = true; };
+  const action = button(phrase, () => {
+    if (!panel.dialog.open || !exact() || action.disabled) return;
+    reset(); // Consume before queueing; a failed operation needs a fresh entry.
+    panel.run(eraseConfirmed);
+  }, 'primary danger erase-submit');
+  reset();
+  const sync = () => { action.disabled = !exact(); };
+  entry.addEventListener('input', sync);
+  entry.addEventListener('compositionstart', () => { composing = true; sync(); });
+  entry.addEventListener('compositionend', () => { composing = false; sync(); });
+  // No form/default submit: the IME Return key never performs an erase.
+  // Clear also on history navigation when the browser keeps this document alive.
+  const clearHidden = () => { if (document.hidden) reset(); };
+  window.addEventListener('pagehide', reset);
+  document.addEventListener('visibilitychange', clearHidden);
+  panel.dialog.addEventListener('close', () => {
+    reset();
+    window.removeEventListener('pagehide', reset);
+    document.removeEventListener('visibilitychange', clearHidden);
+  }, {once: true});
+  panel.body.append(el('p', 'copy', message), field('输入「' + phrase + '」以继续', entry), action);
+}
 
 function install() {
   if (!('serviceWorker' in navigator)) return;
@@ -266,9 +300,9 @@ async function start() {
     const before = current();
     const panel = sheet('抹掉全部数据');
     panel.body.append(
-      hint('将抹掉此设备上的器械、动作、备注、场馆及关联、训练记录、图片和其他 Repfolio 资料。此操作无法撤销。请先保存完整备份。'),
-      button('继续', () => confirmChange(
-        '确定抹掉本机 Repfolio 的全部资料？已保存到文件中的备份会保留。',
+      hint('将抹掉此设备上的器械、动作、备注、场馆及关联、训练记录、图片和其他 Repfolio 资料。此操作无法撤销，请先保存完整备份'),
+      button('继续', () => confirmErase(
+        '本机资料抹掉后无法恢复，已保存到文件中的备份不受影响',
         '抹掉全部数据',
         () => serialized(async () => {
           check(workouts.ready(), '训练还未保存，请重试');
@@ -291,8 +325,8 @@ start().catch((error) => {
       const panel = sheet('抹掉旧版资料');
       panel.body.append(
         hint('新版不能使用旧格式。此操作会清除本机全部旧版 Repfolio 资料，并且无法撤销。文件中的旧备份不会被删除，但不能导入新版。'),
-        button('继续', () => confirmChange(
-          '确定抹掉旧版 Repfolio 的全部本机资料？',
+        button('继续', () => confirmErase(
+          '旧版本机资料抹掉后无法恢复，已保存到文件中的备份不受影响',
           '抹掉旧版资料',
           async () => {
             await eraseIncompatible(error);

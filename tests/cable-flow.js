@@ -46,6 +46,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     if (await p.locator('#open-more').isVisible()) await tap(p, '更多');
     await tap(p.locator('#more-view'), '抹掉全部数据');
     await tap(panel(p), '继续');
+    await panel(p).getByRole('textbox').fill('抹掉全部数据');
     await tap(panel(p), '抹掉全部数据');
     await saved(p);
     await tap(p, '动作库');

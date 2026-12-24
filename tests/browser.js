@@ -577,7 +577,14 @@ async function currentLibraryTab() {
   assert.equal(navigations, 0);
   await toMore(p);
   assert.equal(await p.locator('#more-view h1').innerText(), '更多');
-  assert.deepEqual(await p.locator('#more-view button').allTextContents(), ['日历颜色规则','器械收件箱','备份与恢复','抹掉全部数据']);
+  assert.deepEqual(await p.locator('#more-view button').allTextContents(), ['器械收件箱','日历颜色规则','备份与恢复','抹掉全部数据']);
+  const geometry = await p.locator('#more-view li').evaluateAll(nodes => nodes.map(li => {
+    const button = li.querySelector('button'), label = button.querySelector('span');
+    const {top,bottom,height} = button.getBoundingClientRect();
+    return [top,bottom,height,label.getBoundingClientRect().x];
+  }));
+  assert(geometry.every((r,i) => r[2] >= 44 && r[2] === geometry[0][2] &&
+    r[3] === geometry[0][3] && (!i || r[0] === geometry[i - 1][1])), 'four continuous aligned settings rows');
   await toLibrary(p);
   assert.deepEqual(await snapshot(), { ...before, focus: 'H1' });
 
@@ -929,7 +936,40 @@ async function eraseLibrary() {
   }, addOrphans);
 
   const before = await raw(p);
-  await begin(p);
+  const phrase = '抹掉全部数据';
+  const first = await begin(p);
+  const entry = first.getByRole('textbox');
+  const eraseAction = first.getByRole('button',{name:phrase,exact:true});
+  const cannotErase = async () => {
+    assert.equal(await eraseAction.isEnabled(), false);
+    await eraseAction.evaluate(node => node.click());
+    assert.deepEqual(await raw(p), before);
+  };
+  await cannotErase();
+  for (const wrong of ['抹掉', phrase + ' ']) {
+    await entry.fill(wrong);
+    await cannotErase();
+  }
+  await entry.fill(phrase);
+  assert.equal(await eraseAction.isEnabled(),true);
+  await entry.press('Enter');
+  assert.deepEqual(await raw(p),before);
+  await entry.evaluate(node => node.dispatchEvent(new Event('compositionstart')));
+  await cannotErase();
+  await entry.evaluate(node => node.dispatchEvent(new Event('compositionend')));
+  assert.equal(await eraseAction.isEnabled(),true);
+  // Recheck at activation; even a stale enabled DOM state cannot authorize a write.
+  await entry.evaluate(node => { node.value = ''; });
+  await eraseAction.evaluate(node => node.click());
+  assert.deepEqual(await raw(p),before);
+  await entry.fill(phrase);
+  await p.keyboard.press('Escape');
+  await first.waitFor({state:'hidden'});
+  const warning = p.getByRole('dialog',{name:phrase,exact:true});
+  await warning.getByRole('button',{name:'继续',exact:true}).tap();
+  assert.equal(await entry.inputValue(),'');
+  await cannotErase();
+  await entry.fill(phrase);
   await click(p, '取消');
   await click(p, '取消');
   assert.deepEqual(await raw(p), before);
@@ -943,6 +983,7 @@ async function eraseLibrary() {
   await savedInline(stale);
   const newer = await raw(stale);
   await p.bringToFront();
+  await p.getByRole('dialog',{name:'确认抹掉全部数据'}).getByRole('textbox').fill(phrase);
   await click(p, '抹掉全部数据');
   await p.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
   assert.deepEqual(await raw(p), newer);
@@ -955,6 +996,27 @@ async function eraseLibrary() {
   const populated = await raw(p, true);
   assert(populated.mediaKeys.includes('media/orphan.png'));
   const confirm = await begin(p);
+  assert.equal(await confirm.getByRole('textbox').inputValue(),'');
+  // Abort a write after its state clear is queued. Neither store may change
+  // and a retry requires a fresh phrase.
+  await p.evaluate(() => {
+    const original = IDBObjectStore.prototype.clear;
+    IDBObjectStore.prototype.clear = function () {
+      const req = original.call(this);
+      if (this.name === 'media') {
+        IDBObjectStore.prototype.clear = original;
+        req.addEventListener('success', () => this.transaction.abort(), {once:true});
+      }
+      return req;
+    };
+  });
+  await confirm.getByRole('textbox').fill(phrase);
+  await confirm.getByRole('button',{name:phrase,exact:true}).tap();
+  await confirm.getByText(/保存失败/).waitFor();
+  assert.deepEqual(await raw(p), populated);
+  assert.equal(await confirm.getByRole('textbox').inputValue(),'');
+  assert.equal(await confirm.getByRole('button',{name:phrase,exact:true}).isEnabled(),false);
+  await confirm.getByRole('textbox').fill(phrase);
   // Two input events in the same task cannot produce two commits.
   await confirm.getByRole('button',{name:'抹掉全部数据',exact:true}).evaluate((node) => {
     node.click();
@@ -974,7 +1036,7 @@ async function eraseLibrary() {
     await stale.keyboard.press('Escape');
     await saved(stale);
   });
-  await begin(stale);
+  await (await begin(stale)).getByRole('textbox').fill(phrase);
   await click(stale, '抹掉全部数据');
   await stale.getByText('资料已在其他窗口更新',{exact:false}).waitFor();
   assert.deepEqual(await raw(stale), cleared);
