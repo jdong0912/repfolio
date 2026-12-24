@@ -29,7 +29,7 @@ export function validateMoments(data, media) {
         paths.add(p);
       }
       require(Number.isInteger(i.width) && Number.isInteger(i.height) && i.width > 0 && i.height > 0 &&
-        i.width * i.height <= 64000000 && media.get(i.thumb).size <= 2 * 1024 * 1024);
+        i.width * i.height <= 64000000 && media.get(i.path).size <= 24 * 1024 * 1024 && media.get(i.thumb).size <= 2 * 1024 * 1024);
     }
   }
 }

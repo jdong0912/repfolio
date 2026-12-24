@@ -136,7 +136,7 @@ export function setCableStationNotes(data, equipmentId, definitionId, notes) {
   else (data.cable_station_notes ??= []).push({ equipment_id: equipmentId, definition_id: definitionId, notes });
 }
 
-export function references(data) {
+function ordinaryReferences(data) {
   return new Set(
     [
       ...data.equipment.map((e) => e.image),
@@ -144,9 +144,12 @@ export function references(data) {
       ...(data.cable_metadata ?? []).map((row) => row.image),
       ...data.gyms.map((g) => g.cover_image),
       ...workoutImages(data),
-      ...momentPaths(data),
     ].filter((p) => p != null)
   );
+}
+
+export function references(data) {
+  return new Set([...ordinaryReferences(data), ...momentPaths(data)]);
 }
 
 export function validate(data, media) {
@@ -278,6 +281,7 @@ export function validate(data, media) {
     check(!pairs.has(key), '健身房关联重复');
     pairs.add(key);
   }
+  check([...ordinaryReferences(data)].every(validPath), '图片缺失或引用无效');
   validateMoments(data, media);
   const paths = references(data);
   check(

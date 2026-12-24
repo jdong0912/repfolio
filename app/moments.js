@@ -113,14 +113,33 @@ function editor(current, commit, original = null) {
 }
 function collage(items, tile) {
   const root=el('div','moment-collage');
-  for(let i=0;i<items.length;){
-    const left=items.length-i;
-    // Avoid a dangling singleton: four is two pairs. Never reorder media.
-    const n=left===4?2:Math.min(3,left);
-    const pairStack=n===2 && items.slice(i,i+2).every(x=>x.width/x.height>1.48);
-    const grid=el('div','moment-grid moment-n'+n+(pairStack?' moment-pair-stack':''));
+  const ratio = i => items[i].width / items[i].height;
+  function band(n, i, kind = 'n' + n) {
+    const grid = el('div','moment-grid moment-' + kind);
+    if (n === 2) grid.style.gridTemplateColumns = ratio(i) + 'fr ' + ratio(i+1) + 'fr';
+    if (n === 3) {
+      const a=ratio(i), b=ratio(i+1), c=ratio(i+2), side=b*c/(b+c);
+      grid.style.aspectRatio=String(a+side);
+      grid.style.gridTemplateColumns=a+'fr '+side+'fr';
+      grid.style.gridTemplateRows=c+'fr '+b+'fr';
+    }
     for(let j=0;j<n;j++) grid.append(tile(items[i+j],i+j));
-    root.append(grid);i+=n;
+    root.append(grid);
+  }
+  // Fit the editorial template to the photographs, not the reverse.
+  // The stacked column's natural aspect is the harmonic sum b*c/(b+c).
+  for (let i=0;i<items.length;) {
+    const left=items.length-i, a=ratio(i), b=left>1?ratio(i+1):0, c=left>2?ratio(i+2):0;
+    if (left>=3 && left!==4) {
+      const side=b*c/(b+c), split=a/(a+side), heightSplit=c/(b+c);
+      if(split>=.38 && split<=.73 && heightSplit>=.28 && heightSplit<=.72 &&
+        a+side>=.78 && a+side<=2.6) {band(3,i);i+=3;continue;}
+    }
+    // A panorama next to a narrow portrait otherwise leaves a tall empty hole.
+    // Keep extreme formats full, and let shorts/portraits breathe at a smaller width.
+    if(left>=2 && Math.min(a,b)/Math.max(a,b)>=.53 && a+b>=.9 && a+b<=3.7) {
+      band(2,i);i+=2;
+    } else {band(1,i,a<.72?'portrait':'n1');i++;}
   }
   return root;
 }
@@ -145,7 +164,8 @@ export function momentTimeline(current, commit) {
       if(isVideoMoment(item)) b.append(el('span','moment-play','▶'));
       return b;
     });
-    list.append(el('article','moment-entry',meta,heading,grid));
+    if (!group.gym_name) meta.append(edit);
+    list.append(el('article','moment-entry'+(group.gym_name?'':' moment-unplaced'),meta,...(group.gym_name?[heading]:[]),grid));
   }
   if(groups.length) section.append(list);
   return {section,destroy:()=>urls.release()};

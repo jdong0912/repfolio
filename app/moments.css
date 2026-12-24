@@ -19,7 +19,7 @@
 .moment-tile img {display:block;width:100%;height:100%;object-fit:cover}
 .moment-n1 .moment-tile img,.moment-pair-stack .moment-tile img {height:auto;max-height:65svh;object-fit:contain}
 .moment-n2 {grid-template-columns:1.06fr 1fr;align-items:start}
-.moment-n2:not(.moment-pair-stack) .moment-tile:first-child {margin-top:9px}
+.moment-n2 .moment-tile:first-child {margin-top:6px}
 .moment-n2:not(.moment-pair-stack) img {height:auto}
 .moment-pair-stack {grid-template-columns:1fr}
 .moment-n3 {grid-template-columns:1.42fr 1fr;grid-template-rows:1fr 1fr;aspect-ratio:1.46}
@@ -42,3 +42,11 @@ dialog.moment-viewer:modal {inset:0;max-width:none;width:100%;height:100%;max-he
 .moment-controls {padding:6px 20px;color:#bdc4cd;font-size:.76rem}
 .moment-controls button {color:#fff;font-size:1.6rem}
 .moment-play-error {position:absolute;background:#222a;color:white;padding:8px}
+
+.moment-portrait {justify-items:start}
+.moment-portrait .moment-tile {width:auto;max-width:90%;background:transparent}
+.moment-portrait img {display:block;height:auto;width:auto;max-height:57svh;max-width:100%;object-fit:contain}
+.moment-portrait:nth-child(even) {justify-items:end}
+.moment-unplaced .moment-meta {margin-bottom:4px;min-height:32px}
+.moment-unplaced .moment-tool {min-height:32px}
+.moment-unplaced::before {top:20px}

@@ -10,8 +10,10 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
   try {
     const p=await open(ctx);await btn(p,'历程').click();
     const initial=await snapshot(p);assert(!initial.data.moments);
+    const capture=async(name,loc)=>{if(process.env.MOMENT_SCREENSHOTS) await loc.screenshot({path:process.env.MOMENT_SCREENSHOTS+'/'+name+'.png'});};
+    await capture('empty',p.locator('.moment-album'));
     const images=await p.evaluate(()=>{
-      return [[300,190,'#687954'],[160,225,'#ae7148'],[210,175,'#475d74']].map(([w,h,col])=>{
+      return [[195,240,'#687954'],[240,160,'#ae7148'],[250,180,'#475d74']].map(([w,h,col])=>{
         const c=document.createElement('canvas');c.width=w;c.height=h;
         const x=c.getContext('2d');x.fillStyle=col;x.fillRect(0,0,w,h);
         x.fillStyle='#f1dbbb';x.beginPath();x.arc(w*.66,h*.35,w*.17,0,Math.PI*2);x.fill();
@@ -21,7 +23,7 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     const photos=images.map((b,i)=>({name:i+'.png',mimeType:'image/png',buffer:Buffer.from(b,'base64')}));
     await openEditor(p);await btn(p,'保存').click();await p.getByRole('alert').filter({hasText:'请选择日期'}).waitFor();
     await p.locator('.moment-editor input[type=file]').setInputFiles(photos);
-    await p.locator('.moment-edit-row').nth(2).waitFor();await btn(p,'取消').click();await saved(p);
+    await p.locator('.moment-edit-row').nth(2).waitFor();await capture('create',p.locator('.moment-editor'));await btn(p,'取消').click();await saved(p);
     assert.deepEqual(await snapshot(p),initial);
     await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');
     await p.locator('.moment-editor input[type=file]').setInputFiles(photos);
@@ -31,11 +33,11 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     for(const width of [320,390,430]) {
       await p.setViewportSize({width,height:820});
       const geom=await p.locator('.moment-n3').evaluate(n=>{const r=n.getBoundingClientRect(),b=[...n.children].map(x=>x.getBoundingClientRect());return [r.right,r.left,b[0].height,b[1].height,b[2].top,b[1].bottom];});
-      assert(geom[0]<=width && geom[1]>=0 && geom[2]>geom[3]*1.8 && geom[4]>geom[5]);
+      assert(geom[0]<=width && geom[1]>=0 && geom[2]>geom[3]*1.6 && geom[4]>geom[5]);
       if(process.env.MOMENT_SCREENSHOTS) await p.locator('.moment-album').screenshot({path:process.env.MOMENT_SCREENSHOTS+'/moments-'+width+'.png'});
     }
     await btn(p,'查看照片 1').click();await btn(p,'下一张').click();await btn(p,'关闭').click();await saved(p);
-    await btn(p,'编辑这组回忆').click();await btn(p,'后移第 1 项').click();await btn(p,'保存').click();await saved(p);
+    await btn(p,'编辑这组回忆').click();await capture('edit',p.locator('.moment-editor'));await btn(p,'后移第 1 项').click();await btn(p,'保存').click();await saved(p);
     let state=await snapshot(p);assert.equal(state.data.moments[0].items[0].path,committed.data.moments[0].items[1].path);
     await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');
     const video=await readFile(new URL('./synthetic-moment.mp4',import.meta.url));
@@ -65,6 +67,7 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     await btn(p,'历程').click();await btn(p,'编辑这组回忆').click();await btn(p,'删除这组回忆').click();
     await btn(p,'取消').click();assert.equal((await snapshot(p)).paths.length,hasVideo?8:6);
     await btn(p,'删除这组回忆').click();await btn(p,'删除回忆').click();await saved(p);
+    console.log('Moment creation/edits/gallery/complete ZIP',browser.browserType().name,'supported MP4:',hasVideo);
     state=await snapshot(p);assert(!state.data.moments);assert.equal(state.paths.length,0);
   } finally {await ctx.close();}
 }

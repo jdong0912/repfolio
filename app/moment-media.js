@@ -12,7 +12,27 @@ export async function verifyMomentFile(blob, ext) {
       (ext === 'avif' ? /avif|avis/.test(s.slice(8)) : /heic|heix|hevc|hevx|mif1|msf1/.test(s.slice(8))) :
     ext === 'webm' ? b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 :
     (ext === 'mp4' || ext === 'mov') && s.slice(4,8) === 'ftyp' && !/^(avif|avis|hei.|mif1|msf1)$/.test(s.slice(8,12));
-  if (!valid) fail('不支持此文件格式或文件已损坏');
+  // Check container ends before accepting a file with a valid-looking prefix.
+  // This is codec-independent so restoring an intact clip does not depend on this browser playing it.
+  const tail = new Uint8Array(await blob.slice(-12).arrayBuffer());
+  let complete = valid;
+  if (ext === 'jpg') complete &&= tail.at(-2) === 255 && tail.at(-1) === 217;
+  if (ext === 'png') complete &&= String.fromCharCode(...tail.slice(4,8)) === 'IEND';
+  if (ext === 'webp') complete &&= b.length >= 12 && new DataView(b.buffer).getUint32(4,true) + 8 === blob.size;
+  if (complete && ['mp4','mov','avif','heic','heif'].includes(ext)) {
+    // Walk only the top-level header (no EXIF, GPS, time or metadata decoding).
+    const seen = new Set(); let offset = 0, count = 0;
+    while (offset + 8 <= blob.size && ++count <= 4096) {
+      const h = new Uint8Array(await blob.slice(offset,offset+16).arrayBuffer()), v = new DataView(h.buffer);
+      let size = v.getUint32(0), header = 8;
+      if (size === 1) { if(h.length<16) break; size=Number(v.getBigUint64(8)); header=16; }
+      if (size === 0) size=blob.size-offset;
+      if (size<header || size>blob.size-offset || !Number.isSafeInteger(size)) break;
+      seen.add(String.fromCharCode(...h.slice(4,8))); offset+=size;
+    }
+    complete = offset === blob.size && (ext === 'mp4'||ext === 'mov' ? seen.has('moov') && seen.has('mdat') : seen.has('meta'));
+  }
+  if (!complete) fail('不支持此文件格式或文件已损坏');
 }
 function waitFor(node, name, activate) {
   return new Promise((ok, bad) => {
