@@ -59,6 +59,7 @@ function cover(s) {
 function trends(s) {
   const { months, ceiling } = s, firstMonth = s.first?.slice(0, 7);
   const last = months.length - 1, latest = months[last];
+  const recorded = m => Boolean(firstMonth && m.key >= firstMonth);
   const asof = el('div', 'journey-asof');
   const section = el('section', 'journey-trends',
     el('div', 'journey-trend-head', el('h2', '', '月度趋势'),
@@ -68,7 +69,7 @@ function trends(s) {
     const plot = el('div', 'journey-plot');
     plot.setAttribute('role', 'group');
     plot.setAttribute('aria-label', label + '：' + months.map(m => dotted(m.key) + ' ' +
-      (!firstMonth || m.key < firstMonth ? '无记录' : m[kind] + '天')).join('，'));
+      (!recorded(m) ? '无记录' : m[kind] + '天')).join('，'));
     const axis = hide(el('div', 'journey-axis', ...[ceiling, ceiling / 2, 0].map(n => el('span', '', String(n)))));
     const grid = el('div', 'journey-grid');
     grid.tabIndex = 0;
@@ -77,7 +78,7 @@ function trends(s) {
     grid.setAttribute('aria-valuemin', '1');
     grid.setAttribute('aria-valuemax', String(months.length));
     const bars = months.map(m => {
-      const bar = hide(el('i', 'journey-bar', el('span', 'journey-bar-value', String(m[kind]))));
+      const bar = hide(el('i', 'journey-bar', el('span', 'journey-bar-value', recorded(m) ? String(m[kind]) : '—')));
       bar.style.height = (100 * m[kind] / ceiling) + '%';
       // A compact/zero bar cannot contain a readable number; place it above.
       bar.classList.toggle('journey-short', 100 * m[kind] / ceiling < 31);
@@ -107,9 +108,9 @@ function trends(s) {
     asof.textContent = period;
     const description = m.key.slice(0, 4) + '年' + monthName(m.key) +
       (index === last ? '，至' + Number(s.today.slice(8)) + '日' : '') +
-      '，总训练日' + m.total + '天，力量' + m.strength + '天，有氧' + m.cardio + '天';
+      (recorded(m) ? '，总训练日' + m.total + '天，力量' + m.strength + '天，有氧' + m.cardio + '天' : '，无记录');
     for (const row of rows) {
-      row.value.textContent = String(m[row.kind]);
+      row.value.textContent = inspect && !recorded(m) ? '—' : String(m[row.kind]);
       row.grid.setAttribute('aria-valuenow', String(index + 1));
       row.grid.setAttribute('aria-valuetext', description);
       row.bars.forEach((bar, i) => {

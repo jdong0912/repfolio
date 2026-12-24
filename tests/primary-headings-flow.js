@@ -73,6 +73,16 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       await p.locator('#open-journey').tap();
       assert.equal(await p.locator('.journey-number strong').textContent(),'0');
       assert.equal(await p.locator('.journey-cover time').count(),0);
+      const emptyGrid=p.locator('.journey-grid').first();
+      assert.deepEqual(await p.locator('.journey-series-stat strong').allTextContents(),['0','0','0']);
+      await emptyGrid.focus();await p.keyboard.press('Home');
+      assert.deepEqual(await p.locator('.journey-series-stat strong').allTextContents(),['—','—','—']);
+      assert.deepEqual(await p.locator('.journey-bar[data-preview] .journey-bar-value').allTextContents(),['—','—','—']);
+      assert.match(await emptyGrid.getAttribute('aria-valuetext'),/无记录$/);
+      await p.keyboard.press('End');
+      assert.deepEqual(await p.locator('.journey-series-stat strong').allTextContents(),['—','—','—']);
+      await p.keyboard.press('Escape');
+      assert.deepEqual(await p.locator('.journey-series-stat strong').allTextContents(),['0','0','0']);
       await openBackup(p); await pick(p,bytes); await btn(p,'确认导入').tap(); await saved(p);
       await checkDock('library'); // successful import still returns to the action library
       const nav = async tab => {
