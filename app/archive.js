@@ -1,4 +1,4 @@
-import { zipSync, unzipSync, ZipPassThrough } from 'fflate';
+import { fingerprint, storeWriter, readStore } from './zip-store.js';
 import {
   collections,
   isRecord,
@@ -6,7 +6,6 @@ import {
   check,
   validPath,
   validate,
-  maxBytes,
 } from './model.js';
 import { momentPath, momentMime } from './moment-model.js';
 import { verifyMomentFile } from './moment-media.js';
@@ -30,11 +29,6 @@ function verifySeed(manifest, data) {
     !(data.cable_metadata?.length) && !(data.cable_station_notes?.length) && !data.calendar_color_rules?.length && !data.gym_order && dayOrderCount(data) === 0 && workoutCount(data) === 0 && cardioCount(data) === 0),
   '初始资源包不能包含自建目录用法、绳索动作资料、训练记录或私人排序');
 }
-async function digest(bytes) {
-  const sum = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 export async function pack({ data, media, manifest = {} }) {
   validate(data, media);
   verifySeed(manifest, data);
@@ -48,9 +42,13 @@ export async function pack({ data, media, manifest = {} }) {
   if (dayOrder.length) extra.session_day_order = Object.fromEntries(dayOrder);
   else delete extra.session_day_order;
   files['data/catalog.json'] = encode(extra);
-  for (const [path, blob] of media) files[path] = new Uint8Array(await blob.arrayBuffer());
-  const hashes = {};
-  for (const [name, bytes] of Object.entries(files)) hashes[name] = await digest(bytes);
+  const hashes={}, writer=storeWriter();
+  async function append(name,blob) {
+    const {sha,crc}=await fingerprint(blob,name);
+    hashes[name]=sha;writer.append(name,blob,crc);
+  }
+  for(const [name,bytes] of Object.entries(files)) await append(name,new Blob([bytes]));
+  for(const [name,blob] of media) await append(name,blob);
   files['manifest.json'] = encode({
     ...manifest,
     format: 'repfolio',
@@ -69,41 +67,14 @@ export async function pack({ data, media, manifest = {} }) {
       workouts: workoutCount(data), cardio: cardioCount(data) },
     files: hashes,
   });
-  const zip = zipSync(files, { level: 0 });
-  check(zip.byteLength <= maxBytes, '文件超出备份容量');
-  return new Blob([zip], { type: 'application/zip' });
+  const manifestBlob=new Blob([files['manifest.json']]);
+  const {crc}=await fingerprint(manifestBlob,'manifest.json');
+  writer.append('manifest.json',manifestBlob,crc);
+  return writer.finish();
 }
 
-// fflate extracts bytes without checking ZIP checksums. Verify both directory and
-// local headers, including the manifest, before trusting the content hashes.
-function inspectZip(bytes, end, files, names) {
-  const view = new DataView(bytes.buffer);
-  const u16 = (n) => view.getUint16(n, true),
-    u32 = (n) => view.getUint32(n, true);
-  let at = u32(end + 16);
-  check(at + u32(end + 12) === end && u16(end + 8) === names.size && u16(end + 10) === names.size);
-  for (const name of names) {
-    const local = u32(at + 42);
-    check(u32(at) === 0x02014b50 && u32(local) === 0x04034b50 && u16(local + 8) === 0);
-    const localName = decoder.decode(bytes.subarray(local + 30, local + 30 + u16(local + 26)));
-    check(
-      localName === name &&
-        u32(local + 18) === files[name].length &&
-        u32(local + 22) === files[name].length
-    );
-    const stream = new ZipPassThrough(name);
-    stream.ondata = () => {};
-    stream.push(files[name], true);
-    check(stream.crc >>> 0 === u32(at + 16) && u32(at + 16) === u32(local + 14), 'ZIP 校验失败');
-    at += 46 + u16(at + 28) + u16(at + 30) + u16(at + 32);
-  }
-  check(at === end);
-}
-
-// Only accept our bounded, uncompressed ZIP dialect. Never extract paths to a filesystem.
+// ZIP payloads stay as Blob slices, even after verification.
 export async function unpack(file, verify = verifyPhoto) {
-  check(file.size > 0 && file.size <= maxBytes, '请使用 64 MB 以内的 Repfolio 备份');
-  const names = new Set();
   const allowed = [
     'README.txt',
     'manifest.json',
@@ -111,36 +82,17 @@ export async function unpack(file, verify = verifyPhoto) {
     'data/catalog.json',
     ...collections.map((k) => 'data/' + k + '.json'),
   ];
-  let total = 0;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const view = new DataView(bytes.buffer);
-  const end = bytes.length - 22;
-  check(
-    end > 0 &&
-      view.getUint32(end, true) === 0x06054b50 &&
-      view.getUint16(end + 10, true) <= 4096 &&
-      view.getUint16(end + 8, true) === view.getUint16(end + 10, true) &&
-      view.getUint32(end + 16, true) < end,
-    '备份目录无效或超出文件数量限制'
-  );
-  const files = unzipSync(bytes, {
-    filter(entry) {
-      total += entry.size;
-      check(
-        entry.compression === 0 &&
-          entry.size === entry.originalSize &&
-          total <= file.size &&
-          !names.has(entry.name) &&
-          (allowed.includes(entry.name) || validPath(entry.name) || momentPath(entry.name)),
-        '备份包含不支持的文件或压缩方式'
-      );
-      names.add(entry.name);
-      return true;
-    },
-  });
-  inspectZip(bytes, end, files, names);
-  const json = (path) => JSON.parse(decoder.decode(files[path]));
-  const manifest = json('manifest.json');
+  const files=await readStore(file,name=>allowed.includes(name)||validPath(name)||momentPath(name));
+  const names=new Set(files.keys());
+  check(allowed.every(name=>files.has(name)),'备份不完整');
+  async function verified(name) {
+    const entry=files.get(name);
+    const f=await fingerprint(entry.blob,name);
+    check(f.crc===entry.crc,'ZIP 校验失败');return f.sha;
+  }
+  const json=async path=>JSON.parse(decoder.decode(await files.get(path).blob.arrayBuffer()));
+  await verified('manifest.json');
+  const manifest=await json('manifest.json');
   check(
     isRecord(manifest) &&
       manifest.format === 'repfolio' &&
@@ -161,33 +113,34 @@ export async function unpack(file, verify = verifyPhoto) {
   );
   for (const name of names) {
     if (name !== 'manifest.json') {
-      check((await digest(files[name])) === manifest.files[name], '备份校验失败，文件可能损坏');
+      check((await verified(name)) === manifest.files[name], '备份校验失败，文件可能损坏');
     }
   }
-  const raw = json('data/catalog.json');
+  const raw = await json('data/catalog.json');
+  const declared = await json('schema.json');
   check(
     isRecord(raw) &&
       raw.version === manifest.dataVersion &&
-      json('schema.json')?.type === 'object' &&
-      isRecord(json('schema.json').properties)
+      declared?.type === 'object' &&
+      isRecord(declared.properties)
   );
   for (const table of collections) {
     check(!Object.hasOwn(raw, table));
-    raw[table] = json('data/' + table + '.json');
+    raw[table] = await json('data/' + table + '.json');
   }
   const data = raw,
     media = new Map();
   const previews = new Set((data.moments ?? []).flatMap(g => g.items.map(i=>i.thumb)));
   for (const path of names) {
     if (momentPath(path)) {
-      const blob = new Blob([files[path]], {type: momentMime(path)});
+      const blob = files.get(path).blob.slice(0, files.get(path).blob.size, momentMime(path));
       await verifyMomentFile(blob, path.split('.').pop());
       if(previews.has(path)) await verify(blob);
       media.set(path, blob);
       continue;
     }
     if (!validPath(path)) continue;
-    const blob = new Blob([files[path]], { type: types[path.split('.').pop()] });
+    const blob = files.get(path).blob.slice(0, files.get(path).blob.size, types[path.split('.').pop()]);
     await verify(blob);
     media.set(path, blob);
   }

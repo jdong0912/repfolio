@@ -22,6 +22,7 @@ const app = [
   'model.js',
   'query.js',
   'archive.js',
+  'zip-store.js',
   'schema.js',
   'photos.js',
   'photo-field.js',
@@ -69,7 +70,7 @@ function emit(name, contents) {
 }
 for (const name of app) {
   const source = readFileSync('app/' + name, 'utf8');
-  emit(name, name === 'archive.js' ? source.replace("from 'fflate'", "from './zip.js'") : source);
+  emit(name, name === 'zip-store.js' ? source.replace("from 'fflate'", "from './zip.js'") : source);
 }
 emit('zip.js', readFileSync('node_modules/fflate/esm/browser.js'));
 emit('fflate-LICENSE.txt', readFileSync('node_modules/fflate/LICENSE'));

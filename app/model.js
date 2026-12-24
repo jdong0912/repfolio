@@ -62,7 +62,8 @@ const required = (v) => isText(v) && !!v.trim();
 const validId = (v) => isText(v) && /^[a-zA-Z0-9_-]{1,160}$/.test(v);
 export const validPath = (v) =>
   isText(v) && /^media\/[a-zA-Z0-9_-]{1,160}\.(jpg|png|webp)$/.test(v);
-export const maxBytes = 64 * 1024 * 1024;
+export const maxBytes = 512 * 1024 * 1024;
+export const maxMetadataBytes = 64 * 1024 * 1024;
 
 export function check(condition, message = '数据格式或关联不正确，未写入') {
   if (!condition) throw new Error(message);
@@ -290,11 +291,13 @@ export function validate(data, media) {
   );
   check(media.size <= 4088, '图片数量过多，无法完整备份');
   const bytes = [...media.values()].reduce((sum, file) => sum + file.size, 0);
-  check(
-    bytes + new Blob([JSON.stringify(data, null, 2)]).size <
-      maxBytes - 512 * 1024 - media.size * 512,
-    data.moments?.length ? '资料超出完整备份的 64 MB 容量，请减少媒体或缩短视频' : '资料超出备份容量，请缩小图片'
-  );
+  const metadataBytes=new Blob([JSON.stringify(data,null,2)]).size;
+  check(metadataBytes<=maxMetadataBytes,'记录资料过多，无法完整备份');
+  // Upper bound for all split JSON, manifest hashes, ZIP local/central headers
+  // and filenames (even maximum-length permitted paths).
+  check(bytes+metadataBytes < maxBytes - 1024 * 1024 - media.size * 1024,
+    '资料超出完整备份的 512 MB 容量，请减少媒体');
+
 }
 
 // Pure draft mutations, committed only after validation and IndexedDB completion.

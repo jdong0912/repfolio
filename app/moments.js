@@ -1,4 +1,5 @@
 import { el, button, field, sheet, submit, confirmChange } from './ui.js';
+import { maxBytes } from './model.js';
 import { photoURLs } from './photos.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { localWorkoutDate } from './workout-model.js';
@@ -91,7 +92,7 @@ function editor(current, commit, original = null) {
       // Reject the entire selection on any failure, retaining the existing draft.
       const removed=new Set((original?.items ?? []).filter(i=>!draft.items.some(j=>j.path===i.path)).flatMap(i=>[i.path,i.thumb]));
       const used=[...state.media,...files].reduce((a,[k,f])=>a+(removed.has(k)?0:f.size),0);
-      if (used+selected.reduce((a,f)=>a+f.size,0)>64*1024*1024) throw new Error('超出完整备份的 64 MB 容量，请减少媒体或缩短视频');
+      if (used+selected.reduce((a,f)=>a+f.size,0)>maxBytes) throw new Error('超出完整备份的 512 MB 容量，请减少媒体或缩短视频');
       const prepared=[];
       for(const file of selected) prepared.push(await prepareMoment(file));
       if (!p.dialog.open) return;
