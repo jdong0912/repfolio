@@ -384,6 +384,33 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
       },ids);
       assert.deepEqual(await data(),expected,'reorder changed a different group or plan content');
     };
+    // Normal management entry is a quiet ellipsis but keeps the exact
+    // accessible action name and a group-specific description. Done remains
+    // a blue text control. Every target stays at least 44px at all phone widths.
+    async function toggleStyle(r,active){
+      const button=r.getByRole('button',{name:active?'完成':'管理',exact:true});
+      assert.equal(await button.count(),1);
+      assert.equal(await button.textContent(),active?'完成':'⋯');
+      assert.equal(await button.evaluate(e=>getComputedStyle(e).color),active?'rgb(34, 90, 244)':'rgb(101, 108, 121)');
+      if(!active)assert.equal(await button.getAttribute('aria-label'),'管理');
+      const label=await r.locator('.venue-location').innerText();
+      const description=await button.evaluate(e=>{
+        const id=e.getAttribute('aria-describedby');
+        return id&&document.querySelectorAll('[id="'+CSS.escape(id)+'"]').length===1
+          ? document.getElementById(id)?.innerText : null;
+      });
+      assert.equal(description,label,'group control must reference its own unique location label');
+      const b=await button.boundingBox();
+      assert(b&&b.width>=44&&b.height>=44&&b.x>=0&&b.x+b.width<=page.viewportSize().width+1,
+        'group management target must be at least 44px and fit the phone');
+    }
+    const allGroups=screen().locator('.venue-gym-group');
+    const togglePrior=page.viewportSize();
+    for(const w of [320,390,430]){
+      await page.setViewportSize({width:w,height:844});
+      for(const r of await allGroups.all())await toggleStyle(r,false);
+    }
+    await page.setViewportSize(togglePrior);
     await shot('group-normal');
     await tap('管理',group());
     assert.deepEqual(await order(),['mg-a','mg-b','mg-c']);
@@ -392,6 +419,8 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.equal(await screen().locator('.venue-plan-row').count(),expected.training_plans.length-3);
     for(const w of [320,390,430]){
       const prior=page.viewportSize();await page.setViewportSize({width:w,height:844});await group().scrollIntoViewIfNeeded();
+      await toggleStyle(group(),true);
+      await toggleStyle(screen().locator('.venue-gym-group[data-gym-id=g3]'),false);
       for(const r of await managed().all()){
         const del=await r.locator('.venue-group-delete').boundingBox(),grip=await r.locator('.gym-sort-grip').boundingBox();
         assert(del&&grip&&del.width>=40&&grip.width>=40&&del.x<grip.x&&grip.x+grip.width<=w+1,'management controls overlap or clip at '+w);
@@ -431,6 +460,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     // No retries: the first touch is the actual user gesture under test.
     await dragGroup('mg-b','mg-c');await expectGroupOrder(['mg-b','mg-c']);
     await tap('完成',group());assert.equal(await managed().count(),0);
+    await toggleStyle(group(),false);
     assert.deepEqual(await group().locator('.venue-plan-row strong').allTextContents(),['排序长名称'.repeat(12),'测试排序 丙']);
     await tap('管理',group());await dragGroup('mg-c','mg-b');await expectGroupOrder(['mg-c','mg-b']);
     const otherGroup=screen().locator('.venue-gym-group[data-gym-id=g3]');

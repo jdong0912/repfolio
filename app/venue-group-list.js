@@ -54,13 +54,17 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
       const managing=active&&groupId===id;
       const section=el('section','venue-gym-group');
       section.dataset.gymId=id??'';
-      const toggle=button(managing?'完成':'管理',()=>{
+      const toggle=button(managing?'完成':'⋯',()=>{
         if(saving)return;
         const scroll=scroller?.scrollTop;
         active=!managing;groupId=active?id:null;refresh();
         if(scroller&&scroll!==undefined)scroller.scrollTop=scroll;
-      },'plan-link venue-group-toggle');
-      const heading=el('div','venue-group-heading',location(labelGym(data,group[0])),toggle);
+      },(managing?'plan-link':'plan-more')+' venue-group-toggle');
+      const groupLabel=location(labelGym(data,group[0]));
+      groupLabel.id='venue-group-label-'+(id===null?'unbound':'gym-'+id);
+      toggle.setAttribute('aria-label',managing?'完成':'管理');
+      toggle.setAttribute('aria-describedby',groupLabel.id);
+      const heading=el('div','venue-group-heading',groupLabel,toggle);
       section.append(heading);root.append(section);
       if(!managing) {
         for(const p of group){
