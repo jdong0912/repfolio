@@ -17,10 +17,10 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
     const month = new Date(Date.UTC(2030,9+i,1)).toISOString().slice(0,7);
     for(let day=1;day<= (i===12 ? 17:28);day++){
       const date=month+'-'+String(day).padStart(2,'0');
-      if((day+i)%5 < (i%3)+1){
+      if(i !== 4 && (day+i)%5 < (i%3)+1){
         counts.strength.add(date);seed.data.workouts.push(synthetic(createWorkout(stamp),date));
       }
-      if((day+i)%7 < (i%2)+1){
+      if(i === 4 ? day === 1 : (day+i)%7 < (i%2)+1){
         counts.cardio.add(date);seed.data.cardio.push(synthetic({...createCardio('run',stamp),duration_s:600},date));
       }
     }
@@ -105,6 +105,91 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         await p.waitForFunction(()=>!document.querySelector('#message').textContent);
         await p.screenshot({path:join(process.env.JOURNEY_SHOTS,engine+'-'+width+'-journey.png')});
       }
+      // Genuine browser touch input across the plot, including empty space,
+      // resynchronizes all series; no catalog change or remembered selection.
+      const grids=p.locator('.journey-grid');
+      const bins=Array.from({length:12},(_,i)=>{
+        const prefix=new Date(Date.UTC(2030,10+i,1)).toISOString().slice(0,7);
+        const count=set=>[...set].filter(d=>d.startsWith(prefix)).length;
+        return [count(new Set([...counts.strength,...counts.cardio])),count(counts.strength),count(counts.cardio)];
+      });
+      const verify=async(index,preview)=>{
+        await p.waitForFunction(({index,preview})=>[...document.querySelectorAll('.journey-grid')].every(grid=>
+          grid.children[index].hasAttribute('data-selected')&&grid.children[index].hasAttribute('data-preview')===preview),{index,preview});
+        const selected=await p.locator('.journey-bar[data-selected]').evaluateAll(bars=>bars.map(b=>[...b.parentElement.children].indexOf(b)));
+        assert.deepEqual(selected,[index,index,index]);
+        assert.deepEqual(await p.locator('.journey-series-stat strong').allTextContents(),bins[index].map(String));
+        assert.deepEqual(await p.locator('.journey-bar[data-preview] .journey-bar-value').allTextContents(),preview?bins[index].map(String):[]);
+        assert.deepEqual(await grids.evaluateAll(ns=>ns.map(n=>n.getAttribute('aria-valuenow'))),Array(3).fill(String(index+1)));
+        const date=new Date(Date.UTC(2030,10+index,1));
+        assert.equal(await p.locator('.journey-asof').textContent(),index===11?'10月 · 至17日':date.getUTCFullYear()+'年'+(date.getUTCMonth()+1)+'月');
+        if(preview)assert(await p.locator('.journey-bar[data-preview]').evaluateAll(bars=>bars.every(bar=>{
+          const b=bar.getBoundingClientRect(), n=bar.firstElementChild.getBoundingClientRect();
+          const short=bar.classList.contains('journey-short');
+          return n.width>0&&n.height>0&&Math.abs(n.x+n.width/2-b.x-b.width/2)<1&&
+            (short?n.bottom<=b.top-2:n.top>=b.top&&n.bottom<=b.bottom&&n.left>=b.left-.5&&n.right<=b.right+.5);
+        })), 'selected values have legible centered positions or short-bar fallbacks');
+      };
+      const touchClient=engine==='chromium'?await context.newCDPSession(p):p._connection.toImpl(p).delegate._pageProxySession;
+      let lastTouch=[];
+      const touch=async(type,points=[])=>{
+        const actual=engine==='webkit'&&type==='touchEnd'&&!points.length?lastTouch:points;
+        lastTouch=points;
+        await touchClient.send('Input.dispatchTouchEvent',{type,touchPoints:actual});
+      };
+      const point=async(row,index,altY=false,id=1)=>{
+        const b=await grids.nth(row).boundingBox();
+        return {id,x:Math.round(b.x+(index+.5)*b.width/12),y:Math.round(b.y+(altY?6:b.height/2))};
+      };
+      await verify(11,false);
+      for(const row of [0,1,2]){
+        const a=await point(row,3,true); // zero/short values, tap above any bars
+        await touch('touchStart',[a]); await verify(3,true);
+        if(row===0&&process.env.JOURNEY_SHOTS) await p.screenshot({path:join(process.env.JOURNEY_SHOTS,engine+'-'+width+'-scrub-short.png')});
+        await touch('touchMove',[await point(row,7,true)]); await verify(7,true);
+        if(row===0&&process.env.JOURNEY_SHOTS) await p.screenshot({path:join(process.env.JOURNEY_SHOTS,engine+'-'+width+'-scrub.png')});
+        await touch('touchMove',[await point(row,0,true)]); await verify(0,true);
+        await touch('touchEnd'); await verify(11,false);
+      }
+      // A stationary touch is a preview too; release restores the current month.
+      const tapPoint=await point(2,1,true);
+      await touch('touchStart',[tapPoint]);await verify(1,true);
+      await touch('touchEnd');await verify(11,false);
+      // Page restoration while a contact is held cannot resurrect the preview.
+      await touch('touchStart',[tapPoint]);await verify(1,true);
+      await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+      await verify(11,false);
+      await touch('touchMove',[await point(2,5,true)]);await verify(11,false);
+      await touch('touchEnd');
+      await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+      await verify(11,false);
+      // A second contact outside the plot cancels the preview; the original
+      // finger cannot reactivate it by continuing the scrub.
+      const a=await point(1,4), b=await point(1,8), other={id:2,x:a.x-48,y:a.y-25};
+      await touch('touchStart',[a]); await verify(4,true);
+      await touch('touchStart',[a,other]); await verify(11,false);
+      await touch('touchMove',[b,other]); await verify(11,false);
+      await touch('touchEnd'); await verify(11,false);
+      // Pinch zoom is native; reset its emulated scale before later mouse
+      // coordinates and safe-area assertions, not in the app.
+      if(engine==='chromium'){
+        await touchClient.send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
+        await p.waitForFunction(()=>window.visualViewport.scale===1);
+      }
+      // Mouse press and release, and stable keyboard preview until Escape/blur.
+      const mouseA=await point(1,4),mouseB=await point(1,8);
+      await p.mouse.move(mouseA.x,mouseA.y);await p.mouse.down();await verify(4,true);
+      await p.mouse.move(mouseB.x,mouseB.y);await verify(8,true);
+      await p.mouse.up();await verify(11,false);
+      await grids.nth(0).focus();await p.keyboard.press('Home');await verify(0,true);
+      await p.keyboard.press('ArrowRight');await verify(1,true);
+      await p.keyboard.press('End');await verify(11,true);
+      await p.keyboard.press('Escape');await verify(11,false);
+      await p.keyboard.press('ArrowLeft');await verify(10,true);
+      await nav('library');await nav('journey');await verify(11,false);
+      assert.equal(await catalogRevision(p),revision,'scrubbing is not a data mutation');
+      assert(await grids.evaluateAll(ns=>ns.every(n=>getComputedStyle(n).touchAction.includes('pan-y')&&getComputedStyle(n).touchAction.includes('pinch-zoom'))));
+      console.log('Journey synchronized touch/multi-touch/mouse/keyboard previews '+engine+' '+width+'px');
       const metrics = tab => p.locator('#'+tab+'-heading').evaluate(h=>{
         const marker=document.createElement('span');
         marker.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';
@@ -165,6 +250,19 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       await nav('gyms'); await scroll(0); await btn(p,'排序').tap(); await scroll(100);
       near((await metrics('gyms')).y,46,'short sorting toolbar remains pinned');
       await btn(p,'完成健身房排序').tap();
+      await nav('journey');await scroll(0);
+      const firstPlot=grids.first();
+      await firstPlot.scrollIntoViewIfNeeded();
+      const startScroll=await p.locator('#content').evaluate(n=>n.scrollTop);
+      const pan=await point(0,5);
+      await touch('touchStart',[pan]);await verify(5,true);
+      for(let k=1;k<=7;k++)await touch('touchMove',[{...pan,y:pan.y-k*12}]);
+      await touch('touchEnd');await verify(11,false);
+      if(engine==='chromium') await p.waitForFunction(start=>document.querySelector('#content').scrollTop>start,startScroll);
+      // WPE injected touch streams can omit native scroll synthesis; gesture
+      // cancellation still passes, and the scroll track is reachable.
+      else await grids.last().scrollIntoViewIfNeeded();
+      assert.equal(await catalogRevision(p),revision);
       console.log('Primary tab title baselines '+engine+' '+width+'px: equal at 0/37px insets, sort, stickiness, scroll restoration');
     } finally { await context.close(); }
   }
