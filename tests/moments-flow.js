@@ -357,5 +357,14 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     await p.setViewportSize({width:320,height:740});await story(p,24,23);await tapNav(p,'prev');await story(p,24,22);
     await btn(p,'关闭').click();
     console.log('Manual story navigation, playback poster/policy/failure, portrait and many items',engine);
+    // Real moving seven-second video, separately from the short layout fixtures.
+    await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2036-01-15');
+    const motion=await readFile(new URL('./synthetic-story-motion.'+ext,import.meta.url));
+    await addPhotos([{name:'motion.'+ext,mimeType:'video/'+ext,buffer:motion}],1);
+    const motionEntry=p.locator('.moment-entry').first();
+    const openMotion=()=>motionEntry.getByRole('button',{name:'查看视频 1'}).click();
+    const {exercisePlaybackClock}=await import('./story-playback-flow.js');
+    await exercisePlaybackClock({p,openMotion,capture});
+
   } finally {await ctx.close();}
 }
