@@ -7,6 +7,7 @@ import { mountWorkouts } from './workouts.js';
 import { openColorRules } from './color-rules.js';
 import { mountInbox } from './inbox.js';
 import { editors } from './editors.js';
+import { capacityMonitor } from './capacity-overview.js';
 import { backups } from './backup.js';
 import { canImport, check, importUnavailable } from './model.js';
 import { button, closeAll, sheet, hint, el, field } from './ui.js';
@@ -206,6 +207,7 @@ function views(onChange) {
 async function start() {
   let state = await load();
   const current = () => state;
+  const capacity=capacityMonitor(current);
   let timer;
   let writes = Promise.resolve();
   let inbox;
@@ -218,6 +220,7 @@ async function start() {
   }
   function done(next, clear, label, keepOpen = false) {
     state = next;
+    capacity.changed();
     if (!keepOpen) closeAll();
     if (clear) {
       list.clear();
@@ -243,6 +246,7 @@ async function start() {
   function commitWorkout(mutate) {
     return serialized(async () => {
       state = await edit(state, mutate);
+      capacity.changed();
       gyms.refreshVisits();
       refreshJourney();
       navigator.storage?.persist?.().catch(() => {});
@@ -291,7 +295,7 @@ async function start() {
   rules.disabled = false;
   rules.onclick = () => { if (workoutReady()) openColorRules(current, commitLinks); };
   const backup = document.getElementById('backup');
-  backup.onclick = () => { if (workoutReady()) backups({ current, captureBackup, importInitial }); };
+  backup.onclick = () => { if (workoutReady()) backups({ current, captureBackup, importInitial, capacity }); };
   backup.disabled = false;
   const eraseButton = document.getElementById('erase-library');
   eraseButton.onclick = () => {

@@ -45,6 +45,8 @@ const app = [
   'cable-detail.js',
   'link-picker.js',
   'backup.js',
+  'capacity-overview.js',
+  'capacity.css',
   'cardio-model.js',
   'cardio-icons.js',
   'cardio.js',

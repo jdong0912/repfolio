@@ -1,8 +1,9 @@
+import { capacitySection } from './capacity-overview.js';
 import { pack, unpack } from './archive.js';
 import { el, field, button, hint, sheet, confirmChange } from './ui.js';
 import { canImport, check, importUnavailable } from './model.js';
 
-export function backups({ current, captureBackup, importInitial }) {
+export function backups({ current, captureBackup, importInitial, capacity }) {
   const p = sheet('备份与恢复', '关闭');
   const state = current();
   const status = el('p', 'hint');
@@ -44,6 +45,7 @@ export function backups({ current, captureBackup, importInitial }) {
         try {
           const snapshot = await captureBackup();
           if (!p.dialog.open) return;
+          capacity.captured(snapshot);
           status.textContent = '正在检查并打包…';
           let file;
           try {
@@ -90,6 +92,7 @@ export function backups({ current, captureBackup, importInitial }) {
     });
   p.body.append(
     hint('资料仅保存在本机，清理浏览器数据可能导致丢失。请定期将完整 ZIP 保存到私人云盘。'),
+    capacitySection(p,capacity),
     generate,
     status,
     summaryLine,

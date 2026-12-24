@@ -3,6 +3,12 @@
 import { ZipPassThrough } from 'fflate';
 import { check, maxBytes, maxMetadataBytes } from './model.js';
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', {fatal:true});
+const localBytes=30, centralBytes=46, endBytes=22;
+export function storeArchiveSize(sizes){
+  let total=endBytes;
+  for(const [name,size] of sizes) total+=localBytes+centralBytes+2*encoder.encode(name).length+size;
+  return total;
+}
 const signatures = {local:0x04034b50, central:0x02014b50, end:0x06054b50};
 const view = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 const words = (length, sig) => {
@@ -43,21 +49,21 @@ export function storeWriter() {
     if(!name.startsWith('media/')&&!name.startsWith('moments/')){
       metadataSize+=blob.size;check(metadataSize<=maxMetadataBytes+2*1024*1024,'记录资料过多，无法完整备份');
     }
-    const local=words(30,signatures.local);
+    const local=words(localBytes,signatures.local);
     local.u16(4,20); // required version; STORE, flags zero; ASCII paths
     local.u16(12,33); // DOS date 1980-01-01 (ZIP's earliest valid date)
     local.u32(14,crc); local.u32(18,blob.size); local.u32(22,blob.size); local.u16(26,path.length);
-    const item=words(46,signatures.central);
+    const item=words(centralBytes,signatures.central);
     item.u16(4,20); item.u16(6,20); item.u16(14,33);
     item.u32(16,crc); item.u32(20,blob.size); item.u32(24,blob.size);
     item.u16(28,path.length); item.u32(42,offset);
     parts.push(local.bytes,path,blob);
     central.push(item.bytes,path);
-    offset+=30+path.length+blob.size;directorySize+=46+path.length;
-    check(offset+directorySize+22<=maxBytes,'文件超出备份容量');
+    offset+=localBytes+path.length+blob.size;directorySize+=centralBytes+path.length;
+    check(offset+directorySize+endBytes<=maxBytes,'文件超出备份容量');
   }
   function finish() {
-    const end=words(22,signatures.end);
+    const end=words(endBytes,signatures.end);
     end.u16(8,names.size);end.u16(10,names.size);end.u32(12,directorySize);end.u32(16,offset);
     return new Blob([...parts,...central,end.bytes],{type:'application/zip'});
   }

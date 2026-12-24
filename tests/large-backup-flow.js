@@ -50,11 +50,11 @@ export async function largeBackupFlow({browser,options,open,openBackup,saved}) {
     await confirmation.click();await p.locator('dialog[open]').first().waitFor({state:'detached',timeout:120000});
     await unlink(source); // Original selected file is no longer available.
     await p.reload();await p.locator('body[data-offline=ready]').waitFor({timeout:90000});
-    await openBackup(p);await btn(p,'生成完整备份').click();
+    await openBackup(p);await p.waitForFunction(()=>document.querySelector('.backup-capacity')?.dataset.bytes);const estimated=Number(await p.locator('.backup-capacity').getAttribute('data-bytes'));await btn(p,'生成完整备份').click();
     const link=p.locator('a[download]');try {await link.waitFor({timeout:120000});}catch(e){console.log('No download',await p.locator('dialog[open]').allTextContents());throw e;}
     const dl=p.waitForEvent('download',{timeout:120000});await link.click();const output=await dl;
     const path=await output.path();const full=await openAsBlob(path,{type:'application/zip'});
-    assert(full.size>64*1024*1024);
+    assert(full.size>64*1024*1024);assert.equal(estimated,full.size);
     const recovered=await unpack(full,async()=>{});
     assert.deepEqual(recovered.data,fixture.data);
     const expected=new Map();
