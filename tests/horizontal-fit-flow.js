@@ -9,6 +9,7 @@ export async function horizontalFitFlow({ browser, options, open, openBackup, pi
   const seed = fixture();
   const longName = '市中心训练馆'.repeat(15) + 'A'.repeat(90);
   seed.data.gyms[0].name = longName;
+  seed.data.gyms[0].city = '超长城市名称'.repeat(12);
   const token = 'AZ長명🏋'.repeat(32) + 'B'.repeat(144);
   const machine = seed.data.equipment[0], use = seed.data.actions[0];
   Object.assign(machine, { brand: token, name: token, model: token });
@@ -181,7 +182,7 @@ export async function horizontalFitFlow({ browser, options, open, openBackup, pi
       await fit(p, width + ' gym list', '#gyms-view', '.gym-list, .gym-row');
       if (width === 320 || width === 393) {
         await p.locator('[data-gym-id="g"]').click();
-        await fit(p, width + ' gym detail long label', 'dialog[open]', '.bar, .bar h2, .gym-detail-heading, .row');
+        await fit(p, width + ' gym detail long label', 'dialog[open]', '.bar, .bar h2, .gym-identity, .gym-identity .hint, .gym-identity button, .gym-detail-heading, .gym-detail-heading button, .row');
         await click(p, '编辑健身房');
         const gymName = p.locator('dialog.gym-editor[open] input[aria-label="健身房名称"]');
         await gymName.focus();

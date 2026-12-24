@@ -223,11 +223,11 @@ function gymDetail(id, options, resume) {
   p.dialog.addEventListener('close', () => urls.release(), { once: true });
   const src = urls.get(media.get(gym.cover_image));
   p.body.append(el('div', 'gym-cover', gymCover(src)));
-  if (gym.city?.trim()) p.body.append(hint(gym.city));
-  const edit = button('编辑健身房', () => editGym(gym, snapshot, commit), 'menu accent');
+  const edit = button('编辑健身房', () => editGym(gym, snapshot, commit), 'accent gym-identity-entry');
+  const identity = el('div', 'gym-identity', ...(gym.city?.trim() ? [hint(gym.city)] : []), edit);
   const equipmentHeading = el('h3');
   const equipmentBody = el('div');
-  const manage = button('管理器械', () => {
+  const manage = button('管理', () => {
     const catalog = current().data;
     const byGym = new Set(catalog.gym_equipment.filter((link) => link.gym_id === id)
       .map((link) => link.equipment_id));
@@ -244,11 +244,11 @@ function gymDetail(id, options, resume) {
       refresh: renderEquipment, invoker: manage,
     });
   }, 'accent');
+  manage.setAttribute('aria-label', '管理器械');
   function renderEquipment() {
     const next = current();
     const equipment = linkedEquipment(next.data, id);
     equipmentHeading.textContent = '场馆器械 · ' + equipment.length;
-    manage.textContent = equipment.length ? '管理器械' : '添加器械';
     if (equipment.length) {
       const list = gymList('gym-list gym-equipment');
       for (const row of equipment) list.append(el('li', '', catalogRow(row, next.media, urls, openEquipment)));
@@ -307,7 +307,7 @@ function gymDetail(id, options, resume) {
     }
   }
   const management = el('div', '', history,
-    el('div', 'association-line gym-detail-heading', equipmentHeading, manage), equipmentBody,
+    el('div', 'gym-detail-heading', equipmentHeading, manage), equipmentBody,
     el('div', 'gym-detail-danger', deleteGym));
   const close = p.dialog.querySelector('.bar-tools button');
   let editingNote = false;
@@ -324,7 +324,7 @@ function gymDetail(id, options, resume) {
   p.dialog.addEventListener('cancel', (event) => {
     if (editingNote) event.preventDefault();
   });
-  p.body.append(edit, gymNotes(p, { id, current, commit, setEditing }), management);
+  p.body.append(identity, gymNotes(p, { id, current, commit, setEditing }), management);
   if (resume) {
     p.dialog.scrollTop = resume.detailScroll;
     showHistory(resume);
