@@ -145,7 +145,6 @@
 }
 /* The sheet supplies the gutter. Keep detail actions on the text rail,
    without changing other menus or the thumbnail column of inventory rows. */
-.gym-detail .body > .menu,
 .gym-detail-danger > .menu,
 .gym-detail .gym-history-entry {
   padding-inline: 0;
@@ -153,12 +152,33 @@
 .gym-detail-heading {
   margin-block: 14px 2px;
 }
-.gym-detail-heading h3 {
+.gym-identity,
+.gym-detail-heading,
+.gym-note-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.gym-identity .hint { margin-block: 0; }
+.gym-detail-heading h3,
+.gym-note-header h3 {
   margin: 0;
   font-size: .94rem;
 }
-.gym-detail-heading button {
+.gym-identity-entry,
+.gym-detail-heading button,
+.gym-note-entry {
+  min-inline-size: 44px;
   min-block-size: 44px;
+  font-size: .875rem;
+}
+.gym-identity-entry,
+.gym-detail-heading button,
+.gym-note-header button {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: right;
 }
 .gym-detail-danger {
   margin-top: 22px;
@@ -166,14 +186,8 @@
 
 .gym-notes { padding-block: 4px; }
 .gym-notes:has(.gym-note-text) { padding-block-end: 12px; }
-.gym-detail .body > [inert] { opacity: .55; }
-.gym-note-header { display: flex; align-items: center; justify-content: space-between; }
-.gym-note-header h3 { margin: 0; font-size: .94rem; }
-.gym-note-entry {
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  font-size: .875rem;
-}
+.gym-detail .body > [inert],
+.gym-identity-entry[inert] { opacity: .55; }
 .gym-note-text {
   margin: 0;
   font-size: .94rem;

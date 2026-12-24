@@ -44,7 +44,7 @@ export async function gymNotesFlow({ browser, options, open, openBackup, exportB
       const g = storedGym(source.data);
       g.extra = { preserved:true };
       if (width === 390) g.notes = null;
-      source.data.gyms.push({ id:'legacy', name:'合成分店', city:'南区', notes:'旧备注原样还原 <b>仅文本</b>' });
+      source.data.gyms.push({ id:'legacy', name:'合成分店', notes:'旧备注原样还原 <b>仅文本</b>' });
       source.data.gym_order = { version:1, ids:['g','legacy'] };
       const venue = { gym_id:'g', gym_name:g.name, date:day };
       source.data.workouts = [{ ...createWorkout(stamp), name:'合成力量', ...venue }];
@@ -57,6 +57,20 @@ export async function gymNotesFlow({ browser, options, open, openBackup, exportB
       await openGym(p,'legacy');
       await gym(p).getByText('旧备注原样还原 <b>仅文本</b>',{exact:true}).waitFor();
       assert.equal(await gym(p).locator('.gym-note-text b').count(),0,'imported notes remain plain text');
+      // Without a city, the identity action stays at the same right rail.
+      const legacy = gym(p);
+      assert.equal(await legacy.locator('.gym-identity .hint').count(),0);
+      const emptyManage = btn(legacy,'管理器械');
+      assert.equal(await emptyManage.innerText(),'管理');
+      await legacy.getByRole('heading',{name:'场馆器械 · 0',exact:true}).waitFor();
+      await emptyManage.focus();
+      await p.keyboard.press('Enter');
+      await panel(p).getByRole('heading',{name:'选择器械',exact:true}).waitFor();
+      await btn(panel(p),'取消').tap();
+      await emptyManage.waitFor();
+      await btn(legacy,'编辑健身房').tap();
+      await btn(panel(p),'取消').tap();
+      await emptyManage.waitFor();
       await close(p);
       await openGym(p);
       const original = await state(p);
@@ -117,18 +131,27 @@ export async function gymNotesFlow({ browser, options, open, openBackup, exportB
       // Compare actual text runs, not full-width button boxes (a padded
       // button can otherwise appear aligned while its label is inset).
       const layout = await gym(p).evaluate(sheet => {
-        const start = element => {
+        const textRect = element => {
           const range = document.createRange();
           range.selectNodeContents(element.firstChild);
-          return range.getBoundingClientRect().left;
+          return range.getBoundingClientRect();
         };
         const get = selector => sheet.querySelector(selector);
         const history = get('.gym-history-entry');
         const manage = get('.gym-detail-heading button');
+        const note = get('.gym-note-header button');
+        const edit = get('.gym-identity-entry');
+        const rows = [['.gym-identity .hint',edit],['.gym-note-header h3',note],['.gym-detail-heading h3',manage]];
         return {
-          starts: ['.bar h2','.body > .hint','.body > .menu','.gym-note-header h3',
-            '.gym-note-text','.gym-history-entry','.gym-detail-heading h3','.gym-detail-heading button']
-            .map(s => start(get(s))),
+          starts: ['.bar h2','.gym-identity .hint','.gym-note-header h3',
+            '.gym-note-text','.gym-history-entry','.gym-detail-heading h3']
+            .map(s => textRect(get(s)).left),
+          ends: rows.map(([,button]) => textRect(button).right),
+          align: rows.map(([heading,button]) => {
+            const left = get(heading).getBoundingClientRect(), right = button.getBoundingClientRect();
+            return Math.abs((left.top + left.bottom) - (right.top + right.bottom)) <= 2 &&
+              left.right <= right.left && right.width >= 44 && right.height >= 44;
+          }),
           arrows: [get('.gym-history-entry .arrow'),get('.gym-equipment .arrow')]
             .map(n => n.getBoundingClientRect().right),
           gap: history.getBoundingClientRect().top - get('.gym-note-text').getBoundingClientRect().bottom,
@@ -136,6 +159,9 @@ export async function gymNotesFlow({ browser, options, open, openBackup, exportB
         };
       });
       assert(Math.max(...layout.starts) - Math.min(...layout.starts) <= 1, 'detail text rail');
+      assert(Math.max(...layout.ends) - Math.min(...layout.ends) <= 1, 'right text rail');
+      assert(layout.align.every(Boolean), 'single inline rows with non-overlapping touch targets');
+      assert.equal(await btn(gym(p),'管理器械').innerText(),'管理');
       assert(Math.abs(layout.arrows[0] - layout.arrows[1]) <= 1, 'history and inventory chevrons');
       assert(layout.gap >= 8 && layout.heights.every(h => h >= 44), 'section rhythm and tap targets');
       const written = await state(p);
