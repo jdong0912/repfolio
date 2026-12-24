@@ -209,7 +209,7 @@ async function start() {
   let timer;
   let writes = Promise.resolve();
   let inbox;
-  const refreshJourney = mountJourney(document.getElementById('journey-view'), current);
+  const refreshJourney = mountJourney(document.getElementById('journey-view'), current, mutate => commit(mutate, false, true));
   const view = views(() => { workouts.transition(); gyms.transition(); refreshJourney(); inbox?.onView(); });
   function serialized(run) {
     const result = writes.then(run);

@@ -1,4 +1,5 @@
 import { localWorkoutDate } from './workout-model.js';
+import { momentTimeline } from './moments.js';
 import { el } from './ui.js';
 
 // All inputs are validated catalog records. Treat saved calendar dates as strings,
@@ -196,9 +197,9 @@ function trends(s) {
   return { section, reset, destroy() { reset(); listeners.abort(); } };
 }
 
-export function mountJourney(root, current) {
+export function mountJourney(root, current, commit) {
   const body = root.querySelector('.journey-body');
-  let paintedData, paintedDay, midnight, trend;
+  let paintedData, paintedDay, midnight, trend, album;
   function render() {
     clearTimeout(midnight);
     if (root.hidden || document.hidden) { trend?.reset(); return; }
@@ -207,7 +208,9 @@ export function mountJourney(root, current) {
       const snapshot = journeySnapshot(data, day);
       trend?.destroy();
       trend = trends(snapshot);
-      body.replaceChildren(cover(snapshot), trend.section);
+      album?.destroy();
+      album = momentTimeline(current, commit);
+      body.replaceChildren(cover(snapshot), trend.section, album.section);
       paintedDay = day; paintedData = data;
     }
     const next = new Date(now);

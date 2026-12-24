@@ -62,6 +62,15 @@ export const schema = {
     }),
     [planPinKey]: { description:'Optional namespaced pinned-idea preference; missing or stale means no pin.' },
     [planSelectionKey]: { description:'Optional namespaced current-idea preference; unknown extension shapes are preserved.' },
+    moments: { ...table(['id','date','gym_id','gym_name','city','items'], {
+      id, date: {type:'string', pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'},
+      gym_id: {anyOf:[id,{type:'null'}]}, gym_name:{type:'string'},city:{type:'string'},
+      items: {...table(['path','thumb','width','height'], {
+        path:{type:'string',pattern:'^moments/[A-Za-z0-9_-]{1,160}\\.(jpg|png|webp|heic|heif|avif|mp4|mov|webm)$'},
+        thumb:{type:'string',pattern:'^moments/[A-Za-z0-9_-]{1,160}\\.jpg$'},
+        width:{type:'integer',minimum:1},height:{type:'integer',minimum:1},
+      }),minItems:1},
+    }),minItems:1},
     training_ideas: table(['id','name','days'], {
       id, name:planName, cycle_days:amount(1), days:table(['id','name','items'], { id,name:planName,items:planItems }),
     }),
@@ -164,4 +173,5 @@ duration_s 按秒保存。可选指标省略时表示未填写；距离 km、坡
 楼层/步数分别保存，累计爬升 m、平均功率 W、平均心率 bpm，配速和速度不写入备份。
 brand 是设备品牌原文，gym_id 和 gym_name 为可选的场馆及名称快照。
 训练记录只进入个人完整备份，不能进入初始资源包。包内没有账户凭据。
+回忆录可选保存在 data/catalog.json 的 moments；moments/ 下为不改写的媒体原件及 JPEG 预览，地点为登记时的场馆快照。仅可包含在私人备份中。
 校验和用于发现损坏，不能证明发送者身份。`;
