@@ -1987,6 +1987,8 @@ const scenarios = {
     await eraseLibrary();
   },
   async gymSetup() {
+    const { capacityOverviewFlow } = await import('./capacity-overview-flow.js');
+    await capacityOverviewFlow({browser,options,open,openBackup,pick,saved});
     const { largeBackupFlow } = await import('./large-backup-flow.js');
     await largeBackupFlow({browser,options,open,openBackup,saved});
     const { momentsFlow } = await import('./moments-flow.js');

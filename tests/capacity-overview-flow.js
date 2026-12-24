@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {testDevice} from './test-device.js';
+import {capacityFixture} from './capacity-fixture.js';
+import {estimateArchive,pack} from '../app/archive.js';
+
+const btn=(p,name)=>p.getByRole('button',{name,exact:true}).last();
+const panel=p=>p.locator('.backup-capacity');
+async function reported(p) {
+  await p.waitForFunction(()=>document.querySelector('.backup-capacity')?.dataset.bytes);
+  return Number(await panel(p).getAttribute('data-bytes'));
+}
+export async function capacityOverviewFlow({browser,options,open,openBackup,pick,saved}){
+  const snapshot=capacityFixture(1,9);
+  const image=await readFile(new URL('./capacity-preview.jpg',import.meta.url));
+  const photo={path:'moments/photo.jpg',thumb:'moments/photo-preview.jpg',width:96,height:64};
+  snapshot.data.moments[0].items.push(photo);
+  const partsForPhoto=[image.subarray(0,2)];
+  for(let i=0;i<32;i++)partsForPhoto.push(new Uint8Array([255,239,255,255]),new Uint8Array(65533));
+  partsForPhoto.push(image.subarray(2));
+  const photoFile=new Blob(partsForPhoto,{type:'image/jpeg'});
+  snapshot.media.set(photo.path,photoFile);
+  snapshot.media.set(photo.thumb,new Blob([image],{type:'image/jpeg'}));
+  const file=await pack(snapshot), bytes=Buffer.from(await file.arrayBuffer());
+  const ctx=await testDevice(browser,options);
+  try{
+    const a=await open(ctx),b=await open(ctx);await openBackup(a);
+    const empty=await reported(a);assert(empty>0);
+    assert.equal(await panel(a).locator('.backup-capacity-row').count(),0);
+    // Opening and revising an overview may only use the state store and
+    // already-loaded Blob.size values. Instrument the genuinely stale tab.
+    await a.evaluate(()=>{
+      const native=IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction=function(stores,...args){
+        if(Array.from(typeof stores==='string'?[stores]:stores).includes('media'))throw Error('overview must not read media store');
+        return native.call(this,stores,...args);
+      };
+      for(const method of ['arrayBuffer','slice','stream','text'])Blob.prototype[method]=()=>{throw Error('overview must not read media bytes')};
+    });
+    await openBackup(b);await pick(b,bytes);await btn(b,'确认导入').click();await saved(b);
+    await openBackup(b);
+    const expected=await reported(b);
+    await a.waitForFunction(n=>Number(document.querySelector('.backup-capacity')?.dataset.bytes)===n,expected);
+    assert(expected>empty);
+    const verify=()=>b.locator('.backup-capacity').evaluate(n=>[...n.querySelectorAll('.backup-capacity-row')].map(r=>[r.dataset.kind,Number(r.dataset.bytes)]));
+    let parts=Object.fromEntries(await verify());
+    assert.equal(parts.photos,image.length+photoFile.size);
+    const clip=snapshot.data.moments[0].items[0];assert.equal(parts.videos,snapshot.media.get(clip.path).size+snapshot.media.get(clip.thumb).size);
+    assert.equal(Object.values(parts).reduce((a,b)=>a+b,0),expected);
+    for(const width of [320,390,430]){
+      await b.setViewportSize({width,height:844});
+      const fit=await panel(b).evaluate(n=>{const r=n.getBoundingClientRect();return [r.left,r.right,n.scrollWidth,n.clientWidth];});
+      assert(fit[0]>=0&&fit[1]<=width&&fit[2]<=fit[3]);
+      if(process.env.CAPACITY_SCREENSHOTS){
+        await b.locator('dialog[open]').last().screenshot({path:process.env.CAPACITY_SCREENSHOTS+'/capacity-'+width+'.png'});
+      }
+    }
+    await btn(b,'生成完整备份').click();const link=b.locator('a[download]');await link.waitFor();
+    const dl=b.waitForEvent('download');await link.click();const actual=await readFile(await (await dl).path());
+    assert.equal(actual.length,expected);
+    await btn(b,'关闭').click();await saved(b);
+    await btn(b,'历程').click();await btn(b,'编辑这组回忆').click();await btn(b,'删除这组回忆').click();await btn(b,'删除回忆').click();await saved(b);
+    await openBackup(b);const deleted=await reported(b);
+    assert(deleted<expected);assert.equal(await panel(b).locator('.backup-capacity-row').count(),0);
+    await a.waitForFunction(n=>Number(document.querySelector('.backup-capacity')?.dataset.bytes)===n,deleted);
+    // Simulate an older client that commits without broadcasting a summary,
+    // then closes. The stale tab must not show a false current total.
+    await b.evaluate(async()=>{
+      const {load,edit}=await import('/storage.js');
+      await edit(await load(),d=>{d.newExtension='older client';});
+    });
+    await b.close();await btn(a,'关闭').click();await saved(a);await openBackup(a);
+    await panel(a).getByText('资料已更新，重新打开 Repfolio 后查看',{exact:true}).waitFor();
+    assert.equal(await panel(a).getAttribute('data-bytes'),null);
+    await btn(a,'关闭').click();await saved(a);
+    console.log('Capacity overview: exact ZIP, restored and deleted data, cross-tab summary and honest stale fallback',browser.browserType().name());
+  }finally{await ctx.close();}
+}

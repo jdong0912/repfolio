@@ -128,6 +128,28 @@ async function readSnapshot(allowUpgrade) {
 
 export const load = () => readSnapshot(true);
 
+// A capacity sheet only needs to know whether its already-loaded media map
+// belongs to the latest commit. This probe must not read the media store or
+// initialize a missing database. Failure is an unavailable estimate, never a
+// reason to reset or alter the stored library.
+export async function readCapacityRevision(){
+  const db=await connect(indexedDB,false,2000);
+  try {
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction('state','readonly'), req=tx.objectStore('state').get('current');
+      tx.onabort=()=>reject(new Error(unavailable));
+      tx.oncomplete=()=>{
+        try {
+          const revision=req.result===undefined?0:req.result.revision;
+          check(Number.isSafeInteger(revision)&&revision>=0);
+          resolve(revision);
+        }catch(e){reject(e);}
+      };
+    });
+  }finally{db.close();}
+}
+
+
 export async function loadBackupSnapshot(minimumRevision) {
   // Backups may read, but must not initialize a vanished database. A fresh,
   // previously initialized empty library is valid; a rollback is not.

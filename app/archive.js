@@ -1,4 +1,4 @@
-import { fingerprint, storeWriter, readStore } from './zip-store.js';
+import { fingerprint, storeWriter, readStore, storeArchiveSize } from './zip-store.js';
 import {
   collections,
   isRecord,
@@ -7,7 +7,7 @@ import {
   validPath,
   validate,
 } from './model.js';
-import { momentPath, momentMime } from './moment-model.js';
+import { momentPath, momentMime, isVideoMoment } from './moment-model.js';
 import { verifyMomentFile } from './moment-media.js';
 import { types, verifyPhoto } from './photos.js';
 import { isPlanPreference } from './plan-model.js';
@@ -29,9 +29,7 @@ function verifySeed(manifest, data) {
     !(data.cable_metadata?.length) && !(data.cable_station_notes?.length) && !data.calendar_color_rules?.length && !data.gym_order && dayOrderCount(data) === 0 && workoutCount(data) === 0 && cardioCount(data) === 0),
   '初始资源包不能包含自建目录用法、绳索动作资料、训练记录或私人排序');
 }
-export async function pack({ data, media, manifest = {} }) {
-  validate(data, media);
-  verifySeed(manifest, data);
+function metadataFiles(data) {
   const files = { 'README.txt': encoder.encode(readme), 'schema.json': encode(schema) };
   const extra = { ...data };
   for (const table of collections) {
@@ -42,14 +40,11 @@ export async function pack({ data, media, manifest = {} }) {
   if (dayOrder.length) extra.session_day_order = Object.fromEntries(dayOrder);
   else delete extra.session_day_order;
   files['data/catalog.json'] = encode(extra);
-  const hashes={}, writer=storeWriter();
-  async function append(name,blob) {
-    const {sha,crc}=await fingerprint(blob,name);
-    hashes[name]=sha;writer.append(name,blob,crc);
-  }
-  for(const [name,bytes] of Object.entries(files)) await append(name,new Blob([bytes]));
-  for(const [name,blob] of media) await append(name,blob);
-  files['manifest.json'] = encode({
+  return files;
+}
+function manifestBytes(data,media,manifest,hashes) {
+  const dayOrder=dayOrderEntries(data);
+  return encode({
     ...manifest,
     format: 'repfolio',
     bundleVersion: 1,
@@ -67,6 +62,38 @@ export async function pack({ data, media, manifest = {} }) {
       workouts: workoutCount(data), cardio: cardioCount(data) },
     files: hashes,
   });
+}
+
+// Layout-only estimate: exact UTF-8 metadata and fixed-width SHA placeholders,
+// plus actual Blob sizes and the same STORE header accounting used by pack.
+// No decoding, checksum, original file read, or ZIP construction.
+export function estimateArchive({data,media,manifest={}}) {
+  const files=metadataFiles(data), sizes=new Map(), hashes={};
+  const placeholder='0'.repeat(64);
+  for(const [name,bytes] of Object.entries(files)){sizes.set(name,bytes.byteLength);hashes[name]=placeholder;}
+  for(const [name,blob] of media){sizes.set(name,blob.size);hashes[name]=placeholder;}
+  sizes.set('manifest.json',manifestBytes(data,media,manifest,hashes).byteLength);
+  const total=storeArchiveSize(sizes);
+  const parts=[0,0,0];
+  for(const group of data.moments??[])for(const item of group.items){
+    const amount=media.get(item.path).size+media.get(item.thumb).size;
+    parts[isVideoMoment(item)?1:0]+=amount;
+  }
+  parts[2]=total-parts[0]-parts[1];
+  return {total,parts};
+}
+export async function pack({ data, media, manifest = {} }) {
+  validate(data, media);
+  verifySeed(manifest, data);
+  const files=metadataFiles(data);
+  const hashes={}, writer=storeWriter();
+  async function append(name,blob) {
+    const {sha,crc}=await fingerprint(blob,name);
+    hashes[name]=sha;writer.append(name,blob,crc);
+  }
+  for(const [name,bytes] of Object.entries(files)) await append(name,new Blob([bytes]));
+  for(const [name,blob] of media) await append(name,blob);
+  files['manifest.json']=manifestBytes(data,media,manifest,hashes);
   const manifestBlob=new Blob([files['manifest.json']]);
   const {crc}=await fingerprint(manifestBlob,'manifest.json');
   writer.append('manifest.json',manifestBlob,crc);

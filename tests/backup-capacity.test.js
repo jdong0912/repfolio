@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {zipSync} from 'fflate';
-import {pack,unpack} from '../app/archive.js';
+import {pack,unpack,estimateArchive} from '../app/archive.js';
 import {readStore} from '../app/zip-store.js';
 import {validate,maxBytes} from '../app/model.js';
 import {capacityFixture} from './capacity-fixture.js';
@@ -19,7 +19,7 @@ test('near-512 MiB complete backup: bounded entry reads, original hashes, size c
   };
   try{
     const start=performance.now(),zip=await pack(snap);
-    assert(zip.size>505*1024*1024 && zip.size<maxBytes);
+    assert(zip.size>505*1024*1024 && zip.size<maxBytes);assert.equal(estimateArchive(snap).total,zip.size);
     const recovered=await unpack(zip,async()=>{});
     assert.deepEqual(recovered.data,snap.data);
     assert.equal(recovered.media.size,snap.media.size);
