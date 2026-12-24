@@ -136,6 +136,49 @@ async function swipeNav(p,ctx,engine,side,dx,dy=0,multi=false,photo=false) {
   await proto.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:engine==='webkit'?moved:[]});
   if(engine==='chromium'&&multi)await proto.send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
 }
+// A native touch can complete without the compatibility click (observed in
+// Chromium under concurrent CI). Force exactly that condition and still
+// require one, and only one, footer navigation. Keyboard/mouse stay native.
+async function exerciseFooterTap(p,ctx,engine) {
+  await story(p,3,0);
+  await p.evaluate(()=>{
+    const b=document.querySelector('.moment-next');
+    window.footerTrace={up:0,click:0,prevented:false};
+    b.addEventListener('pointerup',()=>window.footerTrace.up++,{once:true});
+    b.addEventListener('touchend',e=>{e.preventDefault();window.footerTrace.prevented=e.defaultPrevented;},{once:true,passive:false});
+    b.addEventListener('click',()=>window.footerTrace.click++,{once:true});
+  });
+  await tapNav(p,'next');await story(p,3,1);
+  const trace=await p.evaluate(()=>window.footerTrace);
+  assert.equal(trace.up,1);assert.equal(trace.click,0,'no compatibility click reaches footer action');
+  if(engine==='chromium')assert(trace.prevented,'touchend intentionally withheld the compatibility click');
+  // A canceled or dragged touch must not advance the story, and a fresh
+  // deliberate tap remains effective immediately.
+  assert.equal(await p.locator('.moment-next').evaluate(b=>{
+    const r=b.getBoundingClientRect(),xy={clientX:r.x+r.width/2,clientY:r.y+r.height/2},opts={...xy,bubbles:true,cancelable:true,pointerId:77,pointerType:'touch',isPrimary:true,button:0};
+    for(const type of ['pointerdown','pointercancel','pointerup'])b.dispatchEvent(new PointerEvent(type,opts));
+    return b.dispatchEvent(new MouseEvent('click',{...xy,bubbles:true,cancelable:true,detail:1}));
+  }),false,'canceled touch cannot later trigger a compatibility click');
+  await story(p,3,1);
+  await swipeNav(p,ctx,engine,'next',-75);await story(p,3,1);
+  await swipeNav(p,ctx,engine,'next',-75,0,true);await story(p,3,1);
+  if(engine==='chromium'){
+    const b=await p.locator('.moment-next').boundingBox(),at={id:1,x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)},cdp=await ctx.newCDPSession(p);
+    try {
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[at]});
+      // A real stationary release delayed by renderer load must not be
+      // classified as a dragged photo or require a second touch.
+      await p.evaluate(()=>{const end=performance.now()+800;while(performance.now()<end){}});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }finally{await cdp.detach();}
+    await story(p,3,2);
+  }else {await tapNav(p,'next');await story(p,3,2);}
+  await tapNav(p,'next');await story(p,3,2);
+  await p.locator('.moment-prev').focus();await p.keyboard.press('Enter');await story(p,3,1);
+  await p.locator('.moment-next').focus();await p.keyboard.press('Space');await story(p,3,2);
+  await p.locator('.moment-prev').click();await story(p,3,1);
+  await tapNav(p,'prev');await story(p,3,0);
+}
 async function exerciseStoryVideo(p,ctx,engine) {
   const node=p.locator('.moment-stage video');
   await node.waitFor();
@@ -249,6 +292,7 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     const editTargetPlaced=await btn(p,'编辑这个瞬间').boundingBox();
     assert(editTargetPlaced.width>=44&&editTargetPlaced.height>=44,'placed edit tap target');
     await btn(p,'查看照片 1').click();await story(p,3,0);await viewerLayout(p);await capture('viewer-photo',p.locator('.moment-viewer'));
+    await exerciseFooterTap(p,ctx,browser.browserType().name());
     await tapPhoto(p,'prev');await story(p,3,0);
     await tapNav(p,'next');await story(p,3,1);
     await tapPhoto(p,'prev');await story(p,3,0);

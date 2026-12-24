@@ -30,7 +30,7 @@ function viewer(group, start, current) {
   const p = sheet(group.gym_name || '瞬间', '关闭', 'view');
   p.dialog.classList.add('moment-viewer');
   const total=group.items.length, listeners=new AbortController(), options={signal:listeners.signal};
-  let at=start, active=null, press=null, suppressClick=false, suppressPhotoClickUntil=0, pageInactive=false;
+  let at=start, active=null, press=null, navClickGuard=null, suppressPhotoClickUntil=0, pageInactive=false;
   const inactive=()=>document.hidden||pageInactive;
   // Segments describe the selected item, not elapsed playback or visited items.
   const segments=group.items.map(()=>el('span','moment-story-segment'));
@@ -263,26 +263,48 @@ function viewer(group, start, current) {
   const navTarget=e=>e.target?.closest?.('.moment-nav');
   const onStage=e=>stage.contains(e.target);
   const photoTarget=e=>stage.dataset.kind==='photo'&&onStage(e);
+  // Some mobile engines dispatch a complete tap but withhold its compatibility
+  // click. Activate a valid footer touch on release, then consume only that
+  // same button's duplicate click; mouse/keyboard keep native activation.
+  function guardNav(button,e) {
+    navClickGuard={button,id:e.pointerId,x:e.clientX,y:e.clientY,until:performance.now()+600};
+  }
+  function cancelPress(e) {
+    if(press?.nav)guardNav(press.nav,{pointerId:press.id,clientX:press.x,clientY:press.y});
+    if(press?.photo||photoTarget(e)||performance.now()<suppressPhotoClickUntil)suppressPhotoClickUntil=performance.now()+600;
+    press=null;
+  }
   p.dialog.addEventListener('pointerdown',e=>{
-    if(!e.isPrimary){if(press?.photo||photoTarget(e))suppressPhotoClickUntil=performance.now()+600;press=null;suppressClick=true;return;}
-    suppressClick=false;suppressPhotoClickUntil=0;press=null;
-    if(e.button===0 && (navTarget(e)||photoTarget(e)))press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,started:performance.now(),photo:photoTarget(e)};
+    if(!e.isPrimary){cancelPress(e);return;}
+    navClickGuard=null;suppressPhotoClickUntil=0;press=null;
+    const nav=navTarget(e), photo=photoTarget(e);
+    if(e.button===0 && (nav||photo))press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,started:performance.now(),photo,nav};
   },{...options,capture:true,passive:true});
   p.dialog.addEventListener('pointermove',e=>{
     if(press?.id===e.pointerId && Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.moved=true;
   },{...options,passive:true});
   p.dialog.addEventListener('pointerup',e=>{
     if(press?.id!==e.pointerId)return;
-    const {x,y,moved,started,photo}=press;press=null;
-    const dx=e.clientX-x,dy=e.clientY-y;
-    suppressClick=moved||Math.hypot(dx,dy)>8||performance.now()-started>700;
-    if(photo&&suppressClick)suppressPhotoClickUntil=performance.now()+600;
-    if(Math.abs(dx)>42 && Math.abs(dx)>Math.abs(dy)*1.6)move(dx<0?1:-1);
+    const {x,y,moved,started,photo,nav}=press;press=null;
+    const dx=e.clientX-x,dy=e.clientY-y,dragged=moved||Math.hypot(dx,dy)>8;
+    if(nav) {
+      const inside=nav.contains(document.elementFromPoint(e.clientX,e.clientY));
+      if(e.pointerType==='touch'||dragged||!inside)guardNav(nav,e);
+      if(e.pointerType==='touch'&&!dragged&&inside&&nav.getAttribute('aria-disabled')!=='true')move(nav===prev?-1:1);
+      return;
+    }
+    if(photo&&(dragged||performance.now()-started>700))suppressPhotoClickUntil=performance.now()+600;
+    if(photo&&Math.abs(dx)>42&&Math.abs(dx)>Math.abs(dy)*1.6)move(dx<0?1:-1);
   },{...options,capture:true,passive:true});
-  p.dialog.addEventListener('pointercancel',()=>{if(press?.photo||performance.now()<suppressPhotoClickUntil)suppressPhotoClickUntil=performance.now()+600;press=null;suppressClick=true;},{...options,passive:true});
+  p.dialog.addEventListener('pointercancel',cancelPress,{...options,passive:true});
   p.dialog.addEventListener('click',e=>{
     if(e.detail===0)return;
-    if((navTarget(e)&&suppressClick)||(onStage(e)&&performance.now()<suppressPhotoClickUntil)){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;suppressPhotoClickUntil=0;return;}
+    const guard=navClickGuard;
+    const duplicate=guard&&navTarget(e)===guard.button&&performance.now()<guard.until&&
+      (e.pointerId===guard.id||Math.hypot(e.clientX-guard.x,e.clientY-guard.y)<=24);
+    if(duplicate||(onStage(e)&&performance.now()<suppressPhotoClickUntil)){
+      e.preventDefault();e.stopImmediatePropagation();navClickGuard=null;suppressPhotoClickUntil=0;return;
+    }
     if(photoTarget(e)) {
       const r=stage.getBoundingClientRect();
       move(e.clientX<r.left+r.width/2?-1:1);
@@ -293,7 +315,7 @@ function viewer(group, start, current) {
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}
   },options);
   function pauseForBackground() {
-    press=null;suppressClick=true;
+    press=null;navClickGuard=null;suppressPhotoClickUntil=0;
     const session=active;
     if(!session?.video||session.failed)return;
     session.suspended=true;session.attempt++;session.recovering=false;session.ownPause=false;stopClock(session);
