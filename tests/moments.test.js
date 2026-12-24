@@ -49,3 +49,18 @@ test('editing media does not refresh detached venue name or city after a rename'
   assert.deepEqual(momentVenue(old,'',venues),{gym_id:null,gym_name:'',city:''});
   assert.throws(()=>momentVenue(old,'missing',venues),/重新选择/);
 });
+
+test('journal picker stages sequentially against actual stored bytes including previews, without exposing partial selections',async()=>{
+  const {prepareMomentBatch}=await import('../app/moment-media.js');
+  const calls=[];
+  const selection=[{size:1000,stored:8,thumb:2},{size:500,stored:5,thumb:1}];
+  const prepare=async f=>{calls.push(f);return {files:[['full',{size:f.stored}],['thumb',{size:f.thumb}]]};};
+  assert.equal((await prepareMomentBatch(selection,16,()=>true,prepare)).length,2); // inputs would not fit
+  assert.deepEqual(calls,selection);
+  calls.length=0;
+  await assert.rejects(prepareMomentBatch([...selection,{size:1,stored:1,thumb:1}],15,()=>true,prepare),/512 MB/);
+  assert.deepEqual(calls,selection,'overflow stops before decoding later items');
+  calls.length=0;
+  assert.equal(await prepareMomentBatch(selection,16,()=>calls.length===0,prepare),null);
+  assert.equal(calls.length,1,'cancel while processing: no subsequent file decoded, no partial batch');
+});

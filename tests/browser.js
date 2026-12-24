@@ -1993,6 +1993,8 @@ const scenarios = {
     await largeBackupFlow({browser,options,open,openBackup,saved});
     const { momentsFlow } = await import('./moments-flow.js');
     await momentsFlow({browser, options, open, openBackup, pick, saved, exportBackup});
+    const { photoCompressionFlow } = await import('./moment-photo-compression-flow.js');
+    await photoCompressionFlow({browser, options, open, openBackup, pick, saved, exportBackup});
     const { primaryHeadingsFlow } = await import('./primary-headings-flow.js');
     await primaryHeadingsFlow({browser, options, open, openBackup, pick, saved, catalogRevision});
     const { gymVisitsFlow } = await import('./gym-visits-flow.js');

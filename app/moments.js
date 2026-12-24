@@ -4,7 +4,8 @@ import { photoURLs } from './photos.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { localWorkoutDate } from './workout-model.js';
 import { writeMoment, deleteMoment, isVideoMoment, momentVenue } from './moment-model.js';
-import { prepareMoment } from './moment-media.js';
+import { displayMediaSize } from './capacity-overview.js';
+import { prepareMomentBatch } from './moment-media.js';
 
 function action(symbol, label, fn, cls = 'moment-tool') {
   const b = button(symbol, fn, cls);
@@ -69,11 +70,20 @@ function editor(current, commit, original = null) {
   const picker = el('input'); picker.type='file'; picker.multiple=true;
   picker.accept='image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.heic,.heif,video/mp4,video/quicktime,video/webm,.mov'; picker.hidden=true;
   const choose=button('＋ 添加照片或视频',()=>picker.click(),'moment-pick');
-  const help=el('p','moment-limits','单个文件最多 24 MB · 视频最长 2 分钟');
+  const help=el('p','moment-limits','单个文件最多 24 MB · 大图按需缩至 2560 px · 视频最长 2 分钟');
   function draw() {
     strip.replaceChildren();
     draft.items.forEach((item,index)=>{
-      const thumb=el('img');thumb.alt='';thumb.src=urls.get(files.get(item.thumb) ?? state.media.get(item.thumb));
+      const preview=files.get(item.thumb) ?? state.media.get(item.thumb);
+      const media=files.get(item.path) ?? state.media.get(item.path);
+      const thumb=el('img');thumb.alt='';thumb.src=urls.get(preview);
+      const figure=el('figure','moment-edit-media',thumb);
+      if (media && preview) {
+        const value=displayMediaSize(media.size+preview.size);
+        const caption=el('figcaption','moment-media-size',value);
+        caption.setAttribute('aria-label','占用 '+value+'，含预览');
+        figure.append(caption);
+      }
       function swap(step) {
         [draft.items[index],draft.items[index+step]]=[draft.items[index+step],draft.items[index]];
         draw(); strip.children[index+step]?.querySelector(step===1?'.moment-later':'.moment-earlier')?.focus();
@@ -82,7 +92,7 @@ function editor(current, commit, original = null) {
       const b=action('›','后移第 '+(index+1)+' 项',()=>swap(1),'moment-later');
       a.disabled=index===0;b.disabled=index===draft.items.length-1;
       const remove=action('×','移除第 '+(index+1)+' 项',()=>{draft.items.splice(index,1);files.delete(item.path);files.delete(item.thumb);draw();});
-      strip.append(el('div','moment-edit-row',thumb,el('span','',isVideoMoment(item)?'视频':'照片'),a,b,remove));
+      strip.append(el('div','moment-edit-row',figure,el('span','',isVideoMoment(item)?'视频':'照片'),a,b,remove));
     });
   }
   picker.onchange=()=>{
@@ -92,10 +102,8 @@ function editor(current, commit, original = null) {
       // Reject the entire selection on any failure, retaining the existing draft.
       const removed=new Set((original?.items ?? []).filter(i=>!draft.items.some(j=>j.path===i.path)).flatMap(i=>[i.path,i.thumb]));
       const used=[...state.media,...files].reduce((a,[k,f])=>a+(removed.has(k)?0:f.size),0);
-      if (used+selected.reduce((a,f)=>a+f.size,0)>maxBytes) throw new Error('超出完整备份的 512 MB 容量，请减少媒体或缩短视频');
-      const prepared=[];
-      for(const file of selected) prepared.push(await prepareMoment(file));
-      if (!p.dialog.open) return;
+      const prepared=await prepareMomentBatch(selected,maxBytes-used,()=>p.dialog.open);
+      if (!prepared) return;
       for(const {item,files:blobs} of prepared){draft.items.push(item);for(const [k,v] of blobs) files.set(k,v);}
       draw();
     });

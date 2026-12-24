@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {empty,maxBytes} from '../app/model.js';
 import { estimateArchive,pack } from '../app/archive.js';
-import { displayCapacity } from '../app/capacity-overview.js';
+import { displayCapacity,displayMediaSize } from '../app/capacity-overview.js';
 import {capacityFixture} from './capacity-fixture.js';
 import {readFileSync} from 'node:fs';
 
@@ -43,4 +43,12 @@ test('capacity is exact ZIP layout math, with photo and video previews attribute
   assert.equal(numeric(tinyDisplay.parts[1]),1);
   assert.equal(numeric(tinyDisplay.total),tinyDisplay.parts.reduce((a,b)=>a+numeric(b),0));
   assert.equal(displayCapacity(result).unit,'MB');
+});
+
+test('per-media sizes and the capacity panel use identical rounding and units',()=>{
+  const mib=1024*1024;
+  for(const [n,want] of [[1,'0 KB'],[511,'0 KB'],[512,'1 KB'],[1536,'2 KB'],[mib-1,'1,024 KB'],[mib,'1 MB'],[mib*1.05,'1.1 MB'],[24*mib,'24 MB']]){
+    const bytes=Math.round(n), panel=displayCapacity({total:bytes,parts:[bytes,0,0]});
+    assert.equal(displayMediaSize(bytes),want);assert.equal(want,panel.total+' '+panel.unit);
+  }
 });
