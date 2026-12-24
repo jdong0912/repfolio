@@ -31,7 +31,6 @@ const glyph = (path) => {
 };
 const location = label => el('div','venue-location',glyph('M12 22C9 19 4.5 14 4.5 9.5A7.5 7.5 0 1 1 19.5 9.5C19.5 14 15 19 12 22ZM9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5'),el('span','',label));
 const keyOf = workoutActionKey;
-function itemName(item) { return item.candidates.map(c=>c.use||c.name).join(' / '); }
 
 export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
   let planId=null;
@@ -220,10 +219,20 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
     const live=el('span','gym-order-live');live.setAttribute('aria-live','polite');
     const announce=t=>{live.textContent=t;};
     let before=structuredClone(plan),touchGrip=false;
+    const data=current().data,directory=venuePlanCandidates(data,null);
+    // Ordinals describe the displayed order, not identity. Recompute on
+    // every move and rollback while leaving the persisted item IDs intact.
+    function numberRows(){
+      [...list.children].forEach((row,index)=>{
+        const number=index+1;
+        row.querySelector('.venue-sort-ordinal').textContent=String(number).padStart(2,'0');
+        row.querySelector('.gym-sort-grip').setAttribute('aria-label','调整第 '+number+' 项 '+row.dataset.sortLabel+' 的顺序');
+      });
+    }
     list.addEventListener('pointerdown',e=>{if(e.isPrimary)touchGrip=e.pointerType==='touch';});
     function place(row,next,handle,focus) {
       if(row.nextElementSibling===next||p.dialog.ariaBusy==='true'||!p.dialog.open)return;
-      const previous=row.nextElementSibling;list.insertBefore(row,next);
+      const previous=row.nextElementSibling;list.insertBefore(row,next);numberRows();
       const order=[...list.children].map(r=>r.dataset.id);
       let saved=false;
       p.run(async()=>{
@@ -231,7 +240,7 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
           await savePlan(before,current=>{const map=new Map(current.items.map(i=>[i.id,i]));current.items=order.map(id=>map.get(id));});
           before=structuredClone(plans().find(p=>p.id===plan.id));saved=true;
           announce('第 '+(order.indexOf(row.dataset.id)+1)+' 项');
-        }catch(error){list.insertBefore(row,previous);announce('未保存排序');throw error;}
+        }catch(error){list.insertBefore(row,previous);numberRows();announce('未保存排序');throw error;}
       }).then(()=>{if(saved&&focus&&p.dialog.open){handle.focus({preventScroll:true});row.scrollIntoView({block:'nearest'});}});
     }
     const armTap=postDragTap(p.dialog);
@@ -239,8 +248,14 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
       place:(...args)=>{if(touchGrip)armTap();place(...args);},grip:'.gym-sort-grip',singleTouch:true,enabled:()=>p.dialog.ariaBusy!=='true'});
     p.dialog.addEventListener('close',()=>gesture.dispose(),{once:true});
     for(const item of plan.items){
-      const row=el('li','gym-sort-item plan-sort-row',el('strong','',itemName(item)));
+      const first=item.candidates[0], rest=item.candidates.length-1;
+      const {name,use,status}=venueCandidateState(data,plan,first,directory);
+      const caption=candidateCopy(data,plan,first,directory);
+      const extra=rest?'另有 '+rest+' 个候选':'';
+      if(extra)caption.append(el('small','venue-sort-more',extra));
+      const row=el('li','gym-sort-item plan-sort-row venue-sort-row',el('span','plan-ordinal venue-sort-ordinal'),caption);
       row.dataset.id=item.id;
+      row.dataset.sortLabel=[use||name,use?name:'',extra,status].filter(Boolean).join('，');
       const nudge=delta=>{const sibling=delta<0?row.previousElementSibling:row.nextElementSibling;if(sibling)place(row,delta<0?sibling:sibling.nextElementSibling,grip,true);};
       const grip=button(gripIcon(),()=>{
         if(gesture.takeClick())return;
@@ -248,11 +263,11 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
         for(const [delta,label,sibling] of [[-1,'向上移',row.previousElementSibling],[1,'向下移',row.nextElementSibling]]){
           const choice=button(label,()=>{menu.dialog.close();nudge(delta);},'menu');choice.disabled=!sibling;menu.body.append(choice);
         }
-      },'gym-sort-grip');grip.setAttribute('aria-label','调整 '+itemName(item)+' 的顺序');
+      },'gym-sort-grip');
       grip.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();nudge(e.key==='ArrowUp'?-1:1);}};
       row.append(grip);list.append(row);
     }
-    p.body.append(list,live);
+    numberRows();p.body.append(list,live);
   }
   function render() {
     const data=current().data,all=plans(), plan=all.find(p=>p.id===planId);

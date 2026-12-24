@@ -142,3 +142,10 @@
 .venue-affected { color:var(--gray);font-size:.9rem;overflow-wrap:anywhere;padding-inline-start:20px; }
 
 .venue-item-editor input[type=number]::-webkit-inner-spin-button, .venue-item-editor input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none;margin:0; }
+
+/* Identity-bearing sort rows: reserve the grip even when an action or machine name wraps. */
+.plan-sort-list .venue-sort-row { grid-template-columns:24px minmax(0,1fr) 44px;gap:7px;padding-block:9px; }
+.venue-sort-ordinal { color:var(--gray);font-size:.75rem;font-weight:550;font-variant-numeric:tabular-nums; }
+.venue-sort-row .gym-sort-grip { grid-column:3; }
+.venue-sort-row .venue-candidate-copy { line-height:1.4; }
+.venue-sort-row .venue-sort-more { color:var(--gray);font-size:.76rem; }
