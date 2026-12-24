@@ -49,7 +49,12 @@
 .journey-bar { position:relative; display:block; width:59%; max-width:18px; border-radius:2px 2px 0 0; background:var(--faint); }
 /* Full column is hit-testable, even where its bar is empty. Leave native
    vertical panning and pinch zoom available on the chart. */
-.journey-grid { touch-action: pan-y pinch-zoom; user-select: none; cursor: ew-resize; -webkit-tap-highlight-color: transparent; }
+/* A press can begin on a tick or the row label, outside the bar grid.
+   Guard the whole chart surface, not the page's copyable text. */
+.journey-series, .journey-months {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.journey-grid { touch-action: pan-y pinch-zoom; cursor: ew-resize; -webkit-tap-highlight-color: transparent; }
 .journey-grid:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 2px; }
 .journey-bar[data-selected] { background:var(--ink); }
 .journey-bar-value { display:none; position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%); color:#fff; font-size:10px; font-weight:650; font-style:normal; line-height:1; white-space:nowrap; pointer-events:none; }

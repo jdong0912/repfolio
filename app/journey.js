@@ -191,7 +191,14 @@ function trends(s) {
       if (press?.type === 'touch' && (!e.touches.length || event === 'touchcancel')) reset();
     }, { ...options, capture: true, passive: true });
   }
-  for (const event of ['blur', 'pagehide', 'resize', 'contextmenu']) window.addEventListener(event, reset, options);
+  // A long press inspects a month. Do not let a chart callout steal the
+  // current preview; context menus on the rest of the page stay native.
+  window.addEventListener('contextmenu', e => {
+    if (e.target?.closest?.('.journey-series, .journey-months') && section.contains(e.target)) {
+      e.preventDefault();
+    } else reset();
+  }, options);
+  for (const event of ['blur', 'pagehide', 'resize']) window.addEventListener(event, reset, options);
   document.addEventListener('visibilitychange', reset, options);
   select(last, false);
   return { section, reset, destroy() { reset(); listeners.abort(); } };
