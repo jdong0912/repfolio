@@ -7,6 +7,128 @@ const snapshot=p=>p.evaluate(async()=>{const s=await (await import('/storage.js'
 const openEditor=p=>btn(p,'添加瞬间').click();
 const originalGym='Original Synthetic Gym · '+ '超长场馆名'.repeat(10);
 
+// Observe only the synthetic 24-photo picker. Do not schedule or replace any
+// application work: native functions receive the original arguments, and the
+// original encoder callback is invoked exactly once, on its original task.
+export async function observeManyPhotos(p, files, exercise) {
+  const probe=await p.evaluateHandle(count=>{
+    const editor=document.querySelector('.moment-editor'), picker=editor.querySelector('input[type=file]');
+    const now=performance.now(), events=[], urls=new Map(), images=new WeakMap(), canvases=new WeakMap();
+    const cleanups=[];
+    const record=(event,detail={})=>events.push({ms:Math.round(performance.now()-now),event,...detail});
+    const ordinal=file=>{
+      const match=/^many-(\d+)\.png$/.exec(file?.name??'');
+      const i=match?Number(match[1]):-1;
+      return i>=0&&i<count?i:null;
+    };
+    const status=()=>({open:editor.open,busy:editor.getAttribute('aria-busy'),inert:editor.querySelector('.body')?.inert,
+      rows:editor.querySelectorAll('.moment-edit-row').length,error:editor.querySelector('[role=alert]')?.textContent,
+      visibility:document.visibilityState});
+    let previous;
+    const state=()=>{
+      const current=status(), key=JSON.stringify(current);
+      if(key!==previous){previous=key;record('editor',current);}
+    };
+    const observer=new MutationObserver(state);
+    observer.observe(editor,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-busy','inert','open']});
+    state();
+    const onPicker=e=>{if(e.target===picker)record(e.type,{trusted:e.isTrusted,files:[...picker.files].map(f=>({i:ordinal(f),bytes:f.size,type:f.type}))});};
+    for(const name of ['input','change']) document.addEventListener(name,onPicker,true);
+    const visibility=()=>state();
+    document.addEventListener('visibilitychange',visibility);
+    const replace=(owner,name,wrap)=>{
+      const original=owner[name];
+      owner[name]=wrap(original);
+      cleanups.push(()=>{owner[name]=original;});
+    };
+    replace(URL,'createObjectURL',original=>function(file){
+      const url=Reflect.apply(original,this,arguments), i=ordinal(file);
+      if(i!==null){urls.set(url,i);record('object-url',{i,bytes:file.size,type:file.type});}
+      return url;
+    });
+    const src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+    Object.defineProperty(HTMLImageElement.prototype,'src',{...src,set(value){
+      if(urls.has(value)){
+        const i=urls.get(value);
+        images.set(this,i);record('image-start',{i});
+        const done=e=>{
+          this.removeEventListener('load',done,true);this.removeEventListener('error',done,true);
+          record('image-'+e.type,{i,width:this.naturalWidth,height:this.naturalHeight});
+        };
+        this.addEventListener('load',done,true);this.addEventListener('error',done,true);
+        cleanups.push(()=>{this.removeEventListener('load',done,true);this.removeEventListener('error',done,true);});
+      }
+      return Reflect.apply(src.set,this,[value]);
+    }});
+    cleanups.push(()=>Object.defineProperty(HTMLImageElement.prototype,'src',src));
+    // prepareMoment currently waits native image load rather than .decode().
+    // Match the canvas to the actual decoded source, not merely its ordering.
+    replace(CanvasRenderingContext2D.prototype,'drawImage',original=>function(image){
+      const result=Reflect.apply(original,this,arguments);
+      if(images.has(image))canvases.set(this.canvas,images.get(image));
+      return result;
+    });
+    let encode=0;
+    replace(HTMLCanvasElement.prototype,'toBlob',original=>function(callback,...args){
+      if(!canvases.has(this))return Reflect.apply(original,this,arguments);
+      const i=canvases.get(this), id=++encode, start=performance.now();
+      record('encode-start',{i,id,width:this.width,height:this.height,type:args[0]});
+      return Reflect.apply(original,this,[function(blob){
+        record('encode-done',{i,id,durationMs:Math.round(performance.now()-start),null:blob===null,bytes:blob?.size,type:blob?.type});
+        return Reflect.apply(callback,this,arguments);
+      },...args]);
+    });
+    const report=()=>{
+      state();
+      const last=editor.querySelectorAll('.moment-edit-row')[count-1], rect=last?.getBoundingClientRect();
+      return {elapsedMs:Math.round(performance.now()-now),status:status(),
+        lastRowVisible:!!(rect?.width&&rect?.height&&getComputedStyle(last).visibility!=='hidden'),events:[...events]};
+    };
+    const dispose=()=>{
+      observer.disconnect();
+      for(const name of ['input','change'])document.removeEventListener(name,onPicker,true);
+      document.removeEventListener('visibilitychange',visibility);
+      for(const undo of cleanups.reverse())undo();
+    };
+    return {report,dispose};
+  },files.length);
+  const start=Date.now();
+  // A stuck renderer must not turn a diagnostic into a second unbounded wait.
+  const bounded=async(fn,ms=1500)=>{
+    let timer;
+    try{return await Promise.race([fn(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('diagnostic query deadline')),ms);})]);}
+    finally{clearTimeout(timer);}
+  };
+  const read=()=>bounded(()=>probe.evaluate(o=>o.report()));
+  const print=(phase,result)=>console.log('MOMENT_24_DIAGNOSTIC',JSON.stringify({phase,...result}));
+  try {
+    // The original picker and its existing 10s visibility assertion remain
+    // authoritative. No import retry, no change to the default timeout.
+    await exercise();
+    try {print('passed',await read());} catch {print('passed-probe-unavailable',{});}
+  } catch(originalError) {
+    let result;
+    try{result=await read();print('failed-original-deadline',result);}
+    catch{print('failed-original-deadline-probe-unavailable',{});}
+    const deadline=start+45000;
+    // Diagnostic only: capture healthy late completion or an actual importer
+    // error. Neither result can waive the original assertion.
+    try{
+      while(Date.now()<deadline&&(!result||result.status.busy==='true'||(!result.status.error&&result.status.rows<files.length))){
+        await new Promise(resolve=>setTimeout(resolve,Math.min(500,Math.max(0,deadline-Date.now()))));
+        if(Date.now()>=deadline)break;
+        result=await bounded(()=>probe.evaluate(o=>o.report()),Math.min(1500,Math.max(1,deadline-Date.now())));
+        if(!result.status.open)break;
+      }
+      print('failed-final-observation',result??{unavailable:true});
+    }catch{print('failed-final-observation-unavailable',{});}
+    throw originalError;
+  } finally {
+    try{await bounded(()=>probe.evaluate(o=>o.dispose()));}catch{}
+    try{await bounded(()=>probe.dispose());}catch{}
+  }
+}
+
 async function editorLayout(p) {
   const initial=p.viewportSize();
   for (const [width,large] of [[320,false],[375,false],[390,false],[430,false],[390,true]]) {
@@ -355,8 +477,12 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     state=await snapshot(p);assert(!state.data.moments);assert.equal(state.paths.length,0);
     await openEditor(p);
     const addPhotos=async(files,count)=>{
-      await p.locator('.moment-editor input[type=file]').setInputFiles(files);
-      await p.locator('.moment-edit-row').nth(count-1).waitFor();
+      const selectAndWait=async()=>{
+        await p.locator('.moment-editor input[type=file]').setInputFiles(files);
+        await p.locator('.moment-edit-row').nth(count-1).waitFor();
+      };
+      if(count===24)await observeManyPhotos(p,files,selectAndWait);
+      else await selectAndWait();
       await btn(p,'保存').click();await saved(p);
     };
     await addPhotos([photos[0],allPhotos[3]],2);
