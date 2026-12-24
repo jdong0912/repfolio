@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {empty, validate, references, canImport, remove} from '../app/model.js';
+import {writeMoment, deleteMoment, momentPaths} from '../app/moment-model.js';
+import {pack,unpack} from '../app/archive.js';
+import {unzipSync,zipSync} from 'fflate';
+
+const file=(arr,type)=>new Blob([new Uint8Array(arr)],{type});
+function one(id='one',date='2030-04-01') {
+  return {id,date,gym_id:null,gym_name:'',city:'',items:[{path:'moments/'+id+'.png',thumb:'moments/'+id+'-thumb.jpg',width:8,height:4}]};
+}
+function blobs(group) {
+  return new Map(group.items.flatMap(i=>[[i.path,file([137,80,78,71,13,10,26,10,0],'image/png')],
+    [i.thumb,file([255,216,255,0],'image/jpeg')]]));
+}
+test('moments append without overwriting same visit, preserve venue snapshots and keep orphan cleanup scoped',()=>{
+  const d=empty(),m=new Map(),g=one();d.gyms.push({id:'gym',name:'Synthetic',city:'Test',cover_image:null});
+  Object.assign(g,{gym_id:'gym',gym_name:'Synthetic',city:'Test'});writeMoment(d,m,null,g,blobs(g));
+  const g2={...one('two'),gym_id:'gym',gym_name:g.gym_name,city:g.city};
+  const stale=structuredClone(g);writeMoment(d,m,null,g2,blobs(g2));validate(d,m);
+  assert.equal(d.moments.length,1);assert.equal(d.moments[0].items.length,2);
+  assert.throws(()=>writeMoment(d,m,stale,stale),/已更新/);assert.throws(()=>deleteMoment(d,stale),/已更新/);
+  remove(d,'gyms','gym');validate(d,m);assert.equal(d.moments[0].gym_name,'Synthetic');assert.equal(canImport({data:d,media:m}),false);
+  const kept=structuredClone(d.moments[0]);kept.items.reverse();writeMoment(d,m,structuredClone(d.moments[0]),kept);
+  assert.deepEqual(d.moments[0].items,kept.items);assert.equal(references(d).size,4);
+  deleteMoment(d,structuredClone(d.moments[0]));assert.equal(Object.hasOwn(d,'moments'),false);assert.equal(momentPaths(d).length,0);
+});
+test('full ZIP guards missing, shared, oversized media and verifies exact private asset bytes and new counts',async()=>{
+  const d=empty(),g=one(),m=blobs(g);d.moments=[g];
+  const before=structuredClone(d);const blob=await pack({data:d,media:m});const restored=await unpack(blob);
+  assert.deepEqual(d,before);assert.deepEqual(restored.data,d);assert.equal(restored.manifest.counts.moments,1);
+  for(const [p,f] of m) assert.deepEqual(await restored.media.get(p).arrayBuffer(),await f.arrayBuffer());
+  const z=unzipSync(new Uint8Array(await blob.arrayBuffer()));const manifest=JSON.parse(new TextDecoder().decode(z['manifest.json']));
+  manifest.counts.moments=2;z['manifest.json']=new TextEncoder().encode(JSON.stringify(manifest));
+  await assert.rejects(unpack(new Blob([zipSync(z,{level:0})])),/回忆数量/);
+  await assert.rejects(pack({data:d,media:m,manifest:{kind:'seed'}}),/初始资源包/);
+  assert.throws(()=>validate({...d,moments:[{...g,items:[...g.items,...g.items]}]},m));
+  assert.throws(()=>validate(d,new Map()));assert.throws(()=>validate({...d,moments:[{...g,date:'2026-02-30'}]},m));
+  const large=new Map(m);large.set(g.items[0].path,new Blob([new Uint8Array(64*1024*1024)],{type:'image/png'}));
+  assert.throws(()=>validate(d,large),/备份|媒体/);
+  await assert.rejects(unpack(await pack({data:d,media:new Map([...m].map(([k,v])=>[k,k.endsWith('.jpg')?new Blob(['bad'],{type:v.type}):v]))})),/损坏/);
+});

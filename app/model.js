@@ -1,3 +1,4 @@
+import { momentPaths, momentPath, validateMoments } from './moment-model.js';
 import { validatePlans, emptyPlanPreference } from './plan-model.js';
 import { cableBuiltins, cableDirectory, cableOriginalBuiltins, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
 import { validateCardio } from './cardio-model.js';
@@ -143,6 +144,7 @@ export function references(data) {
       ...(data.cable_metadata ?? []).map((row) => row.image),
       ...data.gyms.map((g) => g.cover_image),
       ...workoutImages(data),
+      ...momentPaths(data),
     ].filter((p) => p != null)
   );
 }
@@ -276,9 +278,10 @@ export function validate(data, media) {
     check(!pairs.has(key), '健身房关联重复');
     pairs.add(key);
   }
+  validateMoments(data, media);
   const paths = references(data);
   check(
-    paths.size === media.size && [...paths].every((p) => validPath(p) && media.has(p)),
+    paths.size === media.size && [...paths].every((p) => (validPath(p) || momentPath(p)) && media.has(p)),
     '图片缺失或引用无效'
   );
   check(media.size <= 4088, '图片数量过多，无法完整备份');
@@ -286,7 +289,7 @@ export function validate(data, media) {
   check(
     bytes + new Blob([JSON.stringify(data, null, 2)]).size <
       maxBytes - 512 * 1024 - media.size * 512,
-    '资料超出备份容量，请缩小图片'
+    data.moments?.length ? '资料超出完整备份的 64 MB 容量，请减少媒体或缩短视频' : '资料超出备份容量，请缩小图片'
   );
 }
 

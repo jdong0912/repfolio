@@ -24,8 +24,8 @@ export function backups({ current, captureBackup, importInitial }) {
     ((data.workouts?.length ?? 0) + (data.cardio?.length ?? 0)) +
     ' 次训练 · ' +
     (data.training_ideas?.length ? data.training_ideas.length + ' 套训练思路 · ' : '') +
-    media.size +
-    ' 张图片';
+    (data.moments?.length ? data.moments.length + ' 组回忆 · ' +
+      ([...media.keys()].filter(p => !p.startsWith('moments/')).length + data.moments.reduce((n,g) => n + g.items.length, 0)) + ' 个媒体文件' : media.size + ' 张图片');
   let url;
   function clearDownload() {
     if (url) URL.revokeObjectURL(url);
