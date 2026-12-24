@@ -11,6 +11,7 @@ import { gymDisplayOrder } from './gym-order.js';
 import { calendarSessions, dateLabel, groupWorkoutDates, workoutRecordRow } from './workout-calendar.js';
 import { mountGymFilters } from './gym-filters.js';
 import { catalogFilterIcon } from './list.js';
+import { momentTimeline } from './moments.js';
 
 function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
@@ -306,7 +307,27 @@ function gymDetail(id, options, resume) {
       p.dialog.scrollTop = position.historyScroll;
     }
   }
-  const management = el('div', '', history,
+  const momentsLabel = el('span');
+  const momentsEntry = button(momentsLabel, showMoments, 'menu gym-moments-entry');
+  momentsEntry.append(el('i', 'arrow'));
+  function gymMoments() {
+    const latest = current().data;
+    const groups = latest.gyms.some(row => row.id === id) ?
+      (latest.moments ?? []).filter(group => group.gym_id === id) : [];
+    momentsLabel.textContent = '瞬间 · ' + groups.length;
+    return groups;
+  }
+  gymMoments();
+  function showMoments() {
+    const groups = gymMoments();
+    const body = el('div', 'gym-moments', hint(gym.name));
+    const timeline = groups.length ? momentTimeline(current, null, { groups, readOnly: true }) : null;
+    body.append(timeline ? timeline.section : hint('还没有关联到这家健身房的瞬间'));
+    p.replace('瞬间', body, null, momentsEntry, {
+      backLabel: '返回', backdrop: 'view', onLeave: timeline?.destroy,
+    });
+  }
+  const management = el('div', '', history, momentsEntry,
     el('div', 'gym-detail-heading', equipmentHeading, manage), equipmentBody,
     el('div', 'gym-detail-danger', deleteGym));
   const close = p.dialog.querySelector('.bar-tools button');
