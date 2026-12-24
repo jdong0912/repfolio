@@ -5,16 +5,39 @@ import {testDevice} from './test-device.js';
 const btn=(p,s)=>p.getByRole('button',{name:s,exact:true}).last();
 const snapshot=p=>p.evaluate(async()=>{const s=await (await import('/storage.js')).load();return {data:s.data,revision:s.revision,paths:[...s.media.keys()]};});
 const openEditor=p=>btn(p,'添加回忆').click();
+const originalGym='Original Synthetic Gym · '+ '超长场馆名'.repeat(10);
+
+async function editorLayout(p) {
+  const initial=p.viewportSize();
+  for (const [width,large] of [[320,false],[375,false],[390,false],[430,false],[390,true]]) {
+    await p.setViewportSize({width,height:initial.height});
+    await p.evaluate(large=>document.documentElement.style.fontSize=large?'22px':'',large);
+    const g=await p.locator('.moment-edit-fields').evaluate(row=>{
+      const rect=n=>n.getBoundingClientRect().toJSON();
+      const [date,gym]=row.querySelectorAll('input[type=date],select');
+      return {row:rect(row),date:rect(date),gym:rect(gym),labels:[...row.children].map(rect),
+        scroll:row.scrollWidth,client:row.clientWidth};
+    });
+    const {date:a,gym:b,labels:[l,r]}=g, near=(x,y)=>Math.abs(x-y)<=1;
+    assert(near(a.height,b.height) && a.height>=44 && near(a.width,b.width),'equal touch boxes');
+    assert(near(a.x,l.x) && near(b.x,r.x) && near(a.right,l.right) && near(b.right,r.right));
+    assert(g.scroll<=g.client+1 && a.x>=g.row.x-1 && b.right<=g.row.right+1,'controls within the sheet');
+    if(width===320 || large) assert(near(a.x,b.x) && b.y>a.bottom && r.y>=a.bottom+8,'stack without clipping');
+    else assert(near(l.y,r.y) && near(a.y,b.y) && near(a.bottom,b.bottom) && near(b.x-a.right,12),'aligned controls with real gutter');
+  }
+  await p.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
+  await p.setViewportSize(initial);
+}
 // Only unrelated gym setup/renaming is seeded. All moment writes use the actual editor.
 async function setSyntheticGym(p, renamed=false) {
-  await p.evaluate(async renamed=>{
+  await p.evaluate(async ({renamed,originalGym})=>{
     const {load,edit}=await import('/storage.js');
     await edit(await load(),d=>{
-      const name=renamed?'Renamed Test Gym':'Original Test Gym',city=renamed?'New City':'Original City';
+      const name=renamed?'Renamed Test Gym':originalGym,city=renamed?'New City':'Original City';
       if(renamed) Object.assign(d.gyms.find(g=>g.id==='test-gym'),{name,city});
       else d.gyms.push({id:'test-gym',name,city,cover_image:null});
     });
-  },renamed);
+  },{renamed,originalGym});
   await p.reload();await p.locator('body[data-offline=ready]').waitFor();await btn(p,'历程').click();
 }
 
@@ -26,20 +49,22 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     const capture=async(name,loc)=>{if(process.env.MOMENT_SCREENSHOTS) await loc.screenshot({path:process.env.MOMENT_SCREENSHOTS+'/'+name+'.png'});};
     await capture('empty',p.locator('.moment-album'));
     const images=await p.evaluate(()=>{
-      return [[195,240,'#687954'],[240,160,'#ae7148'],[250,180,'#475d74']].map(([w,h,col])=>{
+      return [[195,240,'#687954'],[240,160,'#ae7148'],[250,180,'#475d74'],[201,240,'#627078']].map(([w,h,col])=>{
         const c=document.createElement('canvas');c.width=w;c.height=h;
         const x=c.getContext('2d');x.fillStyle=col;x.fillRect(0,0,w,h);
         x.fillStyle='#f1dbbb';x.beginPath();x.arc(w*.66,h*.35,w*.17,0,Math.PI*2);x.fill();
         return c.toDataURL('image/png').split(',')[1];
       });
     });
-    const photos=images.map((b,i)=>({name:i+'.png',mimeType:'image/png',buffer:Buffer.from(b,'base64')}));
+    const allPhotos=images.map((b,i)=>({name:i+'.png',mimeType:'image/png',buffer:Buffer.from(b,'base64')}));
+    const photos=allPhotos.slice(0,3);
     await openEditor(p);await btn(p,'保存').click();await p.getByRole('alert').filter({hasText:'请选择日期'}).waitFor();
     await p.locator('.moment-editor input[type=file]').setInputFiles(photos);
     await p.locator('.moment-edit-row').nth(2).waitFor();await capture('create',p.locator('.moment-editor'));await btn(p,'取消').click();await saved(p);
     assert.deepEqual(await snapshot(p),initial);
     await setSyntheticGym(p);
     await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');await p.locator('.moment-editor').getByRole('combobox',{name:'健身房',exact:true}).selectOption('test-gym');
+    await editorLayout(p);
     await p.locator('.moment-editor input[type=file]').setInputFiles(photos);
     await p.locator('.moment-edit-row').nth(2).waitFor();await btn(p,'保存').click();await saved(p);
     const committed=await snapshot(p);assert.equal(committed.data.moments.length,1);assert.equal(committed.paths.length,6);
@@ -52,8 +77,8 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     }
     await btn(p,'查看照片 1').click();await btn(p,'下一张').click();await btn(p,'关闭').click();await saved(p);
     await setSyntheticGym(p,true);
-    await btn(p,'编辑这组回忆').click();await capture('edit',p.locator('.moment-editor'));await btn(p,'后移第 1 项').click();await btn(p,'保存').click();await saved(p);
-    let state=await snapshot(p);assert.equal(state.data.moments[0].gym_name,'Original Test Gym');assert.equal(state.data.moments[0].city,'Original City');assert.equal(state.data.moments[0].items[0].path,committed.data.moments[0].items[1].path);
+    await btn(p,'编辑这组回忆').click();await capture('edit',p.locator('.moment-editor'));await editorLayout(p);await btn(p,'后移第 1 项').click();await btn(p,'保存').click();await saved(p);
+    let state=await snapshot(p);assert.equal(state.data.moments[0].gym_name,originalGym);assert.equal(state.data.moments[0].city,'Original City');assert.equal(state.data.moments[0].items[0].path,committed.data.moments[0].items[1].path);
     await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');await p.locator('.moment-editor').getByRole('combobox',{name:'健身房',exact:true}).selectOption('test-gym');
     const engine=browser.browserType().name(), ext=engine==='chromium'?'webm':'mp4';
     const video=await readFile(new URL('./synthetic-moment.'+ext,import.meta.url));
@@ -80,5 +105,25 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     await btn(p,'删除这组回忆').click();await btn(p,'删除回忆').click();await saved(p);
     console.log('Moment creation/edits/gallery/complete ZIP',engine,'verified video:',ext);
     state=await snapshot(p);assert(!state.data.moments);assert.equal(state.paths.length,0);
+    await openEditor(p);
+    const addPhotos=async(files,count)=>{
+      await p.locator('.moment-editor input[type=file]').setInputFiles(files);
+      await p.locator('.moment-edit-row').nth(count-1).waitFor();
+      await btn(p,'保存').click();await saved(p);
+    };
+    await addPhotos([photos[0],allPhotos[3]],2);
+    const pairGeometry=async index=>p.locator('.moment-n2').nth(index).evaluate(async grid=>{
+      const imgs=[...grid.querySelectorAll('img')];await Promise.all(imgs.map(i=>i.decode()));
+      return imgs.map(img=>{const box=img.getBoundingClientRect();
+        return {top:box.top,bottom:box.bottom,aspect:box.width/box.height,natural:img.naturalWidth/img.naturalHeight};});
+    });
+    for(const width of [320,390,430]) {
+      await p.setViewportSize({width,height:820});const [a,b]=await pairGeometry(0);
+      assert(Math.abs(a.top-b.top)<1 && Math.abs(a.bottom-b.bottom)<1,'similar photos meet both edges');
+      assert([a,b].every(i=>Math.abs(i.aspect-i.natural)<.012),'whole images retain their proportions');
+    }
+    await btn(p,'编辑这组回忆').click();await addPhotos([photos[0],photos[1]],4);
+    const [a,b]=await pairGeometry(1);
+    assert(a.top-b.top>=5 && a.top-b.top<=7,'unlike photos retain the intentional stagger');
   } finally {await ctx.close();}
 }

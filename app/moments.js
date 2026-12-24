@@ -115,7 +115,12 @@ function collage(items, tile) {
   const ratio = i => items[i].width / items[i].height;
   function band(n, i, kind = 'n' + n) {
     const grid = el('div','moment-grid moment-' + kind);
-    if (n === 2) grid.style.gridTemplateColumns = ratio(i) + 'fr ' + ratio(i+1) + 'fr';
+    if (n === 2) {
+      const a=ratio(i), b=ratio(i+1);
+      grid.style.gridTemplateColumns=a+'fr '+b+'fr';
+      // Matched prints have flush edges. Keep the offset only for visibly different shapes.
+      if (Math.min(a,b)/Math.max(a,b)<.9) grid.classList.add('moment-pair-staggered');
+    }
     if (n === 3) {
       const a=ratio(i), b=ratio(i+1), c=ratio(i+2), side=b*c/(b+c);
       grid.style.aspectRatio=String(a+side);
