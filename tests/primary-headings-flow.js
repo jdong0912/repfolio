@@ -152,9 +152,26 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         return {id,x:Math.round(b.x+(index+.5)*b.width/12),y:Math.round(b.y+(altY?6:b.height/2))};
       };
       await verify(11,false);
+      // Trusted mouse word-selection on a chart tick must not select the
+      // number, while adjacent ordinary text remains copyable.
+      const selectedText=()=>p.evaluate(()=>String(getSelection()).trim());
+      await p.locator('.journey-trend-head h2').dblclick({position:{x:8,y:8}});
+      assert((await selectedText()).length>0, 'ordinary text next to chart remains selectable');
+      await p.evaluate(()=>getSelection().removeAllRanges());
+      const tick=p.locator('.journey-axis span').nth(2);
+      await tick.dblclick();
+      assert.equal(await selectedText(),'', 'axis text must not become a selection');
+      const menuAllowed=loc=>loc.evaluate(n=>n.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true})));
+      assert.equal(await menuAllowed(tick),false);
+      assert.equal(await menuAllowed(p.locator('.journey-months span').first()),false);
+      assert.equal(await menuAllowed(p.locator('.journey-trend-head h2')),true);
       for(const row of [0,1,2]){
         const a=await point(row,3,true); // zero/short values, tap above any bars
         await touch('touchStart',[a]); await verify(3,true);
+        if(row===0) {
+          assert.equal(await menuAllowed(grids.nth(row)),false);
+          await verify(3,true); // a long-press menu attempt does not cancel or reset the scrub
+        }
         if(row===0&&process.env.JOURNEY_SHOTS) await p.screenshot({path:join(process.env.JOURNEY_SHOTS,engine+'-'+width+'-scrub-short.png')});
         await touch('touchMove',[await point(row,7,true)]); await verify(7,true);
         if(row===0&&process.env.JOURNEY_SHOTS) await p.screenshot({path:join(process.env.JOURNEY_SHOTS,engine+'-'+width+'-scrub.png')});
