@@ -192,6 +192,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await click(page,'更多');
     await click(page,'抹掉全部数据');
     await click(page.getByRole('dialog',{name:'抹掉全部数据',exact:true}),'继续');
+    await page.getByRole('dialog',{name:'确认抹掉全部数据'}).getByRole('textbox').fill('抹掉全部数据');
     await click(page.getByRole('dialog',{name:'确认抹掉全部数据',exact:true}),'抹掉全部数据');
     await saved(page);
     await page.reload();
@@ -312,12 +313,16 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     assert.deepEqual(await inspect(null), initial);
     await click(first(), '继续');
     const concurrent = await inspect(5);
+    assert.equal(await second().getByRole('button',{name:'抹掉旧版资料',exact:true}).isEnabled(),false);
+    await second().getByRole('textbox').fill('抹掉旧版资料');
     await click(second(), '抹掉旧版资料');
     await second().getByText(/资料已在其他窗口更新/).waitFor();
     assert.deepEqual(await inspect(null), concurrent);
     await older.reload();
     await click(older, '抹掉旧版资料');
     await click(first(), '继续');
+    assert.equal(await second().getByRole('button',{name:'抹掉旧版资料',exact:true}).isEnabled(),false);
+    await second().getByRole('textbox').fill('抹掉旧版资料');
     await click(second(), '抹掉旧版资料');
     await older.locator('#records-view .workout-calendar').waitFor();
     assert.deepEqual(await inspect(null), {
