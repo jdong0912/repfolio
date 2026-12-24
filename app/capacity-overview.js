@@ -82,14 +82,16 @@ export function capacityMonitor(current){
   };
 }
 
-// Round to a common tenth of a MiB. Distribute the remainder so the visible
-// categories add to the visible total, even for very small archives.
+// A single display unit per estimate: integer KiB below one MiB, otherwise
+// tenths of a MiB. Allocate the nearest rounded total via largest remainder,
+// so the categories visibly add up without exaggerating an almost empty ZIP.
 export function displayCapacity(value){
-  const exact=value.parts.map(n=>n/MiB*10), units=exact.map(Math.floor);
-  const total=Math.ceil(value.total/MiB*10);
+  const small=value.total<MiB, scale=small?1024:MiB/10, divisor=small?1:10;
+  const exact=value.parts.map(n=>n/scale), units=exact.map(Math.floor);
+  const total=Math.round(value.total/scale);
   const order=exact.map((n,i)=>i).sort((a,b)=>(exact[b]-units[b])-(exact[a]-units[a])||a-b);
   for(let n=total-units.reduce((a,b)=>a+b,0),i=0;n>0;n--,i++)units[order[i%3]]++;
-  return {total:format(total/10),parts:units.map(n=>format(n/10)),limit:format(maxBytes/MiB)};
+  return {total:format(total/divisor),parts:units.map(n=>format(n/divisor)),unit:small?'KB':'MB',limit:format(maxBytes/MiB)};
 }
 
 export function capacitySection(panel, monitor){
@@ -107,7 +109,7 @@ export function capacitySection(panel, monitor){
     meter.hidden=detail.hidden=!value;
     if(!value){total.textContent=message;return;}
     const display=displayCapacity(value);
-    total.textContent='约 '+display.total+' MB / '+display.limit+' MB';
+    total.textContent='约 '+display.total+' '+display.unit+' / '+display.limit+' MB';
     // Numeric data attributes are convenient for accessibility-independent
     // regression assertions; the visible values use a common rounding rule.
     section.dataset.bytes=String(value.total);
@@ -117,7 +119,7 @@ export function capacitySection(panel, monitor){
       const fill=el('span','backup-capacity-fill '+colors[i]);
       fill.style.width=Math.min(100,amount/maxBytes*100)+'%';meter.append(fill);
       if(!hasMoments||!amount)continue;
-      const row=el('div','backup-capacity-row',el('span','backup-capacity-label',el('i','backup-capacity-dot '+colors[i]),labels[i]),el('span','',display.parts[i]+' MB'));
+      const row=el('div','backup-capacity-row',el('span','backup-capacity-label',el('i','backup-capacity-dot '+colors[i]),labels[i]),el('span','',display.parts[i]+' '+display.unit));
       row.dataset.bytes=String(amount);row.dataset.kind=colors[i];detail.append(row);
     }
     warning.hidden=value.total<maxBytes*.9;

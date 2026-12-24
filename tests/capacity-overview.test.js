@@ -35,4 +35,12 @@ test('capacity is exact ZIP layout math, with photo and video previews attribute
   const size=estimateArchive(emptySnapshot);
   assert.deepEqual(size.parts,[0,0,size.total]);
   assert.equal(size.total,(await pack(emptySnapshot)).size);
+  assert.equal(displayCapacity(size).unit,'KB');
+  assert.equal(numeric(displayCapacity(size).total),Math.round(size.total/1024));
+  const tiny={total:35248+1432+234415,parts:[234415,1432,35248]};
+  const tinyDisplay=displayCapacity(tiny);
+  assert.equal(tinyDisplay.unit,'KB');
+  assert.equal(numeric(tinyDisplay.parts[1]),1);
+  assert.equal(numeric(tinyDisplay.total),tinyDisplay.parts.reduce((a,b)=>a+numeric(b),0));
+  assert.equal(displayCapacity(result).unit,'MB');
 });
