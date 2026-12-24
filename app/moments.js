@@ -30,7 +30,7 @@ function viewer(group, start, current) {
   const p = sheet(group.gym_name || '瞬间', '关闭', 'view');
   p.dialog.classList.add('moment-viewer');
   const total=group.items.length, listeners=new AbortController(), options={signal:listeners.signal};
-  let at=start, active=null, press=null, suppressClick=false, pageInactive=false;
+  let at=start, active=null, press=null, suppressClick=false, suppressPhotoClickUntil=0, pageInactive=false;
   const inactive=()=>document.hidden||pageInactive;
   // Segments describe the selected item, not elapsed playback or visited items.
   const segments=group.items.map(()=>el('span','moment-story-segment'));
@@ -50,37 +50,22 @@ function viewer(group, start, current) {
   },'moment-sound');
   sound.hidden=true;
   const stamp=el('time','',group.date.replaceAll('-','.'));stamp.dateTime=group.date;
-  const controls=el('div','moment-controls',stamp);
+  const controls=el('div','moment-controls',prev,stamp,next);
+  controls.toggleAttribute('data-single',total===1);
   p.dialog.prepend(progress);p.dialog.querySelector('.bar-tools').prepend(sound);
-  stage.append(prev,surface,next);
+  stage.append(surface);
   p.body.append(stage,controls,status);
 
-  // Keep the largest naturally contained video, without ever layering a
-  // navigation hit region on its native controls. Use existing letterbox
-  // space if it can fit a finger; otherwise the date row supplies the pads.
-  function placeNavigation(parent) {
-    if(prev.parentElement===parent)return;
-    const focused=[prev,next].includes(document.activeElement)?document.activeElement:null;
-    parent.prepend(prev);parent.append(next);
-    if(focused)focused.focus({preventScroll:true});
-  }
+  // Keep the largest naturally contained video. Navigation stays in the
+  // fixed date row for every item and never overlays native media controls.
   function layout() {
-    const item=group.items[at], video=isVideoMoment(item);
-    if(!video) {
-      stage.dataset.navigation='photo';controls.dataset.navigation='none';
-      placeNavigation(stage);return;
-    }
+    const item=group.items[at];
+    if(!isVideoMoment(item))return;
     const w=stage.clientWidth,h=stage.clientHeight;
     if(!w||!h)return;
     const ratio=item.width/item.height, width=Math.min(w,h*ratio),height=width/ratio;
-    const side=(w-width)/2,lower=(h-height)/2;
     stage.style.setProperty('--story-video-width',width+'px');
     stage.style.setProperty('--story-video-height',height+'px');
-    stage.style.setProperty('--story-side',side+'px');
-    stage.style.setProperty('--story-letterbox',lower+'px');
-    const where=side>=44?'sides':lower>=44?'letterbox':'footer';
-    stage.dataset.navigation=where;controls.dataset.navigation=where==='footer'?'footer':'none';
-    placeNavigation(where==='footer'?controls:stage);
   }
   const resize=new ResizeObserver(layout);resize.observe(stage);
   function live(session) {return active===session && p.dialog.open;}
@@ -204,6 +189,7 @@ function viewer(group, start, current) {
     segments.forEach((segment,index)=>segment.toggleAttribute('data-current',index===at));
     status.textContent='第 '+(at+1)+' 项，共 '+total+' 项';
     prev.setAttribute('aria-disabled',String(at===0));next.setAttribute('aria-disabled',String(at===total-1));
+    prev.tabIndex=at===0?-1:0;next.tabIndex=at===total-1?-1:0;
     layout();
     if(video) {
       const poster=media.get(item.thumb);
@@ -265,34 +251,42 @@ function viewer(group, start, current) {
       if(file)node.src=localURL(session,file);
       else fail(session,'未找到此媒体');
     }
-    if(moveFocus)p.heading.focus({preventScroll:true});
+    if(moveFocus||[prev,next].some(b=>document.activeElement===b&&b.tabIndex===-1))p.heading.focus({preventScroll:true});
   }
   function move(step) {
     const to=at+step;
     if(p.dialog.open && to>=0 && to<total){at=to;paint();}
   }
-  // A photo has two invisible half-screen buttons, while video navigation
-  // occupies only independent letterbox or footer space: native play, seek,
-  // volume and fullscreen controls can never activate story navigation.
+  // The footer buttons are always in the same place. Photo half-screen
+  // taps and horizontal swipes also work directly on the photo stage.
+  // Video-stage events remain entirely native.
   const navTarget=e=>e.target?.closest?.('.moment-nav');
+  const onStage=e=>stage.contains(e.target);
+  const photoTarget=e=>stage.dataset.kind==='photo'&&onStage(e);
   p.dialog.addEventListener('pointerdown',e=>{
-    if(!e.isPrimary){press=null;suppressClick=true;return;}
-    suppressClick=false;press=null;
-    if(e.button===0 && navTarget(e))press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,started:performance.now()};
+    if(!e.isPrimary){if(press?.photo||photoTarget(e))suppressPhotoClickUntil=performance.now()+600;press=null;suppressClick=true;return;}
+    suppressClick=false;suppressPhotoClickUntil=0;press=null;
+    if(e.button===0 && (navTarget(e)||photoTarget(e)))press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,started:performance.now(),photo:photoTarget(e)};
   },{...options,capture:true,passive:true});
   p.dialog.addEventListener('pointermove',e=>{
     if(press?.id===e.pointerId && Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.moved=true;
   },{...options,passive:true});
   p.dialog.addEventListener('pointerup',e=>{
     if(press?.id!==e.pointerId)return;
-    const {x,y,moved,started}=press;press=null;
+    const {x,y,moved,started,photo}=press;press=null;
     const dx=e.clientX-x,dy=e.clientY-y;
     suppressClick=moved||Math.hypot(dx,dy)>8||performance.now()-started>700;
+    if(photo&&suppressClick)suppressPhotoClickUntil=performance.now()+600;
     if(Math.abs(dx)>42 && Math.abs(dx)>Math.abs(dy)*1.6)move(dx<0?1:-1);
   },{...options,capture:true,passive:true});
-  p.dialog.addEventListener('pointercancel',()=>{press=null;suppressClick=true;},{...options,passive:true});
+  p.dialog.addEventListener('pointercancel',()=>{if(press?.photo||performance.now()<suppressPhotoClickUntil)suppressPhotoClickUntil=performance.now()+600;press=null;suppressClick=true;},{...options,passive:true});
   p.dialog.addEventListener('click',e=>{
-    if(e.detail!==0 && navTarget(e) && suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}
+    if(e.detail===0)return;
+    if((navTarget(e)&&suppressClick)||(onStage(e)&&performance.now()<suppressPhotoClickUntil)){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;suppressPhotoClickUntil=0;return;}
+    if(photoTarget(e)) {
+      const r=stage.getBoundingClientRect();
+      move(e.clientX<r.left+r.width/2?-1:1);
+    }
   },{...options,capture:true});
   p.dialog.addEventListener('keydown',e=>{
     if(e.defaultPrevented||e.target?.closest?.('video')||e.altKey||e.ctrlKey||e.metaKey)return;
