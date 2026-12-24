@@ -139,7 +139,11 @@ export function mountCatalog({
           let end = index + 1;
           while (end < result.length && !groupStart(result[end])) end++;
           const count = end - index;
-          heading.append(el('span', 'catalog-group-count', ' ' + count));
+          heading.setAttribute('aria-label', heading.textContent);
+          heading.setAttribute('aria-description', count + ' 项');
+          const number = el('span', 'catalog-group-count', ' ' + count);
+          number.setAttribute('aria-hidden', 'true');
+          heading.append(number);
         }
         rows.append(heading);
       }

@@ -43,6 +43,9 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     const ordered = [...equipmentHeadings, '绳索', '哑铃', '杠铃', '史密斯', '其他'];
     assert.deepEqual(await headings(), ordered);
     assert.deepEqual(await counts(), [2,1,2,1,2,1,3]);
+    assert.deepEqual(await library.locator('.catalog-group-heading').evaluateAll(nodes=>
+      nodes.map(n=>[n.getAttribute('aria-label'),n.getAttribute('aria-description')])),
+      ordered.map((name,i)=>[name,[2,1,2,1,2,1,3][i]+' 项']));
     assert.equal(await library.locator('.row .facet-count').count(),0);
     assert.equal(await filters.locator('.facet-count').count(),0);
     await exact(filters,'类型').tap();
