@@ -39,7 +39,7 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     await p.locator('.moment-edit-row').nth(2).waitFor();await capture('create',p.locator('.moment-editor'));await btn(p,'取消').click();await saved(p);
     assert.deepEqual(await snapshot(p),initial);
     await setSyntheticGym(p);
-    await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');await p.getByLabel('健身房',{exact:true}).selectOption('test-gym');
+    await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');await p.locator('.moment-editor').getByRole('combobox',{name:'健身房',exact:true}).selectOption('test-gym');
     await p.locator('.moment-editor input[type=file]').setInputFiles(photos);
     await p.locator('.moment-edit-row').nth(2).waitFor();await btn(p,'保存').click();await saved(p);
     const committed=await snapshot(p);assert.equal(committed.data.moments.length,1);assert.equal(committed.paths.length,6);
@@ -54,7 +54,7 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     await setSyntheticGym(p,true);
     await btn(p,'编辑这组回忆').click();await capture('edit',p.locator('.moment-editor'));await btn(p,'后移第 1 项').click();await btn(p,'保存').click();await saved(p);
     let state=await snapshot(p);assert.equal(state.data.moments[0].gym_name,'Original Test Gym');assert.equal(state.data.moments[0].city,'Original City');assert.equal(state.data.moments[0].items[0].path,committed.data.moments[0].items[1].path);
-    await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');await p.getByLabel('健身房',{exact:true}).selectOption('test-gym');
+    await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');await p.locator('.moment-editor').getByRole('combobox',{name:'健身房',exact:true}).selectOption('test-gym');
     const engine=browser.browserType().name(), ext=engine==='chromium'?'webm':'mp4';
     const video=await readFile(new URL('./synthetic-moment.'+ext,import.meta.url));
     await p.locator('.moment-editor input[type=file]').setInputFiles({name:'clip.'+ext,mimeType:'video/'+ext,buffer:video});

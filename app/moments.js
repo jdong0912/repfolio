@@ -58,7 +58,7 @@ function editor(current, commit, original = null) {
     {id:crypto.randomUUID(),date:localWorkoutDate(),gym_id:null,gym_name:'',city:'',items:[]};
   const p = sheet(original ? '编辑回忆' : '添加回忆'); p.dialog.classList.add('moment-editor');
   const date = el('input'); date.type='date'; date.required=true; date.value=draft.date;
-  const gym = el('select');
+  const gym = el('select'); gym.setAttribute('aria-label','健身房');
   const venues = gymDisplayOrder(state.data);
   gym.append(new Option('不标记地点',''));
   for(const g of venues) gym.append(new Option(g.name,g.id));
