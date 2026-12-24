@@ -1,5 +1,8 @@
+import { mountVenueGroupList } from './venue-group-list.js';
+import { catalogThumb } from './catalog-row.js';
+import { photoURLs } from './photos.js';
 import { button, el, input, field, hint, sheet, submit } from './ui.js';
-import { check, newId, gymTitle } from './model.js';
+import { check, newId, gymTitle, catalogTypes } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { actionTarget, workoutActionKey } from './workout-model.js';
 import { chooseMovements } from './workouts.js';
@@ -36,7 +39,11 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
   let planId=null;
   const plans=()=>current().data.training_plans??[];
   const scroller=root.closest('main');
-  function go(id) {planId=id;refresh();scroller.scrollTop=0;}
+  const detailURLs=photoURLs();
+  const groups=mountVenueGroupList({root,current,commit,refresh,openPlan:go,labelGym,location,
+    onEmpty:()=>root.append(el('div','plan-empty',el('strong','','还没有训练方案')))});
+  function go(id) {groups.reset();planId=id;refresh();scroller.scrollTop=0;}
+  function suspend(){groups.reset();detailURLs.release();}
   async function change(before, apply, next) {
     await commit(data=>{
       const all=data.training_plans??=[];
@@ -152,6 +159,35 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
       }
       wrap.append(row);
     });return wrap;
+  }
+  // Plans keep text snapshots, not pictures. Resolve today's exact catalog
+  // identity for imagery; stale candidates still display their saved label and
+  // their type icon, never a same-name machine or someone else's photo.
+  function detailCandidateList(data,media,plan,candidates,directory){
+    const wrap=el('div','venue-candidates');
+    candidates.forEach((candidate,i)=>{
+      if(i)wrap.append(el('span','venue-or','或'));
+      const {name,use,status}=venueCandidateState(data,plan,candidate,directory);
+      const match=directory.get(keyOf(candidate));
+      const exact=match&&match.row.type===candidate.type?match:null;
+      const thumb=catalogThumb(exact?{...exact.row,actions:[exact.action]}:{type:candidate.type,actions:[]},media,detailURLs);
+      thumb.classList.add('venue-plan-photo');
+      const copy=el('div','venue-candidate-copy',el('strong','',name));
+      // Named machine or station first. Free-weight rows retain the catalog
+      // action name as primary, and the type is useful only when specific.
+      const secondary=use||(['dumbbell','barbell','smith'].includes(candidate.type)?catalogTypes[candidate.type]:'');
+      if(secondary)copy.append(el('small','',secondary));
+      if(status)copy.append(el('small','venue-unavailable',status));
+      wrap.append(el('div','venue-candidate',thumb,copy));
+    });
+    return wrap;
+  }
+  function overview(plan,data){
+    const {working,warmup}=venuePlanTotals(plan);
+    const meta=el('p','plan-meta',plan.items.length+' 项 · 热身 '+warmup+' · 正式 '+working);
+    const full=planMeta(plan);
+    meta.setAttribute('aria-label',full);meta.title=full;
+    return el('div','venue-plan-overview',location(labelGym(data,plan)),meta);
   }
   function selectCandidates(plan,existing,add) {
     const allowed=venuePlanCandidates(current().data,plan.gym_id);
@@ -270,7 +306,8 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
     numberRows();p.body.append(list,live);
   }
   function render() {
-    const data=current().data,all=plans(), plan=all.find(p=>p.id===planId);
+    groups.dispose();detailURLs.release();
+    const {data,media}=current(),all=plans(), plan=all.find(p=>p.id===planId);
     if(!plan)planId=null;
     const header=el('header','plan-header');
     const title=el('h1','',plan?.name??'计划');title.id='plans-heading';title.tabIndex=-1;
@@ -279,33 +316,22 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
       const ideas=button('思路',switchIdeas),venue=button('方案',()=>{});ideas.setAttribute('aria-pressed','false');venue.setAttribute('aria-pressed','true');
       header.append(el('div','heading',title,plus),el('div','plan-segments',ideas,venue));
       root.replaceChildren(header);
-      if(!all.length){root.append(el('div','plan-empty',el('strong','','还没有训练方案')));return;}
-      const gymIds=gymDisplayOrder(data).map(g=>g.id);
-      const byGym=new Map();
-      for(const p of all){if(!byGym.has(p.gym_id))byGym.set(p.gym_id,[]);byGym.get(p.gym_id).push(p);}
-      for(const id of [...gymIds,...[...byGym.keys()].filter(id=>id!==null&&!gymIds.includes(id)),null]){
-        const group=byGym.get(id);if(!group)continue;
-        const section=el('section','venue-gym-group',location(labelGym(data,group[0])));
-        for(const item of group){
-          const {working}=venuePlanTotals(item);
-          section.append(button(el('div','plan-row-content',el('strong','',item.name),el('small','venue-plan-stats',item.items.length+' 项 · '+working+' 正式组'),el('span','plan-chevron','›')),()=>go(item.id),'plan-row venue-plan-row'));
-        }root.append(section);
-      }return;
+      groups.render();return;
     }
     header.append(button('‹ 方案',()=>go(null),'plan-back'));
     root.replaceChildren(header);
     const more=button('⋯',()=>planMenu(plan),'plan-more');more.setAttribute('aria-label','方案操作');more.setAttribute('aria-haspopup','dialog');
-    root.append(el('div','plan-day-intro',el('div','heading',title,more),location(labelGym(data,plan)),el('p','plan-meta',planMeta(plan))));
+    root.append(el('div','plan-day-intro',el('div','heading',title,more),overview(plan,data)));
     const tools=el('div','plan-heading-group',el('h3','','训练项'));
     if(plan.items.length>1){const sort=button(sortIcon(),()=>reorder(plan),'plan-sort-trigger');sort.setAttribute('aria-label','排序');tools.append(sort);}
-    root.append(el('div','plan-section plan-columns',tools,el('span','plan-column-label','热身'),el('span','plan-column-label','正式')));
+    root.append(el('div','plan-section plan-columns venue-detail-columns',tools,el('span','plan-column-label','热身'),el('span','plan-column-label','正式')));
     if(!plan.items.length)root.append(hint('还没有训练项'));
     const directory=venuePlanCandidates(data,null);
     plan.items.forEach((item,i)=>{
-      const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(i+1).padStart(2,'0')),candidateList(data,plan,item.candidates,directory));
-      root.append(button(el('div','plan-columns',copy,el('span','plan-warm',String(item.warmup_sets)),el('strong','',String(item.work_sets))),()=>itemEditor(plan,item),'plan-row venue-item-row'));
+      const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(i+1).padStart(2,'0')),detailCandidateList(data,media,plan,item.candidates,directory));
+      root.append(button(el('div','plan-columns venue-detail-columns',copy,el('span','plan-warm',String(item.warmup_sets)),el('strong','',String(item.work_sets))),()=>itemEditor(plan,item),'plan-row venue-item-row'));
     });
     root.append(addRow('添加训练项',()=>addItem(plan)));
   }
-  return {render,reset(){planId=null;}};
+  return {render,suspend,reset(){suspend();planId=null;}};
 }

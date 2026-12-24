@@ -112,7 +112,6 @@
 .venue-gym-group { margin-top:14px; }
 .venue-location { display:flex;align-items:center;gap:5px;color:var(--gray);font-size:.82rem;min-width:0;overflow-wrap:anywhere;line-height:1.5; }
 .venue-location svg { width:13px;height:13px; }
-.venue-gym-group > .venue-location { min-height:32px;font-weight:650;border-bottom:1px solid var(--line); }
 .venue-plan-row .plan-row-content > .venue-plan-stats { max-width:none;white-space:nowrap; }
 .venue-item-row { padding-block:12px; }
 .venue-item-row .plan-item-copy { align-items:start; }
@@ -149,3 +148,29 @@
 .venue-sort-row .gym-sort-grip { grid-column:3; }
 .venue-sort-row .venue-candidate-copy { line-height:1.4; }
 .venue-sort-row .venue-sort-more { color:var(--gray);font-size:.76rem; }
+
+/* Keep the place and compact workload in one horizontal reading band.
+   Very long place names and unusually large counts may wrap within their
+   own tracks, never overlapping or silently losing values. */
+.venue-plan-overview {
+  display:grid;grid-template-columns:minmax(0,1fr) fit-content(72%);
+  align-items:baseline;gap:8px;
+}
+.venue-plan-overview .venue-location { align-items:baseline; }
+.venue-plan-overview .venue-location svg { align-self:start;margin-block-start:3px; }
+.venue-plan-overview .plan-meta { min-inline-size:0;margin:0;text-align:end;overflow-wrap:anywhere;font-size:.79rem; }
+/* Counts accept 0–9999: reserve a tabular four-digit track, including on small screens. */
+.venue-detail-columns { grid-template-columns:minmax(0,1fr) repeat(2,clamp(2.5rem,10vw,2.75rem));gap:7px; }
+.venue-item-row .venue-detail-columns > :is(.plan-warm,strong) { white-space:nowrap;overflow-wrap:normal; }
+.venue-item-row .plan-item-copy { grid-template-columns:2ch minmax(0,1fr);gap:6px;align-items:center; }
+.venue-item-row .plan-item-copy .plan-ordinal { align-self:start;line-height:1.55rem; }
+.venue-item-row .venue-candidates { --venue-thumb-size:clamp(44px,15vw,64px);min-inline-size:0; }
+.venue-item-row .venue-candidate { display:grid;grid-template-columns:var(--venue-thumb-size) minmax(0,1fr);align-items:center;gap:8px;min-inline-size:0; }
+/* An automatic grid track follows the portrait image's intrinsic ratio
+   before percentages resolve. Explicit zero-minimum tracks constrain the
+   actual image box to the allocated thumbnail, not just its outer wrapper. */
+.venue-item-row .venue-plan-photo { inline-size:var(--venue-thumb-size);block-size:calc(var(--venue-thumb-size) * .88);display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center; }
+.venue-item-row .venue-plan-photo img { inline-size:100%;block-size:100%;min-inline-size:0;min-block-size:0;max-inline-size:100%;max-block-size:100%;display:block;object-fit:contain; }
+.venue-item-row .venue-plan-photo svg { inline-size:70%;block-size:70%; }
+.venue-item-row .venue-candidate-copy > strong { font-size:.95rem; }
+.venue-item-row .venue-or { margin-inline-start:calc(var(--venue-thumb-size) + 8px); }

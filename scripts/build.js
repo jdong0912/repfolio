@@ -16,6 +16,8 @@ const app = [
   'plan-model.js',
   'venue-plan-model.js',
   'venue-plans.js',
+  'venue-group-list.js',
+  'venue-group-list.css',
   'plans.css',
   'color-rules.js',
   'inbox.js',
