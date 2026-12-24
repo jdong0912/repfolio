@@ -60,13 +60,17 @@ export function mountCatalog({
     for (const [id, name] of choices) {
       const item = button(name, () => { p.dialog.close(); pick(id); }, 'menu');
       if (rowCounts) {
-        const count = query(current().data, { ...value, [key]: id }).length;
         item.classList.add('catalog-count-option');
         item.setAttribute('aria-label', name);
-        item.setAttribute('aria-description', count + ' 项');
-        const number = el('span', 'facet-count', String(count));
-        number.setAttribute('aria-hidden', 'true');
-        item.replaceChildren(el('span', 'facet-label', name), number);
+        item.replaceChildren(el('span', 'facet-label', name));
+        // Only types partition the list. The other “all” choices just clear their filter.
+        if (id || key === 'type') {
+          const count = query(current().data, { ...value, [key]: id }).length;
+          item.setAttribute('aria-description', count + ' 项');
+          const number = el('span', 'facet-count', String(count));
+          number.setAttribute('aria-hidden', 'true');
+          item.append(number);
+        }
       }
       item.setAttribute('aria-pressed', String((value[key] || '') === id));
       p.body.append(item);
@@ -112,9 +116,9 @@ export function mountCatalog({
   function display() {
     const { data, media } = current();
     const result = query(data, value);
-    const count = result.reduce((n, r) => n + r.actions.length, 0);
+    const count = rowCounts ? result.length : result.reduce((n, r) => n + r.actions.length, 0);
     summary.hidden = !Object.values(value).some(Boolean);
-    summary.firstElementChild.textContent = count + ' 个动作';
+    summary.firstElementChild.textContent = count + (rowCounts ? ' 项' : ' 个动作');
     erase.hidden = !search.value;
     rows.replaceChildren();
     if (!count) {
