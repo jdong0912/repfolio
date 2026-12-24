@@ -159,13 +159,18 @@
 .venue-plan-overview .venue-location { align-items:baseline; }
 .venue-plan-overview .venue-location svg { align-self:start;margin-block-start:3px; }
 .venue-plan-overview .plan-meta { min-inline-size:0;margin:0;text-align:end;overflow-wrap:anywhere;font-size:.79rem; }
-.venue-detail-columns { grid-template-columns:minmax(0,1fr) clamp(32px,10vw,42px) clamp(32px,10vw,42px);gap:7px; }
+/* Counts accept 0–9999: reserve a tabular four-digit track, including on small screens. */
+.venue-detail-columns { grid-template-columns:minmax(0,1fr) repeat(2,clamp(2.5rem,10vw,2.75rem));gap:7px; }
+.venue-item-row .venue-detail-columns > :is(.plan-warm,strong) { white-space:nowrap;overflow-wrap:normal; }
 .venue-item-row .plan-item-copy { grid-template-columns:2ch minmax(0,1fr);gap:6px;align-items:center; }
 .venue-item-row .plan-item-copy .plan-ordinal { align-self:start;line-height:1.55rem; }
 .venue-item-row .venue-candidates { --venue-thumb-size:clamp(44px,15vw,64px);min-inline-size:0; }
 .venue-item-row .venue-candidate { display:grid;grid-template-columns:var(--venue-thumb-size) minmax(0,1fr);align-items:center;gap:8px;min-inline-size:0; }
-.venue-item-row .venue-plan-photo { inline-size:var(--venue-thumb-size);block-size:calc(var(--venue-thumb-size) * .88);display:grid;place-items:center; }
-.venue-item-row .venue-plan-photo img { inline-size:100%;block-size:100%;display:block;object-fit:contain; }
+/* An automatic grid track follows the portrait image's intrinsic ratio
+   before percentages resolve. Explicit zero-minimum tracks constrain the
+   actual image box to the allocated thumbnail, not just its outer wrapper. */
+.venue-item-row .venue-plan-photo { inline-size:var(--venue-thumb-size);block-size:calc(var(--venue-thumb-size) * .88);display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center; }
+.venue-item-row .venue-plan-photo img { inline-size:100%;block-size:100%;min-inline-size:0;min-block-size:0;max-inline-size:100%;max-block-size:100%;display:block;object-fit:contain; }
 .venue-item-row .venue-plan-photo svg { inline-size:70%;block-size:70%; }
 .venue-item-row .venue-candidate-copy > strong { font-size:.95rem; }
 .venue-item-row .venue-or { margin-inline-start:calc(var(--venue-thumb-size) + 8px); }

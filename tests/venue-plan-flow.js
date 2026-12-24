@@ -1,7 +1,23 @@
 import assert from 'node:assert/strict';
+import { deflateSync, crc32 } from 'node:zlib';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
 import { testDevice } from './test-device.js';
+
+// Small but asymmetric and distinct RGB catalog photos. No real media.
+function patternedPhoto(width,height){
+  const chunk=(type,data)=>{
+    const label=Buffer.from(type),size=Buffer.alloc(4),crc=Buffer.alloc(4);
+    size.writeUInt32BE(data.length);crc.writeUInt32BE(crc32(Buffer.concat([label,data])));
+    return Buffer.concat([size,label,data,crc]);
+  };
+  const header=Buffer.alloc(13);header.writeUInt32BE(width);header.writeUInt32BE(height,4);header[8]=8;header[9]=2;
+  const raw=Buffer.alloc(height*(width*3+1));
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    const i=y*(width*3+1)+1+x*3;raw[i]=(x*11+y*3)%256;raw[i+1]=(x*7+y*17)%256;raw[i+2]=(x+y*13)%256;
+  }
+  return new Blob([Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])],{type:'image/png'});
+}
 
 // Synthetic old-v8 library, including existing plans, unknown fields and media.
 export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,connect}) {
@@ -10,6 +26,10 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
   let fresh;
   const source=fixture(4);
   source.data.equipment[1].name='测试器械1·长名称与排序手柄边距检查';
+  source.data.equipment[0].image='media/portrait.png';
+  source.data.equipment[1].image='media/landscape.png';
+  source.media.set('media/portrait.png',patternedPhoto(24,96));
+  source.media.set('media/landscape.png',patternedPhoto(96,24));
   source.data.gyms.push({id:'g2',name:'远端馆',city:'南区'});
   source.data.gym_equipment.push({equipment_id:'e2',gym_id:'g2'});
   source.data.equipment.push({id:'cs',type:'cable',name:'Cable Station',brand:'合成'});
@@ -102,30 +122,50 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await tap('添加 2 个候选',panel());
     assert.equal(await f('热身组').inputValue(),'0');
     assert.equal(await f('正式组').inputValue(),'1');
-    await f('热身组').fill('2');await f('正式组').fill('3');await fit();await shot('editor');
+    await f('热身组').fill('9999');await f('正式组').fill('9999');await fit();await shot('editor');
     await tap('保存',panel());await saved(page);
+    // Highest valid set count must fit without splitting any of its digits.
+    const detailRows=()=>screen().locator('.venue-item-row');
+    const prior=page.viewportSize();
+    for(const w of [320,390,430]){
+      await page.setViewportSize({width:w,height:844});
+      const geometry=await detailRows().first().evaluate(row=>{
+        const columns=row.querySelector('.plan-columns'),warm=columns.querySelector(':scope > .plan-warm'),work=columns.querySelector(':scope > strong');
+        const candidate=columns.firstElementChild.getBoundingClientRect();
+        const range=node=>{const r=document.createRange();r.selectNodeContents(node);return [...r.getClientRects()].map(b=>({left:b.left,right:b.right,top:b.top,bottom:b.bottom}));};
+        const labels=[...document.querySelectorAll('#plans-view .plan-section .plan-column-label')].map(e=>e.getBoundingClientRect().toJSON());
+        return {warm:range(warm),work:range(work),candidate:candidate.toJSON(),labels};
+      });
+      assert.equal(geometry.warm.length,1,'9999 warmup wrapped at '+w);
+      assert.equal(geometry.work.length,1,'9999 working wrapped at '+w);
+      const [warm]=geometry.warm,[work]=geometry.work;
+      assert(warm.left>=geometry.candidate.right-1&&warm.right<=work.left+1&&work.right<=w+1,'set count overlaps neighboring columns at '+w);
+      assert.equal(geometry.labels.length,2);assert(geometry.labels[0].right<=geometry.labels[1].left+1);
+    }
+    await page.setViewportSize(prior);await shot('9999-portrait');
+    assert.deepEqual((await byName(longName)).items.map(i=>[i.warmup_sets,i.work_sets]),[[9999,9999]]);
+    await detailRows().first().tap();await f('热身组').fill('2');await f('正式组').fill('3');await tap('保存',panel());await saved(page);
     venue=await byName(longName);let [item]=venue.items;
     assert.deepEqual([item.warmup_sets,item.work_sets],[2,3]);assert.equal(item.candidates.length,2);
     const itemId=item.id, [first,second]=item.candidates;
     assert.deepEqual([first.action_id,second.action_id],['a0','b']);
-    const detailRows=()=>screen().locator('.venue-item-row');
     const cards=(row)=>row.locator('.venue-candidate');
     const primary=(row)=>row.locator('.venue-candidate-copy > strong').allTextContents();
     const secondary=(row)=>row.locator('.venue-candidate-copy > small:first-of-type').allTextContents();
     const photo=(row)=>row.locator('.venue-plan-photo img, .thumb img').first();
-    async function assertPhoto(row){
+    async function assertPhoto(row,path){
       const pic=photo(row);await pic.waitFor();
       await page.waitForFunction(e=>e.complete&&e.naturalWidth>0,await pic.elementHandle());
-      assert(await pic.evaluate(async e=>{
+      assert(await pic.evaluate(async (e,path)=>{
         const {load}=await import('/storage.js');
-        const source=(await load()).media.get('media/sample.png');
+        const source=(await load()).media.get(path);
         const url=URL.createObjectURL(source);
         try{
           const expected=new Image();expected.src=url;await expected.decode();
           const png=image=>{const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;c.getContext('2d').drawImage(image,0,0);return c.toDataURL();};
           return e.src.startsWith('blob:')&&e.naturalWidth===expected.naturalWidth&&e.naturalHeight===expected.naturalHeight&&png(e)===png(expected);
         }finally{URL.revokeObjectURL(url);}
-      }), 'actual candidate thumbnail is not the catalog photo');
+      },path), 'actual candidate thumbnail is not the catalog photo');
     }
     const overview=screen().locator('.venue-plan-overview');
     async function overviewFit(){
@@ -153,7 +193,23 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.deepEqual(await primary(detailRows().first()),['A 测试器械0','A 测试器械0']);
     assert.deepEqual(await secondary(detailRows().first()),['正握','对握']);
     await sharedCount(detailRows().first(),2,3);
-    for(const candidate of await cards(detailRows().first()).all())await assertPhoto(candidate);
+    async function photoFit(){
+      const prior=page.viewportSize();
+      for(const w of [320,390,430]){
+        await page.setViewportSize({width:w,height:844});
+        const clipped=await detailRows().evaluateAll(rows=>rows.flatMap(row=>[...row.querySelectorAll('.venue-candidate')].map((candidate,i,list)=>{
+          const thumb=candidate.querySelector('.venue-plan-photo'),img=thumb?.querySelector('img');
+          if(!thumb||!img)return null;
+          const tb=thumb.getBoundingClientRect(),ib=img.getBoundingClientRect(),cb=candidate.getBoundingClientRect();
+          const next=list[i+1]?.getBoundingClientRect();
+          return ib.left>=tb.left-1&&ib.right<=tb.right+1&&ib.top>=tb.top-1&&ib.bottom<=tb.bottom+1&&ib.bottom<=cb.bottom+1&&(!next||ib.bottom<next.top);
+        }))).then(v=>v.filter(x=>x!==null));
+        assert(clipped.length>=2&&clipped.every(Boolean),'photo escapes thumbnail or overlaps next OR candidate at '+w);
+      }
+      await page.setViewportSize(prior);
+    }
+    for(const candidate of await cards(detailRows().first()).all())await assertPhoto(candidate,'media/portrait.png');
+    await photoFit();
     await shot('photo-or-detail');
     await detailRows().first().tap();assert.match(await panel().innerText(),/编辑第 1 项/);
     await tap('＋ 添加候选动作',panel());
@@ -188,7 +244,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.deepEqual(await primary(detailRows().last()),['B '+source.data.equipment[1].name,'俯卧撑']);
     assert(!((await cards(detailRows().last()).last().locator('.venue-candidate-copy > small').allTextContents()).includes('俯卧撑')),'standalone action name must not repeat');
     await sharedCount(detailRows().first(),2,3);await sharedCount(detailRows().last(),0,2);
-    await assertPhoto(cards(detailRows().last()).first());await fit();
+    await assertPhoto(cards(detailRows().last()).first(),'media/landscape.png');await photoFit();await fit();
     // Missing-image cable and standalone candidates render local type fallbacks, never the neighboring machine image.
     for(const fallback of [cards(detailRows().first()).last(),cards(detailRows().last()).last()]){
       const thumb=fallback.locator('.venue-plan-photo, .thumb').first();
@@ -228,7 +284,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     // The previous data, old IDs, future fields and original bytes must survive.
     const savedPlan=await exportBackup(page);const {training_plans,...other}=savedPlan.snapshot.data;
     assert.deepEqual(other,source.data);
-    assert.deepEqual(await savedPlan.snapshot.media.get('media/sample.png').arrayBuffer(),await source.media.get('media/sample.png').arrayBuffer());
+    for(const [path,blob] of source.media)assert.deepEqual(await savedPlan.snapshot.media.get(path).arrayBuffer(),await blob.arrayBuffer());
     assert.equal(savedPlan.snapshot.manifest.counts.training_plans,2);
     await disconnect(context);
     try{await page.reload();await page.locator('#open-plans:enabled').waitFor();await plans();
@@ -260,7 +316,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     const final=await exportBackup(page);
     const {training_plans: remaining,...unchanged}=final.snapshot.data;
     assert.deepEqual(unchanged,source.data);assert.equal(remaining[0].name,'无馆空方案');
-    assert.deepEqual(await final.snapshot.media.get('media/sample.png').arrayBuffer(),await source.media.get('media/sample.png').arrayBuffer());
+    for(const [path,blob] of source.media)assert.deepEqual(await final.snapshot.media.get(path).arrayBuffer(),await blob.arrayBuffer());
     // A different app surface (or an older v8 reader) can unlink/remove a
     // catalog owner without knowing about plans. Exercise actual persisted
     // catalog mutations with the same storage and model APIs, then reopen UI.
