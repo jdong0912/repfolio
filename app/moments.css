@@ -50,3 +50,8 @@ dialog.moment-viewer:modal {inset:0;max-width:none;width:100%;height:100%;max-he
 .moment-unplaced .moment-meta {margin-bottom:4px;min-height:32px}
 .moment-unplaced .moment-tool {min-height:32px}
 .moment-unplaced::before {top:20px}
+
+/* A very tall phone shot reads like an inset print, not a half-empty spread. */
+.moment-slim {justify-items:center}
+.moment-slim .moment-tile {width:auto;max-width:88%;background:transparent}
+.moment-slim img {display:block;height:auto;width:auto;max-height:46svh;max-width:100%;object-fit:contain}

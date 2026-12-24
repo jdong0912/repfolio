@@ -139,7 +139,7 @@ function collage(items, tile) {
     // Keep extreme formats full, and let shorts/portraits breathe at a smaller width.
     if(left>=2 && Math.min(a,b)/Math.max(a,b)>=.53 && a+b>=.9 && a+b<=3.7) {
       band(2,i);i+=2;
-    } else {band(1,i,a<.72?'portrait':'n1');i++;}
+    } else {band(1,i,a<.5?'slim':a<.72?'portrait':'n1');i++;}
   }
   return root;
 }
