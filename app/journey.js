@@ -58,43 +58,156 @@ function cover(s) {
 
 function trends(s) {
   const { months, ceiling } = s, firstMonth = s.first?.slice(0, 7);
-  const latest = months[11];
+  const last = months.length - 1, latest = months[last];
+  const recorded = m => Boolean(firstMonth && m.key >= firstMonth);
+  const asof = el('div', 'journey-asof');
   const section = el('section', 'journey-trends',
     el('div', 'journey-trend-head', el('h2', '', '月度趋势'),
-      el('span', '', dotted(months[0].key) + ' — ' + dotted(latest.key))),
-    el('div', 'journey-asof', monthName(latest.key) + ' · 至' + Number(s.today.slice(8)) + '日'));
+      el('span', '', dotted(months[0].key) + ' — ' + dotted(latest.key))), asof);
+  const rows = [];
   for (const [kind, label] of kinds) {
     const plot = el('div', 'journey-plot');
-    plot.setAttribute('role', 'img');
+    plot.setAttribute('role', 'group');
     plot.setAttribute('aria-label', label + '：' + months.map(m => dotted(m.key) + ' ' +
-      (!firstMonth || m.key < firstMonth ? '无记录' : m[kind] + '天')).join('，'));
+      (!recorded(m) ? '无记录' : m[kind] + '天')).join('，'));
     const axis = hide(el('div', 'journey-axis', ...[ceiling, ceiling / 2, 0].map(n => el('span', '', String(n)))));
-    const grid = hide(el('div', 'journey-grid'));
-    for (const m of months) {
-      const bar = el('i', 'journey-bar');
+    const grid = el('div', 'journey-grid');
+    grid.tabIndex = 0;
+    grid.setAttribute('role', 'slider');
+    grid.setAttribute('aria-label', label + '月度趋势');
+    grid.setAttribute('aria-valuemin', '1');
+    grid.setAttribute('aria-valuemax', String(months.length));
+    const bars = months.map(m => {
+      const bar = hide(el('i', 'journey-bar', el('span', 'journey-bar-value', recorded(m) ? String(m[kind]) : '—')));
       bar.style.height = (100 * m[kind] / ceiling) + '%';
+      // A compact/zero bar cannot contain a readable number; place it above.
+      bar.classList.toggle('journey-short', 100 * m[kind] / ceiling < 31);
       grid.append(bar);
-    }
+      return bar;
+    });
     plot.append(axis, grid);
+    const stat = dayUnit(latest[kind]);
     section.append(el('div', 'journey-series journey-' + kind,
-      el('div', 'journey-series-stat', el('h3', '', label), dayUnit(latest[kind])), plot));
+      el('div', 'journey-series-stat', el('h3', '', label), stat), plot));
+    rows.push({ kind, grid, bars, value: stat.querySelector('strong') });
   }
   const tickIndexes = new Set([0, 3, 6, 9, 11]);
   section.append(hide(el('div', 'journey-months', ...months.map((m, i) =>
     el('span', '', tickIndexes.has(i) ? monthName(m.key) : '')))));
-  return section;
+
+  let selected = -1, preview = false, press = null, blockedDown;
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  function select(index, inspect = true) {
+    if (selected === index && preview === inspect) return;
+    selected = index; preview = inspect;
+    const m = months[index];
+    const period = index === last
+      ? monthName(m.key) + ' · 至' + Number(s.today.slice(8)) + '日'
+      : m.key.slice(0, 4) + '年' + monthName(m.key);
+    asof.textContent = period;
+    const description = m.key.slice(0, 4) + '年' + monthName(m.key) +
+      (index === last ? '，至' + Number(s.today.slice(8)) + '日' : '') +
+      (recorded(m) ? '，总训练日' + m.total + '天，力量' + m.strength + '天，有氧' + m.cardio + '天' : '，无记录');
+    for (const row of rows) {
+      row.value.textContent = inspect && !recorded(m) ? '—' : String(m[row.kind]);
+      row.grid.setAttribute('aria-valuenow', String(index + 1));
+      row.grid.setAttribute('aria-valuetext', description);
+      row.bars.forEach((bar, i) => {
+        bar.toggleAttribute('data-selected', i === index);
+        bar.toggleAttribute('data-preview', inspect && i === index);
+      });
+    }
+  }
+  function reset() {
+    const ended = press; press = null;
+    if (ended?.grid.hasPointerCapture(ended.id)) {
+      ended.grid.releasePointerCapture(ended.id);
+    }
+    select(last, false);
+  }
+  function pointIndex(grid, x) {
+    const box = grid.getBoundingClientRect();
+    return Math.max(0, Math.min(last, Math.floor((x - box.left) / box.width * months.length)));
+  }
+  for (const { grid } of rows) {
+    grid.addEventListener('pointerdown', e => {
+      if (e === blockedDown || !e.isPrimary || e.button !== 0 || press) return;
+      press = { id: e.pointerId, grid, x: e.clientX, y: e.clientY, type: e.pointerType,
+        horizontal: e.pointerType === 'mouse' };
+      try { grid.setPointerCapture(e.pointerId); } catch { reset(); return; }
+      select(pointIndex(grid, e.clientX));
+    }, options);
+    grid.addEventListener('lostpointercapture', e => {
+      if (press?.id === e.pointerId) reset();
+    }, options);
+    grid.addEventListener('keydown', e => {
+      if (press) return;
+      let next = selected;
+      switch (e.key) {
+        case 'ArrowLeft': case 'ArrowDown': next = Math.max(0, next - 1); break;
+        case 'ArrowRight': case 'ArrowUp': next = Math.min(last, next + 1); break;
+        case 'Home': next = 0; break;
+        case 'End': next = last; break;
+        case 'Escape': e.preventDefault(); reset(); return;
+        case 'Enter': case ' ': break;
+        default: return;
+      }
+      e.preventDefault();
+      select(next);
+    }, options);
+    grid.addEventListener('blur', () => { if (!press) reset(); }, options);
+  }
+  // Native vertical panning and pinch zoom retain ownership (see touch-action).
+  // A second contact anywhere, loss of capture, or interruption cancels preview.
+  window.addEventListener('pointerdown', e => {
+    if (press && e.pointerId !== press.id) {
+      blockedDown = e;
+      reset();
+    }
+  }, { ...options, capture: true, passive: true });
+  window.addEventListener('pointermove', e => {
+    if (!press || press.id !== e.pointerId) return;
+    if (press.type === 'mouse' && !(e.buttons & 1)) { reset(); return; }
+    if (!press.horizontal) {
+      const dx = Math.abs(e.clientX - press.x), dy = Math.abs(e.clientY - press.y);
+      if (dy >= 7 && dy >= dx) { reset(); return; }
+      if (dx < 7 || dx <= dy) return;
+      press.horizontal = true;
+    }
+    select(pointIndex(press.grid, e.clientX));
+  }, { ...options, passive: true });
+  for (const event of ['pointerup', 'pointercancel']) {
+    window.addEventListener(event, e => {
+      if (press?.id === e.pointerId) reset();
+    }, { ...options, capture: true, passive: true });
+  }
+  window.addEventListener('touchstart', e => {
+    if (e.touches.length > 1 && press) reset();
+  }, { ...options, capture: true, passive: true });
+  for (const event of ['touchend', 'touchcancel']) {
+    window.addEventListener(event, e => {
+      if (press?.type === 'touch' && (!e.touches.length || event === 'touchcancel')) reset();
+    }, { ...options, capture: true, passive: true });
+  }
+  for (const event of ['blur', 'pagehide', 'resize', 'contextmenu']) window.addEventListener(event, reset, options);
+  document.addEventListener('visibilitychange', reset, options);
+  select(last, false);
+  return { section, reset, destroy() { reset(); listeners.abort(); } };
 }
 
 export function mountJourney(root, current) {
   const body = root.querySelector('.journey-body');
-  let paintedData, paintedDay, midnight;
+  let paintedData, paintedDay, midnight, trend;
   function render() {
     clearTimeout(midnight);
-    if (root.hidden || document.hidden) return;
+    if (root.hidden || document.hidden) { trend?.reset(); return; }
     const now = new Date(), day = localWorkoutDate(now), { data } = current();
     if (data !== paintedData || day !== paintedDay) {
       const snapshot = journeySnapshot(data, day);
-      body.replaceChildren(cover(snapshot), trends(snapshot));
+      trend?.destroy();
+      trend = trends(snapshot);
+      body.replaceChildren(cover(snapshot), trend.section);
       paintedDay = day; paintedData = data;
     }
     const next = new Date(now);
