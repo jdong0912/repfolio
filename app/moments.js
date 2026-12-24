@@ -90,10 +90,9 @@ function viewer(group, start, current) {
   function release() {
     const session=active;active=null;
     if(!session)return;
-    session.events.abort();
+    session.events.abort();stopClock(session);
     if(session.video) {
       const node=session.node;
-      if(session.frame!==null && node.cancelVideoFrameCallback)node.cancelVideoFrameCallback(session.frame);
       node.muted=true;node.pause();node.removeAttribute('src');node.removeAttribute('poster');node.load();
     }
     for(const url of session.urls)URL.revokeObjectURL(url);
@@ -105,43 +104,99 @@ function viewer(group, start, current) {
     sound.setAttribute('aria-label',session.node.muted?'开启声音':'关闭声音');
     sound.hidden=session.failed;
   }
-  function fail(session,message) {
+  function stopClock(session) {
+    if(session.timer!==null){clearInterval(session.timer);session.timer=null;}
+    session.awaiting=false;
+  }
+  function resetClock(session) {
+    session.clockTime=session.node.currentTime;
+    session.clockAt=performance.now();session.seekAt=null;
+  }
+  function nativeFace(session) {
+    if(session.poster)session.poster.hidden=true;
+    session.manual.hidden=true;session.error.hidden=true;
+  }
+  function manualFace(session) {
+    if(session.poster)session.poster.hidden=false;
+    session.manual.hidden=false;
+  }
+  function fail(session,message,retry=false) {
     if(!live(session)||session.failed)return;
-    session.failed=true;session.attempt++;
+    session.failed=true;session.attempt++;session.ownPause=false;session.recovering=false;stopClock(session);
     if(session.video) {
+      // The media engine may still report playing even after a decoder stall.
+      // Stop and detach that exact source before exposing a fresh-source retry.
       session.node.muted=true;session.node.pause();session.node.hidden=true;
+      session.node.removeAttribute('src');session.node.load();
       if(session.poster)session.poster.hidden=false;
-      session.manual.hidden=true;syncSound(session);
+      session.retryFresh=retry;session.manual.hidden=!retry;
+      if(retry) {
+        session.manual.textContent='↻ 重试播放';
+        session.manual.setAttribute('aria-label','重试播放视频');
+      }
+      syncSound(session);
     } else if(session.node)session.node.hidden=true;
     session.error.textContent=message;session.error.hidden=false;
   }
-  function reveal(session) {
-    if(!live(session)||session.failed)return;
-    if(session.poster)session.poster.hidden=true;
+  function sampleClock(session) {
+    if(!live(session)||session.failed||inactive()||session.suspended){stopClock(session);return;}
+    const node=session.node, now=performance.now(), time=node.currentTime;
+    // No story timer: an ended video stays on the current item.
+    if(node.ended||(Number.isFinite(node.duration)&&node.duration>0&&time>=node.duration-.05)){
+      stopClock(session);return;
+    }
+    if(node.paused&&!session.awaiting&&!session.recovering){stopClock(session);return;}
+    if(node.seeking) {
+      if(session.seekAt===null)session.seekAt=now;
+      // Give native seeking time, never restart underneath an active scrub.
+      if(now-session.seekAt>=7000)fail(session,'视频跳转未完成',true);
+      return;
+    }
+    if(session.seekAt!==null){resetClock(session);return;}
+    if(Number.isFinite(time)&&Math.abs(time-session.clockTime)>.04) {
+      // A real clock change, not play()/playing, proves the pipeline moved.
+      session.clockTime=time;session.clockAt=now;session.awaiting=false;
+      return;
+    }
+    const stalled=node.readyState>=2, maxWait=stalled?3000:6000;
+    if(now-session.clockAt<maxWait)return;
+    // WebKit can report unpaused/playing with no clock movement and no events.
+    // Retry once only, while still visible and intended to play. Never restart
+    // slow initial buffering, a paused user, an ended clip, or a native seek.
+    if(stalled&&!node.paused&&!session.retried) {
+      session.retried=true;session.recovering=true;session.ownPause=true;node.pause();play(session,true);
+    } else fail(session,stalled?'视频播放停滞':'视频加载未完成',true);
   }
-  function play(session) {
+  function watchClock(session,awaiting=false) {
+    session.awaiting=awaiting;resetClock(session);
+    if(session.timer===null)session.timer=setInterval(()=>sampleClock(session),250);
+  }
+  function play(session,recovering=false) {
     if(!live(session)||session.failed||inactive())return;
     const node=session.node, attempt=++session.attempt;
-    session.suspended=false;session.manual.hidden=true;
-    // Set muted/playsInline before attaching the source. A browser may still
-    // reject automatic playback (power saving, policy, unsupported codec).
+    session.suspended=false;session.recovering=recovering;
+    if(!recovering)session.retried=false;
+    // Let the native poster and first frame render without a separate overlay
+    // obscuring the video. A missing frame callback is NOT playback failure.
+    nativeFace(session);watchClock(session,true);
     let result;
     try {result=node.play();}catch(error){result=Promise.reject(error);}
     Promise.resolve(result).then(()=>{
-      if(!live(session)){node.pause();return;}
-      if(inactive()||session.suspended)node.pause();
+      if(!live(session)||session.failed||inactive()||session.suspended){node.pause();return;}
+      // A resolved play promise is not proof of clock advancement.
     },()=>{
       if(!live(session)||session.failed||session.attempt!==attempt||session.suspended)return;
-      if(node.error)fail(session,'当前设备无法播放此视频');
-      else {if(session.poster)session.poster.hidden=false;session.manual.hidden=false;}
+      if(node.error||recovering)fail(session,node.error?'当前设备无法播放此视频':'视频播放停滞',true);
+      else {stopClock(session);session.recovering=false;manualFace(session);}
     });
   }
-  function paint() {
+  function paint(fresh=false) {
     const moveFocus=surface.contains(document.activeElement)||document.activeElement===sound;
     release();sound.hidden=true;
     const item=group.items[at], media=current().media, file=media.get(item.path), video=isVideoMoment(item);
     const session={video:false,node:null,poster:null,manual:null,error:el('p','moment-play-error'),
-      events:new AbortController(),urls:[],frame:null,attempt:0,suspended:false,failed:false};
+      events:new AbortController(),urls:[],attempt:0,suspended:false,failed:false,
+      timer:null,awaiting:false,retried:false,recovering:false,ownPause:false,retryFresh:false,clockTime:0,clockAt:0,seekAt:null};
     active=session;session.error.hidden=true;session.error.setAttribute('role','status');
     const eventOptions={signal:session.events.signal};
     const listen=(node,type,fn)=>node.addEventListener(type,fn,eventOptions);
@@ -159,32 +214,49 @@ function viewer(group, start, current) {
       if(poster) {
         const url=localURL(session,poster);
         node.poster=url;
-        session.poster=el('img','moment-poster');session.poster.alt='';
+        session.poster=el('img','moment-poster');session.poster.alt='';session.poster.hidden=true;
         session.poster.width=item.width;session.poster.height=item.height;session.poster.src=url;
       }
-      session.manual=button('▶ 播放',()=>play(session),'moment-manual-play');
+      // A fresh-node retry stays within this item and executes synchronously
+      // inside the user's activation (no await between the tap and play()).
+      session.manual=button('▶ 播放',()=>{
+        if(!live(session)||inactive())return;
+        if(session.retryFresh)paint(true);else play(session);
+      },'moment-manual-play');
       session.manual.hidden=true;session.manual.setAttribute('aria-label','播放视频');
-      surface.append(node,...(session.poster?[session.poster]:[]),session.manual,session.error);
+      const fallback=el('div','moment-video-fallback',session.error,session.manual);
+      surface.append(node,...(session.poster?[session.poster]:[]),fallback);
       listen(node,'volumechange',()=>syncSound(session));
-      listen(node,'error',()=>fail(session,'当前设备无法播放此视频'));
-      listen(node,'playing',()=>{
-        if(!live(session)||inactive()||session.suspended){node.pause();return;}
-        session.manual.hidden=true;
-        if(node.requestVideoFrameCallback && session.frame===null)
-          session.frame=node.requestVideoFrameCallback(()=>{session.frame=null;reveal(session);});
-        else if(!node.requestVideoFrameCallback && node.readyState>=2)reveal(session);
+      listen(node,'error',()=>fail(session,'当前设备无法播放此视频',Boolean(file)));
+      listen(node,'timeupdate',()=>{if(session.timer!==null)sampleClock(session);});
+      listen(node,'seeking',()=>{if(session.timer!==null)session.seekAt=performance.now();});
+      listen(node,'seeked',()=>{if(session.timer!==null)resetClock(session);});
+      listen(node,'ended',()=>stopClock(session));
+      listen(node,'pause',()=>{
+        if(session.ownPause){session.ownPause=false;return;}
+        if(!node.paused)return;
+        session.recovering=false;session.attempt++;stopClock(session);
       });
-      // A decoded frame is sufficient when the browser lacks a frame-presented
-      // callback. Otherwise retain the poster until a real video frame appears.
-      listen(node,'loadeddata',()=>{if(!node.requestVideoFrameCallback && !node.paused && session.manual.hidden)reveal(session);});
+      // A native user action is permitted after backgrounding, but a queued
+      // engine play event with no input may never restart a hidden/suspended clip.
+      for(const event of ['pointerdown','click','keydown'])listen(node,event,()=>{
+        if(!inactive()){session.suspended=false;session.ownPause=false;session.recovering=false;}
+      });
       listen(node,'play',()=>{
-        if(!live(session)||inactive()){node.pause();return;}
-        // A real manual native-play action after backgrounding is allowed.
-        session.suspended=false;session.manual.hidden=true;
+        if(!live(session)||session.failed||inactive()||session.suspended){node.pause();return;}
+        session.recovering=false;session.ownPause=false;session.awaiting=false;nativeFace(session);
+        if(session.timer===null){session.retried=false;watchClock(session);}
+      });
+      listen(node,'playing',()=>{
+        if(!live(session)||session.failed||inactive()||session.suspended){node.pause();return;}
+        if(!node.paused&&session.timer===null)watchClock(session);
       });
       syncSound(session);
-      if(file){node.src=localURL(session,file);if(inactive())session.manual.hidden=false;else play(session);}
-      else fail(session,'未找到此媒体');
+      if(file) {
+        node.src=localURL(session,file);
+        if(fresh)node.load();
+        if(inactive())manualFace(session);else play(session);
+      } else fail(session,'未找到此媒体');
     } else {
       const node=el('img','moment-photo');session.node=node;
       node.alt=(group.gym_name||'瞬间')+'照片';node.width=item.width;node.height=item.height;
@@ -230,8 +302,8 @@ function viewer(group, start, current) {
     press=null;suppressClick=true;
     const session=active;
     if(!session?.video||session.failed)return;
-    session.suspended=true;session.attempt++;session.node.muted=true;session.node.pause();
-    if(session.poster && !session.poster.hidden)session.manual.hidden=false;
+    session.suspended=true;session.attempt++;session.recovering=false;session.ownPause=false;stopClock(session);
+    session.node.muted=true;session.node.pause();session.manual.hidden=false;
     syncSound(session);
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseForBackground();},options);

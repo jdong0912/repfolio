@@ -118,7 +118,8 @@ dialog.moment-viewer:modal {
 .moment-controls .moment-prev {justify-items:start}
 .moment-controls .moment-next {justify-items:end}
 .moment-play-error,.moment-manual-play {position:relative;background:#15191ed9;color:white;padding:8px 12px;border-radius:10px;max-width:100%;text-align:center}
-.moment-manual-play {min-height:44px;min-width:44px}
+.moment-video-fallback {position:relative;display:grid;justify-items:center;gap:8px;max-width:100%;pointer-events:none}
+.moment-manual-play {min-height:44px;min-width:44px;pointer-events:auto}
 .moment-portrait {justify-items:start}
 .moment-portrait .moment-tile {width:auto;max-width:90%;background:transparent}
 .moment-portrait img {display:block;height:auto;width:auto;max-height:57svh;max-width:100%;object-fit:contain}
