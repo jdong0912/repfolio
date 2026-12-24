@@ -84,6 +84,7 @@ export function backups({ current, captureBackup, importInitial }) {
       } finally {
         status.textContent = '';
       }
+      if (!p.dialog.open) return;
       check(canImport(current()), importUnavailable);
       confirmChange(summary(next) + '。只保存在此设备。', '确认导入', () => importInitial(next));
     });

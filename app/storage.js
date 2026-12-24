@@ -140,19 +140,28 @@ export async function save(previous, next) {
   const updates = [];
   for (const [key, file] of next.media) {
     if (file !== previous.media.get(key)) {
-      updates.push([key, { bytes: await file.arrayBuffer(), type: file.type }]);
+      updates.push([key, { bytes: file, type: file.type }]);
     }
   }
   const { media, ...record } = next;
-  return write(previous.revision, record, media, (state, assets) => {
+  return write(previous.revision, record, media, (state, assets, finish) => {
     for (const key of previous.media.keys()) if (!media.has(key)) assets.delete(key);
-    for (const [key, value] of updates) assets.put(value, key);
+    // Queue just one Blob put at a time; no awaited browser/file work in the
+    // IndexedDB transaction. An error aborts the whole media+state revision.
+    let at=0;
+    function advance(){
+      if(at===updates.length){finish();return;}
+      const [key,value]=updates[at++];
+      assets.put(value,key).onsuccess=advance;
+    }
+    advance();
   }, version);
 }
 
-function clearStores(state, assets) {
+function clearStores(state, assets, finish) {
   state.clear();
   assets.clear();
+  finish();
 }
 
 export function erase(previous) {
@@ -188,8 +197,7 @@ async function write(revision, record, media, writeStores, previousVersion) {
         tx.abort();
         return;
       }
-      writeStores(state, assets);
-      state.put(next, 'current');
+      writeStores(state, assets, () => state.put(next, 'current'));
     };
   }));
 }
