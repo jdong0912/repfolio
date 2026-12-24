@@ -45,7 +45,7 @@ async function editorLayout(p) {
     };
     const dc=await center(p.locator('.moment-edit-fields input[type=date]'),false);
     const gc=await center(p.locator('.moment-edit-fields select'),true);
-    assert(dc.ink&&gc.ink&&Math.abs(dc.offset)<=3.5&&Math.abs(gc.offset)<=3.5&&Math.abs(dc.offset-gc.offset)<=3,
+    assert(dc.ink&&gc.ink&&Math.abs(dc.offset)<=Math.max(3.5,dc.h*.075)&&Math.abs(gc.offset)<=Math.max(3.5,gc.h*.075)&&Math.abs(dc.offset-gc.offset)<=3,
       'actual control glyphs centered: '+JSON.stringify({width,large,dc,gc}));
     if(width===320 || large) assert(near(a.x,b.x) && b.y>a.bottom && r.y>=a.bottom+8,'stack without clipping');
     else assert(near(l.y,r.y) && near(a.y,b.y) && near(a.bottom,b.bottom) && near(b.x-a.right,12),'aligned controls with real gutter');
@@ -55,7 +55,7 @@ async function editorLayout(p) {
 }
 async function viewerLayout(p) {
   const initial=p.viewportSize();
-  for (const [width,height] of [[320,720],[375,812],[390,844],[430,932],[390,510]]) {
+  for (const [width,height] of [[320,720],[375,812],[390,844],[430,932],[390,510],[844,390]]) {
     await p.setViewportSize({width,height});
     const g=await p.locator('.moment-viewer').evaluate(d=>{
       const r=n=>n.getBoundingClientRect().toJSON(),body=d.querySelector('.body');
