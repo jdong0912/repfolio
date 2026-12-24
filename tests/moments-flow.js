@@ -55,21 +55,23 @@ async function editorLayout(p) {
 }
 async function viewerLayout(p) {
   const initial=p.viewportSize();
-  for (const [width,height] of [[320,720],[375,812],[390,844],[430,932],[390,510],[844,390]]) {
+  for (const [width,height,large] of [[320,720],[375,812],[390,844],[430,932],[390,510],[844,390],[390,844,true]]) {
+    await p.evaluate(large=>document.documentElement.style.fontSize=large?'22px':'',Boolean(large));
     await p.setViewportSize({width,height});
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const g=await p.locator('.moment-viewer').evaluate(d=>{
       const r=n=>n.getBoundingClientRect().toJSON(),body=d.querySelector('.body');
       return {dialog:r(d),bar:r(d.querySelector('.bar')),stage:r(d.querySelector('.moment-stage')),
         media:r(d.querySelector('.moment-stage :is(img,video)')),controls:r(d.querySelector('.moment-controls')),
-        buttons:[...d.querySelectorAll('.moment-nav')].map(r),
+        buttons:[...d.querySelectorAll('.moment-nav')].map(r),stamp:r(d.querySelector('.moment-controls time')),
         dialogScroll:d.scrollHeight,dialogClient:d.clientHeight,bodyScroll:body.scrollHeight,bodyClient:body.clientHeight};
     });
     assert(g.dialog.top>=-1 && g.dialog.bottom<=height+1);
     assert(g.bar.bottom<=g.stage.top+1&&g.stage.height>0&&g.stage.bottom<=g.controls.top+1);
     assert(g.media.top>=g.stage.top-1&&g.media.bottom<=g.stage.bottom+1&&g.controls.bottom<=g.dialog.bottom+1,
       'entire viewer image/video and bottom controls fit, including a tall venue title');
-    assert(g.buttons.length===2&&g.buttons.every(b=>b.width>=44&&b.height>=44&&b.bottom<=height+1));
+    assert(g.buttons.length===2&&g.buttons.every(b=>b.width>=44&&b.height>=44&&b.bottom<=height+1&&b.top>=g.controls.top-1&&b.bottom<=g.controls.bottom+1&&b.top>=g.stage.bottom-1));
+    assert(g.buttons[0].right<=g.stamp.left+1&&g.buttons[1].left>=g.stamp.right-1&&Math.abs(g.buttons[0].width-g.buttons[1].width)<=1,'reserved symmetric footer tracks');
     const video=p.locator('.moment-stage video');
     if(await video.count()) {
       const expected=await video.evaluate(v=>{const st=v.closest('.moment-stage'),w=st.clientWidth,h=st.clientHeight,r=v.width/v.height;return {w:Math.min(w,h*r),h:Math.min(h,w/r)};});
@@ -85,6 +87,7 @@ async function viewerLayout(p) {
       return r.bottom<=b.top+1&&getComputedStyle(bar).borderBottomWidth==='0px'&&Math.abs((t.left+t.right-outer.left-outer.right)/2)<1;
     }),'segments above header, no old divider, centered date');
   }
+  await p.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
   if(p.context().browser()?.browserType().name()==='chromium') {
     const cdp=await p.context().newCDPSession(p);
     try {
@@ -103,7 +106,8 @@ async function story(p,count,index) {
   await p.waitForFunction(i=>[...document.querySelectorAll('.moment-story-segment')].findIndex(n=>n.hasAttribute('data-current'))===i,index);
   const result=await p.locator('.moment-viewer').evaluate(d=>{
     const segments=[...d.querySelectorAll('.moment-story-segment')].map(n=>({selected:n.hasAttribute('data-current'),color:getComputedStyle(n).backgroundColor,width:n.getBoundingClientRect().width,r:n.getBoundingClientRect().right}));
-    return {segments,status:d.querySelector('.moment-story-status').textContent,prev:d.querySelector('.moment-prev').getAttribute('aria-disabled'),next:d.querySelector('.moment-next').getAttribute('aria-disabled'),right:d.getBoundingClientRect().right};
+    const buttons=[...d.querySelectorAll('.moment-nav')];
+    return {segments,status:d.querySelector('.moment-story-status').textContent,prev:buttons[0].getAttribute('aria-disabled'),next:buttons[1].getAttribute('aria-disabled'),right:d.getBoundingClientRect().right,footer:buttons.every(b=>b.parentElement===d.querySelector('.moment-controls')),icons:buttons.map(b=>getComputedStyle(b.querySelector('span')).visibility),single:buttons.every(b=>getComputedStyle(b).visibility==='hidden'),tabs:buttons.map(b=>b.tabIndex)};
   });
   assert.equal(result.segments.length,count);assert.equal(result.segments.filter(x=>x.selected).length,1);
   assert.equal(result.segments[index].color,'rgb(255, 255, 255)');
@@ -111,13 +115,18 @@ async function story(p,count,index) {
   assert(result.segments.every(x=>x.width>0&&x.r<=result.right+1&&Math.abs(x.width-result.segments[0].width)<1));
   assert.equal(result.status,'第 '+(index+1)+' 项，共 '+count+' 项');
   assert.equal(result.prev,String(index===0));assert.equal(result.next,String(index===count-1));
+  assert(result.footer,'same fixed bottom nav for every item');
+  assert.deepEqual(result.icons,[index===0?'hidden':'visible',index===count-1?'hidden':'visible']);
+  assert.equal(result.single,count===1);assert.deepEqual(result.tabs,[index===0?-1:0,index===count-1?-1:0]);
 }
 async function tapNav(p,side) {
   const b=await p.locator('.moment-'+side).boundingBox();
   await p.touchscreen.tap(Math.round(b.x+b.width/2),Math.round(b.y+b.height/2));
 }
-async function swipeNav(p,ctx,engine,side,dx,dy=0,multi=false) {
-  const b=await p.locator('.moment-'+side).boundingBox(),start={id:1,x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};
+async function photoPoint(p,side) {const b=await p.locator('.moment-stage').boundingBox();return {x:Math.round(b.x+b.width*(side==='prev'?.25:.75)),y:Math.round(b.y+b.height/2)};}
+async function tapPhoto(p,side) {const b=await photoPoint(p,side);await p.touchscreen.tap(b.x,b.y);}
+async function swipeNav(p,ctx,engine,side,dx,dy=0,multi=false,photo=false) {
+  const b=photo?await photoPoint(p,side):await p.locator('.moment-'+side).boundingBox(),start={id:1,x:photo?b.x:Math.round(b.x+b.width/2),y:photo?b.y:Math.round(b.y+b.height/2)};
   const end={...start,x:start.x+dx,y:start.y+dy};
   const proto=engine==='chromium'?await ctx.newCDPSession(p):p._connection.toImpl(p).delegate._pageProxySession;
   await proto.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
@@ -126,6 +135,49 @@ async function swipeNav(p,ctx,engine,side,dx,dy=0,multi=false) {
   await proto.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:moved});
   await proto.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:engine==='webkit'?moved:[]});
   if(engine==='chromium'&&multi)await proto.send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
+}
+// A native touch can complete without the compatibility click (observed in
+// Chromium under concurrent CI). Force exactly that condition and still
+// require one, and only one, footer navigation. Keyboard/mouse stay native.
+async function exerciseFooterTap(p,ctx,engine) {
+  await story(p,3,0);
+  await p.evaluate(()=>{
+    const b=document.querySelector('.moment-next');
+    window.footerTrace={up:0,click:0,prevented:false};
+    b.addEventListener('pointerup',()=>window.footerTrace.up++,{once:true});
+    b.addEventListener('touchend',e=>{e.preventDefault();window.footerTrace.prevented=e.defaultPrevented;},{once:true,passive:false});
+    b.addEventListener('click',()=>window.footerTrace.click++,{once:true});
+  });
+  await tapNav(p,'next');await story(p,3,1);
+  const trace=await p.evaluate(()=>window.footerTrace);
+  assert.equal(trace.up,1);assert.equal(trace.click,0,'no compatibility click reaches footer action');
+  if(engine==='chromium')assert(trace.prevented,'touchend intentionally withheld the compatibility click');
+  // A canceled or dragged touch must not advance the story, and a fresh
+  // deliberate tap remains effective immediately.
+  assert.equal(await p.locator('.moment-next').evaluate(b=>{
+    const r=b.getBoundingClientRect(),xy={clientX:r.x+r.width/2,clientY:r.y+r.height/2},opts={...xy,bubbles:true,cancelable:true,pointerId:77,pointerType:'touch',isPrimary:true,button:0};
+    for(const type of ['pointerdown','pointercancel','pointerup'])b.dispatchEvent(new PointerEvent(type,opts));
+    return b.dispatchEvent(new MouseEvent('click',{...xy,bubbles:true,cancelable:true,detail:1}));
+  }),false,'canceled touch cannot later trigger a compatibility click');
+  await story(p,3,1);
+  await swipeNav(p,ctx,engine,'next',-75);await story(p,3,1);
+  await swipeNav(p,ctx,engine,'next',-75,0,true);await story(p,3,1);
+  if(engine==='chromium'){
+    const b=await p.locator('.moment-next').boundingBox(),at={id:1,x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)},cdp=await ctx.newCDPSession(p);
+    try {
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[at]});
+      // A real stationary release delayed by renderer load must not be
+      // classified as a dragged photo or require a second touch.
+      await p.evaluate(()=>{const end=performance.now()+800;while(performance.now()<end){}});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    }finally{await cdp.detach();}
+    await story(p,3,2);
+  }else {await tapNav(p,'next');await story(p,3,2);}
+  await tapNav(p,'next');await story(p,3,2);
+  await p.locator('.moment-prev').focus();await p.keyboard.press('Enter');await story(p,3,1);
+  await p.locator('.moment-next').focus();await p.keyboard.press('Space');await story(p,3,2);
+  await p.locator('.moment-prev').click();await story(p,3,1);
+  await tapNav(p,'prev');await story(p,3,0);
 }
 async function exerciseStoryVideo(p,ctx,engine) {
   const node=p.locator('.moment-stage video');
@@ -148,6 +200,8 @@ async function exerciseStoryVideo(p,ctx,engine) {
   await proto.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});
   await proto.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});
   await proto.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:engine==='webkit'?[to]:[]});
+  await story(p,4,3);
+  assert(await node.evaluate(v=>{v.dispatchEvent(new PointerEvent('pointercancel',{bubbles:true,pointerType:'touch',isPrimary:true}));return v.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));}),'native video gesture cancellation must not suppress later controls');
   await story(p,4,3);
   await node.focus();await p.keyboard.press('ArrowLeft');await story(p,4,3);
   await node.evaluate(async v=>{await v.play();v.pause();});
@@ -238,14 +292,16 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     const editTargetPlaced=await btn(p,'编辑这个瞬间').boundingBox();
     assert(editTargetPlaced.width>=44&&editTargetPlaced.height>=44,'placed edit tap target');
     await btn(p,'查看照片 1').click();await story(p,3,0);await viewerLayout(p);await capture('viewer-photo',p.locator('.moment-viewer'));
-    assert(await p.locator('.moment-nav span').evaluateAll(ns=>ns.every(n=>getComputedStyle(n).visibility==='hidden')));
-    await tapNav(p,'prev');await story(p,3,0);
+    await exerciseFooterTap(p,ctx,browser.browserType().name());
+    await tapPhoto(p,'prev');await story(p,3,0);
     await tapNav(p,'next');await story(p,3,1);
-    await swipeNav(p,ctx,browser.browserType().name(),'next',-75);await story(p,3,2);
+    await tapPhoto(p,'prev');await story(p,3,0);
+    await tapPhoto(p,'next');await story(p,3,1);
+    await swipeNav(p,ctx,browser.browserType().name(),'next',-75,0,false,true);await story(p,3,2);
     await tapNav(p,'next');await story(p,3,2);
     await p.keyboard.press('ArrowLeft');await story(p,3,1);
-    await swipeNav(p,ctx,browser.browserType().name(),'prev',0,75);await story(p,3,1);
-    await swipeNav(p,ctx,browser.browserType().name(),'next',-75,0,true);await story(p,3,1);
+    await swipeNav(p,ctx,browser.browserType().name(),'prev',0,75,false,true);await story(p,3,1);
+    await swipeNav(p,ctx,browser.browserType().name(),'next',-75,0,true,true);await story(p,3,1);
     await tapNav(p,'prev');await story(p,3,0);
     await p.waitForTimeout(5500);await story(p,3,0); // no Stories-style timer
     await btn(p,'关闭').click();await saved(p);
@@ -338,11 +394,11 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     for(const width of [320,375,390,430]) {
       await p.setViewportSize({width,height:844});
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-      const actual=await p.locator('.moment-stage').evaluate(s=>({stage:s.clientWidth,video:s.querySelector('video').getBoundingClientRect().width,mode:s.dataset.navigation}));
+      const actual=await p.locator('.moment-stage').evaluate(s=>({stage:s.clientWidth,video:s.querySelector('video').getBoundingClientRect().width}));
       assert(actual.video>actual.stage-88,'portrait preserves size');
       if(process.env.MOMENT_SCREENSHOTS)await capture('story-portrait-'+width,p.locator('.moment-viewer'));
     }
-    await tapNav(p,'prev');await story(p,4,0);await tapNav(p,'next');await story(p,4,1);
+    await tapNav(p,'prev');await story(p,4,0);await swipeNav(p,ctx,engine,'next',-75,0,false,true);await story(p,4,1);
     await btn(p,'开启声音').click();assert.equal(await p.locator('.moment-video').evaluate(v=>v.muted),false);
     const firstVideo=await p.locator('.moment-video').elementHandle();
     await tapNav(p,'next');await story(p,4,2);assert(await p.locator('.moment-video').evaluate(v=>v.muted));
@@ -350,7 +406,7 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     await tapNav(p,'next');await story(p,4,3);await btn(p,'关闭').click();
     await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2036-01-13');await addPhotos([photos[0]],1);
     await p.locator('.moment-entry').first().getByRole('button',{name:'查看照片 1'}).click();
-    await story(p,1,0);await tapNav(p,'prev');await tapNav(p,'next');await story(p,1,0);await btn(p,'关闭').click();
+    await story(p,1,0);await viewerLayout(p);await tapPhoto(p,'prev');await tapPhoto(p,'next');await story(p,1,0);await btn(p,'关闭').click();
     await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2036-01-14');
     await addPhotos(Array.from({length:24},(_,i)=>({...photos[i%3],name:'many-'+i+'.png'})),24);
     await p.locator('.moment-entry').first().getByRole('button',{name:'查看照片 24'}).click();await story(p,24,23);

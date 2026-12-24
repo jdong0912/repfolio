@@ -89,32 +89,24 @@ dialog.moment-viewer:modal {
 }
 .moment-surface img,.moment-surface video {width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
 .moment-poster {pointer-events:none}
+.moment-stage[data-kind=photo] {touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.moment-stage[data-kind=photo] .moment-photo {pointer-events:none}
 .moment-nav {
-  position:absolute;inset-block:0;width:50%;min-width:44px;
-  display:grid;place-items:center;color:#bbc0c9;background:none;padding:0;
+  display:grid;place-items:center;min-width:44px;min-height:44px;width:100%;
+  color:#9ca4b0;background:none;padding:0;font-size:1.15rem;
   touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;
 }
-.moment-prev {left:0}
-.moment-next {right:0}
-.moment-nav span {visibility:hidden}
-.moment-stage[data-kind=photo] .moment-nav {z-index:1}
-.moment-stage[data-navigation=sides] .moment-nav {width:var(--story-side)}
-.moment-stage[data-navigation=letterbox] .moment-nav {inset-block:auto 0;height:var(--story-letterbox)}
-.moment-stage[data-kind=video] .moment-nav,.moment-controls[data-navigation=footer] .moment-nav {font-size:1.15rem;color:#9ca4b0}
-.moment-stage[data-kind=video] .moment-nav:not([aria-disabled=true]) span,
-.moment-controls[data-navigation=footer] .moment-nav:not([aria-disabled=true]) span {visibility:visible}
 .moment-nav[aria-disabled=true] {cursor:default}
+.moment-nav[aria-disabled=true] span,.moment-controls[data-single] .moment-nav {visibility:hidden}
 .moment-nav:focus-visible,.moment-manual-play:focus-visible,.moment-sound:focus-visible {
   outline:2px solid #fff;outline-offset:-2px;border-radius:5px
 }
-.moment-nav:focus-visible:not([aria-disabled=true]) span {visibility:visible}
 .moment-controls {
-  flex:none;display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;place-items:center;min-height:44px;
+  flex:none;display:grid;grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr);justify-content:stretch;
+  place-items:center;min-height:44px;
   padding-inline:max(20px,env(safe-area-inset-left),env(safe-area-inset-right));
   color:#bdc4cd;font-size:.76rem;
 }
-.moment-controls[data-navigation=footer] {grid-template-columns:minmax(44px,1fr) auto minmax(44px,1fr)}
-.moment-controls .moment-nav {position:static;width:100%;min-height:44px}
 .moment-controls .moment-prev {justify-items:start}
 .moment-controls .moment-next {justify-items:end}
 .moment-play-error,.moment-manual-play {position:relative;background:#15191ed9;color:white;padding:8px 12px;border-radius:10px;max-width:100%;text-align:center}
