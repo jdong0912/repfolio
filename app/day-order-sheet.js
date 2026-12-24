@@ -6,7 +6,7 @@ import { sessionRef } from './day-order.js';
 // After a captured touch drag Chromium can deliver a full subsequent tap
 // without its click. Only consume an actual single-finger tap on a button in
 // this sheet after a touch drop; leave scrolling, mouse and keyboard native.
-export function postDragTap(dialog) {
+export function postDragTap(dialog,{active=()=>dialog.open,busy=()=>dialog.ariaBusy==='true',signal,oneShot=false}={}) {
   // Both engines can omit contextmenu for a stationary hold. Non-taps never
   // activate a sheet control, even if Chromium supplies a compatibility click.
   const shortTapMs = 350;
@@ -15,6 +15,7 @@ export function postDragTap(dialog) {
     if (!afterDrop || !e.isTrusted) return;
     const repair = armed;
     armed = false; // One new gesture consumes the fallback, even when invalid.
+    if(oneShot)afterDrop=false;
     if (e.touches.length !== 1 || e.changedTouches.length !== 1) {
       if (tap) tap.invalid = true;
       return;
@@ -22,28 +23,31 @@ export function postDragTap(dialog) {
     const target = e.target.closest?.('button');
     const {clientX:x, clientY:y, identifier:id} = e.touches[0];
     tap = target && !target.disabled ? {target,x,y,id,repair,start:performance.now()} : null;
-  }, {passive:true});
+  }, {passive:true,signal});
   const matches = t => t?.identifier === tap.id && Math.hypot(t.clientX-tap.x,t.clientY-tap.y) <= 8;
   dialog.addEventListener('touchmove', e => {
     if (tap && e.isTrusted && (e.touches.length !== 1 || !matches(e.touches[0]))) tap.invalid = true;
-  }, {passive:true});
+  }, {passive:true,signal});
   for (const type of ['touchcancel','contextmenu','scroll']) dialog.addEventListener(type, () => {
     if (tap) tap.invalid = true;
-  }, {capture:true});
+    // An inline one-shot repair must not survive a cancelled contact: it
+    // may never receive a matching touchend before the next real tap.
+    if(oneShot&&type==='touchcancel')tap=null;
+  }, {capture:true,signal});
   dialog.addEventListener('touchend', e => {
     if (!tap || !e.isTrusted) return;
     if (e.touches.length) { tap.invalid = true; return; }
     const point = e.changedTouches[0], {target,repair} = tap;
     const eligible = !tap.invalid && performance.now() - tap.start <= shortTapMs &&
-      e.changedTouches.length === 1 && matches(point) && dialog.open && !target.disabled &&
-      dialog.ariaBusy !== 'true' && target.contains(document.elementFromPoint(point.clientX,point.clientY));
+      e.changedTouches.length === 1 && matches(point) && active() && !target.disabled &&
+      !busy() && target.contains(document.elementFromPoint(point.clientX,point.clientY));
     const start = {clientX:tap.x, clientY:tap.y};
     tap = null;
     if (!e.cancelable || e.defaultPrevented || (eligible && !repair)) return;
     e.preventDefault();
     guardTouchClick(start);
     if (eligible) target.click();
-  }, {passive:false});
+  }, {passive:false,signal});
   return () => { afterDrop = armed = true; };
 }
 

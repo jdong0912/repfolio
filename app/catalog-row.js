@@ -20,10 +20,16 @@ function emptyGlyph() {
 
 export const catalogGroupHeading = (tag, label) => el(tag, 'catalog-group-heading', label);
 
+// Catalog imagery is reusable inside a non-interactive candidate row as well
+// as an action picker; no copied blobs, nested buttons, or separate image cache.
+export function catalogThumb(row, media, urls) {
+  const src = urls.get(media.get(row.snapshotImage ?? (row.directAction ? row.actions[0]?.image : row.equipment?.image))) || typeIcon(row.type);
+  return el('span', 'thumb', src ? image(src) : emptyGlyph());
+}
+
 // Catalog rows show the equipment image, regardless of which use matched the filters.
 export function catalogRow(row, media, urls, open, mode = null) {
   const { equipment, actions, label } = row;
-  const src = urls.get(media.get(row.snapshotImage ?? (row.directAction ? actions[0]?.image : equipment?.image))) || typeIcon(row.type);
   const text = el('span', 'title', label);
   const caption = el('span', 'caption', text);
   const variants = actions.map((a) => displayVariant(a.variant)).filter(Boolean);
@@ -33,7 +39,7 @@ export function catalogRow(row, media, urls, open, mode = null) {
     caption.append(el('span', 'sub', subtitle));
   }
   const item = button(
-    el('span', 'thumb', src ? image(src) : emptyGlyph()),
+    catalogThumb(row, media, urls),
     () => open(row),
     'row' + (row.boundary ? ' boundary' : '')
   );

@@ -321,6 +321,7 @@ export function mountPlans(root, current, commit) {
 
   function render() {
     if(mode==='venues'){venues.render();return;}
+    venues.suspend();
     const all = ideas(), idea = primaryIdea(current().data);
     const day=idea?.days.find(d=>d.id===dayId);
     if (!day) dayId=null;
@@ -379,5 +380,5 @@ export function mountPlans(root, current, commit) {
     }
   }
   render();
-  return {refresh(){if(mode==='venues')render();},reset(){venues.reset();mode='ideas';dayId=null;render();}};
+  return {refresh(){if(mode==='venues'){if(root.hidden)venues.suspend();else render();}},reset(){venues.reset();mode='ideas';dayId=null;render();}};
 }
