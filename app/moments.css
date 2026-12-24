@@ -8,12 +8,13 @@
 .moment-entry {position:relative;padding:6px 0 28px 18px;border-left:1px solid #dee1e7;min-width:0}
 .moment-entry:last-child {border-left-color:transparent;padding-bottom:0}
 .moment-entry::before {content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:#9aa5b6;left:-3px;top:12px}
+.moment-meta time {flex:none}
 .moment-meta {min-height:17px;color:#646d7b;font-size:.75rem;line-height:1.35;letter-spacing:.012em}
-.moment-city {display:inline-flex;align-items:center;gap:3px}
+.moment-city {display:inline-flex;align-items:center;gap:3px;min-width:0;overflow-wrap:anywhere}
 .moment-city svg {width:12px;height:14px;stroke:currentColor;fill:none;stroke-width:1.3}
-.moment-place {margin:0 0 4px;min-height:36px}
-.moment-place h3 {font-size:1.02rem;line-height:1.35;letter-spacing:-.02em;font-weight:640;overflow-wrap:anywhere}
-.moment-place .moment-tool {min-height:36px;letter-spacing:.09em;font-weight:600;color:#737e90}
+.moment-place {margin:0 0 4px;min-height:44px}
+.moment-place h3 {font-size:1.02rem;line-height:1.35;letter-spacing:-.02em;font-weight:640;min-width:0;overflow-wrap:anywhere}
+.moment-place .moment-tool {flex:none;letter-spacing:.09em;font-weight:600;color:#737e90}
 .moment-collage,.moment-grid {display:grid;gap:6px;min-width:0}
 .moment-tile {position:relative;display:block;width:100%;min-width:0;min-height:0;overflow:hidden;padding:0;border:0;border-radius:8px;background:#f3f4f6}
 .moment-tile img {display:block;width:100%;height:100%;object-fit:cover}
@@ -42,21 +43,37 @@
   inline-size:100%;min-inline-size:0;block-size:max(46px,2.875rem);
   margin:0;padding-block:0;font-size:max(16px,1rem);line-height:1.25;
 }
+/* WebKit's date-value shadow box can start at the top rather than use the
+   select's native vertical alignment. Supply the actual equal block insets,
+   keeping one fully visible native date input and its picker/editing UI. */
+.moment-edit-fields .field input[type=date] {
+  padding-block:calc((max(46px,2.875rem) - 1.25em) / 2);
+}
 .moment-edit-row {padding:4px 0;border-bottom:1px solid #e8eaef}
 .moment-edit-row img {width:52px;height:52px;object-fit:cover;border-radius:6px}
 .moment-edit-media {display:grid;justify-items:center;gap:3px;margin:0;flex:none}
 .moment-media-size {font-size:.7rem;line-height:1.2;color:#687180;font-variant-numeric:tabular-nums;white-space:nowrap}
 .moment-edit-row span {flex:1;color:#666e7d;font-size:.82rem}
-.moment-edit-row button {min-width:40px;min-height:44px;padding:0;color:#586679;font-size:1.15rem}
+.moment-edit-row button {min-width:44px;flex:none;min-height:44px;padding:0;color:#586679;font-size:1.15rem}
 .moment-edit-row button:disabled,.moment-controls button:disabled {opacity:.22}
 .moment-pick {text-align:left;color:#315bba;background:transparent;min-height:44px;padding:0}
 .moment-limits {font-size:.73rem;color:#697382;margin:0 0 12px}
-dialog.moment-viewer:modal {inset:0;max-width:none;width:100%;height:100%;max-height:100%;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:#101215;color:#fff}
-.moment-viewer .bar {padding-inline:max(18px,env(safe-area-inset-left));background:#101215;color:#fff}.moment-viewer .bar button {color:#d8dfe8}
-.moment-viewer .body {height:calc(100% - 64px);display:flex;flex-direction:column;padding:0}
-.moment-stage {flex:1;min-height:0;display:grid;place-items:center;position:relative;touch-action:pan-y pinch-zoom}
+dialog.moment-viewer:modal {
+  inset:var(--visible-top,0px) 0 auto;max-width:none;width:100%;
+  height:100%;height:var(--visible-height,100dvh);max-height:100%;
+  border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background:#101215;color:#fff;display:flex;flex-direction:column;
+}
+.moment-viewer .bar {
+  flex:none;position:static;margin-bottom:0;
+  padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right));
+  background:#101215;color:#fff
+}
+.moment-viewer .bar button {color:#d8dfe8}
+.moment-viewer .body {flex:1;min-height:0;display:flex;flex-direction:column;padding:0}
+.moment-stage {flex:1;min-height:0;display:grid;place-items:center;position:relative;touch-action:pan-y pinch-zoom;margin-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
 .moment-stage img,.moment-stage video {width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
-.moment-controls {padding:6px 20px;color:#bdc4cd;font-size:.76rem}
+.moment-controls {flex:none;padding:6px max(20px,env(safe-area-inset-right)) 6px max(20px,env(safe-area-inset-left));color:#bdc4cd;font-size:.76rem}
 .moment-controls button {color:#fff;font-size:1.6rem}
 .moment-play-error {position:absolute;background:#222a;color:white;padding:8px}
 
@@ -64,9 +81,9 @@ dialog.moment-viewer:modal {inset:0;max-width:none;width:100%;height:100%;max-he
 .moment-portrait .moment-tile {width:auto;max-width:90%;background:transparent}
 .moment-portrait img {display:block;height:auto;width:auto;max-height:57svh;max-width:100%;object-fit:contain}
 .moment-portrait:nth-child(even) {justify-items:end}
-.moment-unplaced .moment-meta {margin-bottom:4px;min-height:32px}
-.moment-unplaced .moment-tool {min-height:32px}
-.moment-unplaced::before {top:20px}
+.moment-unplaced .moment-meta {margin-bottom:4px;min-height:44px}
+.moment-unplaced .moment-tool {flex:none}
+.moment-unplaced::before {top:26px}
 
 /* A very tall phone shot reads like an inset print, not a half-empty spread. */
 .moment-slim {justify-items:center}
