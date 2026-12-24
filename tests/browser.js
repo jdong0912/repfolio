@@ -2008,6 +2008,13 @@ const scenarios = {
     await equipmentPhotosFlow();
   },
   async gymInventory() {
+    const { gymMomentsFlow } = await import('./gym-moments-flow.js');
+    await gymMomentsFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,
+      async connect(context) {
+        networkDown = false;
+        if (engine === chromium) await context.setOffline(false);
+      },
+    });
     const { gymSessionHistoryFlow } = await import('./gym-session-history-flow.js');
     await gymSessionHistoryFlow({browser, options, open, openBackup, pick, saved, disconnect,
       async connect(context) {

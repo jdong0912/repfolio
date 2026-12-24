@@ -146,7 +146,7 @@
 /* The sheet supplies the gutter. Keep detail actions on the text rail,
    without changing other menus or the thumbnail column of inventory rows. */
 .gym-detail-danger > .menu,
-.gym-detail .gym-history-entry {
+.gym-detail :is(.gym-history-entry,.gym-moments-entry) {
   padding-inline: 0;
 }
 .gym-detail-heading {
@@ -257,10 +257,11 @@
 .gym-filter-pick-count { color: var(--gray); font-size: .8rem; margin: 8px 0 4px; }
 .gym-filter-picker-body .link-choice > span { min-width: 0; overflow-wrap: anywhere; }
 
-.gym-history-entry {
+.gym-history-entry,.gym-moments-entry {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; border-block-start: 1px solid var(--line);
   font-size: .94rem; font-weight: bold;
 }
+.gym-moments .moment-album { margin-block: 12px 0; }
 .gym-history section + section { margin-block-start: 18px; }
 .gym-history .workout-day-heading { font-size: .92rem; margin: 12px 0 2px; }

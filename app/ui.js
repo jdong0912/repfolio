@@ -167,7 +167,7 @@ export function sheet(title, close = '取消', backdrop = 'protected') {
   }
   // Replace the sheet's content, not its top-layer node. The parent detail's
   // controls and scroll position survive both cancel and a successful save.
-  function replace(nextTitle, content, action, invoker, { backLabel = '取消', backdrop: nextBackdrop = 'protected' } = {}) {
+  function replace(nextTitle, content, action, invoker, { backLabel = '取消', backdrop: nextBackdrop = 'protected', onLeave } = {}) {
     const previousPolicy = backdrop;
     backdrop = nextBackdrop;
     const previous = [...body.childNodes];
@@ -175,6 +175,13 @@ export function sheet(title, close = '取消', backdrop = 'protected') {
     const previousError = error.textContent;
     const previousTitle = h.textContent;
     const previousClose = cancel.textContent;
+    // Replaced views can own temporary resources independent of the parent.
+    // Release them on both return and direct sheet close, at most once.
+    function leave() {
+      dialog.removeEventListener('close', leave);
+      const cleanup = onLeave; onLeave = null; cleanup?.();
+    }
+    if (onLeave) dialog.addEventListener('close', leave, { once: true });
     function back() {
       backdrop = previousPolicy;
       restore = null;
@@ -182,6 +189,7 @@ export function sheet(title, close = '取消', backdrop = 'protected') {
       h.textContent = previousTitle;
       cancel.textContent = previousClose;
       body.replaceChildren(...previous);
+      leave();
       error.textContent = previousError;
       if (invoker?.isConnected) invoker.focus({ preventScroll: true });
       dialog.scrollTop = scroll;

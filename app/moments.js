@@ -428,20 +428,25 @@ function collage(items, tile) {
   }
   return root;
 }
-export function momentTimeline(current, commit) {
+export function momentTimeline(current, commit, { groups: selection = null, readOnly = false } = {}) {
   const {data,media}=current(), urls=photoURLs();
+  // The gym detail supplies an exact group selection and explicitly read-only mode.
+  // Both entry points use this same timeline, collage and viewer.
+  const editable=!readOnly;
   const section=el('section','moment-album');
   section.setAttribute('aria-label','瞬间');
-  const plus=action('＋','添加瞬间',()=>editor(current,commit),'moment-add');
-  section.append(el('div','moment-heading',el('h2','','瞬间'),plus));
-  const groups=[...(data.moments??[])].sort((a,b)=>b.date.localeCompare(a.date)); // Stable insertion order on ties.
+  if(editable) {
+    const plus=action('＋','添加瞬间',()=>editor(current,commit),'moment-add');
+    section.append(el('div','moment-heading',el('h2','','瞬间'),plus));
+  }
+  const groups=[...(selection??(readOnly?[]:data.moments??[]))].sort((a,b)=>b.date.localeCompare(a.date)); // Stable insertion order on ties.
   const list=el('div','moment-timeline');
   for(const group of groups) {
     const time=el('time','',group.date.replaceAll('-','.'));time.dateTime=group.date;
     const meta=el('div','moment-meta',time);
     if(group.city) meta.append(el('span','moment-city',pin(),group.city));
-    const edit=action('···','编辑这个瞬间',()=>editor(current,commit,group));
-    const heading=el('div','moment-place',el('h3','',group.gym_name),edit);
+    const edit=editable ? [action('···','编辑这个瞬间',()=>editor(current,commit,group))] : [];
+    const heading=el('div','moment-place',el('h3','',group.gym_name),...edit);
     const grid=collage(group.items,(item,index)=>{
       const img=el('img');img.loading='lazy';img.decoding='async';img.width=item.width;img.height=item.height;img.alt='';
       img.src=urls.get(media.get(item.thumb));
@@ -449,7 +454,7 @@ export function momentTimeline(current, commit) {
       if(isVideoMoment(item)) b.append(el('span','moment-play','▶'));
       return b;
     });
-    if (!group.gym_name) meta.append(edit);
+    if (!group.gym_name) meta.append(...edit);
     list.append(el('article','moment-entry'+(group.gym_name?'':' moment-unplaced'),meta,...(group.gym_name?[heading]:[]),grid));
   }
   if(groups.length) section.append(list);

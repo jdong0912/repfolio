@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fixture } from './fixture.js';
+import { pack } from '../app/archive.js';
+import { testDevice } from './test-device.js';
+
+export async function gymMomentsFlow({ browser, options, open, openBackup, pick, saved, exportBackup, disconnect, connect }) {
+  const ctx=await testDevice(browser,{...options,viewport:{width:390,height:844}});
+  try {
+    const p=await open(ctx), engine=browser.browserType().name();
+    const seed=fixture(8);
+    seed.data.gyms.push({id:'b',name:'测试馆',city:'南区'},{id:'empty',name:'空馆'});
+    const bits=await p.evaluate(()=>{
+      const c=document.createElement('canvas');c.width=240;c.height=160;
+      const x=c.getContext('2d');x.fillStyle='#284c77';x.fillRect(0,0,240,160);
+      x.fillStyle='#ecd6a2';x.fillRect(18,25,80,100);
+      const images=[c.toDataURL('image/png').split(',')[1],c.toDataURL('image/jpeg').split(',')[1]];
+      c.width=128;c.height=72;x.fillStyle='#284c77';x.fillRect(0,0,128,72);x.fillStyle='#ecd6a2';x.fillRect(10,12,42,45);
+      return [...images,c.toDataURL('image/jpeg').split(',')[1]];
+    });
+    const photo=new Blob([Buffer.from(bits[0],'base64')],{type:'image/png'});
+    const thumb=new Blob([Buffer.from(bits[1],'base64')],{type:'image/jpeg'});
+    const videoThumb=new Blob([Buffer.from(bits[2],'base64')],{type:'image/jpeg'});
+    const ext=engine==='chromium'?'webm':'mp4';
+    const moving=new Blob([await readFile(new URL('./synthetic-story-motion.'+ext,import.meta.url))],{type:'video/'+ext});
+    let n=0;
+    const item=video=>{
+      const key='moment-'+(++n),path='moments/'+key+'.'+(video?ext:'png'),preview='moments/'+key+'-preview.jpg';
+      seed.media.set(path,video?moving:photo);seed.media.set(preview,video?videoThumb:thumb);
+      return {path,thumb:preview,width:video?128:240,height:video?72:160};
+    };
+    const group=(id,gym_id,date,gym_name,items,city='')=>({id,gym_id,date,gym_name,city,items});
+    // Same displayed name with different stable IDs (including a deleted venue),
+    // historical gym name, unplaced group and two media in one group.
+    seed.data.moments=[
+      group('a-old','g','2028-01-03','历史馆名',[item(false)],'北区'),
+      group('other','b','2028-01-04','测试馆',[item(false)],'南区'),
+      group('deleted','deleted','2028-01-09','测试馆',[item(false)],'北区'),
+      group('unplaced',null,'2028-01-05','',[item(false)]),
+      group('a-new','g','2028-01-07','测试馆',[item(false),item(true)],'北区'),
+    ];
+    await openBackup(p);await pick(p,Buffer.from(await (await pack(seed)).arrayBuffer()));
+    const btn=(name,root=p)=>root.getByRole('button',{name,exact:true}).last();
+    await btn('确认导入').tap();await saved(p);
+    await disconnect(ctx);await p.reload();
+    await p.waitForFunction(()=>document.body.dataset.offline==='ready');
+    const state=()=>p.evaluate(async()=>{const s=await (await import('/storage.js')).load();
+      return {revision:s.revision,data:s.data,media:await Promise.all([...s.media].map(async([path,b])=>[path,b.size,b.type,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())))]))};});
+    const before=await state();
+    // Observe actual object URL ownership in this document, never persistent data.
+    await p.evaluate(()=>{
+      const make=URL.createObjectURL,drop=URL.revokeObjectURL;
+      window.momentURLTrace={active:new Map(),created:[],revoked:[]};
+      URL.createObjectURL=function(blob){const url=make.call(URL,blob),record={url,type:blob.type,size:blob.size};window.momentURLTrace.active.set(url,record);window.momentURLTrace.created.push(record);return url;};
+      URL.revokeObjectURL=function(url){window.momentURLTrace.active.delete(url);window.momentURLTrace.revoked.push(url);return drop.call(URL,url);};
+    });
+    await btn('历程').tap();
+    const global=p.locator('.journey-body .moment-album');
+    await global.locator('.moment-entry').first().waitFor();
+    assert.equal(await global.locator('.moment-entry').count(),5);
+    const globalURLs=await global.locator('.moment-tile img').evaluateAll(ns=>ns.map(n=>n.getAttribute('src')));
+    assert.equal(globalURLs.length,6);
+    const active=urls=>p.evaluate(us=>us.every(u=>window.momentURLTrace.active.has(u)),urls);
+    const released=async urls=>{
+      await p.waitForFunction(us=>us.every(u=>!window.momentURLTrace.active.has(u)),urls);
+      assert(await p.evaluate(us=>us.every(u=>window.momentURLTrace.revoked.filter(v=>v===u).length===1),urls),'each view releases its own URL exactly once');
+    };
+    assert(await active(globalURLs));
+    await btn('健身房').tap();
+    const detail=p.locator('dialog.gym-detail[open]'), gallery=detail.locator('.gym-moments');
+    const openGym=async(id,count)=>{
+      await p.locator('.gym-row[data-gym-id="'+id+'"]').tap();
+      await btn('瞬间 · '+count,detail).waitFor();
+    };
+    const galleryUrls=()=>gallery.locator('.moment-tile img').evaluateAll(ns=>ns.map(n=>n.getAttribute('src')));
+    const dates=()=>gallery.locator('.moment-entry time').evaluateAll(ns=>ns.map(n=>n.dateTime));
+    const noEditors=async()=>{
+      assert.equal(await gallery.locator('.moment-add,.moment-tool,[aria-label="编辑这个瞬间"]').count(),0);
+      assert.equal(await gallery.getByRole('button',{name:'添加瞬间',exact:true}).count(),0);
+      assert.equal(await gallery.locator('input[type=file],form').count(),0);
+    };
+    const openedAt=await p.evaluate(()=>window.momentURLTrace.created.length);
+    await openGym('g',2);
+    assert.equal(await detail.locator('.moment-tile,.moment-album').count(),0);
+    assert.equal(await p.evaluate(index=>window.momentURLTrace.created.slice(index).filter(r=>r.type==='image/jpeg').length,openedAt),0,'detail creates no Moment preview URLs');
+    for(const width of [320,390,430]){
+      await p.setViewportSize({width,height:720});
+      assert(await detail.evaluate(d=>{
+        const h=d.querySelector('.gym-history-entry'),m=d.querySelector('.gym-moments-entry'),e=d.querySelector('.gym-detail-heading');
+        const r=n=>n.getBoundingClientRect(),a=r(h),b=r(m),c=r(h.querySelector('.arrow')),z=r(m.querySelector('.arrow'));
+        return h.nextElementSibling===m&&m.nextElementSibling===e&&a.height>=44&&b.height>=44&&Math.abs(a.left-b.left)<1&&Math.abs(a.width-b.width)<1&&Math.abs(a.height-b.height)<1&&Math.abs(c.left-z.left)<1&&Math.abs((z.top+z.bottom-b.top-b.bottom)/2)<2&&d.scrollWidth<=d.clientWidth+1;
+      }),'same aligned row geometry and exact position');
+    }
+    await p.setViewportSize({width:390,height:720});
+    const entry=btn('瞬间 · 2',detail);
+    await entry.scrollIntoViewIfNeeded();
+    const scroll=await detail.evaluate(d=>d.scrollTop);
+    if(process.env.GYM_MOMENT_SCREENSHOTS)await detail.screenshot({path:process.env.GYM_MOMENT_SCREENSHOTS+'/'+engine+'-detail.png'});
+    await entry.tap();await gallery.waitFor();await noEditors();
+    assert.deepEqual(await dates(),['2028-01-07','2028-01-03']);
+    assert.equal(await gallery.locator('.moment-tile').count(),3,'N counts groups, not files');
+    assert.equal(await gallery.getByText('历史馆名',{exact:true}).count(),1,'preserve historical venue snapshot');
+    let scoped=await galleryUrls();
+    assert.equal(scoped.length,3);assert(scoped.every(u=>!globalURLs.includes(u)));assert(await active(scoped));assert(await active(globalURLs));
+    for(const width of [320,390,430]){
+      await p.setViewportSize({width,height:844});
+      await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      assert(await gallery.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&[...n.querySelectorAll('.moment-tile')].every(x=>{const a=x.getBoundingClientRect(),b=n.getBoundingClientRect();return a.width>0&&a.left>=b.left-1&&a.right<=b.right+1})));
+      const pair=await gallery.locator('.moment-n2 .moment-tile').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().toJSON()));
+      assert(pair.length===2&&Math.abs(pair[0].top-pair[1].top)<1&&Math.abs(pair[0].bottom-pair[1].bottom)<1,'same shared collage geometry');
+      if(process.env.GYM_MOMENT_SCREENSHOTS)await detail.screenshot({path:process.env.GYM_MOMENT_SCREENSHOTS+'/'+engine+'-timeline-'+width+'.png'});
+    }
+    await gallery.locator('.moment-entry').first().getByRole('button',{name:'查看照片 1',exact:true}).tap();
+    const viewer=p.locator('.moment-viewer[open]');await viewer.waitFor();
+    let photoURL=await viewer.locator('.moment-photo').getAttribute('src');assert(await active([photoURL]));
+    await viewer.locator('.moment-next').tap();
+    const video=viewer.locator('video');
+    await video.waitFor();
+    await p.waitForFunction(()=>{const v=document.querySelector('.moment-video');return v&&!v.paused&&v.currentTime>=.6},{},{timeout:10000});
+    const videoURLs=[await video.getAttribute('src'),await video.getAttribute('poster')];
+    await released([photoURL]);assert(await active(videoURLs));
+    await btn('关闭',viewer).tap();await viewer.waitFor({state:'detached'});await released(videoURLs);
+    assert(await active(scoped));assert(await active(globalURLs));await noEditors();
+    // Return via the existing same-sheet replacement, preserving actual focus/scroll.
+    await p.setViewportSize({width:390,height:720});await btn('返回',detail).tap();await entry.waitFor();await released(scoped);
+    assert(await entry.evaluate(n=>document.activeElement===n));
+    assert(Math.abs(await detail.evaluate(d=>d.scrollTop)-scroll)<=4);
+    assert(await active(globalURLs));
+    // Repeated entry and Escape release only this view.
+    await entry.tap();await gallery.waitFor();scoped=await galleryUrls();assert(await active(scoped));
+    await p.keyboard.press('Escape');await entry.waitFor();await released(scoped);assert(await active(globalURLs));
+    // Existing equipment management and training history still use the same back path.
+    await detail.locator('.gym-history-entry').tap();await detail.locator('.gym-history').waitFor();
+    await btn('返回',detail).tap();await entry.waitFor();
+    await btn('管理器械',detail).tap();await btn('取消',detail).tap();await entry.waitFor();
+    await entry.tap();await gallery.waitFor();scoped=await galleryUrls();
+    // Explicit close of replacement (not the Return button).
+    await detail.evaluate(d=>d.close());await detail.waitFor({state:'detached'});await released(scoped);assert(await active(globalURLs));
+    // Same name does not leak groups or deleted/unplaced snapshots. One-group backdrop return.
+    await openGym('b',1);await btn('瞬间 · 1',detail).tap();await gallery.waitFor();
+    assert.deepEqual(await dates(),['2028-01-04']);await noEditors();scoped=await galleryUrls();
+    const box=await detail.boundingBox();
+    assert(box.y>5,'short gallery leaves a backdrop region');
+    await p.touchscreen.tap(Math.round(box.x+box.width/2),Math.max(1,Math.round(box.y/2)));
+    await btn('瞬间 · 1',detail).waitFor();await released(scoped);
+    await btn('关闭',detail).tap();
+    // Empty venue entry is usable and creates nothing.
+    await openGym('empty',0);await btn('瞬间 · 0',detail).tap();
+    await gallery.getByText('还没有关联到这家健身房的瞬间',{exact:true}).waitFor();
+    assert.equal(await gallery.locator('.moment-tile').count(),0);await noEditors();
+    await btn('返回',detail).tap();await btn('关闭',detail).tap();
+    // closeAll can dismiss viewer and gallery together without leaking either owner.
+    await openGym('g',2);await btn('瞬间 · 2',detail).tap();scoped=await galleryUrls();
+    await gallery.locator('.moment-entry').first().getByRole('button',{name:'查看照片 1',exact:true}).tap();
+    await viewer.waitFor();photoURL=await viewer.locator('.moment-photo').getAttribute('src');
+    await p.evaluate(async()=>{(await import('/ui.js')).closeAll()});
+    await viewer.waitFor({state:'detached'});await detail.waitFor({state:'detached'});
+    await released([...scoped,photoURL]);assert(await active(globalURLs));
+    assert.deepEqual(await state(),before,'read-only gym navigation makes no revision, record or byte changes');
+    // Global timeline still supports its existing editor and explicit reassignment.
+    await btn('历程').tap();await global.locator('.moment-add').waitFor();
+    assert.equal(await global.locator('[aria-label="编辑这个瞬间"]').count(),5);
+    const older=global.locator('.moment-entry').filter({has:p.locator('time[datetime="2028-01-03"]')});
+    await older.getByRole('button',{name:'编辑这个瞬间',exact:true}).tap();
+    await p.locator('.moment-editor select').selectOption('b');
+    await btn('保存').tap();await saved(p);
+    await btn('健身房').tap();await openGym('g',1);await btn('关闭',detail).tap();
+    await openGym('b',2);await btn('瞬间 · 2',detail).tap();
+    assert.deepEqual(await dates(),['2028-01-04','2028-01-03']);await btn('返回',detail).tap();await btn('关闭',detail).tap();
+    const after=await state();
+    assert.deepEqual(after.media,before.media,'reassignment preserves all original and preview bytes');
+    const expected=structuredClone(before.data);
+    Object.assign(expected.moments.find(g=>g.id==='a-old'),{gym_id:'b',gym_name:'测试馆',city:'南区'});
+    assert.deepEqual(after.data,expected);
+    const exported=await exportBackup(p);
+    assert.deepEqual(exported.snapshot.data,expected);
+    assert.deepEqual([...exported.snapshot.media.keys()].sort(),[...seed.media.keys()].sort());
+    for(const [path,blob] of seed.media)assert.deepEqual(Buffer.from(await exported.snapshot.media.get(path).arrayBuffer()),Buffer.from(await blob.arrayBuffer()));
+    console.log('Gym Moments read-only entry, exact group filtering, shared Story, lifecycle/scroll, offline data and reassignment passed',engine);
+  } finally { await connect(ctx);await ctx.close(); }
+}
