@@ -31,6 +31,7 @@ export function capacityMonitor(current){
   async function refresh(){
     if(!active)return;
     const watching=active, token=++generation;
+    watching.request=null;watching.revision=null;
     watching.render(null,'正在核对资料容量');
     try {
       const revision=await readCapacityRevision();
@@ -75,7 +76,7 @@ export function capacityMonitor(current){
       try {
         if(snapshot.revision>=newest){
           const value=remember(snapshot);newest=snapshot.revision;
-          if(active){generation++;active.revision=snapshot.revision;display(value,snapshot.revision);}
+          if(active){generation++;active.request=null;active.revision=snapshot.revision;display(value,snapshot.revision);}
         }
       }catch{/* The backup flow retains its independent validation. */}
     },

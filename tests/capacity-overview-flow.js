@@ -36,6 +36,11 @@ export async function capacityOverviewFlow({browser,options,open,openBackup,pick
         return native.call(this,stores,...args);
       };
       for(const method of ['arrayBuffer','slice','stream','text'])Blob.prototype[method]=()=>{throw Error('overview must not read media bytes')};
+      const post=BroadcastChannel.prototype.postMessage;
+      BroadcastChannel.prototype.postMessage=function(message){
+        if(message?.kind==='request')window.lastCapacityRequest=message;
+        return post.call(this,message);
+      };
     });
     await openBackup(b);await pick(b,bytes);await btn(b,'确认导入').click();await saved(b);
     await openBackup(b);
@@ -69,7 +74,45 @@ export async function capacityOverviewFlow({browser,options,open,openBackup,pick
       const {load,edit}=await import('/storage.js');
       await edit(await load(),d=>{d.newExtension='older client';});
     });
-    await b.close();await btn(a,'关闭').click();await saved(a);await openBackup(a);
+    const previousRequest=await a.evaluate(()=>window.lastCapacityRequest);
+    assert(previousRequest?.id);
+    // Hold a new state-only revision probe open. Deliver a response to the
+    // preceding request while the new probe is unresolved. Old digits must
+    // not reappear during this intentionally delayed cross-window read.
+    await a.evaluate(id=>{
+      const prior=IDBDatabase.prototype.transaction;
+      window.delayedProbe={hold:true,started:false,delivered:false};
+      IDBDatabase.prototype.transaction=function(stores,...args){
+        const tx=prior.call(this,stores,...args);
+        if(stores==='state'&&args[0]==='readonly'&&!window.delayedProbe.started){
+          window.delayedProbe.started=true;
+          const state=tx.objectStore('state');
+          function keep(){if(window.delayedProbe.hold)state.getKey('current').onsuccess=keep;}
+          keep();
+        }
+        return tx;
+      };
+      const observer=new BroadcastChannel('repfolio-capacity-v1');
+      observer.onmessage=e=>{
+        if(e.data?.kind==='response'&&e.data.id===id){window.delayedProbe.delivered=true;observer.close();}
+      };
+      window.dispatchEvent(new Event('focus'));
+    },previousRequest.id);
+    await a.waitForFunction(()=>window.delayedProbe.started,undefined,{polling:25});
+    await panel(a).getByText('正在核对资料容量',{exact:true}).waitFor();
+    await b.evaluate(({request,total})=>{
+      const channel=new BroadcastChannel('repfolio-capacity-v1');
+      channel.postMessage({kind:'response',id:request.id,revision:request.revision,value:{total,parts:[0,0,total]}});
+      channel.close();
+    },{request:previousRequest,total:deleted});
+    // The observer was registered after the real capacity channel; message
+    // destinations in the same agent receive in channel creation order.
+    await a.waitForFunction(()=>window.delayedProbe.delivered,undefined,{polling:25});
+    assert.equal(await panel(a).getAttribute('data-bytes'),null,'stale response during pending probe');
+    await a.evaluate(()=>{window.delayedProbe.hold=false;});
+    await b.close();
+    await panel(a).getByText('资料已更新，重新打开 Repfolio 后查看',{exact:true}).waitFor();
+    await btn(a,'关闭').click();await saved(a);await openBackup(a);
     await panel(a).getByText('资料已更新，重新打开 Repfolio 后查看',{exact:true}).waitFor();
     assert.equal(await panel(a).getAttribute('data-bytes'),null);
     await btn(a,'关闭').click();await saved(a);
