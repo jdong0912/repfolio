@@ -190,8 +190,8 @@ function workoutTypePicker(choose, createCardio) {
   return { host, trigger, dispose() { close(); controller.abort(); } };
 }
 
-function chooseMovements({ current, add, existing }) {
-  const panel = sheet('添加动作', '取消', 'picker');
+export function chooseMovements({ current, add, existing, title = '添加动作', noun = '动作', existingLabel = '已在本次训练', scope = null, gymContext = '', showGymFilter = true }) {
+  const panel = sheet(title, '取消', 'picker');
   panel.dialog.classList.add('workout-picker');
   const { search, erase, view } = catalogSearch();
   const panelFilters = el('div', 'catalog-filters');
@@ -200,20 +200,20 @@ function chooseMovements({ current, add, existing }) {
   const summary = el('div', 'catalog-summary', el('span', '', ''), button('清空搜索和筛选'));
   const content = el('div', 'workout-picker-list', rows);
   const selected = new Map(), expanded = new Set();
-  const apply = button('添加动作', () => panel.run(async () => {
+  const apply = button(title, () => panel.run(async () => {
     if (selected.size && await add([...selected.values()])) panel.dialog.close();
   }), 'primary');
   function updateApply() {
-    apply.textContent = selected.size ? '添加 ' + selected.size + ' 个动作' : '添加动作';
+    apply.textContent = selected.size ? '添加 ' + selected.size + ' 个' + noun : title;
     apply.disabled = !selected.size;
   }
   updateApply();
   panel.body.append(
-    el('div', 'workout-picker-search', view, panelFilters, summary), content,
+    el('div', 'workout-picker-search', ...(gymContext ? [el('p','venue-picker-context',gymContext)] : []), view, panelFilters, summary), content,
     el('div', 'workout-picker-footer', apply)
   );
   const catalog = mountCatalog({
-    current, search, erase, filters: panelFilters, rows, summary, content, groupHeadingTag: 'h3',
+    current, search, erase, filters: panelFilters, rows, summary, content, groupHeadingTag: 'h3', scope, showGymFilter,
     selectOptions: (label, choices, selectedId, pick) => {
       const menu = el('div', 'workout-picker-options');
       const action = el('span');
@@ -244,7 +244,7 @@ function chooseMovements({ current, add, existing }) {
           catalog.redraw();
           [...rows.querySelectorAll('[data-picker-action]')]
             .find((item) => item.dataset.pickerAction === key)?.focus({ preventScroll: true });
-        }, { direct: true, selected: selected.has(key), existing: existing.has(key) });
+        }, { direct: true, selected: selected.has(key), existing: existing.has(key), existingLabel });
         control.dataset.pickerAction = key;
         return el('div', 'workout-choice', control);
       }
@@ -276,8 +276,9 @@ function chooseMovements({ current, add, existing }) {
           if (stockCableNames && !action.isPreset && stockCableNames.has(normalizeCableName(label))) {
             description.append(el('small', 'workout-muted', ' 自建'));
           }
-          if (toggle.disabled) description.append(el('small', 'workout-muted', ' 已在本次训练'));
+          if (toggle.disabled) description.append(el('small', 'workout-muted', ' ' + existingLabel));
           const option = el('label', 'workout-use-option', description, toggle);
+          if (toggle.disabled && noun === '候选') option.classList.add('venue-existing-candidate');
           function update() { option.classList.toggle('is-selected', toggle.checked && !toggle.disabled); }
           toggle.onchange = () => {
             if (toggle.checked) selected.set(key, { row, action });

@@ -43,6 +43,24 @@ const planItems = { type:'array', items:{ oneOf:[
   { type:'object', required:['id','kind','warmup_sets','work_sets','directions'], properties:{ id,kind:{const:'strength'},minutes:false,warmup_sets:amount(0),work_sets:amount(0),directions } },
 ] } };
 
+// An action target can become stale; IDs and snapshots remain recoverable.
+const nullableId = { anyOf:[id,{type:'null'}] };
+const nullId = {type:'null'};
+const venueCandidates = {...table(['id','equipment_id','action_id','cable_definition_id','type','name','use'], {
+  id, equipment_id:nullableId, action_id:nullableId, cable_definition_id:nullableId,
+  type:{ enum:[...equipmentTypes,...standaloneTypes] }, name:text, use:{type:'string'},
+}, { oneOf:[
+  {properties:{type:{const:'equipment'},equipment_id:id,action_id:id,cable_definition_id:nullId}},
+  {properties:{type:{const:'cable'},equipment_id:id,action_id:nullId,cable_definition_id:id}},
+  {properties:{type:{enum:standaloneTypes},equipment_id:nullId,action_id:id,cable_definition_id:nullId}},
+] }),minItems:1};
+const venueItems = table(['id','warmup_sets','work_sets','candidates'], {
+  id,warmup_sets:amount(0),work_sets:amount(0),candidates:venueCandidates,
+});
+const venuePlans = table(['id','name','gym_id','gym_name','items'], {
+  id,name:planName,gym_id:nullableId,gym_name:{type:'string'},items:venueItems,
+}, {if:{properties:{gym_id:nullId}},then:{properties:{gym_name:{const:''}}},else:{properties:{gym_name:text}}});
+
 export const schema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Repfolio catalog v' + version,
@@ -71,6 +89,7 @@ export const schema = {
         width:{type:'integer',minimum:1},height:{type:'integer',minimum:1},
       }),minItems:1},
     }),minItems:1},
+    training_plans: venuePlans,
     training_ideas: table(['id','name','days'], {
       id, name:planName, cycle_days:amount(1), days:table(['id','name','items'], { id,name:planName,items:planItems }),
     }),
@@ -158,6 +177,9 @@ data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_meta
 可选 cable_station_notes 是私人器械调节备注：由 equipment_id 和 definition_id 共同标识，notes 保存原文。
 更名不改变备注归属；删除后保留原始 ID，不按同名器械或动作重新匹配。初始资源包不含此表。
 通用绳索站与预置用法均由应用提供，不是用户记录；绳索训练按站点与定义 ID 记录。
+data/catalog.json 可含 training_plans（独立训练方案，非训练记录或思路）。gym_id=null 且 gym_name='' 表示未指定健身房；非空 gym_id 与名称快照可保留已删除的场馆。
+items 为有序训练项，warmup_sets、work_sets 为非负整数，candidates 为非空平级择一候选，共用组数。
+候选 action_id、equipment_id、cable_definition_id 区分独立动作、器械用法和具体绳索站用法；name/use 为名称快照，保留已失效引用，不含媒体。
 data/catalog.json 的 workouts 是私人的训练记录。
 可选 calendar_color 仅属于该次力量训练：未设置时按 calendar_color_rules 列表自上而下取首个匹配，未匹配时默认蓝；blue 明确指定蓝色；violet、rose、orange、gold、aqua 分别为藤紫、玫瑰粉、杏橙、麦黄、湖青。未知值保留，显示按默认蓝处理。
 calendar_color_rules 可选，仅存于完整备份：有序的 {id, pattern, color} 列表。名称忽略首尾空白和大小写，只有 * 表示任意文本（包括空文本），有氧不应用规则。

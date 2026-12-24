@@ -41,8 +41,9 @@ export function canImport({ data, media }) {
     (!Object.hasOwn(data, 'session_day_order') || (isDayOrderMap(data.session_day_order) &&
       Object.entries(data.session_day_order).every(([date, refs]) => date.length === 10 && validWorkoutDate(date) && Array.isArray(refs) && refs.length === 0))) &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) || emptyPlanPreference(key,data[key]) ||
-      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules' || key === 'session_day_order' || key === 'training_ideas') &&
+      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules' || key === 'session_day_order' || key === 'training_ideas' || key === 'training_plans') &&
     (!Object.hasOwn(data, 'training_ideas') || (Array.isArray(data.training_ideas) && data.training_ideas.length === 0)) &&
+    (!Object.hasOwn(data, 'training_plans') || (Array.isArray(data.training_plans) && data.training_plans.length === 0)) &&
     (data.cardio?.length ?? 0) === 0 &&
     (data.workouts?.length ?? 0) === 0;
 }
@@ -153,6 +154,42 @@ export function references(data) {
   return new Set([...ordinaryReferences(data), ...momentPaths(data)]);
 }
 
+const planAmount = value => Number.isSafeInteger(value) && value >= 0 && value <= 9999;
+const venueRequire = value => { if (!value) throw new Error('训练方案格式无效'); };
+function venueRows(value, visit) {
+  venueRequire(Array.isArray(value));
+  const ids = new Set();
+  for (const row of value) {
+    venueRequire(isRecord(row) && validId(row.id) && row.id.trim() === row.id && !ids.has(row.id));
+    ids.add(row.id);
+    visit(row);
+  }
+}
+
+// References may be stale after catalog edits, including in older v8 clients.
+// Validate the identity shape, not the current availability of its owners.
+export function validateVenuePlans(plans) {
+  venueRows(plans, plan => {
+    venueRequire(required(plan.name) && plan.name.length <= 160 &&
+      (plan.gym_id === null ? plan.gym_name === '' : validId(plan.gym_id) && required(plan.gym_name)));
+    venueRows(plan.items, item => {
+      venueRequire(planAmount(item.warmup_sets) && planAmount(item.work_sets));
+      const targets = new Set();
+      venueRows(item.candidates, candidate => {
+        const {type, equipment_id, action_id, cable_definition_id} = candidate;
+        venueRequire(required(candidate.name) && typeof candidate.use === 'string' && Object.hasOwn(catalogTypes, type));
+        if (type === 'cable') venueRequire(validId(equipment_id) && action_id === null && validId(cable_definition_id));
+        else if (type === 'equipment') venueRequire(validId(equipment_id) && validId(action_id) && cable_definition_id === null);
+        else venueRequire(equipment_id === null && validId(action_id) && cable_definition_id === null);
+        const key = JSON.stringify([equipment_id,action_id,cable_definition_id]);
+        venueRequire(!targets.has(key));
+        targets.add(key);
+      });
+      venueRequire(item.candidates.length > 0);
+    });
+  });
+}
+
 export function validate(data, media) {
   check(
     isRecord(data) && data.version === version && collections.every((k) => Array.isArray(data[k]))
@@ -165,6 +202,7 @@ export function validate(data, media) {
       '日历颜色规则格式无效');
   }
   if (Object.hasOwn(data, 'training_ideas')) validatePlans(data.training_ideas);
+  if (Object.hasOwn(data, 'training_plans')) validateVenuePlans(data.training_plans);
   validateWorkouts(data);
   validateCardio(data);
   if (Object.hasOwn(data, 'session_day_order')) {

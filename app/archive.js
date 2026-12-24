@@ -25,7 +25,7 @@ const workoutCount = (data) => data.workouts?.length ?? 0;
 const dayOrderEntries = data => Object.entries(data.session_day_order ?? {}).filter(([, refs]) => refs.length);
 const dayOrderCount = data => dayOrderEntries(data).length;
 function verifySeed(manifest, data) {
-  check(manifest.kind !== 'seed' || (customCount(data) === 0 && !data.moments?.length && !data.training_ideas?.length && !Object.keys(data).some(k=>isPlanPreference(k,data[k])) &&
+  check(manifest.kind !== 'seed' || (customCount(data) === 0 && !data.moments?.length && !data.training_ideas?.length && !data.training_plans?.length && !Object.keys(data).some(k=>isPlanPreference(k,data[k])) &&
     !(data.cable_metadata?.length) && !(data.cable_station_notes?.length) && !data.calendar_color_rules?.length && !data.gym_order && dayOrderCount(data) === 0 && workoutCount(data) === 0 && cardioCount(data) === 0),
   '初始资源包不能包含自建目录用法、绳索动作资料、训练记录或私人排序');
 }
@@ -57,6 +57,7 @@ function manifestBytes(data,media,manifest,hashes) {
       ...(data.cable_station_notes?.length ? { cable_station_notes: data.cable_station_notes.length } : {}),
       ...(data.calendar_color_rules?.length ? { calendar_color_rules: data.calendar_color_rules.length } : {}),
       ...(data.training_ideas?.length ? { training_ideas: data.training_ideas.length } : {}),
+      ...(data.training_plans?.length ? { training_plans: data.training_plans.length } : {}),
       ...(data.moments?.length ? { moments: data.moments.length } : {}),
       ...(dayOrder.length ? { session_day_order: dayOrder.length } : {}),
       workouts: workoutCount(data), cardio: cardioCount(data) },
@@ -176,6 +177,7 @@ export async function unpack(file, verify = verifyPhoto) {
   // An older v8 exporter preserves unknown catalog fields but not their counts.
   check((manifest.counts.moments ?? 0) === (data.moments?.length ?? 0), '瞬间数量不符');
   if (Object.hasOwn(manifest.counts, 'training_ideas')) check(manifest.counts.training_ideas === (data.training_ideas?.length ?? 0), '训练思路数量不符');
+  if (Object.hasOwn(manifest.counts, 'training_plans')) check(manifest.counts.training_plans === (data.training_plans?.length ?? 0), '训练方案数量不符');
   if (Object.hasOwn(manifest.counts, 'session_day_order')) {
     check(manifest.counts.session_day_order === dayOrderCount(data), '当天训练排序日期数量不符');
   }

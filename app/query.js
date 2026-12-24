@@ -16,7 +16,7 @@ function compareRows(a, b) {
 
 // Filter at action granularity first. A machine appears once with all matching variants.
 // Pick the earliest remaining primary part and keep input order for ties.
-export function query(data, { text = '', part = '', gym = '', brand = '', type = '' } = {}) {
+export function query(data, { text = '', part = '', gym = '', brand = '', type = '', scope = null } = {}) {
   const needle = normalize(text);
   const categoryNeedle = needle.replace(/\s+/g, '');
   const inGym = new Set(
@@ -44,6 +44,7 @@ export function query(data, { text = '', part = '', gym = '', brand = '', type =
     } else add(equipment, byMachine.get(equipment.id) || []);
   }
   function add(equipment, candidates) {
+    if (scope) candidates = candidates.filter(action => scope(equipment, action));
     if (!candidates.length) return;
     const label = equipment ? title(equipment) : candidates[0].name;
     const rowType = equipment?.type ?? candidates[0].type;

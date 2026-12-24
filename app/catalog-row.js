@@ -43,7 +43,7 @@ export function catalogRow(row, media, urls, open, mode = null) {
     item.setAttribute('aria-pressed', String(mode.selected));
     item.disabled = mode.existing;
     if (mode.selected || mode.existing) {
-      caption.append(el('span', 'workout-picked', mode.existing ? '已在本次训练' : '已选'));
+      caption.append(el('span', 'workout-picked', mode.existing ? (mode.existingLabel || '已在本次训练') : '已选'));
     }
     arrow.classList.add('workout-direct-mark');
     if (mode.selected || mode.existing) arrow.textContent = '✓';

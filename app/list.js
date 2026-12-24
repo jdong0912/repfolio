@@ -26,7 +26,7 @@ export function catalogFilterIcon(name) {
 // One catalog browser drives both library inspection and workout selection.
 export function mountCatalog({
   current, search, filters, content, rows, summary, erase, showRow, selectOptions,
-  groupHeadingTag = 'h2', equipmentPartHeadings = false, rowCounts = false,
+  groupHeadingTag = 'h2', equipmentPartHeadings = false, rowCounts = false, scope = null, showGymFilter = true,
 }) {
   const urls = photoURLs();
   let value = {},
@@ -65,7 +65,7 @@ export function mountCatalog({
         item.replaceChildren(el('span', 'facet-label', name));
         // Only types partition the list. The other “all” choices just clear their filter.
         if (id || key === 'type') {
-          const count = query(current().data, { ...value, [key]: id }).length;
+          const count = query(current().data, { ...value, [key]: id, scope }).length;
           item.setAttribute('aria-description', count + ' 项');
           const number = el('span', 'facet-count', String(count));
           number.setAttribute('aria-hidden', 'true');
@@ -81,7 +81,7 @@ export function mountCatalog({
     for (const [key, label] of [
       ['type', '类型'],
       ['part', '部位'],
-      ['gym', '健身房'],
+      ...(showGymFilter ? [['gym', '健身房']] : []),
       ['brand', '品牌'],
     ]) {
       const name = options(key).find(([id]) => id === value[key])?.[1];
@@ -115,7 +115,7 @@ export function mountCatalog({
   }
   function display() {
     const { data, media } = current();
-    const result = query(data, value);
+    const result = query(data, { ...value, scope });
     const count = rowCounts ? result.length : result.reduce((n, r) => n + r.actions.length, 0);
     summary.hidden = !Object.values(value).some(Boolean);
     summary.firstElementChild.textContent = count + (rowCounts ? ' 项' : ' 个动作');
