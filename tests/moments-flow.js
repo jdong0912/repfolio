@@ -40,34 +40,30 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     await btn(p,'编辑这组回忆').click();await capture('edit',p.locator('.moment-editor'));await btn(p,'后移第 1 项').click();await btn(p,'保存').click();await saved(p);
     let state=await snapshot(p);assert.equal(state.data.moments[0].items[0].path,committed.data.moments[0].items[1].path);
     await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');
-    const video=await readFile(new URL('./synthetic-moment.mp4',import.meta.url));
-    await p.locator('.moment-editor input[type=file]').setInputFiles({name:'clip.mp4',mimeType:'video/mp4',buffer:video});
-    await p.locator('.moment-edit-row, .moment-editor [role=alert]:not(:empty)').first().waitFor();
-    const hasVideo=await p.locator('.moment-edit-row').count()===1;
-    if(hasVideo) {
-      await btn(p,'保存').click();await saved(p);assert.equal((await snapshot(p)).data.moments.length,1);
-      await btn(p,'查看视频 4').click();await p.locator('.moment-stage video').evaluate(async v=>{await v.play();v.pause();});
-      await btn(p,'关闭').click();await saved(p);
-    } else {
-      assert.match(await p.locator('.moment-editor [role=alert]').textContent(),/解码|读取/);await btn(p,'取消').click();await saved(p);
-    }
+    const engine=browser.browserType().name(), ext=engine==='chromium'?'webm':'mp4';
+    const video=await readFile(new URL('./synthetic-moment.'+ext,import.meta.url));
+    await p.locator('.moment-editor input[type=file]').setInputFiles({name:'clip.'+ext,mimeType:'video/'+ext,buffer:video});
+    await p.locator('.moment-edit-row').waitFor();
+    await btn(p,'保存').click();await saved(p);assert.equal((await snapshot(p)).data.moments.length,1);
+    await btn(p,'查看视频 4').click();await p.locator('.moment-stage video').evaluate(async v=>{await v.play();v.pause();});
+    await btn(p,'关闭').click();await saved(p);
     await btn(p,'编辑这组回忆').click();
     await p.locator('.moment-editor input[type=file]').setInputFiles({name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from('broken')});
     await p.getByRole('alert').filter({hasText:'损坏'}).waitFor();
-    assert.equal(await p.locator('.moment-edit-row').count(),hasVideo?4:3);
+    assert.equal(await p.locator('.moment-edit-row').count(),4);
     await btn(p,'取消').click();await saved(p);
-    const backup=await exportBackup(p);assert.equal(backup.snapshot.data.moments[0].items.length,hasVideo?4:3);
+    const backup=await exportBackup(p);assert.equal(backup.snapshot.data.moments[0].items.length,4);
     for(const photo of photos) assert([...backup.snapshot.media.values()].some(blob=>blob.size===photo.buffer.length));
-    if(hasVideo) {const item=backup.snapshot.data.moments[0].items.at(-1);assert.deepEqual(Buffer.from(await backup.snapshot.media.get(item.path).arrayBuffer()),video);}
+    {const item=backup.snapshot.data.moments[0].items.at(-1);assert.deepEqual(Buffer.from(await backup.snapshot.media.get(item.path).arrayBuffer()),video);}
     const fresh=await testDevice(browser,options);
     try {const restored=await open(fresh);await openBackup(restored);await pick(restored,backup.bytes);
       await btn(restored,'确认导入').click();await saved(restored);await btn(restored,'历程').click();
       assert.deepEqual((await snapshot(restored)).data,backup.snapshot.data);
     } finally {await fresh.close();}
     await btn(p,'历程').click();await btn(p,'编辑这组回忆').click();await btn(p,'删除这组回忆').click();
-    await btn(p,'取消').click();assert.equal((await snapshot(p)).paths.length,hasVideo?8:6);
+    await btn(p,'取消').click();assert.equal((await snapshot(p)).paths.length,8);
     await btn(p,'删除这组回忆').click();await btn(p,'删除回忆').click();await saved(p);
-    console.log('Moment creation/edits/gallery/complete ZIP',browser.browserType().name,'supported MP4:',hasVideo);
+    console.log('Moment creation/edits/gallery/complete ZIP',engine,'verified video:',ext);
     state=await snapshot(p);assert(!state.data.moments);assert.equal(state.paths.length,0);
   } finally {await ctx.close();}
 }
