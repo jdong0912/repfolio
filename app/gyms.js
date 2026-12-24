@@ -10,6 +10,7 @@ import { orderGesture, sortIcon, gripIcon } from './list-order.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { calendarSessions, dateLabel, groupWorkoutDates, workoutRecordRow } from './workout-calendar.js';
 import { mountGymFilters } from './gym-filters.js';
+import { catalogFilterIcon } from './list.js';
 
 function gymAvatar() {
   const ns = 'http://www.w3.org/2000/svg';
@@ -75,6 +76,26 @@ function visitMetric(count) {
 export function linkedEquipment(data, gymId) {
   if (!gymId || !data.gyms.some((gym) => gym.id === gymId)) return [];
   return query(data, { gym: gymId });
+}
+
+// A count is the same distinct visible catalog rows as the gym detail, not
+// variant count, physical inventory or archived-only machine links.
+function linkedRowCounts(data) {
+  const visibleIds = new Set(query(data).filter(row => row.equipment).map(row => row.equipment.id));
+  const idsByGym = new Map();
+  for (const {gym_id, equipment_id} of data.gym_equipment) {
+    if (!visibleIds.has(equipment_id)) continue;
+    if (!idsByGym.has(gym_id)) idsByGym.set(gym_id, new Set());
+    idsByGym.get(gym_id).add(equipment_id);
+  }
+  return idsByGym;
+}
+
+function equipmentMetric(count) {
+  const metric = el('span', 'gym-equipment-count', catalogFilterIcon('type'), el('span', '', String(count)));
+  metric.setAttribute('role', 'img');
+  metric.setAttribute('aria-label', '已关联器械 ' + count + ' 项');
+  return metric;
 }
 
 function explicitField(text, control) {
@@ -436,6 +457,7 @@ export function mountGyms(container, options) {
     renderedWorkouts = data.workouts;
     const days = strengthDaysByGym(renderedWorkouts);
     if (gyms.length < 2) sorting = false;
+    const equipmentByGym = sorting ? null : linkedRowCounts(data);
     panel.classList.toggle('is-sorting', sorting);
     const visible = filters.select(data, gyms);
     filters.show(visible.length, sorting || !gyms.length);
@@ -452,7 +474,15 @@ export function mountGyms(container, options) {
       const src = urls.get(media.get(gym.cover_image));
       const thumb = el('span', 'thumb', gymCover(src));
       const caption = el('span', 'caption', el('span', 'title', gym.name));
-      if (gym.city?.trim()) caption.append(el('span', 'sub', gym.city));
+      const count = equipmentByGym?.get(gym.id)?.size ?? 0;
+      if (sorting) {
+        if (gym.city?.trim()) caption.append(el('span', 'sub', gym.city));
+      } else if (gym.city?.trim() || count) {
+        const subtitle = el('span', 'sub gym-row-subtitle');
+        if (gym.city?.trim()) subtitle.append(el('span', 'clip', gym.city));
+        if (count) subtitle.append(equipmentMetric(count));
+        caption.append(subtitle);
+      }
       const metric = visitMetric(days.get(gym.id)?.size ?? 0);
       if (sorting) {
         const grip = button(gripIcon(), () => showMoveOptions(item, grip), 'gym-sort-grip');

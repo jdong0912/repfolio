@@ -90,11 +90,12 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
         {id:'g2',name:'Riverside Gym',city:'Boston',cover_image:'media/gym-landscape.png'},
         {id:'g3',name:'North Gym',city:'austin'},
         {id:'g4',name:'Quiet Gym'},
-        {id:'g5',name:'East Gym',city:'Chicago'},
+        {id:'g5',name:'East Gym International Training Center West Wing Long Name',city:'Chicago metropolitan area extended very long city name'},
+        {id:'g6',name:'No linked equipment',city:'Denver'},
       ];
       seed.media.set('media/gym-logo.png',await gymImage(p,640,640));
       seed.media.set('media/gym-landscape.png',await gymImage(p,960,540));
-      seed.data.gym_order = {version:1,ids:['g3','g5','g','g4','g2']};
+      seed.data.gym_order = {version:1,ids:['g3','g5','g','g4','g2','g6']};
       Object.assign(seed.data.equipment[0],{brand:'Prime',name:'Row',model:'RX-100'});
       Object.assign(seed.data.equipment[1],{brand:'Arsenal',name:'Press',model:'P-201'});
       Object.assign(seed.data.equipment[2],{brand:'Prime',name:'Row',model:'RX-200'});
@@ -113,6 +114,31 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       await openGym(p);
       const baseline = await state(p);
       await eq(p,seed.data.gym_order.ids);
+      const gymRow = id=>p.locator('.gym-row[data-gym-id="'+id+'"]');
+      for(const [id,n] of [['g',2],['g2',1],['g3',1],['g4',1],['g5',1]]) {
+        assert.equal(await gymRow(id).getByRole('img',{name:'已关联器械 '+n+' 项',exact:true}).count(),1);
+      }
+      assert.equal(await gymRow('g6').locator('.gym-equipment-count').count(),0);
+      assert.equal(await gymRow('g4').locator('.gym-row-subtitle .clip').count(),0);
+      // Compare the long row to the original title and plain-city caption
+      // at the same width. Only the city can visually elide; never the name.
+      const heights=await gymRow('g5').evaluate(row=>{
+        const before=row.cloneNode(true), sub=before.querySelector('.gym-row-subtitle');
+        sub.className='sub';
+        sub.textContent=sub.querySelector('.clip').textContent;
+        before.style.visibility='hidden';
+        row.parentElement.append(before);
+        const result=[row.getBoundingClientRect().height,before.getBoundingClientRect().height];
+        before.remove();
+        return result;
+      });
+      assert(heights[0]<=heights[1], 'count must not enlarge long rows');
+      assert.equal(await gymRow('g5').locator('.title').textContent(),seed.data.gyms.find(g=>g.id==='g5').name);
+      const positions=await gymRow('g5').evaluate(row=>{
+        const city=row.querySelector('.gym-row-subtitle .clip'),count=row.querySelector('.gym-equipment-count'),visit=row.querySelector('.gym-visit-count');
+        return [city.scrollWidth>city.clientWidth,city.getBoundingClientRect().right<=count.getBoundingClientRect().left,count.getBoundingClientRect().right<visit.getBoundingClientRect().left];
+      });
+      assert.deepEqual(positions,[true,true,true]);
       const coverCases = [['g',640,640],['g2',960,540]];
       for (const [id,w,h] of coverCases) {
         const row = p.locator('.gym-row[data-gym-id="' + id + '"]');
@@ -132,7 +158,13 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
           b.width >= 44 && b.left >= bounds.left && b.right <= bounds.right);
       });
       assert.equal(geometry,true);
+      const expectCount=async(name,n)=>{
+        assert.equal(await check(name).locator('.facet-count').textContent(),String(n));
+        assert.equal(await check(name).locator('input').getAttribute('aria-description'),n+' 家健身房');
+      };
       await trigger('城市').tap();
+      await modal(p).getByText('全部城市 6',{exact:true}).waitFor();
+      await expectCount('Austin',2); await expectCount('Boston',1); await expectCount('Denver',1);
       await check('Austin').tap();
       await check('Boston').tap();
       await done();
@@ -141,6 +173,9 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       assert.equal(await btn(p,'排序').isVisible(),false);
 
       await trigger('器械').tap();
+      await modal(p).getByText('全部器械 3',{exact:true}).waitFor();
+      await expectCount('Prime Row RX-100',2); await expectCount('Arsenal Press P-201',2);
+      await expectCount('Prime Row RX-200',0); await expectCount('Prime Cable Station CS-300',0);
       await search().fill('ＰＲＩＭＥ ＲＸ－１００');
       await check('Prime Row RX-100').tap();
       assert.equal(await modal(p).getByRole('checkbox',{name:'Prime Row RX-200',exact:true}).count(),0);
@@ -165,6 +200,8 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
 
       await p.locator('.gym-row[data-gym-id="g"]').tap();
       await modal(p).getByRole('heading',{name:'Lake Gym',exact:true}).waitFor();
+      await modal(p).getByRole('heading',{name:'场馆器械 · 2',exact:true}).waitFor();
+      assert.equal(await modal(p).locator('.gym-equipment .row').count(),2);
       await checkGymPhoto(p,modal(p).locator('.gym-cover img'),{width:640,height:640,maxHeight:245});
       await btn(modal(p),'编辑健身房').tap();
       const editor = modal(p).last();
@@ -172,6 +209,8 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       await btn(editor,'取消').tap();
       await btn(modal(p),'关闭').tap();
       await trigger('城市','已选 2 项').tap();
+      await modal(p).getByText('全部城市 1',{exact:true}).waitFor();
+      await expectCount('Austin',1); await expectCount('Boston',0); await expectCount('Denver',0);
       await check('Austin').tap();
       await p.keyboard.press('Escape'); await modal(p).waitFor({state:'detached'});
       await eq(p,['g']);
@@ -219,7 +258,7 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       await eq(p,['g','g3']);
       await p.locator('.gym-row[data-gym-id="g"]').getByRole('img',{name:'力量训练 2 天',exact:true}).waitFor();
       const custom = (await state(p)).data.gym_order.ids;
-      assert.deepEqual(custom,['g','g3','g5','g4','g2']);
+      assert.deepEqual(custom,['g','g3','g5','g4','g2','g6']);
       assert.deepEqual((await state(p)).data.gym_equipment,baseline.data.gym_equipment);
       await p.reload(); await openGym(p);
       await eq(p,custom);

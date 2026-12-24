@@ -26,7 +26,7 @@ export function catalogFilterIcon(name) {
 // One catalog browser drives both library inspection and workout selection.
 export function mountCatalog({
   current, search, filters, content, rows, summary, erase, showRow, selectOptions,
-  groupHeadingTag = 'h2', equipmentPartHeadings = false,
+  groupHeadingTag = 'h2', equipmentPartHeadings = false, rowCounts = false,
 }) {
   const urls = photoURLs();
   let value = {},
@@ -59,6 +59,15 @@ export function mountCatalog({
     const p = sheet('选择' + label, '取消', 'picker');
     for (const [id, name] of choices) {
       const item = button(name, () => { p.dialog.close(); pick(id); }, 'menu');
+      if (rowCounts) {
+        const count = query(current().data, { ...value, [key]: id }).length;
+        item.classList.add('catalog-count-option');
+        item.setAttribute('aria-label', name);
+        item.setAttribute('aria-description', count + ' 项');
+        const number = el('span', 'facet-count', String(count));
+        number.setAttribute('aria-hidden', 'true');
+        item.replaceChildren(el('span', 'facet-label', name), number);
+      }
       item.setAttribute('aria-pressed', String((value[key] || '') === id));
       p.body.append(item);
     }
@@ -118,12 +127,24 @@ export function mountCatalog({
         )
       );
     }
-    for (const row of result) {
-      const equipmentPart = equipmentPartHeadings && row.type === 'equipment' && parts[row.part];
-      if (row.groupStart || (equipmentPart && row.boundary)) {
+    const partHeading = row => equipmentPartHeadings && row.type === 'equipment' && parts[row.part];
+    const groupStart = row => row.groupStart || (partHeading(row) && row.boundary);
+    for (const [index, row] of result.entries()) {
+      const equipmentPart = partHeading(row);
+      if (groupStart(row)) {
         const heading = catalogGroupHeading(groupHeadingTag,
           equipmentPart ? row.group + ' · ' + equipmentPart : row.group);
         if (row.boundary) heading.classList.add('catalog-part-heading');
+        if (rowCounts) {
+          let end = index + 1;
+          while (end < result.length && !groupStart(result[end])) end++;
+          const count = end - index;
+          heading.setAttribute('aria-label', heading.textContent);
+          heading.setAttribute('aria-description', count + ' 项');
+          const number = el('span', 'catalog-group-count', ' ' + count);
+          number.setAttribute('aria-hidden', 'true');
+          heading.append(number);
+        }
         rows.append(heading);
       }
       rows.append(showRow(row, media, urls));
@@ -178,7 +199,7 @@ export function library({ current, detail, add }) {
   addButton.onclick = add;
   return mountCatalog({
     current, search: byId('search'), filters: byId('filters'), content: byId('content'),
-    rows: byId('rows'), summary: byId('summary'), erase: byId('erase'), equipmentPartHeadings: true,
+    rows: byId('rows'), summary: byId('summary'), erase: byId('erase'), equipmentPartHeadings: true, rowCounts: true,
     showRow: (row, media, urls) => catalogRow(row, media, urls, detail),
   });
 }

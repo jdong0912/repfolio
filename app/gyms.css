@@ -32,6 +32,27 @@
 .gym-locations .gym-row {
   grid-template-columns: 84px minmax(0, 1fr) auto;
 }
+.gym-row-subtitle { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.gym-equipment-count {
+  flex: none;
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  font-size: .76rem;
+  font-weight: 400;
+  color: var(--gray);
+  font-variant-numeric: tabular-nums;
+}
+.gym-equipment-count svg {
+  width: 1.05em;
+  height: 1.05em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gym-equipment-count > span { text-box: trim-both cap alphabetic; }
 .gym-row-accessories { display: inline-flex; align-items: center; gap: 18px; }
 .gym-visit-count {
   flex: none; display: inline-flex; align-items: center; gap: 4px;
@@ -218,6 +239,7 @@
 .gym-filter-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gym-filter-summary button { min-height: 44px; }
 .gym-filter-picker-body .hint { margin-block: 9px; }
+.gym-filter-count-line { display: flex; align-items: baseline; gap: 10px; }
 .gym-filter-pick-count { color: var(--gray); font-size: .8rem; margin: 8px 0 4px; }
 .gym-filter-picker-body .link-choice > span { min-width: 0; overflow-wrap: anywhere; }
 

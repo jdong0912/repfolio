@@ -313,6 +313,37 @@ h1 {
   font-size: .82rem;
   font-weight: 650;
 }
+.catalog-group-count {
+  margin-inline-start: .32em;
+  font-size: .9em;
+  font-weight: 400;
+  opacity: .82;
+  font-variant-numeric: tabular-nums;
+}
+.facet-count {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--gray);
+  font-size: .82rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.catalog-count-option.menu {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.facet-label { min-inline-size: 0; overflow-wrap: anywhere; }
+.catalog-count-option.menu::after {
+  content: '✓';
+  flex: none;
+  inline-size: 1em;
+  visibility: hidden;
+}
+.catalog-count-option.menu[aria-pressed='true']::after {
+  float: none;
+  visibility: visible;
+}
 .catalog-group-heading:first-child { margin-top: 3px; border-top: 0; }
 /* The existing full-width divider belongs above the new part title. */
 .catalog-part-heading {
