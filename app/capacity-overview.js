@@ -86,13 +86,20 @@ export function capacityMonitor(current){
 // A single display unit per estimate: integer KiB below one MiB, otherwise
 // tenths of a MiB. Allocate the nearest rounded total via largest remainder,
 // so the categories visibly add up without exaggerating an almost empty ZIP.
+function byteUnit(bytes){
+  return bytes<MiB?{scale:1024,divisor:1,unit:'KB'}:{scale:MiB/10,divisor:10,unit:'MB'};
+}
+export function displayMediaSize(bytes){
+  const {scale,divisor,unit}=byteUnit(bytes);
+  return format(Math.round(bytes/scale)/divisor)+' '+unit;
+}
 export function displayCapacity(value){
-  const small=value.total<MiB, scale=small?1024:MiB/10, divisor=small?1:10;
+  const {scale,divisor,unit}=byteUnit(value.total);
   const exact=value.parts.map(n=>n/scale), units=exact.map(Math.floor);
   const total=Math.round(value.total/scale);
   const order=exact.map((n,i)=>i).sort((a,b)=>(exact[b]-units[b])-(exact[a]-units[a])||a-b);
   for(let n=total-units.reduce((a,b)=>a+b,0),i=0;n>0;n--,i++)units[order[i%3]]++;
-  return {total:format(total/divisor),parts:units.map(n=>format(n/divisor)),unit:small?'KB':'MB',limit:format(maxBytes/MiB)};
+  return {total:format(total/divisor),parts:units.map(n=>format(n/divisor)),unit,limit:format(maxBytes/MiB)};
 }
 
 export function capacitySection(panel, monitor){

@@ -85,7 +85,12 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     const video=await readFile(new URL('./synthetic-moment.'+ext,import.meta.url));
     await p.locator('.moment-editor input[type=file]').setInputFiles({name:'clip.'+ext,mimeType:'video/'+ext,buffer:video});
     await p.locator('.moment-edit-row').waitFor();
+    const videoSize=await p.locator('.moment-media-size').innerText();
     await btn(p,'保存').click();await saved(p);assert.equal((await snapshot(p)).data.moments.length,1);
+    assert.equal(await p.evaluate(async()=>{
+      const {load}=await import('/storage.js'),{displayMediaSize}=await import('/capacity-overview.js'),s=await load(),v=s.data.moments[0].items.at(-1);
+      return displayMediaSize(s.media.get(v.path).size+s.media.get(v.thumb).size);
+    }),videoSize);
     await btn(p,'查看视频 4').click();await p.locator('.moment-stage video').evaluate(async v=>{await v.play();v.pause();});
     await btn(p,'关闭').click();await saved(p);
     await btn(p,'编辑这个瞬间').click();
