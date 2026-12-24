@@ -23,10 +23,11 @@ export async function largeBackupFlow({browser,options,open,openBackup,saved}) {
     const zip=await pack(fixture);
     await pipeline(Readable.fromWeb(zip.stream()),createWriteStream(source));
     const p=await open(ctx);await openBackup(p);
+    if(process.env.CAPACITY_DEBUG){p.on("console",msg=>console.log("page console:",msg.text()));p.on("pageerror",console.log);}
     const picker=p.locator('dialog[open] input[type=file]').last();
     await picker.setInputFiles(source);
     const confirmation=btn(p,'确认导入');
-    await confirmation.waitFor({timeout:90000});
+    try {await confirmation.waitFor({timeout:90000});} catch(e){console.log('Large backup confirmation never appeared',await p.locator('dialog[open]').allTextContents());throw e;}
     // Canceling a fully verified large ZIP must leave both stores untouched.
     await btn(p,'取消').click();
     assert(await picker.isEnabled());
@@ -50,7 +51,7 @@ export async function largeBackupFlow({browser,options,open,openBackup,saved}) {
     await unlink(source); // Original selected file is no longer available.
     await p.reload();await p.locator('body[data-offline=ready]').waitFor({timeout:90000});
     await openBackup(p);await btn(p,'生成完整备份').click();
-    const link=p.locator('a[download]');await link.waitFor({timeout:120000});
+    const link=p.locator('a[download]');try {await link.waitFor({timeout:120000});}catch(e){console.log('No download',await p.locator('dialog[open]').allTextContents());throw e;}
     const dl=p.waitForEvent('download',{timeout:120000});await link.click();const output=await dl;
     const path=await output.path();const full=await openAsBlob(path,{type:'application/zip'});
     assert(full.size>64*1024*1024);

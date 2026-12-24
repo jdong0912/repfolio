@@ -101,7 +101,9 @@ async function readSnapshot(allowUpgrade) {
     tx.objectStore('media').openCursor().onsuccess = ({ target }) => {
       const cursor = target.result;
       if (!cursor) return;
-      media.set(cursor.key, new Blob([cursor.value.bytes], { type: cursor.value.type }));
+      const {bytes,type}=cursor.value;
+      const isBlob=Object.prototype.toString.call(bytes)==='[object Blob]';
+      media.set(cursor.key,isBlob && bytes.type===type ? bytes : new Blob([bytes],{type}));
       cursor.continue();
     };
     tx.onabort = () => reject(new Error('无法读取本机资料，请重新打开'));
@@ -134,28 +136,51 @@ export async function loadBackupSnapshot(minimumRevision) {
   return snapshot;
 }
 
-// Never await file reads mid-transaction. A revision check prevents lost writes across windows.
+// The committed media record must own just the payload bytes, not a slice
+// whose external File backing may disappear or cause the browser to clone the
+// entire source ZIP once per member. Detach only one bounded member at a time.
 export async function save(previous, next) {
-  validate(next.data, next.media);
-  const updates = [];
-  for (const [key, file] of next.media) {
-    if (file !== previous.media.get(key)) {
-      updates.push([key, { bytes: file, type: file.type }]);
-    }
-  }
-  const { media, ...record } = next;
-  return write(previous.revision, record, media, (state, assets, finish) => {
-    for (const key of previous.media.keys()) if (!media.has(key)) assets.delete(key);
-    // Queue just one Blob put at a time; no awaited browser/file work in the
-    // IndexedDB transaction. An error aborts the whole media+state revision.
-    let at=0;
+  validate(next.data,next.media);
+  const updates=[];
+  for(const [key,file] of next.media) if(file!==previous.media.get(key)) updates.push([key,file]);
+  const {media: inputMedia,...record}=next, media=new Map(inputMedia);
+  return write(previous.revision,record,media,(state,assets,finish)=>{
+    const tx=state.transaction;
+    for(const key of previous.media.keys()) if(!media.has(key)) assets.delete(key);
+    let at=0, aborted=false;
+    tx.addEventListener('abort',()=>{aborted=true;},{once:true});
+    const abort=()=>{aborted=true;try{tx.abort();}catch{/* Already inactive. */}};
+    function guarded(fn){return ()=>{if(!aborted)try{fn();}catch{abort();}};}
     function advance(){
       if(at===updates.length){finish();return;}
-      const [key,value]=updates[at++];
-      assets.put(value,key).onsuccess=advance;
+      const [key,file]=updates[at++];
+      let bytes, error, ready=false;
+      const deadline=Date.now()+60000; // bounded read per media payload
+      // A request chain keeps the single native transaction alive while one
+      // file is asynchronously detached. Never stage partial rows elsewhere,
+      // yield between transactions, or publish state before all puts succeed.
+      Promise.resolve().then(()=>file.arrayBuffer()).then(value=>{bytes=value;ready=true;},e=>{error=e;ready=true;});
+      function poll(){
+        if(!ready){if(Date.now()>=deadline){abort();return;}state.getKey('current').onsuccess=guarded(poll);return;}
+        if(error || !bytes || bytes.byteLength!==file.size){abort();return;}
+        const durable=new Blob([bytes],{type:file.type});
+        bytes=null;
+        assets.put({bytes:durable,type:durable.type},key).onsuccess=guarded(()=>{
+          // Use the store's own clone for the live snapshot, not the picker
+          // file or the transient ArrayBuffer-backed input.
+          const read=assets.get(key);
+          read.onsuccess=guarded(()=>{
+            const saved=read.result?.bytes;
+            if(!saved || saved.size!==file.size || saved.type!==file.type){abort();return;}
+            media.set(key,saved);
+            advance();
+          });
+        });
+      }
+      guarded(poll)();
     }
-    advance();
-  }, version);
+    guarded(advance)();
+  },version);
 }
 
 function clearStores(state, assets, finish) {

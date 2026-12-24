@@ -133,14 +133,14 @@ export async function unpack(file, verify = verifyPhoto) {
   const previews = new Set((data.moments ?? []).flatMap(g => g.items.map(i=>i.thumb)));
   for (const path of names) {
     if (momentPath(path)) {
-      const blob = files.get(path).blob.slice(0, undefined, momentMime(path));
+      const blob = files.get(path).blob.slice(0, files.get(path).blob.size, momentMime(path));
       await verifyMomentFile(blob, path.split('.').pop());
       if(previews.has(path)) await verify(blob);
       media.set(path, blob);
       continue;
     }
     if (!validPath(path)) continue;
-    const blob = files.get(path).blob.slice(0, undefined, types[path.split('.').pop()]);
+    const blob = files.get(path).blob.slice(0, files.get(path).blob.size, types[path.split('.').pop()]);
     await verify(blob);
     media.set(path, blob);
   }
