@@ -1,3 +1,4 @@
+import { mountVenuePlans } from './venue-plans.js';
 import { gripIcon, orderGesture, sortIcon } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
 import { newId, check } from './model.js';
@@ -115,6 +116,7 @@ export function mountPlans(root, current, commit) {
   let mode = 'ideas', dayId = null;
   const ideas = () => current().data.training_ideas ?? [];
   const scroller = root.closest('main');
+  const venues=mountVenuePlans(root,current,commit,{refresh:render,switchIdeas:()=>go(()=>{mode='ideas';dayId=null;})});
   function go(fn) { fn(); render(); scroller.scrollTop = 0; }
   async function change(before, apply, after) {
     await commit(data => {
@@ -318,6 +320,7 @@ export function mountPlans(root, current, commit) {
   }
 
   function render() {
+    if(mode==='venues'){venues.render();return;}
     const all = ideas(), idea = primaryIdea(current().data);
     const day=idea?.days.find(d=>d.id===dayId);
     if (!day) dayId=null;
@@ -336,14 +339,13 @@ export function mountPlans(root, current, commit) {
         const plus=button('＋',()=>ideaEditor(null),'plan-add');plus.setAttribute('aria-label','新建训练思路');tools.append(plus);
       }
       const tabs=el('div','plan-segments');
-      for (const [key,label] of [['ideas','训练思路'],['venues','场馆方案']]){
+      for (const [key,label] of [['ideas','思路'],['venues','方案']]){
         const b=button(label,()=>go(()=>{mode=key;dayId=null;}));b.setAttribute('aria-pressed',String(mode===key));tabs.append(b);
       }
       header.append(el('div','heading',title,tools),tabs);
     }
     root.replaceChildren(header);
     if(day && mode==='ideas')root.append(intro);
-    if(mode==='venues'){root.append(el('p','plan-empty','暂无场馆方案'));return;}
     if(!idea){root.append(el('div','plan-empty',el('strong','','还没有训练思路'),action('创建训练思路',()=>ideaEditor(null))));return;}
     if(!day){
       const pinned=pinnedIdea(current().data)?.id===idea.id;
@@ -377,5 +379,5 @@ export function mountPlans(root, current, commit) {
     }
   }
   render();
-  return {reset(){mode='ideas';dayId=null;render();}};
+  return {refresh(){if(mode==='venues')render();},reset(){venues.reset();mode='ideas';dayId=null;render();}};
 }

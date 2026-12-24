@@ -107,3 +107,38 @@
 .plan-sort-list .plan-sort-row { min-height:50px; }
 .plan-sort-row strong { min-width:0;overflow-wrap:anywhere; }
 .plan-sort-list .gym-sort-item { scroll-margin-block:0; }
+
+/* Venue plans share the plan reading column, not the concept model. */
+.venue-gym-group { margin-top:14px; }
+.venue-location { display:flex;align-items:center;gap:5px;color:var(--gray);font-size:.82rem;min-width:0;overflow-wrap:anywhere;line-height:1.5; }
+.venue-location svg { width:13px;height:13px; }
+.venue-gym-group > .venue-location { min-height:32px;font-weight:650;border-bottom:1px solid var(--line); }
+.venue-plan-row .plan-row-content > .venue-plan-stats { max-width:none;white-space:nowrap; }
+.venue-item-row { padding-block:12px; }
+.venue-item-row .plan-item-copy { align-items:start; }
+.venue-item-row .plan-ordinal { line-height:1.55rem; }
+.venue-candidate { min-width:0; }
+.venue-candidate-copy { min-width:0;overflow-wrap:anywhere; }
+.venue-candidate-copy > strong { display:block;font-size:1rem;font-weight:650;line-height:1.36; }
+.venue-candidate-copy > small { display:block;font-size:.79rem;line-height:1.4;color:var(--gray);margin-top:2px; }
+.venue-candidate-copy .venue-unavailable { color:#a36837; }
+.venue-or { display:flex;align-items:center;gap:4px;color:var(--gray);font-size:.69rem;line-height:1.4;margin:3px 0; }
+.venue-or::before { content:'';width:9px;height:1px;background:#bdc4ce; }
+.venue-item-editor .plan-section { margin-top:0; }
+.venue-item-editor .venue-candidate-editor { padding-top:7px; }
+.venue-item-editor .venue-candidate { display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:5px;align-items:center; }
+.venue-candidate-remove { width:44px;height:48px;display:grid;place-items:center;color:#78818e; }
+.venue-candidate-remove svg { width:19px;height:19px;border:1px solid #b7bfcb;border-radius:50%;padding:2px; }
+.venue-counts { border-top:1px solid var(--line); }
+.venue-counts .plan-section { border:0; }
+.venue-counts .plan-section small { color:var(--gray);font-size:.78rem; }
+.venue-item-editor .menu.danger { text-align:center;font-size:.84rem;border:none; }
+.venue-gym-control { display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;text-align:start;padding:11px;background:var(--soft);border-radius:12px;margin:6px 0; }
+.venue-gym-control span { min-width:0;overflow-wrap:anywhere; }
+.venue-gym-control svg { width:15px;height:15px;color:var(--gray); }
+.venue-gym-field > span small { font-size:.75rem;color:var(--gray);font-weight:450; }
+.venue-picker-context { color:var(--gray);font-size:.82rem;padding-bottom:10px;overflow-wrap:anywhere; }
+.venue-existing-candidate { color:#828995; }
+.venue-affected { color:var(--gray);font-size:.9rem;overflow-wrap:anywhere;padding-inline-start:20px; }
+
+.venue-item-editor input[type=number]::-webkit-inner-spin-button, .venue-item-editor input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none;margin:0; }

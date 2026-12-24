@@ -14,9 +14,9 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     const p=await open(ctx), btn=(page,name)=>page.getByRole('button',{name,exact:true}).last();
     const tap=(name)=>btn(p,name).tap();
     const f=(name)=>p.getByLabel(name,{exact:true}).last();
-    await p.locator('#open-plans').tap(); await tap('场馆方案');
-    assert.equal(await p.locator('#plans-view button').count(),2);
-    await tap('训练思路');
+    await p.locator('#open-plans').tap(); await tap('方案');
+    assert.match(await p.locator('#plans-view').innerText(),/还没有训练方案/);
+    await tap('思路');
     assert.doesNotMatch(await p.locator('#plans-view').innerText(),/先创建一个思路/);
     await tap('创建训练思路');
     assert.equal(await f('循环天数').inputValue(),'');
