@@ -17,43 +17,228 @@ function pin() {
   p.setAttribute('d','M8 16s5-5.9 5-9A5 5 0 0 0 3 7c0 3.1 5 9 5 9Zm0-6.9a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z');
   svg.append(p); return svg;
 }
+function soundGlyph() {
+  const ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+  for(const [cls,d] of [['','M11 5 6 9H3v6h3l5 4V5Z'],['moment-sound-on','M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12'],['moment-sound-off','m15 10 5 5m0-5-5 5']]){
+    const path=document.createElementNS(ns,'path');if(cls)path.setAttribute('class',cls);
+    path.setAttribute('d',d);svg.append(path);
+  }
+  return svg;
+}
 function viewer(group, start, current) {
   const p = sheet(group.gym_name || '瞬间', '关闭', 'view');
   p.dialog.classList.add('moment-viewer');
-  let at = start, media, url, down;
-  const stage = el('div','moment-stage');
-  const prev = action('‹','上一张',() => move(-1)), next = action('›','下一张',() => move(1));
-  const stamp = el('time','', group.date.replaceAll('-','.'));
-  const controls = el('div','moment-controls',prev,stamp,next);
+  const total=group.items.length, listeners=new AbortController(), options={signal:listeners.signal};
+  let at=start, active=null, press=null, suppressClick=false, pageInactive=false;
+  const inactive=()=>document.hidden||pageInactive;
+  // Segments describe the selected item, not elapsed playback or visited items.
+  const segments=group.items.map(()=>el('span','moment-story-segment'));
+  const progress=el('div','moment-story-progress',...segments);
+  progress.style.setProperty('--segments',total);progress.setAttribute('aria-hidden','true');
+  const status=el('span','moment-story-status');status.setAttribute('role','status');
+  const stage=el('div','moment-stage'), surface=el('div','moment-surface');
+  function navigation(symbol,label,step,cls) {
+    const icon=el('span','',symbol);icon.setAttribute('aria-hidden','true');
+    return action(icon,label,()=>move(step),'moment-nav '+cls);
+  }
+  const prev=navigation('‹','上一张',-1,'moment-prev'), next=navigation('›','下一张',1,'moment-next');
+  const sound=action(soundGlyph(),'开启声音',()=>{
+    const session=active;
+    if(!session?.video || session.failed || inactive()) return;
+    session.node.muted=!session.node.muted;syncSound(session);
+  },'moment-sound');
+  sound.hidden=true;
+  const stamp=el('time','',group.date.replaceAll('-','.'));stamp.dateTime=group.date;
+  const controls=el('div','moment-controls',stamp);
+  p.dialog.prepend(progress);p.dialog.querySelector('.bar-tools').prepend(sound);
+  stage.append(prev,surface,next);
+  p.body.append(stage,controls,status);
+
+  // Keep the largest naturally contained video, without ever layering a
+  // navigation hit region on its native controls. Use existing letterbox
+  // space if it can fit a finger; otherwise the date row supplies the pads.
+  function placeNavigation(parent) {
+    if(prev.parentElement===parent)return;
+    const focused=[prev,next].includes(document.activeElement)?document.activeElement:null;
+    parent.prepend(prev);parent.append(next);
+    if(focused)focused.focus({preventScroll:true});
+  }
+  function layout() {
+    const item=group.items[at], video=isVideoMoment(item);
+    if(!video) {
+      stage.dataset.navigation='photo';controls.dataset.navigation='none';
+      placeNavigation(stage);return;
+    }
+    const w=stage.clientWidth,h=stage.clientHeight;
+    if(!w||!h)return;
+    const ratio=item.width/item.height, width=Math.min(w,h*ratio),height=width/ratio;
+    const side=(w-width)/2,lower=(h-height)/2;
+    stage.style.setProperty('--story-video-width',width+'px');
+    stage.style.setProperty('--story-video-height',height+'px');
+    stage.style.setProperty('--story-side',side+'px');
+    stage.style.setProperty('--story-letterbox',lower+'px');
+    const where=side>=44?'sides':lower>=44?'letterbox':'footer';
+    stage.dataset.navigation=where;controls.dataset.navigation=where==='footer'?'footer':'none';
+    placeNavigation(where==='footer'?controls:stage);
+  }
+  const resize=new ResizeObserver(layout);resize.observe(stage);
+  function live(session) {return active===session && p.dialog.open;}
+  function localURL(session,blob) {
+    const url=URL.createObjectURL(blob);session.urls.push(url);return url;
+  }
   function release() {
-    if (media?.tagName === 'VIDEO') {media.pause(); media.removeAttribute('src'); media.load();}
-    if (url) URL.revokeObjectURL(url); url = null;
+    const session=active;active=null;
+    if(!session)return;
+    session.events.abort();
+    if(session.video) {
+      const node=session.node;
+      if(session.frame!==null && node.cancelVideoFrameCallback)node.cancelVideoFrameCallback(session.frame);
+      node.muted=true;node.pause();node.removeAttribute('src');node.removeAttribute('poster');node.load();
+    }
+    for(const url of session.urls)URL.revokeObjectURL(url);
+    surface.replaceChildren();
+  }
+  function syncSound(session) {
+    if(!live(session) || !session.video)return;
+    sound.dataset.muted=String(session.node.muted);
+    sound.setAttribute('aria-label',session.node.muted?'开启声音':'关闭声音');
+    sound.hidden=session.failed;
+  }
+  function fail(session,message) {
+    if(!live(session)||session.failed)return;
+    session.failed=true;session.attempt++;
+    if(session.video) {
+      session.node.muted=true;session.node.pause();session.node.hidden=true;
+      if(session.poster)session.poster.hidden=false;
+      session.manual.hidden=true;syncSound(session);
+    } else if(session.node)session.node.hidden=true;
+    session.error.textContent=message;session.error.hidden=false;
+  }
+  function reveal(session) {
+    if(!live(session)||session.failed)return;
+    if(session.poster)session.poster.hidden=true;
+  }
+  function play(session) {
+    if(!live(session)||session.failed||inactive())return;
+    const node=session.node, attempt=++session.attempt;
+    session.suspended=false;session.manual.hidden=true;
+    // Set muted/playsInline before attaching the source. A browser may still
+    // reject automatic playback (power saving, policy, unsupported codec).
+    let result;
+    try {result=node.play();}catch(error){result=Promise.reject(error);}
+    Promise.resolve(result).then(()=>{
+      if(!live(session)){node.pause();return;}
+      if(inactive()||session.suspended)node.pause();
+    },()=>{
+      if(!live(session)||session.failed||session.attempt!==attempt||session.suspended)return;
+      if(node.error)fail(session,'当前设备无法播放此视频');
+      else {if(session.poster)session.poster.hidden=false;session.manual.hidden=false;}
+    });
   }
   function paint() {
-    release();
-    const item = group.items[at], file = current().media.get(item.path);
-    if (!file) { stage.textContent = '未找到此媒体'; return; }
-    const video = isVideoMoment(item);
-    media = el(video ? 'video' : 'img');
-    if (video) {media.controls = true; media.playsInline = true; media.preload = 'metadata';}
-    else media.alt = (group.gym_name || '瞬间') + '照片';
-    media.onerror = () => { if (p.dialog.open && stage.contains(media)) stage.append(el('p','moment-play-error','当前设备无法显示此媒体')); };
-    url = URL.createObjectURL(file); media.src = url; stage.replaceChildren(media);
-    prev.disabled = at === 0; next.disabled = at === group.items.length - 1;
+    const moveFocus=surface.contains(document.activeElement)||document.activeElement===sound;
+    release();sound.hidden=true;
+    const item=group.items[at], media=current().media, file=media.get(item.path), video=isVideoMoment(item);
+    const session={video:false,node:null,poster:null,manual:null,error:el('p','moment-play-error'),
+      events:new AbortController(),urls:[],frame:null,attempt:0,suspended:false,failed:false};
+    active=session;session.error.hidden=true;session.error.setAttribute('role','status');
+    const eventOptions={signal:session.events.signal};
+    const listen=(node,type,fn)=>node.addEventListener(type,fn,eventOptions);
+    stage.dataset.kind=video?'video':'photo';
+    segments.forEach((segment,index)=>segment.toggleAttribute('data-current',index===at));
+    status.textContent='第 '+(at+1)+' 项，共 '+total+' 项';
+    prev.setAttribute('aria-disabled',String(at===0));next.setAttribute('aria-disabled',String(at===total-1));
+    layout();
+    if(video) {
+      const poster=media.get(item.thumb);
+      const node=el('video','moment-video');
+      session.node=node;session.video=true;
+      node.controls=true;node.playsInline=true;node.muted=true;node.defaultMuted=true;node.preload='auto';
+      node.width=item.width;node.height=item.height;node.setAttribute('aria-label',(group.gym_name||'瞬间')+'视频');
+      if(poster) {
+        const url=localURL(session,poster);
+        node.poster=url;
+        session.poster=el('img','moment-poster');session.poster.alt='';
+        session.poster.width=item.width;session.poster.height=item.height;session.poster.src=url;
+      }
+      session.manual=button('▶ 播放',()=>play(session),'moment-manual-play');
+      session.manual.hidden=true;session.manual.setAttribute('aria-label','播放视频');
+      surface.append(node,...(session.poster?[session.poster]:[]),session.manual,session.error);
+      listen(node,'volumechange',()=>syncSound(session));
+      listen(node,'error',()=>fail(session,'当前设备无法播放此视频'));
+      listen(node,'playing',()=>{
+        if(!live(session)||inactive()||session.suspended){node.pause();return;}
+        session.manual.hidden=true;
+        if(node.requestVideoFrameCallback && session.frame===null)
+          session.frame=node.requestVideoFrameCallback(()=>{session.frame=null;reveal(session);});
+        else if(!node.requestVideoFrameCallback && node.readyState>=2)reveal(session);
+      });
+      // A decoded frame is sufficient when the browser lacks a frame-presented
+      // callback. Otherwise retain the poster until a real video frame appears.
+      listen(node,'loadeddata',()=>{if(!node.requestVideoFrameCallback && !node.paused && session.manual.hidden)reveal(session);});
+      listen(node,'play',()=>{
+        if(!live(session)||inactive()){node.pause();return;}
+        // A real manual native-play action after backgrounding is allowed.
+        session.suspended=false;session.manual.hidden=true;
+      });
+      syncSound(session);
+      if(file){node.src=localURL(session,file);if(inactive())session.manual.hidden=false;else play(session);}
+      else fail(session,'未找到此媒体');
+    } else {
+      const node=el('img','moment-photo');session.node=node;
+      node.alt=(group.gym_name||'瞬间')+'照片';node.width=item.width;node.height=item.height;
+      surface.append(node,session.error);
+      listen(node,'error',()=>fail(session,'当前设备无法显示此媒体'));
+      if(file)node.src=localURL(session,file);
+      else fail(session,'未找到此媒体');
+    }
+    if(moveFocus)p.heading.focus({preventScroll:true});
   }
-  function move(n) {const to=at+n; if(to >= 0 && to < group.items.length) {at=to;paint();}}
-  stage.addEventListener('touchstart', e => {
-    down = e.touches.length === 1 && e.target.tagName !== 'VIDEO' ? [e.touches[0].clientX,e.touches[0].clientY] : null;
-  }, {passive:true});
-  stage.addEventListener('touchcancel', () => {down = null;});
-  stage.addEventListener('touchend', e => {
-    if (!down || e.touches.length || e.changedTouches.length !== 1) {down=null; return;}
-    const x=e.changedTouches[0].clientX-down[0], y=e.changedTouches[0].clientY-down[1]; down=null;
-    if(Math.abs(x)>42 && Math.abs(x)>Math.abs(y)*1.6) move(x<0?1:-1);
-  },{passive:true});
-  p.dialog.addEventListener('keydown',e=>{if(e.target.tagName === 'VIDEO') return;
-    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}});
-  p.dialog.addEventListener('close', release,{once:true}); p.body.append(stage,controls); paint();
+  function move(step) {
+    const to=at+step;
+    if(p.dialog.open && to>=0 && to<total){at=to;paint();}
+  }
+  // A photo has two invisible half-screen buttons, while video navigation
+  // occupies only independent letterbox or footer space: native play, seek,
+  // volume and fullscreen controls can never activate story navigation.
+  const navTarget=e=>e.target?.closest?.('.moment-nav');
+  p.dialog.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary){press=null;suppressClick=true;return;}
+    suppressClick=false;press=null;
+    if(e.button===0 && navTarget(e))press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,started:performance.now()};
+  },{...options,capture:true,passive:true});
+  p.dialog.addEventListener('pointermove',e=>{
+    if(press?.id===e.pointerId && Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.moved=true;
+  },{...options,passive:true});
+  p.dialog.addEventListener('pointerup',e=>{
+    if(press?.id!==e.pointerId)return;
+    const {x,y,moved,started}=press;press=null;
+    const dx=e.clientX-x,dy=e.clientY-y;
+    suppressClick=moved||Math.hypot(dx,dy)>8||performance.now()-started>700;
+    if(Math.abs(dx)>42 && Math.abs(dx)>Math.abs(dy)*1.6)move(dx<0?1:-1);
+  },{...options,capture:true,passive:true});
+  p.dialog.addEventListener('pointercancel',()=>{press=null;suppressClick=true;},{...options,passive:true});
+  p.dialog.addEventListener('click',e=>{
+    if(e.detail!==0 && navTarget(e) && suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;}
+  },{...options,capture:true});
+  p.dialog.addEventListener('keydown',e=>{
+    if(e.defaultPrevented||e.target?.closest?.('video')||e.altKey||e.ctrlKey||e.metaKey)return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}
+  },options);
+  function pauseForBackground() {
+    press=null;suppressClick=true;
+    const session=active;
+    if(!session?.video||session.failed)return;
+    session.suspended=true;session.attempt++;session.node.muted=true;session.node.pause();
+    if(session.poster && !session.poster.hidden)session.manual.hidden=false;
+    syncSound(session);
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseForBackground();},options);
+  window.addEventListener('pagehide',()=>{pageInactive=true;pauseForBackground();},options);
+  window.addEventListener('pageshow',()=>{pageInactive=false;},options);
+  p.dialog.addEventListener('close',()=>{listeners.abort();resize.disconnect();release();},{once:true});
+  paint();
 }
 function editor(current, commit, original = null) {
   const state = current(), draft = original ? structuredClone(original) :
@@ -126,8 +311,8 @@ function collage(items, tile) {
     if (n === 2) {
       const a=ratio(i), b=ratio(i+1);
       grid.style.gridTemplateColumns=a+'fr '+b+'fr';
-      // Matched prints have flush edges. Keep the offset only for visibly different shapes.
-      if (Math.min(a,b)/Math.max(a,b)<.9) grid.classList.add('moment-pair-staggered');
+      // The natural widths differ with aspect ratio; a same-row pair starts
+      // on one baseline instead of adding a decorative top margin.
     }
     if (n === 3) {
       const a=ratio(i), b=ratio(i+1), c=ratio(i+2), side=b*c/(b+c);

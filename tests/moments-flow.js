@@ -57,21 +57,128 @@ async function viewerLayout(p) {
   const initial=p.viewportSize();
   for (const [width,height] of [[320,720],[375,812],[390,844],[430,932],[390,510],[844,390]]) {
     await p.setViewportSize({width,height});
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const g=await p.locator('.moment-viewer').evaluate(d=>{
       const r=n=>n.getBoundingClientRect().toJSON(),body=d.querySelector('.body');
       return {dialog:r(d),bar:r(d.querySelector('.bar')),stage:r(d.querySelector('.moment-stage')),
         media:r(d.querySelector('.moment-stage :is(img,video)')),controls:r(d.querySelector('.moment-controls')),
-        buttons:[...d.querySelectorAll('.moment-controls button')].map(r),
+        buttons:[...d.querySelectorAll('.moment-nav')].map(r),
         dialogScroll:d.scrollHeight,dialogClient:d.clientHeight,bodyScroll:body.scrollHeight,bodyClient:body.clientHeight};
     });
     assert(g.dialog.top>=-1 && g.dialog.bottom<=height+1);
     assert(g.bar.bottom<=g.stage.top+1&&g.stage.height>0&&g.stage.bottom<=g.controls.top+1);
     assert(g.media.top>=g.stage.top-1&&g.media.bottom<=g.stage.bottom+1&&g.controls.bottom<=g.dialog.bottom+1,
       'entire viewer image/video and bottom controls fit, including a tall venue title');
-    assert(g.buttons.every(b=>b.width>=44&&b.height>=44&&b.bottom<=height+1));
-    assert(g.dialogScroll<=g.dialogClient+1&&g.bodyScroll<=g.bodyClient+1,'viewer never scrolls arrows offscreen');
+    assert(g.buttons.length===2&&g.buttons.every(b=>b.width>=44&&b.height>=44&&b.bottom<=height+1));
+    const video=p.locator('.moment-stage video');
+    if(await video.count()) {
+      const expected=await video.evaluate(v=>{const st=v.closest('.moment-stage'),w=st.clientWidth,h=st.clientHeight,r=v.width/v.height;return {w:Math.min(w,h*r),h:Math.min(h,w/r)};});
+      assert(Math.abs(g.media.width-expected.w)<1.5&&Math.abs(g.media.height-expected.h)<1.5,
+        'video retains maximum natural contain size');
+      for(const b of g.buttons)assert(b.right<=g.media.left+1||b.left>=g.media.right-1||b.bottom<=g.media.top+1||b.top>=g.media.bottom-1,
+        'navigation never overlaps the native video element');
+    }
+    assert(g.dialogScroll<=g.dialogClient+1&&g.bodyScroll<=g.bodyClient+1,'viewer never scrolls actions offscreen');
+    assert(await p.locator('.moment-viewer').evaluate(d=>{
+      const bar=d.querySelector('.bar'),progress=d.querySelector('.moment-story-progress'),stamp=d.querySelector('.moment-controls time');
+      const b=bar.getBoundingClientRect(),r=progress.getBoundingClientRect(),t=stamp.getBoundingClientRect(),outer=d.getBoundingClientRect();
+      return r.bottom<=b.top+1&&getComputedStyle(bar).borderBottomWidth==='0px'&&Math.abs((t.left+t.right-outer.left-outer.right)/2)<1;
+    }),'segments above header, no old divider, centered date');
+  }
+  if(p.context().browser()?.browserType().name()==='chromium') {
+    const cdp=await p.context().newCDPSession(p);
+    try {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:24,right:0,bottom:18,left:35}});
+      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert(await p.locator('.moment-viewer').evaluate(d=>{
+        const r=n=>n.getBoundingClientRect(),dialog=r(d),stamp=r(d.querySelector('.moment-controls time'));
+        return Math.abs((stamp.left+stamp.right-dialog.left-dialog.right)/2)<1&&
+          [...d.querySelectorAll('.moment-nav')].every(n=>{const b=r(n);return b.left>=dialog.left+34&&b.right<=dialog.right+1&&b.bottom<=dialog.bottom-17;});
+      }),'asymmetric safe areas do not shift the date or obscure navigation');
+    } finally {await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:0,right:0,bottom:0}});await cdp.detach();}
   }
   await p.setViewportSize(initial);
+}
+async function story(p,count,index) {
+  await p.waitForFunction(i=>[...document.querySelectorAll('.moment-story-segment')].findIndex(n=>n.hasAttribute('data-current'))===i,index);
+  const result=await p.locator('.moment-viewer').evaluate(d=>{
+    const segments=[...d.querySelectorAll('.moment-story-segment')].map(n=>({selected:n.hasAttribute('data-current'),color:getComputedStyle(n).backgroundColor,width:n.getBoundingClientRect().width,r:n.getBoundingClientRect().right}));
+    return {segments,status:d.querySelector('.moment-story-status').textContent,prev:d.querySelector('.moment-prev').getAttribute('aria-disabled'),next:d.querySelector('.moment-next').getAttribute('aria-disabled'),right:d.getBoundingClientRect().right};
+  });
+  assert.equal(result.segments.length,count);assert.equal(result.segments.filter(x=>x.selected).length,1);
+  assert.equal(result.segments[index].color,'rgb(255, 255, 255)');
+  assert.equal(new Set(result.segments.filter(x=>!x.selected).map(x=>x.color)).size,count===1?0:1);
+  assert(result.segments.every(x=>x.width>0&&x.r<=result.right+1&&Math.abs(x.width-result.segments[0].width)<1));
+  assert.equal(result.status,'第 '+(index+1)+' 项，共 '+count+' 项');
+  assert.equal(result.prev,String(index===0));assert.equal(result.next,String(index===count-1));
+}
+async function tapNav(p,side) {
+  const b=await p.locator('.moment-'+side).boundingBox();
+  await p.touchscreen.tap(Math.round(b.x+b.width/2),Math.round(b.y+b.height/2));
+}
+async function swipeNav(p,ctx,engine,side,dx,dy=0,multi=false) {
+  const b=await p.locator('.moment-'+side).boundingBox(),start={id:1,x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)};
+  const end={...start,x:start.x+dx,y:start.y+dy};
+  const proto=engine==='chromium'?await ctx.newCDPSession(p):p._connection.toImpl(p).delegate._pageProxySession;
+  await proto.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
+  if(multi)await proto.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start,{...start,id:2,x:start.x-30}]});
+  const moved=multi?[end,{...start,id:2,x:start.x-30}]:[end];
+  await proto.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:moved});
+  await proto.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:engine==='webkit'?moved:[]});
+  if(engine==='chromium'&&multi)await proto.send('Emulation.setPageScaleFactor',{pageScaleFactor:1});
+}
+async function exerciseStoryVideo(p,ctx,engine) {
+  const node=p.locator('.moment-stage video');
+  await node.waitFor();
+  await p.waitForFunction(()=>{const v=document.querySelector('.moment-video');return v?.readyState>=2});
+  assert(await node.evaluate(v=>v.muted&&v.defaultMuted&&v.playsInline&&v.controls&&v.poster.startsWith('blob:')));
+  // A short synthetic clip either plays automatically or offers a manual
+  // fallback; completion never advances the manual story.
+  await p.waitForFunction(()=>{const v=document.querySelector('.moment-video');return v?.ended||!document.querySelector('.moment-manual-play').hidden},{},{timeout:10000});
+  await story(p,4,3);
+  await btn(p,'开启声音').click();assert.equal(await node.evaluate(v=>v.muted),false);
+  await btn(p,'关闭声音').click();assert.equal(await node.evaluate(v=>v.muted),true);
+  const videoBox=await node.boundingBox();
+  await p.touchscreen.tap(Math.round(videoBox.x+videoBox.width/2),Math.round(videoBox.y+videoBox.height/2));
+  await story(p,4,3); // native player click cannot navigate
+  await p.touchscreen.tap(Math.round(videoBox.x+videoBox.width*.22),Math.round(videoBox.y+videoBox.height-8));
+  await story(p,4,3); // native seek / media controls cannot navigate
+  const proto=engine==='chromium'?await ctx.newCDPSession(p):p._connection.toImpl(p).delegate._pageProxySession;
+  const from={id:1,x:Math.round(videoBox.x+videoBox.width*.35),y:Math.round(videoBox.y+videoBox.height-10)},to={...from,x:Math.round(videoBox.x+videoBox.width*.8)};
+  await proto.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]});
+  await proto.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]});
+  await proto.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:engine==='webkit'?[to]:[]});
+  await story(p,4,3);
+  await node.focus();await p.keyboard.press('ArrowLeft');await story(p,4,3);
+  await node.evaluate(async v=>{await v.play();v.pause();});
+  await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  assert(await node.evaluate(v=>v.paused&&v.muted));
+  await p.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  assert(await node.evaluate(v=>v.paused&&v.muted),'foregrounding never restarts media');
+  const old=await node.elementHandle();
+  await tapNav(p,'prev');await story(p,4,2);
+  assert(await old.evaluate(v=>v.paused&&v.muted&&!v.hasAttribute('src')&&!v.hasAttribute('poster')));
+  await old.dispose();
+  // Policy rejection: the real poster remains and the explicit play button
+  // recovers when playback is permitted again.
+  await p.evaluate(()=>{window.storyOriginalPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){return Promise.reject(new DOMException('test policy','NotAllowedError'))}});
+  await tapNav(p,'next');await story(p,4,3);
+  await btn(p,'播放视频').waitFor();
+  assert(await p.locator('.moment-poster').isVisible());
+  await p.evaluate(()=>{HTMLMediaElement.prototype.play=window.storyOriginalPlay;delete window.storyOriginalPlay});
+  await btn(p,'播放视频').click();await p.waitForFunction(()=>document.querySelector('.moment-manual-play').hidden);
+  await story(p,4,3);
+  await tapNav(p,'prev');await story(p,4,2);
+  // Late rejection from a released item must never replace the next photo or
+  // add an error. An unsupported decoder keeps a poster rather than a black pane.
+  await p.evaluate(()=>{window.storyOriginalPlay=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){return new Promise((resolve,reject)=>{window.storyLateReject=reject})}});
+  await tapNav(p,'next');await story(p,4,3);await tapNav(p,'prev');await story(p,4,2);
+  await p.evaluate(()=>{window.storyLateReject(new DOMException('late','NotAllowedError'));HTMLMediaElement.prototype.play=window.storyOriginalPlay;delete window.storyOriginalPlay;delete window.storyLateReject});
+  await p.waitForTimeout(80);assert.equal(await p.locator('.moment-play-error:visible').count(),0);await story(p,4,2);
+  await tapNav(p,'next');await story(p,4,3);
+  await p.locator('.moment-video').evaluate(v=>{const u=URL.createObjectURL(new Blob(['not a codec'],{type:'video/mp4'}));v.addEventListener('error',()=>URL.revokeObjectURL(u),{once:true});v.src=u;v.load()});
+  await p.getByText('当前设备无法播放此视频',{exact:true}).waitFor();
+  assert(await p.locator('.moment-poster').isVisible());await story(p,4,3);
 }
 // Only unrelated gym setup/renaming is seeded. All moment writes use the actual editor.
 async function setSyntheticGym(p, renamed=false) {
@@ -130,8 +237,18 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     }
     const editTargetPlaced=await btn(p,'编辑这个瞬间').boundingBox();
     assert(editTargetPlaced.width>=44&&editTargetPlaced.height>=44,'placed edit tap target');
-    await btn(p,'查看照片 1').click();await viewerLayout(p);await capture('viewer-photo',p.locator('.moment-viewer'));
-    await btn(p,'下一张').click();await btn(p,'关闭').click();await saved(p);
+    await btn(p,'查看照片 1').click();await story(p,3,0);await viewerLayout(p);await capture('viewer-photo',p.locator('.moment-viewer'));
+    assert(await p.locator('.moment-nav span').evaluateAll(ns=>ns.every(n=>getComputedStyle(n).visibility==='hidden')));
+    await tapNav(p,'prev');await story(p,3,0);
+    await tapNav(p,'next');await story(p,3,1);
+    await swipeNav(p,ctx,browser.browserType().name(),'next',-75);await story(p,3,2);
+    await tapNav(p,'next');await story(p,3,2);
+    await p.keyboard.press('ArrowLeft');await story(p,3,1);
+    await swipeNav(p,ctx,browser.browserType().name(),'prev',0,75);await story(p,3,1);
+    await swipeNav(p,ctx,browser.browserType().name(),'next',-75,0,true);await story(p,3,1);
+    await tapNav(p,'prev');await story(p,3,0);
+    await p.waitForTimeout(5500);await story(p,3,0); // no Stories-style timer
+    await btn(p,'关闭').click();await saved(p);
     await setSyntheticGym(p,true);
     await btn(p,'编辑这个瞬间').click();await capture('edit',p.locator('.moment-editor'));await editorLayout(p);await btn(p,'后移第 1 项').click();await btn(p,'保存').click();await saved(p);
     let state=await snapshot(p);assert.equal(state.data.moments[0].gym_name,originalGym);assert.equal(state.data.moments[0].city,'Original City');assert.equal(state.data.moments[0].items[0].path,committed.data.moments[0].items[1].path);
@@ -146,8 +263,21 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
       const {load}=await import('/storage.js'),{displayMediaSize}=await import('/capacity-overview.js'),s=await load(),v=s.data.moments[0].items.at(-1);
       return displayMediaSize(s.media.get(v.path).size+s.media.get(v.thumb).size);
     }),videoSize);
-    await btn(p,'查看视频 4').click();await viewerLayout(p);await capture('viewer-video',p.locator('.moment-viewer'));
-    await p.locator('.moment-stage video').evaluate(async v=>{await v.play();v.pause();});
+    for (const width of [320,390,430]) {
+      await p.setViewportSize({width,height:820});
+      const mixed=p.locator('.moment-n2').last();
+      await mixed.scrollIntoViewIfNeeded();
+      await p.waitForFunction(()=>[...document.querySelectorAll('.moment-n2:last-child img')].every(img=>img.complete&&img.naturalWidth));
+      const m=await mixed.evaluate(grid=>[...grid.children].map(tile=>{
+        const r=tile.getBoundingClientRect(),image=tile.querySelector('img');
+        return {top:r.top,bottom:r.bottom,aspect:r.width/r.height,ratio:image.width/image.height,video:!!tile.querySelector('.moment-play')};
+      }));
+      assert(m.length===2&&m.some(x=>x.video)&&Math.abs(m[0].top-m[1].top)<1&&Math.abs(m[0].bottom-m[1].bottom)<1,'actual photo/video pairing aligns');
+    }
+    await btn(p,'查看视频 4').click();await story(p,4,3);await viewerLayout(p);
+    await capture('viewer-video',p.locator('.moment-viewer'));await exerciseStoryVideo(p,ctx,engine);
+    await btn(p,'关闭').click();await saved(p);
+    await btn(p,'查看视频 4').click();await story(p,4,3);assert(await p.locator('.moment-video').evaluate(v=>v.muted));
     await btn(p,'关闭').click();await saved(p);
     await btn(p,'编辑这个瞬间').click();
     await p.locator('.moment-editor input[type=file]').setInputFiles({name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from('broken')});
@@ -189,7 +319,43 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     const editTarget=await btn(p,'编辑这个瞬间').boundingBox();
     assert(editTarget.width>=44&&editTarget.height>=44,'unplaced edit tap target');
     await btn(p,'编辑这个瞬间').click();await addPhotos([photos[0],photos[1]],4);
-    const [a,b]=await pairGeometry(1);
-    assert(a.top-b.top>=5 && a.top-b.top<=7,'unlike photos retain the intentional stagger');
+    for(const width of [320,375,390,430]) {
+      await p.setViewportSize({width,height:820});
+      const [a,b]=await pairGeometry(1);
+      assert(Math.abs(a.top-b.top)<1,'unlike photos in the same row share a top edge');
+      assert(Math.abs(a.bottom-b.bottom)<1,'ratio-proportional widths preserve their natural matching heights');
+      assert([a,b].every(i=>Math.abs(i.aspect-i.natural)<.012),'unlike images retain natural proportions');
+      assert(Math.abs(a.aspect-b.aspect)>.4,'unlike widths are not flattened');
+    }
+    // Actual portrait 1080x1920 clip must not lose 88px to permanent gutters.
+    await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2036-01-12');
+    const portrait=await readFile(new URL('./synthetic-story-portrait.'+ext,import.meta.url));
+    await addPhotos([photos[0],{name:'portrait.'+ext,mimeType:'video/'+ext,buffer:portrait},{name:'landscape.'+ext,mimeType:'video/'+ext,buffer:video},photos[1]],4);
+    const portraitEntry=p.locator('.moment-entry').first();
+    await portraitEntry.getByRole('button',{name:'查看视频 2'}).click();await story(p,4,1);
+    await p.waitForFunction(()=>document.querySelector('.moment-video')?.videoWidth===1080&&document.querySelector('.moment-video')?.videoHeight===1920);
+    await viewerLayout(p);
+    for(const width of [320,375,390,430]) {
+      await p.setViewportSize({width,height:844});
+      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      const actual=await p.locator('.moment-stage').evaluate(s=>({stage:s.clientWidth,video:s.querySelector('video').getBoundingClientRect().width,mode:s.dataset.navigation}));
+      assert(actual.video>actual.stage-88,'portrait preserves size');
+      if(process.env.MOMENT_SCREENSHOTS)await capture('story-portrait-'+width,p.locator('.moment-viewer'));
+    }
+    await tapNav(p,'prev');await story(p,4,0);await tapNav(p,'next');await story(p,4,1);
+    await btn(p,'开启声音').click();assert.equal(await p.locator('.moment-video').evaluate(v=>v.muted),false);
+    const firstVideo=await p.locator('.moment-video').elementHandle();
+    await tapNav(p,'next');await story(p,4,2);assert(await p.locator('.moment-video').evaluate(v=>v.muted));
+    assert(await firstVideo.evaluate(v=>v.paused&&v.muted&&!v.hasAttribute('src')));await firstVideo.dispose();
+    await tapNav(p,'next');await story(p,4,3);await btn(p,'关闭').click();
+    await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2036-01-13');await addPhotos([photos[0]],1);
+    await p.locator('.moment-entry').first().getByRole('button',{name:'查看照片 1'}).click();
+    await story(p,1,0);await tapNav(p,'prev');await tapNav(p,'next');await story(p,1,0);await btn(p,'关闭').click();
+    await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2036-01-14');
+    await addPhotos(Array.from({length:24},(_,i)=>({...photos[i%3],name:'many-'+i+'.png'})),24);
+    await p.locator('.moment-entry').first().getByRole('button',{name:'查看照片 24'}).click();await story(p,24,23);
+    await p.setViewportSize({width:320,height:740});await story(p,24,23);await tapNav(p,'prev');await story(p,24,22);
+    await btn(p,'关闭').click();
+    console.log('Manual story navigation, playback poster/policy/failure, portrait and many items',engine);
   } finally {await ctx.close();}
 }
