@@ -1926,7 +1926,7 @@ const scenarios = {
   },
   async gymSetup() {
     const { primaryHeadingsFlow } = await import('./primary-headings-flow.js');
-    await primaryHeadingsFlow({browser, options, open, openBackup, pick, saved});
+    await primaryHeadingsFlow({browser, options, open, openBackup, pick, saved, catalogRevision});
     const { gymVisitsFlow } = await import('./gym-visits-flow.js');
     await gymVisitsFlow({browser, options, open, openBackup, pick, saved, exportBackup});
     await gymOnlyShortcut();

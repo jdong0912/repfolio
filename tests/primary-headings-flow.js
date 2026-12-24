@@ -2,11 +2,31 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { testDevice } from './test-device.js';
 import { fixture } from './fixture.js';
+import { createWorkout } from '../app/workout-model.js';
+import { createCardio } from '../app/cardio-model.js';
 import { pack } from '../app/archive.js';
 
-export async function primaryHeadingsFlow({browser, options, open, openBackup, pick, saved}) {
+export async function primaryHeadingsFlow({browser, options, open, openBackup, pick, saved, catalogRevision}) {
   const seed = fixture(20);
   for (let i=0;i<17;i++) seed.data.gyms.push({id:'gym-'+i,name:'合成场馆 '+i});
+  const stamp = new Date('2031-10-17T12:00:00Z');
+  const synthetic = (r, date) => ({...r, date});
+  seed.data.workouts = []; seed.data.cardio = [];
+  const counts = {strength:new Set(), cardio:new Set()};
+  for(let i=0;i<13;i++) {
+    const month = new Date(Date.UTC(2030,9+i,1)).toISOString().slice(0,7);
+    for(let day=1;day<= (i===12 ? 17:28);day++){
+      const date=month+'-'+String(day).padStart(2,'0');
+      if((day+i)%5 < (i%3)+1){
+        counts.strength.add(date);seed.data.workouts.push(synthetic(createWorkout(stamp),date));
+      }
+      if((day+i)%7 < (i%2)+1){
+        counts.cardio.add(date);seed.data.cardio.push(synthetic({...createCardio('run',stamp),duration_s:600},date));
+      }
+    }
+  }
+  seed.data.workouts.push(synthetic(createWorkout(stamp),seed.data.workouts[0].date));
+  const lifetime = new Set([...counts.strength,...counts.cardio]).size;
   const bytes = Buffer.from(await (await pack(seed)).arrayBuffer());
   const engine = browser.browserType().name();
   const near = (a,b,msg) => assert(Math.abs(a-b)<.55, msg + ': '+a+' vs '+b);
@@ -15,8 +35,8 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
     const context = await testDevice(browser,{...options,viewport:{width,height:740}});
     try {
       const p=await open(context);
-      const tabIds=['records','plans','library','gyms','more'];
-      const labels=['训练','计划','动作库','健身房','更多'];
+      const tabIds=['records','plans','library','gyms','journey','more'];
+      const labels=['训练','计划','动作库','健身房','历程','更多'];
       const checkDock=async current=>{
         const dock=p.locator('nav > :visible');
         assert.deepEqual(await dock.allTextContents(),labels);
@@ -33,20 +53,26 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         }
       };
       await p.reload();
+      await p.clock.setFixedTime(stamp);
       await p.locator('#open-plans:enabled').waitFor();
       await checkDock('records');
       await p.locator('#open-plans').focus();
       assert.equal(await p.evaluate(()=>document.activeElement.id),'open-plans');
       // Native sequential focus follows source order, not a CSS order override.
-      for(const id of ['open-library','open-gyms','open-more']) {
+      for(const id of ['open-library','open-gyms','open-journey','open-more']) {
         await p.keyboard.press('Tab');
         assert.equal(await p.evaluate(()=>document.activeElement.id),id);
       }
+      await p.keyboard.press('Shift+Tab');
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'open-journey');
       await p.keyboard.press('Shift+Tab');
       assert.equal(await p.evaluate(()=>document.activeElement.id),'open-gyms');
       await p.keyboard.press('Enter');
       await checkDock('gyms');
       assert.equal(await p.evaluate(()=>document.activeElement.id),'gyms-heading');
+      await p.locator('#open-journey').tap();
+      assert.equal(await p.locator('.journey-number strong').textContent(),'0');
+      assert.equal(await p.locator('.journey-cover time').count(),0);
       await openBackup(p); await pick(p,bytes); await btn(p,'确认导入').tap(); await saved(p);
       await checkDock('library'); // successful import still returns to the action library
       const nav = async tab => {
@@ -55,6 +81,30 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         await p.locator('#'+tab+'-view:visible').waitFor();
         await checkDock(tab);
       };
+      const revision = await catalogRevision(p);
+      await nav('journey');
+      assert.equal(await p.locator('.journey-cover time').getAttribute('datetime'),seed.data.workouts[0].date < seed.data.cardio[0].date ? seed.data.workouts[0].date : seed.data.cardio[0].date);
+      assert.deepEqual(await p.locator('.journey-cover strong').allTextContents(),[lifetime,counts.strength.size,counts.cardio.size].map(String));
+      assert.equal(await p.locator('.journey-grid .journey-bar').count(),36);
+      assert.equal(await p.locator('.journey-trend-head span').textContent(),'2030.11 — 2031.10');
+      assert.equal(await p.locator('.journey-asof').textContent(),'10月 · 至17日');
+      assert.equal(await catalogRevision(p),revision,'viewing historical counts must not write');
+      assert(await p.locator('.journey-cover').evaluate(card=>{
+        const number=card.querySelector('.journey-number'), strong=number.querySelector('strong');
+        const original=strong.textContent, digits=number.style.getPropertyValue('--digits');
+        try {
+          return [original,'1234','12345'].every(sample=>{
+            strong.textContent=sample;number.style.setProperty('--digits',Math.max(3,sample.length));
+            const box=s=>card.querySelector(s).getBoundingClientRect();
+            const mark=box('.journey-mark'), date=box('time'), num=box('.journey-number');
+            return date.bottom+4<=mark.top && num.right+8<=mark.left && mark.right<=card.getBoundingClientRect().right;
+          });
+        } finally {strong.textContent=original;number.style.setProperty('--digits',digits);}
+      }),'header date, count and mark have distinct areas even for five digits');
+      if(process.env.JOURNEY_SHOTS) {
+        await p.waitForFunction(()=>!document.querySelector('#message').textContent);
+        await p.screenshot({path:join(process.env.JOURNEY_SHOTS,engine+'-'+width+'-journey.png')});
+      }
       const metrics = tab => p.locator('#'+tab+'-heading').evaluate(h=>{
         const marker=document.createElement('span');
         marker.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';

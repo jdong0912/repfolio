@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="/cardio.css">
   <link rel="stylesheet" href="/workout-calendar.css">
   <link rel="stylesheet" href="/plans.css">
+  <link rel="stylesheet" href="/journey.css">
   <script type="module" src="/main.js"></script>
 </head>
 <body>
@@ -41,6 +42,10 @@
     <div id="startup-status" role="status">正在读取本机资料…</div>
   </section>
   <section id="plans-view" class="page" aria-labelledby="plans-heading" hidden></section>
+  <section id="journey-view" class="page" aria-labelledby="journey-heading" hidden>
+    <header><h1 id="journey-heading" tabindex="-1">历程</h1></header>
+    <div class="journey-body"></div>
+  </section>
   <section id="more-view" class="page" aria-labelledby="more-heading" hidden>
     <header><h1 id="more-heading" tabindex="-1">更多</h1></header>
     <ul class="more-list">
@@ -62,6 +67,8 @@
   <button id="open-library" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 8 12 2.4 23 8 12 13.5Z" fill="currentColor"/><path d="m1.5 12.4 10.5 5.3 10.5-5.3M1.5 17 12 22.4 22.5 17"/></svg>动作库</button>
   <button id="open-gyms" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V9l8-6 8 6v12M9 21v-7h6v7M8 10h.01m8 0h.01"/></svg>健身房</button>
   <span id="gyms-current" aria-current="page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M4 21V9l8-6 8 6v12M9 21v-7h6v7M8 10h.01m8 0h.01"/></svg>健身房</span>
+  <button id="open-journey" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-7 4 4 8-9"/></svg>历程</button>
+  <span id="journey-current" aria-current="page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-7 4 4 8-9"/></svg>历程</span>
   <button id="open-more" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>更多</button>
   <span id="more-current" aria-current="page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>更多</span>
 </nav>

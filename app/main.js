@@ -1,5 +1,6 @@
 import { load, loadBackupSnapshot, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
 import { library } from './list.js';
+import { mountJourney } from './journey.js';
 import { mountPlans } from './plans.js';
 import { mountGyms } from './gyms.js';
 import { mountWorkouts } from './workouts.js';
@@ -135,7 +136,7 @@ function fitVisualViewport() {
 function views(onChange) {
   const byId = (id) => document.getElementById(id);
   const content = byId('content');
-  const names = ['library', 'gyms', 'records', 'plans', 'more'];
+  const names = ['library', 'gyms', 'records', 'plans', 'journey', 'more'];
   const scroll = new Map();
   let active = names.find((name) => !byId(name + '-view').hidden);
   function show(next) {
@@ -174,7 +175,8 @@ async function start() {
   let timer;
   let writes = Promise.resolve();
   let inbox;
-  const view = views(() => { workouts.transition(); gyms.transition(); inbox?.onView(); });
+  const refreshJourney = mountJourney(document.getElementById('journey-view'), current);
+  const view = views(() => { workouts.transition(); gyms.transition(); refreshJourney(); inbox?.onView(); });
   function serialized(run) {
     const result = writes.then(run);
     writes = result.catch(() => {});
@@ -190,6 +192,7 @@ async function start() {
       plans.reset();
     } else list.refresh();
     gyms.render();
+    refreshJourney();
     const msg = document.querySelector('#message');
     msg.textContent = label;
     clearTimeout(timer);
@@ -207,6 +210,7 @@ async function start() {
     return serialized(async () => {
       state = await edit(state, mutate);
       gyms.refreshVisits();
+      refreshJourney();
       navigator.storage?.persist?.().catch(() => {});
     });
   }
