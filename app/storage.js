@@ -101,9 +101,9 @@ async function readSnapshot(allowUpgrade) {
     tx.objectStore('media').openCursor().onsuccess = ({ target }) => {
       const cursor = target.result;
       if (!cursor) return;
-      const {bytes,type}=cursor.value;
-      const isBlob=Object.prototype.toString.call(bytes)==='[object Blob]';
-      media.set(cursor.key,isBlob && bytes.type===type ? bytes : new Blob([bytes],{type}));
+      // ArrayBuffer data is detached from the on-disk record. A snapshot
+      // survives a later delete in a different window and recovery-iframe teardown.
+      media.set(cursor.key,new Blob([cursor.value.bytes],{type:cursor.value.type}));
       cursor.continue();
     };
     tx.onabort = () => reject(new Error('无法读取本机资料，请重新打开'));
@@ -163,18 +163,15 @@ export async function save(previous, next) {
       function poll(){
         if(!ready){if(Date.now()>=deadline){abort();return;}state.getKey('current').onsuccess=guarded(poll);return;}
         if(error || !bytes || bytes.byteLength!==file.size){abort();return;}
+        // Preserve the established ArrayBuffer record format. Native IndexedDB
+        // Blob handles can retain external file backing or become unreadable
+        // after a row is deleted, frame torn down, or in private WebKit contexts.
         const durable=new Blob([bytes],{type:file.type});
+        const request=assets.put({bytes,type:file.type},key);
         bytes=null;
-        assets.put({bytes:durable,type:durable.type},key).onsuccess=guarded(()=>{
-          // Use the store's own clone for the live snapshot, not the picker
-          // file or the transient ArrayBuffer-backed input.
-          const read=assets.get(key);
-          read.onsuccess=guarded(()=>{
-            const saved=read.result?.bytes;
-            if(!saved || saved.size!==file.size || saved.type!==file.type){abort();return;}
-            media.set(key,saved);
-            advance();
-          });
+        request.onsuccess=guarded(()=>{
+          media.set(key,durable);
+          advance();
         });
       }
       guarded(poll)();
