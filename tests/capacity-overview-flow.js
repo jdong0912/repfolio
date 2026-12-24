@@ -64,7 +64,7 @@ export async function capacityOverviewFlow({browser,options,open,openBackup,pick
     const dl=b.waitForEvent('download');await link.click();const actual=await readFile(await (await dl).path());
     assert.equal(actual.length,expected);
     await btn(b,'关闭').click();await saved(b);
-    await btn(b,'历程').click();await btn(b,'编辑这组回忆').click();await btn(b,'删除这组回忆').click();await btn(b,'删除回忆').click();await saved(b);
+    await btn(b,'历程').click();await btn(b,'编辑这个瞬间').click();await btn(b,'删除这个瞬间').click();await btn(b,'删除瞬间').click();await saved(b);
     await openBackup(b);const deleted=await reported(b);
     assert(deleted<expected);assert.equal(await panel(b).locator('.backup-capacity-row').count(),0);
     await a.waitForFunction(n=>Number(document.querySelector('.backup-capacity')?.dataset.bytes)===n,deleted);

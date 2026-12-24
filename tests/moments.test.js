@@ -32,7 +32,7 @@ test('full ZIP guards missing, shared, oversized media and verifies exact privat
   for(const [p,f] of m) assert.deepEqual(await restored.media.get(p).arrayBuffer(),await f.arrayBuffer());
   const z=unzipSync(new Uint8Array(await blob.arrayBuffer()));const manifest=JSON.parse(new TextDecoder().decode(z['manifest.json']));
   manifest.counts.moments=2;z['manifest.json']=new TextEncoder().encode(JSON.stringify(manifest));
-  await assert.rejects(unpack(new Blob([zipSync(z,{level:0})]),async()=>{}),/回忆数量/);
+  await assert.rejects(unpack(new Blob([zipSync(z,{level:0})]),async()=>{}),/瞬间数量/);
   await assert.rejects(pack({data:d,media:m,manifest:{kind:'seed'}}),/初始资源包/);
   assert.throws(()=>validate({...d,moments:[{...g,items:[...g.items,...g.items]}]},m));
   assert.throws(()=>validate(d,new Map()));assert.throws(()=>validate({...d,moments:[{...g,date:'2026-02-30'}]},m));

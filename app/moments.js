@@ -17,7 +17,7 @@ function pin() {
   svg.append(p); return svg;
 }
 function viewer(group, start, current) {
-  const p = sheet(group.gym_name || '回忆', '关闭', 'view');
+  const p = sheet(group.gym_name || '瞬间', '关闭', 'view');
   p.dialog.classList.add('moment-viewer');
   let at = start, media, url, down;
   const stage = el('div','moment-stage');
@@ -35,7 +35,7 @@ function viewer(group, start, current) {
     const video = isVideoMoment(item);
     media = el(video ? 'video' : 'img');
     if (video) {media.controls = true; media.playsInline = true; media.preload = 'metadata';}
-    else media.alt = (group.gym_name || '回忆') + '照片';
+    else media.alt = (group.gym_name || '瞬间') + '照片';
     media.onerror = () => { if (p.dialog.open && stage.contains(media)) stage.append(el('p','moment-play-error','当前设备无法显示此媒体')); };
     url = URL.createObjectURL(file); media.src = url; stage.replaceChildren(media);
     prev.disabled = at === 0; next.disabled = at === group.items.length - 1;
@@ -57,7 +57,7 @@ function viewer(group, start, current) {
 function editor(current, commit, original = null) {
   const state = current(), draft = original ? structuredClone(original) :
     {id:crypto.randomUUID(),date:localWorkoutDate(),gym_id:null,gym_name:'',city:'',items:[]};
-  const p = sheet(original ? '编辑回忆' : '添加回忆'); p.dialog.classList.add('moment-editor');
+  const p = sheet(original ? '编辑瞬间' : '添加瞬间'); p.dialog.classList.add('moment-editor');
   const date = el('input'); date.type='date'; date.required=true; date.value=draft.date;
   const gym = el('select'); gym.setAttribute('aria-label','健身房');
   const venues = gymDisplayOrder(state.data);
@@ -105,7 +105,7 @@ function editor(current, commit, original = null) {
     Object.assign(draft,momentVenue(original,gym.value,venues));
     await commit((d,m)=>writeMoment(d,m,original,draft,files)); p.dialog.close();
   });
-  if(original) p.body.append(button('删除这组回忆',()=>confirmChange('这组照片和视频将从回忆录移除，其他记录不受影响','删除回忆',async()=>{
+  if(original) p.body.append(button('删除这个瞬间',()=>confirmChange('这组照片和视频将从瞬间移除，其他记录不受影响','删除瞬间',async()=>{
     await commit(d=>deleteMoment(d,original)); document.querySelector('dialog[open]:last-of-type')?.close();p.dialog.close();
   }),'menu danger'));
   p.dialog.addEventListener('close',()=>{urls.release();files.clear();},{once:true});draw();
@@ -150,16 +150,16 @@ function collage(items, tile) {
 export function momentTimeline(current, commit) {
   const {data,media}=current(), urls=photoURLs();
   const section=el('section','moment-album');
-  section.setAttribute('aria-label','回忆录');
-  const plus=action('＋','添加回忆',()=>editor(current,commit),'moment-add');
-  section.append(el('div','moment-heading',el('h2','','回忆录'),plus));
+  section.setAttribute('aria-label','瞬间');
+  const plus=action('＋','添加瞬间',()=>editor(current,commit),'moment-add');
+  section.append(el('div','moment-heading',el('h2','','瞬间'),plus));
   const groups=[...(data.moments??[])].sort((a,b)=>b.date.localeCompare(a.date)); // Stable insertion order on ties.
   const list=el('div','moment-timeline');
   for(const group of groups) {
     const time=el('time','',group.date.replaceAll('-','.'));time.dateTime=group.date;
     const meta=el('div','moment-meta',time);
     if(group.city) meta.append(el('span','moment-city',pin(),group.city));
-    const edit=action('···','编辑这组回忆',()=>editor(current,commit,group));
+    const edit=action('···','编辑这个瞬间',()=>editor(current,commit,group));
     const heading=el('div','moment-place',el('h3','',group.gym_name),edit);
     const grid=collage(group.items,(item,index)=>{
       const img=el('img');img.loading='lazy';img.decoding='async';img.width=item.width;img.height=item.height;img.alt='';

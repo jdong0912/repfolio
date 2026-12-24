@@ -3,7 +3,7 @@ import { momentTypes } from './moment-model.js';
 const MiB = 1024 * 1024;
 const fail = msg => { throw new Error(msg); };
 export async function verifyMomentFile(blob, ext) {
-  if (blob.size <= 0 || blob.size > 24 * MiB) fail('单个回忆文件需在 24 MB 以内');
+  if (blob.size <= 0 || blob.size > 24 * MiB) fail('单个媒体文件需在 24 MB 以内');
   const b = new Uint8Array(await blob.slice(0, 32).arrayBuffer());
   const s = String.fromCharCode(...b);
   const valid = ext === 'jpg' ? b[0] === 255 && b[1] === 216 && b[2] === 255 :

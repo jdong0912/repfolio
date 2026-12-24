@@ -4,7 +4,7 @@ import { readCapacityRevision } from './storage.js';
 import { el } from './ui.js';
 
 const MiB=1024*1024;
-const labels=['回忆录照片','回忆录视频','其他资料'];
+const labels=['瞬间照片','瞬间视频','其他资料'];
 const colors=['photos','videos','other'];
 const format=n=>new Intl.NumberFormat('zh-CN',{maximumFractionDigits:1}).format(n);
 function validEstimate(value){

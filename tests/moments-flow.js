@@ -4,7 +4,7 @@ import {testDevice} from './test-device.js';
 
 const btn=(p,s)=>p.getByRole('button',{name:s,exact:true}).last();
 const snapshot=p=>p.evaluate(async()=>{const s=await (await import('/storage.js')).load();return {data:s.data,revision:s.revision,paths:[...s.media.keys()]};});
-const openEditor=p=>btn(p,'添加回忆').click();
+const openEditor=p=>btn(p,'添加瞬间').click();
 const originalGym='Original Synthetic Gym · '+ '超长场馆名'.repeat(10);
 
 async function editorLayout(p) {
@@ -45,6 +45,7 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
   const ctx=await testDevice(browser,options);
   try {
     const p=await open(ctx);await btn(p,'历程').click();
+    await p.getByRole('region',{name:'瞬间',exact:true}).getByRole('heading',{name:'瞬间',exact:true}).waitFor();
     const initial=await snapshot(p);assert(!initial.data.moments);
     const capture=async(name,loc)=>{if(process.env.MOMENT_SCREENSHOTS) await loc.screenshot({path:process.env.MOMENT_SCREENSHOTS+'/'+name+'.png'});};
     await capture('empty',p.locator('.moment-album'));
@@ -77,7 +78,7 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     }
     await btn(p,'查看照片 1').click();await btn(p,'下一张').click();await btn(p,'关闭').click();await saved(p);
     await setSyntheticGym(p,true);
-    await btn(p,'编辑这组回忆').click();await capture('edit',p.locator('.moment-editor'));await editorLayout(p);await btn(p,'后移第 1 项').click();await btn(p,'保存').click();await saved(p);
+    await btn(p,'编辑这个瞬间').click();await capture('edit',p.locator('.moment-editor'));await editorLayout(p);await btn(p,'后移第 1 项').click();await btn(p,'保存').click();await saved(p);
     let state=await snapshot(p);assert.equal(state.data.moments[0].gym_name,originalGym);assert.equal(state.data.moments[0].city,'Original City');assert.equal(state.data.moments[0].items[0].path,committed.data.moments[0].items[1].path);
     await openEditor(p);await p.getByLabel('日期',{exact:true}).fill('2030-04-02');await p.locator('.moment-editor').getByRole('combobox',{name:'健身房',exact:true}).selectOption('test-gym');
     const engine=browser.browserType().name(), ext=engine==='chromium'?'webm':'mp4';
@@ -87,7 +88,7 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     await btn(p,'保存').click();await saved(p);assert.equal((await snapshot(p)).data.moments.length,1);
     await btn(p,'查看视频 4').click();await p.locator('.moment-stage video').evaluate(async v=>{await v.play();v.pause();});
     await btn(p,'关闭').click();await saved(p);
-    await btn(p,'编辑这组回忆').click();
+    await btn(p,'编辑这个瞬间').click();
     await p.locator('.moment-editor input[type=file]').setInputFiles({name:'bad.jpg',mimeType:'image/jpeg',buffer:Buffer.from('broken')});
     await p.getByRole('alert').filter({hasText:'损坏'}).waitFor();
     assert.equal(await p.locator('.moment-edit-row').count(),4);
@@ -100,9 +101,9 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
       await btn(restored,'确认导入').click();await saved(restored);await btn(restored,'历程').click();
       assert.deepEqual((await snapshot(restored)).data,backup.snapshot.data);
     } finally {await fresh.close();}
-    await btn(p,'历程').click();await btn(p,'编辑这组回忆').click();await btn(p,'删除这组回忆').click();
+    await btn(p,'历程').click();await btn(p,'编辑这个瞬间').click();await btn(p,'删除这个瞬间').click();
     await btn(p,'取消').click();assert.equal((await snapshot(p)).paths.length,8);
-    await btn(p,'删除这组回忆').click();await btn(p,'删除回忆').click();await saved(p);
+    await btn(p,'删除这个瞬间').click();await btn(p,'删除瞬间').click();await saved(p);
     console.log('Moment creation/edits/gallery/complete ZIP',engine,'verified video:',ext);
     state=await snapshot(p);assert(!state.data.moments);assert.equal(state.paths.length,0);
     await openEditor(p);
@@ -112,17 +113,19 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
       await btn(p,'保存').click();await saved(p);
     };
     await addPhotos([photos[0],allPhotos[3]],2);
-    const pairGeometry=async index=>p.locator('.moment-n2').nth(index).evaluate(async grid=>{
-      const imgs=[...grid.querySelectorAll('img')];await Promise.all(imgs.map(i=>i.decode()));
-      return imgs.map(img=>{const box=img.getBoundingClientRect();
-        return {top:box.top,bottom:box.bottom,aspect:box.width/box.height,natural:img.naturalWidth/img.naturalHeight};});
-    });
+    const pairGeometry=async index=>{
+      const pair=p.locator('.moment-n2').nth(index);
+      await pair.scrollIntoViewIfNeeded();
+      await p.waitForFunction(i=>[...document.querySelectorAll('.moment-n2')[i].querySelectorAll('img')].every(img=>img.complete && img.naturalWidth),index,{timeout:10000});
+      return pair.locator('img').evaluateAll(imgs=>imgs.map(img=>{const box=img.getBoundingClientRect();
+        return {top:box.top,bottom:box.bottom,aspect:box.width/box.height,natural:img.naturalWidth/img.naturalHeight};}));
+    };
     for(const width of [320,390,430]) {
       await p.setViewportSize({width,height:820});const [a,b]=await pairGeometry(0);
       assert(Math.abs(a.top-b.top)<1 && Math.abs(a.bottom-b.bottom)<1,'similar photos meet both edges');
       assert([a,b].every(i=>Math.abs(i.aspect-i.natural)<.012),'whole images retain their proportions');
     }
-    await btn(p,'编辑这组回忆').click();await addPhotos([photos[0],photos[1]],4);
+    await btn(p,'编辑这个瞬间').click();await addPhotos([photos[0],photos[1]],4);
     const [a,b]=await pairGeometry(1);
     assert(a.top-b.top>=5 && a.top-b.top<=7,'unlike photos retain the intentional stagger');
   } finally {await ctx.close();}
