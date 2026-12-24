@@ -174,7 +174,7 @@ export async function unpack(file, verify = verifyPhoto) {
   validate(data, media);
   verifySeed(manifest, data);
   // An older v8 exporter preserves unknown catalog fields but not their counts.
-  check((manifest.counts.moments ?? 0) === (data.moments?.length ?? 0), '回忆数量不符');
+  check((manifest.counts.moments ?? 0) === (data.moments?.length ?? 0), '瞬间数量不符');
   if (Object.hasOwn(manifest.counts, 'training_ideas')) check(manifest.counts.training_ideas === (data.training_ideas?.length ?? 0), '训练思路数量不符');
   if (Object.hasOwn(manifest.counts, 'session_day_order')) {
     check(manifest.counts.session_day_order === dayOrderCount(data), '当天训练排序日期数量不符');

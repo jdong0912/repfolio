@@ -6,7 +6,7 @@ export const momentTypes = Object.freeze({
 export const momentPath = p => typeof p === 'string' && /^moments\/[A-Za-z0-9_-]{1,160}\.(jpg|png|webp|heic|heif|avif|mp4|mov|webm)$/.test(p);
 export const momentMime = p => momentTypes[p.split('.').pop()];
 const goodId = v => typeof v === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(v);
-const require = (c, m = '回忆录格式或附件无效') => { if (!c) throw new Error(m); };
+const require = (c, m = '瞬间格式或附件无效') => { if (!c) throw new Error(m); };
 export function momentPaths(data) {
   return (data.moments ?? []).flatMap(g => g.items.flatMap(i => [i.path, i.thumb]));
 }
@@ -44,10 +44,10 @@ export function momentVenue(original, id, venues) {
 export function writeMoment(data, media, original, next, files = new Map()) {
   const rows = data.moments ?? [];
   const previous = rows.find(x => x.id === next.id);
-  require(original ? previous && JSON.stringify(previous) === JSON.stringify(original) : !previous, '回忆已更新，请重新打开');
+  require(original ? previous && JSON.stringify(previous) === JSON.stringify(original) : !previous, '瞬间已更新，请重新打开');
   require(next.items.length && validWorkoutDate(next.date), '请选择日期并添加照片或视频');
   const other = rows.find(g => g.id !== next.id && g.date === next.date && g.gym_id === next.gym_id);
-  if (original && other) throw new Error('这一天在此地点已有回忆，请在原分组中添加');
+  if (original && other) throw new Error('这一天在此地点已有瞬间，请在原分组中添加');
   if (next.gym_id && original?.gym_id !== next.gym_id)
     require(data.gyms.some(g => g.id === next.gym_id), '健身房已变更，请重新选择');
   if (!data.moments) data.moments = rows;
@@ -58,7 +58,7 @@ export function writeMoment(data, media, original, next, files = new Map()) {
 }
 export function deleteMoment(data, original) {
   const i = data.moments?.findIndex(g => g.id === original.id) ?? -1;
-  require(i !== -1 && JSON.stringify(data.moments[i]) === JSON.stringify(original), '回忆已更新，请重新打开');
+  require(i !== -1 && JSON.stringify(data.moments[i]) === JSON.stringify(original), '瞬间已更新，请重新打开');
   data.moments.splice(i, 1);
   if (!data.moments.length) delete data.moments;
 }
