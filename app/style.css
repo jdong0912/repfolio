@@ -334,6 +334,7 @@ h1 {
   gap: 10px;
 }
 .facet-label { min-inline-size: 0; overflow-wrap: anywhere; }
+.catalog-count-option .facet-label { flex: 1; }
 .catalog-count-option.menu::after {
   content: '✓';
   flex: none;

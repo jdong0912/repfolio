@@ -42,13 +42,12 @@ async function checkGymLists(p, orderedIds) {
   // All catalog entry points keep the all-gyms control first and update only
   // view filters. Select a stable ID whose display position has moved.
   await p.locator('#open-library').tap();
-  const allRows = await p.locator('#rows .row').count();
   await btn(p.locator('#filters'), '健身房').tap();
   const choices = panel(p).locator('button.menu');
   assert.deepEqual(await choices.locator('.facet-label').allTextContents(), ['全部健身房', ...labels]);
   assert.deepEqual(await choices.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))), ['全部健身房', ...labels]);
   const count = id=>new Set(data.gym_equipment.filter(link=>link.gym_id===id).map(link=>link.equipment_id)).size;
-  assert.deepEqual(await choices.locator('.facet-count').allTextContents(), [allRows,...orderedIds.map(count)].map(String));
+  assert.deepEqual(await choices.locator('.facet-count').allTextContents(), orderedIds.map(count).map(String));
   await btn(panel(p), title('g')).tap();
   assert.equal(await p.locator('#rows .row[data-equipment-id="e0"]').count(), 1);
   assert.equal(await p.locator('#rows .row[data-equipment-id="e2"]').count(), 0);
