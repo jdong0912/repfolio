@@ -9,9 +9,9 @@
   --panel: #f6f8fc;
   --well: #eff3f9;
   --rim: inset 0 0 0 1px #25426b0b;
-  --lift: 0 1px 3px #15295012, 0 5px 16px #1e41740a;
+  --lift: 0 2px 6px #15295012;
   --tint: linear-gradient(165deg, #3268f9, var(--blue) 72%, #2050df);
-  --tint-shadow: inset 0 1px 1px #ffffff66, inset 0 -1px 1px #132f921a, 0 3px 8px #225af422;
+  --tint-shadow: inset 0 1px 0 #ffffff52, inset 0 -1px 0 #0038b54d;
   --gray: #656c79;
   --primary-safe-top: env(safe-area-inset-top, 0px);
   --primary-title-top: calc(var(--primary-safe-top) + 9px);
@@ -113,7 +113,7 @@ body {
   margin: 10px 0;
   background: white;
   border-radius: 20px;
-  box-shadow: 0 0 0 1px var(--line), var(--lift);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .more-list .settings-row {
   display: grid;
@@ -299,7 +299,7 @@ h1 {
   align-items: center;
   border-radius: 16px;
   background: white;
-  box-shadow: inset 0 0 0 1px #dfe5ef, 0 2px 5px #203e6c08;
+  box-shadow: inset 0 0 0 1px #dfe5ef;
   height: 44px;
   padding: 0 4px;
   gap: 6px;
@@ -527,11 +527,7 @@ nav {
   border-radius: 40px;
   padding: 4px;
   width: min(402px, 100%);
-  box-shadow:
-    inset 0 -1px 2px #37547e0c,
-    0 0 0 1px #2647750d,
-    0 2px 5px #243f680a,
-    0 8px 21px #243f681c;
+  box-shadow: 0 4px 12px #243f6826;
 }
 nav > * {
   display: grid;
@@ -551,8 +547,7 @@ nav svg {
 nav [aria-current] {
   font-weight: 650;
   color: var(--blue);
-  background: linear-gradient(#e2ebff, #edf4ff);
-  box-shadow: inset 0 1px 2px #225af41a, 0 1px 0 white;
+  background: linear-gradient(#dbe7ff, #edf4ff);
 }
 nav button:disabled {
   color: var(--gray);
@@ -591,7 +586,7 @@ dialog:modal {
   color: inherit;
   border: 0;
   border-radius: 28px 28px 0 0;
-  box-shadow: 0 -6px 36px #0f234322;
+  box-shadow: 0 -4px 16px #0f23431c;
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
@@ -620,13 +615,15 @@ dialog[aria-busy='true'] {
   border-bottom: 1px solid var(--line);
   margin-bottom: 10px;
 }
-/* Only surfaces that actually cross scrolling content need blur.
-   The opaque defaults also serve engines without backdrop support. */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  dialog:not(.moment-viewer):not(:has(~ dialog[open])) > .bar, #workout-type-menu {
-    background: #ffffffe6;
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-    backdrop-filter: blur(18px) saturate(140%);
+/* Only blur controls over content. Keep opaque defaults for reduced
+   transparency and browsers without backdrop support. */
+@media not (prefers-reduced-transparency: reduce) {
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    dialog:not(.moment-viewer):not(:has(~ dialog[open])) > .bar, #workout-type-menu {
+      background: #ffffffe6;
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      backdrop-filter: blur(18px) saturate(140%);
+    }
   }
 }
 .bar-tools {

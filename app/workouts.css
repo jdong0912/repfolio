@@ -24,7 +24,7 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   border-radius: 14px;
   background: white;
   color: inherit;
-  box-shadow: 0 3px 8px #162b500a, 0 12px 32px #162b5021;
+  box-shadow: 0 8px 20px #162b5026;
 }
 .workout-type-menu[popover] {
   position: fixed;

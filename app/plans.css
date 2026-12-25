@@ -5,7 +5,7 @@
 .plan-add { width:38px;height:38px;border-radius:50%;color:white;font-size:26px;line-height:1; }
 .plan-segments { display:flex;padding:3px;background:var(--well);box-shadow:var(--rim);border-radius:22px; }
 .plan-segments button { flex:1;padding:7px;border-radius:20px;font-size:.88rem;font-weight:600; }
-.plan-segments button[aria-pressed=true] { color:var(--blue);background:white;box-shadow:0 1px 4px #172e541f,0 0 0 1px #18376606; }
+.plan-segments button[aria-pressed=true] { color:var(--blue);background:white;box-shadow:0 1px 3px #172e541f; }
 .plan-link { color:var(--blue);font-size:.88rem;min-height:40px; }
 .plan-link:disabled { color:var(--gray);opacity:.5; }
 .plan-section,.plan-name { display:flex;gap:12px;align-items:center; }

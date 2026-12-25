@@ -10,7 +10,6 @@
   background:
     radial-gradient(ellipse at 100% 0%, #79bdff50, transparent 68%),
     linear-gradient(128deg, #214fc7, #17378a 78%);
-  box-shadow: inset 0 1px 1px #ffffff42, 0 5px 13px #183c9d1c;
   color: #fff;
   padding: 16px 19px 15px; border-radius: 22px;
 }
