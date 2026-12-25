@@ -38,6 +38,7 @@ export async function workoutCalendarFlow({
   const descriptions = [
     ['2028-01-30', '单次训练', 10], ['2028-01-29', '训练一', 20], ['2028-01-29', '训练二', 30],
     ['2028-01-29', '训练三', 40], ['2028-01-29', '训练四', 50], ['2028-01-29', longTitle, 60],
+    ['2028-01-18', '上午训练', 61], ['2028-01-18', '下午训练', 62],
     ['2028-02-29', '闰日训练', 70], ['2028-02-02', '今天训练', 80],
   ];
   for (const [date, name, ms] of descriptions) {
@@ -114,15 +115,15 @@ export async function workoutCalendarFlow({
       await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
       assert.deepEqual(await tabLabels(), ['训练', '计划', '动作库', '健身房', '历程', '更多']);
       assert.equal(await p.locator('#records-current').isVisible(), true);
-      // Decorative discs and the shared month capsule must leave the full
+      // The month artwork and decorative discs must leave the full
       // button hittable, including the space beyond the painted edge.
-      const targets = await p.locator('.workout-create, .workout-month-step').evaluateAll(nodes =>
+      const targets = await p.locator('.workout-create, .workout-month-jump, .workout-month-step').evaluateAll(nodes =>
         nodes.map(node => {
           const { left, top, width, height } = node.getBoundingClientRect();
           return width >= 44 && height >= 44 && [2, height / 2, height - 2].every(y =>
             node.contains(document.elementFromPoint(left + width / 2, top + y)));
         }));
-      assert.deepEqual(targets, [true, true, true], 'create and both month buttons keep their hit areas');
+      assert.deepEqual(targets, [true, true, true, true], 'create, jump and both month steps keep their hit areas');
       // A centered font line box did not center its visible arrow. Check the
       // drawn paths against the capsule axis, not the size of their wrappers.
       const carets = await p.locator('.workout-month-nav').evaluate(nav => {
@@ -229,6 +230,11 @@ export async function workoutCalendarFlow({
         assert(pressed.fill < ordinary.fill && pressed.contrast >= 8 && ordinary.contrast >= 8, key);
       }
       await badge.tap();
+      const numberFill = cell => cell.locator('.workout-day-number').evaluate(n => getComputedStyle(n).backgroundColor);
+      assert.notEqual(await numberFill(badge), await numberFill(day(p, '2028-02-04')),
+        'selection emphasizes the day number independently of session labels');
+      if (width === 390) assert.notEqual(await numberFill(badge), await numberFill(currentDay(p)),
+        'the selected number stays distinct from today');
       const selectionInk = cell => cell.evaluate(n => [getComputedStyle(n).backgroundColor, getComputedStyle(n).boxShadow]);
       assert.deepEqual(await selectionInk(badge), ['rgb(245, 246, 248)', 'rgb(100, 125, 168) 0px 0px 0px 1px inset']);
       assert.equal((await selectionInk(day(p,'2028-02-04')))[1], 'none');
@@ -284,6 +290,29 @@ export async function workoutCalendarFlow({
         const labels = await badge.locator('.workout-day-session').evaluateAll(nodes =>
           nodes.map(n => getComputedStyle(n).fontSize === '11px' && n.scrollWidth <= n.clientWidth));
         assert.deepEqual(labels, [true, true, true], 'short strength and cardio labels fit at large portrait size');
+        // Reserve the home-screen insets in the same portrait viewport. January
+        // spans six weeks, with an overflow counter in a different week.
+        const setInsets = enabled => p.evaluate(on => {
+          document.documentElement.style.setProperty('--primary-safe-top', on ? '62px' : '');
+          document.querySelector('#app').style.setProperty('--dock-bottom', on ? '34px' : '');
+        }, enabled);
+        await setInsets(true);
+        await btn(p, '上个月').tap();
+        assert.equal(await selected(p).getAttribute('data-date'), '2028-01-18');
+        await verifyCalendarDay('2028-01-18', 2);
+        const portrait = await cal(p).evaluate(calendar => {
+          const top = document.querySelector('.dock').getBoundingClientRect().top;
+          const rows = [...calendar.querySelectorAll('.workout-record')];
+          const days = [...calendar.querySelectorAll('.workout-day')];
+          return {
+            scroll: document.querySelector('#content').scrollTop,
+            visible: rows.filter(row => row.getBoundingClientRect().bottom <= top).length,
+            sameMinimum: getComputedStyle(days[0]).minHeight === getComputedStyle(days.at(-1)).minHeight,
+          };
+        });
+        assert.deepEqual(portrait, {scroll:0, visible:2, sameMinimum:true});
+        await btn(p, '下个月').tap();
+        await setInsets(false);
         await p.setViewportSize({ width, height });
       }
       if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
