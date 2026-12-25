@@ -4,6 +4,7 @@ import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
 import { assertCatalogFilterLayout, assertWorkoutPickerScrollRail, exerciseWorkoutPickerScrollRail } from './catalog-filter-layout.js';
 import { testDevice } from './test-device.js';
+import { assertVenueGroupLayout, traceVenueAvatarURLs, assertVenueAvatarBytes, assertVenueAvatarReleased } from './venue-group-layout.js';
 
 // Small but asymmetric and distinct RGB catalog photos. No real media.
 function patternedPhoto(width,height){
@@ -33,7 +34,9 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
   source.data.equipment[1].image='media/landscape.png';
   source.media.set('media/portrait.png',patternedPhoto(24,96));
   source.media.set('media/landscape.png',patternedPhoto(96,24));
-  source.data.gyms.push({id:'g2',name:'远端馆',city:'南区'});
+  source.media.set('media/gym-cover.png',patternedPhoto(80,40));
+  source.data.gyms[0].cover_image='media/gym-cover.png';
+  source.data.gyms.push({id:'g2',name:'远端馆',city:'南区',cover_image:'media/gym-cover.png'});
   source.data.gym_equipment.push({equipment_id:'e2',gym_id:'g2'});
   source.data.equipment.push({id:'cs',type:'cable',name:'Cable Station',brand:'合成'});
   source.data.gym_equipment.push({equipment_id:'cs',gym_id:'g'});
@@ -94,6 +97,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     };
     const row=()=>panel().locator('.row[data-equipment-id]');
     await restored(oldBytes);
+    await traceVenueAvatarURLs(page);
     if(await page.locator('#open-library').isVisible())await page.locator('#open-library:enabled').tap();
     await assertCatalogFilterLayout(page,page.locator('#filters'),4);
     await tap('类型',page.locator('#filters'));await tap('器械',panel());
@@ -297,7 +301,12 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.match(afterGrips[0],/第 1 项.*测试器械1/);assert.match(afterGrips[1],/第 2 项.*测试器械0/);
     await tap('完成',panel());await saved(page);
     assert.deepEqual((await byName(longName)).items,before.toReversed());
-    await shot('detail');await goBack();await shot('list');await screen().locator('.venue-plan-row').filter({hasText:longName}).tap();
+    await shot('detail');const beforeList=await read();await goBack();await shot('list');
+    const initialGroup=screen().locator('.venue-gym-group[data-gym-id=g]');
+    await assertVenueGroupLayout(screen().locator('.venue-gym-group'),{data:beforeList.data,ids:['g',''],width:page.viewportSize().width});
+    const initialAvatar=await assertVenueAvatarBytes(page,initialGroup,source.media.get('media/gym-cover.png'));
+    await screen().locator('.venue-plan-row').filter({hasText:longName}).tap();
+    await assertVenueAvatarReleased(page,initialAvatar);assert.deepEqual(await read(),beforeList,'opening plan list/detail must not write');
     if(process.env.VENUE_PLAN_TOUCH_SHOTS){
       await tap('方案操作',screen());await tap('编辑方案',panel());await f('方案名称').fill('推 · 胸优先');await tap('保存',panel());await saved(page);
       await shot('normal-detail');await detailRows().last().tap();await shot('normal-existing-editor');
@@ -380,7 +389,11 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await page.evaluate(async()=>{
       const {load,edit}=await import('/storage.js');
       await edit(await load(),d=>{
-        d.gyms.push({id:'g3',name:'另一场馆',city:'西区'});
+        d.gyms.push({id:'g3',name:'另一场馆',city:'西区'},
+          {id:'g4',name:'测试馆',city:'东区',cover_image:'media/sample.png'},
+          {id:'g5',name:'合成长场馆名称'.repeat(14),city:'合成长城市名称'.repeat(8)},
+          {id:'g6',name:'第六场馆',city:'合成区'});
+        d.gym_order={version:1,ids:['g2','g3','g5','g4','g6']};
         const make=(id,name,gym_id,gym_name)=>({id,name,gym_id,gym_name,items:[]});
         d.training_plans.push(
           make('mg-a','测试排序 甲','g2','远端馆'),
@@ -388,12 +401,21 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
           make('mg-null-a','未指定甲',null,''),
           make('mg-b','排序长名称'.repeat(12),'g2','远端馆'),
           make('mg-other-b','另一场馆乙','g3','另一场馆'),
-          make('mg-c','测试排序 丙','g2','远端馆'),
-          make('mg-null-b','未指定乙',null,''));
+          {...make('mg-c','测试排序 丙','g2','远端馆'),items:Array.from({length:7},(_,i)=>({
+            id:'regular-item-'+i,warmup_sets:0,work_sets:2,candidates:[{id:'regular-candidate-'+i,name:'俯卧撑',use:'',type:'other',
+              equipment_id:null,action_id:'solo',cable_definition_id:null}]
+          }))},
+          make('mg-null-b','未指定乙',null,''),
+          make('mg-single','同名新馆方案','g4','测试馆'),
+          {...make('mg-large','大容量长方案名'.repeat(8),'g5','合成长场馆名称'.repeat(14)),items:Array.from({length:120},(_,i)=>({
+            id:'big-item-'+i,warmup_sets:0,work_sets:9999,candidates:[{id:'big-candidate-'+i,name:'俯卧撑',use:'',type:'other',
+              equipment_id:null,action_id:'solo',cable_definition_id:null}]
+          }))},
+          make('mg-six','无封面方案','g6','第六场馆'));
       });
     });
-    await page.reload();await page.locator('#open-plans:enabled').waitFor();await plans();
-    const managementBase=structuredClone(await data());
+    await page.reload();await page.locator('#open-plans:enabled').waitFor();await traceVenueAvatarURLs(page);await plans();
+    const managementRead=await read();const managementBase=structuredClone(managementRead.data);
     let expected=structuredClone(managementBase);
     const group=()=>screen().locator('.venue-gym-group[data-gym-id=g2]');
     const managed=()=>group().locator('.venue-group-manage-row');
@@ -419,7 +441,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
       assert.equal(await button.textContent(),active?'完成':'⋯');
       assert.equal(await button.evaluate(e=>getComputedStyle(e).color),active?'rgb(34, 90, 244)':'rgb(101, 108, 121)');
       if(!active)assert.equal(await button.getAttribute('aria-label'),'管理');
-      const label=await r.locator('.venue-location').innerText();
+      const label=await r.locator('.venue-group-label').innerText();
       const description=await button.evaluate(e=>{
         const id=e.getAttribute('aria-describedby');
         return id&&document.querySelectorAll('[id="'+CSS.escape(id)+'"]').length===1
@@ -431,21 +453,44 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
         'group management target must be at least 44px and fit the phone');
     }
     const allGroups=screen().locator('.venue-gym-group');
+    const expectedGroupIds=['g2','g3','g5','g4','g6','g',''];
     const togglePrior=page.viewportSize();
+    const groupShots=async(mode,w)=>{
+      if(process.env.VENUE_GROUP_SHOTS){
+        await page.locator('#content').evaluate(n=>n.scrollTop=0);
+        await page.screenshot({path:process.env.VENUE_GROUP_SHOTS+'/'+browser.browserType().name()+'-'+mode+'-'+w+'.png'});
+        if(mode==='normal'){
+          await screen().locator('.venue-gym-group[data-gym-id=g5]').scrollIntoViewIfNeeded();
+          await page.screenshot({path:process.env.VENUE_GROUP_SHOTS+'/'+browser.browserType().name()+'-stress-'+w+'.png'});
+          await page.locator('#content').evaluate(n=>n.scrollTop=0);
+        }
+      }
+    };
     for(const w of [320,390,430]){
       await page.setViewportSize({width:w,height:844});
+      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+      await assertVenueGroupLayout(allGroups,{data:expected,ids:expectedGroupIds,width:w});
       for(const r of await allGroups.all())await toggleStyle(r,false);
+      await groupShots('normal',w);
     }
     await page.setViewportSize(togglePrior);
+    const cover=await assertVenueAvatarBytes(page,group(),source.media.get('media/gym-cover.png'));
+    await assertVenueAvatarBytes(page,screen().locator('.venue-gym-group[data-gym-id=g4]'),source.media.get('media/sample.png'));
+    await page.locator('#open-library:enabled').tap();await page.locator('#library-view').waitFor({state:'visible'});
+    await assertVenueAvatarReleased(page,cover);await plans();
+    const nextCover=await assertVenueAvatarBytes(page,group(),source.media.get('media/gym-cover.png'));assert.notEqual(nextCover,cover);
+    assert.deepEqual(await read(),managementRead,'group render/resize/tab return must not create a revision');
     await shot('group-normal');
-    await tap('管理',group());
+    await tap('管理',group());await assertVenueAvatarReleased(page,nextCover);
     assert.deepEqual(await order(),['mg-a','mg-b','mg-c']);
     assert.equal(await screen().locator('.venue-group-manage-row').count(),3);
     assert.equal(await group().locator('.venue-plan-row').count(),0);
     assert.equal(await screen().locator('.venue-plan-row').count(),expected.training_plans.length-3);
     for(const w of [320,390,430]){
-      const prior=page.viewportSize();await page.setViewportSize({width:w,height:844});await group().scrollIntoViewIfNeeded();
+      const prior=page.viewportSize();await page.setViewportSize({width:w,height:844});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await group().scrollIntoViewIfNeeded();
       await toggleStyle(group(),true);
+      await assertVenueGroupLayout(allGroups,{data:expected,ids:expectedGroupIds,width:w,managing:'g2'});
+      await groupShots('management',w);
       await toggleStyle(screen().locator('.venue-gym-group[data-gym-id=g3]'),false);
       for(const r of await managed().all()){
         const del=await r.locator('.venue-group-delete').boundingBox(),grip=await r.locator('.gym-sort-grip').boundingBox();
@@ -516,6 +561,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     const groupBackup=await exportBackup(page);
     assert.deepEqual(groupBackup.snapshot.data,expected);
     assert.deepEqual(await groupBackup.snapshot.media.get('media/sample.png').arrayBuffer(),await source.media.get('media/sample.png').arrayBuffer());
+    assert.deepEqual(await groupBackup.snapshot.media.get('media/gym-cover.png').arrayBuffer(),await source.media.get('media/gym-cover.png').arrayBuffer());
     await disconnect(context);
     try{await page.reload();await page.locator('#open-plans:enabled').waitFor();await plans();
       assert.equal(await group().locator('.venue-plan-row').count(),2);assert.deepEqual(await data(),expected);

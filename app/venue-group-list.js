@@ -1,6 +1,7 @@
 import { button, el, sheet } from './ui.js';
 import { check } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
+import { gymCover } from './gyms.js';
 import { venuePlanTotals } from './venue-plan-model.js';
 import { gripIcon, orderGesture } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
@@ -25,7 +26,8 @@ function removePlan(data,id,before) {
   plans.splice(plans.findIndex(p=>p.id===before.id),1);
   if(!plans.length)delete data.training_plans;
 }
-const planStats = p => p.items.length+' 项 · '+venuePlanTotals(p).working+' 正式组';
+const planStats = p => el('small','venue-plan-stats',
+  el('span','',p.items.length+' 项 ·'),' ',el('span','',venuePlanTotals(p).working+' 正式组'));
 function removeIcon() {
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
@@ -35,14 +37,14 @@ function removeIcon() {
   svg.append(circle,path);return svg;
 }
 
-export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelGym,location,onEmpty}) {
+export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelGym,urls,onEmpty}) {
   const scroller=root.closest('main');
   let active=false, groupId=null, gesture=null, repairListeners=null, saving=false;
   const dispose=()=>{gesture?.dispose();gesture=null;repairListeners?.abort();repairListeners=null;};
   const reset=()=>{dispose();active=false;groupId=null;};
   function render() {
     dispose();
-    const data=current().data, all=data.training_plans??[];
+    const {data,media}=current(), all=data.training_plans??[];
     if(!all.length){reset();onEmpty();return;}
     const gymIds=gymDisplayOrder(data).map(g=>g.id);
     const byGym=new Map();
@@ -60,15 +62,21 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
         active=!managing;groupId=active?id:null;refresh();
         if(scroller&&scroll!==undefined)scroller.scrollTop=scroll;
       },(managing?'plan-link':'plan-more')+' venue-group-toggle');
-      const groupLabel=location(labelGym(data,group[0]));
+      // Only resolve the currently associated gym. A missing or unbound
+      // gym uses the same neutral avatar as the gym library, not a snapshot
+      // or similarly named venue's photo. The view owns these photo URLs.
+      const gym=data.gyms.find(g=>g.id===id);
+      const avatar=el('span','venue-group-avatar',gymCover(urls.get(media.get(gym?.cover_image))));
+      avatar.setAttribute('aria-hidden','true');
+      const groupLabel=el('strong','venue-group-label',labelGym(data,group[0]));
       groupLabel.id='venue-group-label-'+(id===null?'unbound':'gym-'+id);
       toggle.setAttribute('aria-label',managing?'完成':'管理');
       toggle.setAttribute('aria-describedby',groupLabel.id);
-      const heading=el('div','venue-group-heading',groupLabel,toggle);
+      const heading=el('div','venue-group-heading',avatar,groupLabel,toggle);
       section.append(heading);root.append(section);
       if(!managing) {
         for(const p of group){
-          const row=button(el('div','plan-row-content',el('strong','',p.name),el('small','venue-plan-stats',planStats(p)),el('span','plan-chevron','›')),()=>{if(!saving){reset();openPlan(p.id);}},'plan-row venue-plan-row');
+          const row=button(el('div','plan-row-content',el('strong','',p.name),planStats(p),el('span','plan-chevron','›')),()=>{if(!saving){reset();openPlan(p.id);}},'plan-row venue-plan-row');
           row.dataset.id=p.id;section.append(row);
         }
         continue;
@@ -131,7 +139,7 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
             }),'danger primary'));
         },'venue-group-delete');
         erase.setAttribute('aria-label','删除「'+plan.name+'」');
-        const caption=el('div','venue-group-caption',el('strong','',plan.name),el('small','venue-plan-stats',planStats(plan)));
+        const caption=el('div','venue-group-caption',el('strong','',plan.name),planStats(plan));
         const row=el('li','gym-sort-item venue-group-manage-row',erase,caption);row.dataset.id=plan.id;
         function nudge(delta) {
           const sibling=delta<0?row.previousElementSibling:row.nextElementSibling;
