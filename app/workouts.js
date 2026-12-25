@@ -6,9 +6,8 @@ import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { historyDate as showDate, historyList, workoutNotePanels } from './action-history.js';
-import { calendarSessions, workoutCalendar, dateLabel } from './workout-calendar.js';
-import { openDayOrder } from './day-order-sheet.js';
-import { forgetSessionPosition, saveDayOrder } from './day-order.js';
+import { calendarSessions, workoutCalendar } from './workout-calendar.js';
+import { forgetSessionPosition, saveDayOrder, deleteSessionRecord } from './day-order.js';
 import { orderGesture, sortIcon } from './list-order.js';
 import { catalogTypes, gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
@@ -315,7 +314,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
   let writing = false, failure = '';
   const saveMark = el('span', 'workout-save-mark');
   saveMark.role = 'status';
-  let disposeOrder = null;
+  let disposeOrder = null, disposeCalendar = null, pendingCalendarWrite=false;
   let menuButton = null, cardioHistoryButton = null, disposeTypeMenu = null;
   let editorScroll = 0;
   let revealedField = null, revealedHeight = 0;
@@ -731,11 +730,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
         panel.dialog.close();
         confirmChange('将删除这次训练的所有动作和组。此操作无法撤销。', '删除训练', async () => {
           const confirm = document.querySelector('dialog[open]');
-          await enqueue((data) => {
-            data.workouts = data.workouts.filter((item) => item.id !== w.id);
-            forgetSessionPosition(data, w.date, 'strength:' + w.id);
-          },
-            { sheetError: true, after: leave });
+          await enqueue(data=>deleteSessionRecord(data,w,false),{sheetError:true,after:leave});
           confirm?.close();
         });
       }, 'menu danger')
@@ -1053,6 +1048,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
     tick = null;
     disposeOrder?.();
     disposeOrder = null;
+    disposeCalendar?.();disposeCalendar=null;
     urls.release();
     if (cardio.active()) { cardio.render(); syncMini(); return; }
     const w = here();
@@ -1068,16 +1064,37 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
       disposeTypeMenu = typePicker.dispose;
       const today = localWorkoutDate();
       const data = current().data;
+      // A tab switch can remount the calendar before an already accepted
+      // storage transaction resolves. Keep the remounted controls inert
+      // until it settles, then rebuild only that newer calendar instance.
+      const persistCalendar=async mutate=>{
+        pendingCalendarWrite=true;
+        let rejected=null;
+        try{return await enqueue(mutate,{sheetError:true});}
+        catch(error){rejected=error;throw error;}
+        finally{
+          pendingCalendarWrite=false;
+          const mounted=root.querySelector('.workout-calendar');
+          if(!root.hidden&&mounted&&mounted!==calendar){
+            render();
+            if(rejected){
+              const warning=el('p','day-inline-problem','训练记录未保存，已保留原有资料。'+rejected.message);
+              warning.setAttribute('role','alert');
+              root.querySelector('.workout-records')?.append(warning);
+            }
+          }
+        }
+      };
       const calendar = workoutCalendar({
+        initialSaving:pendingCalendarWrite,
         today, selected: selectedDate ?? today, workouts: calendarSessions(data), rules: data.calendar_color_rules,
         dayOrder: data.session_day_order,
-        onOrder: (date, sessions) => openDayOrder(sessions, dateLabel(date), async (expected, order) => {
-          await enqueue(draft => saveDayOrder(draft, date, expected, order),
-            {sheetError:true, after:() => render()});
-        }),
+        onOrder:(date,expected,order)=>persistCalendar(draft=>saveDayOrder(draft,date,expected,order)),
+        onDelete:session=>persistCalendar(draft=>deleteSessionRecord(draft,session,session.cardio===true)),
         onSelect: (date) => { selectedDate = date; },
         onOpen: (session) => session.cardio === true ? enterCardio(() => cardio.detail(session)) : enter(session),
       });
+      disposeCalendar=calendar.disposeManagement;
       const history = cardioHistoryButton = button('有氧历史', () => enterCardio(cardio.history), 'cardio-history-link');
       root.replaceChildren(el('header', '', el('div', 'heading', title,
         el('div', 'cardio-landing-tools', history, typePicker.host))), calendar,
@@ -1149,6 +1166,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
         if (tick !== null) { clearInterval(tick); tick = null; }
         disposeTypeMenu?.();
         disposeOrder?.();
+        disposeCalendar?.();disposeCalendar=null;
         syncMini();
       }
     },

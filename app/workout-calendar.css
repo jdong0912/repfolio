@@ -131,3 +131,13 @@
 .day-order-list > li { min-height: 54px; border-block-end: 1px solid var(--line); }
 .day-order-caption { min-width: 0; overflow-wrap: anywhere; }
 .day-order-caption small { display: block; margin-top: 2px; color: var(--gray); font-size: .76rem; }
+
+.day-order-trigger.day-manage-done { font-size:.85rem;white-space:nowrap; }
+.day-inline-list { margin:0;padding:0;list-style:none;position:relative; }
+.day-inline-list .day-inline-row { grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;min-height:60px;padding:0;border-bottom:1px solid var(--line);scroll-margin-block:8px; }
+.day-inline-list .day-inline-row.day-inline-single { grid-template-columns:44px minmax(0,1fr); }
+.day-inline-delete { display:grid;place-items:center;width:44px;height:44px;color:#b84d50; }
+.day-inline-delete svg { width:22px;height:22px;stroke:currentColor;stroke-width:1.8;fill:none;pointer-events:none; }
+.day-inline-list .day-inline-caption { min-width:0;grid-template-columns:34px minmax(0,1fr);gap:8px;border:0;padding:7px 0;cursor:default; }
+.day-inline-list .day-inline-caption .workout-record-facts { white-space:normal;overflow:visible;overflow-wrap:anywhere; }
+.day-inline-problem { color:#a9484b;font-size:.81rem;line-height:1.4;margin:8px 0;overflow-wrap:anywhere; }

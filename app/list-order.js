@@ -23,7 +23,7 @@ export function sortIcon() {
 
 // Drag by the grip only. The host's content track remains normally scrollable
 // from every other part of the row. A preview never changes DOM/storage order.
-export function orderGesture({ list, header, scroller, place, announce, grip, enabled = () => true, singleTouch = false }) {
+export function orderGesture({ list, header, scroller, place, announce, grip, enabled = () => true, singleTouch = false, headerScrolls = false }) {
   let drag = null, raf = 0, suppressClick = false;
   const listens = new AbortController();
   const options = { signal: listens.signal };
@@ -98,11 +98,19 @@ export function orderGesture({ list, header, scroller, place, announce, grip, en
     const zone = Math.min(68, Math.max(0, (bottom - top) / 3));
     const { y } = drag;
     if (zone) {
-      const speed = y < top + zone ? -Math.min(1, (top + zone - y) / zone)
+      // Inline calendar header moves with the content. Once it is visible,
+      // don't scroll farther upward into the preceding calendar: that
+      // makes the first legal drop target move below a stationary finger.
+      const upward = !headerScrolls || header.getBoundingClientRect().bottom <= rect().top;
+      const speed = y < top + zone ? upward ? -Math.min(1, (top + zone - y) / zone) : 0
         : y > bottom - zone ? Math.min(1, (y - bottom + zone) / zone) : 0;
       if (speed) {
         const delta = Math.min(32, time - (drag.lastFrame ?? time));
-        scroller.scrollTop += speed * delta * .84;
+        const distance=speed*delta*.84;
+        const beforeHeader=headerScrolls&&distance<0
+          ? Math.max(distance,-Math.max(0,rect().top-header.getBoundingClientRect().bottom))
+          : distance;
+        scroller.scrollTop += beforeHeader;
       }
     }
     drag.lastFrame = time;

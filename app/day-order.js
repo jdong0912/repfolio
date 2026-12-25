@@ -48,3 +48,16 @@ export function saveDayOrder(data, date, expected, order) {
       !order.every(ref => membership.has(ref))) throw new Error('当天记录已变化，请取消后重新排序');
   setPreference(data, date, same(order, defaults) ? [] : [...order]);
 }
+
+// All three deletion surfaces use the exact typed identity and clean the
+// order preference in the same successful transaction. Same-ID records of
+// the other kind and every record on other dates remain untouched.
+export function deleteSessionRecord(data, expected, cardio) {
+  if(typeof cardio!=='boolean')throw new Error('训练记录类型无效');
+  const table=cardio?'cardio':'workouts';
+  const records=data[table]??[];
+  const record=records.find(r=>r.id===expected.id);
+  if(!record||record.date!==expected.date)throw new Error('训练记录已变化，请重新打开');
+  data[table]=records.filter(r=>r.id!==expected.id);
+  forgetSessionPosition(data,record.date,sessionRef({id:expected.id,cardio}));
+}
