@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { deflateSync, crc32 } from 'node:zlib';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
+import { assertCatalogFilterLayout } from './catalog-filter-layout.js';
 import { testDevice } from './test-device.js';
 
 // Small but asymmetric and distinct RGB catalog photos. No real media.
@@ -25,6 +26,8 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
   const context=await testDevice(browser,{...options,viewport:{width,height:844}});
   let fresh;
   const source=fixture(4);
+  const longBrand='超长合成器械品牌名称'.repeat(8);
+  source.data.equipment[3].brand=longBrand;
   source.data.equipment[1].name='测试器械1·长名称与排序手柄边距检查';
   source.data.equipment[0].image='media/portrait.png';
   source.data.equipment[1].image='media/landscape.png';
@@ -90,7 +93,14 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
       for(const use of uses) await panel().getByRole('checkbox',{name:use,exact:true}).check();
     };
     const row=()=>panel().locator('.row[data-equipment-id]');
-    await restored(oldBytes);await plans();
+    await restored(oldBytes);
+    if(await page.locator('#open-library').isVisible())await page.locator('#open-library:enabled').tap();
+    await assertCatalogFilterLayout(page,page.locator('#filters'),4);
+    await tap('类型',page.locator('#filters'));await tap('器械',panel());
+    await assertCatalogFilterLayout(page,page.locator('#filters'),4,{selectedType:true});await tap('清除类型',page.locator('#filters'));
+    await page.locator('#open-gyms:enabled').tap();
+    await assertCatalogFilterLayout(page,page.locator('.gym-filter-bar'),2);
+    await plans();
     await tap('新建训练方案',screen());
     assert.equal(await f('方案名称').inputValue(),'');
     await tap('取消',panel());await saved(page);
@@ -118,6 +128,19 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.equal(await row().filter({hasText:'测试器械2'}).count(),0,'other gym machine cannot be chosen');
     assert.equal(await row().filter({hasText:'俯卧撑'}).count(),1,'standalone action belongs to scoped picker');
     assert.equal(await row().filter({hasText:'Generic Cable Station'}).count(),0,'generic cable station not tied to gym');
+    const facets=()=>panel().locator('.catalog-filters');
+    await assertCatalogFilterLayout(page,facets(),3);await shot('bound-three-facets');
+    await tap('品牌',facets());await tap(longBrand,panel());
+    assert.equal(await row().count(),1);assert.equal(await row().first().getAttribute('data-equipment-id'),'e3');
+    await assertCatalogFilterLayout(page,facets(),3,{selectedLongBrand:true});await shot('selected-long-brand');
+    await tap('清除品牌',facets());
+    assert.equal(await row().filter({hasText:'测试器械0'}).count(),1);
+    assert.equal(await row().filter({hasText:'测试器械2'}).count(),0);
+    assert.equal(await row().filter({hasText:'俯卧撑'}).count(),1);
+    await tap('类型',facets());await tap('器械',panel());
+    assert.equal(await row().filter({hasText:'俯卧撑'}).count(),0);
+    await assertCatalogFilterLayout(page,facets(),3,{selectedType:true});await shot('bound-selected-type');
+    await tap('清除类型',facets());assert.equal(await row().filter({hasText:'俯卧撑'}).count(),1);
     await choose('e0',['正握','对握']);await shot('picker');
     await tap('添加 2 个候选',panel());
     assert.equal(await f('热身组').inputValue(),'0');
@@ -302,6 +325,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.equal((await byName(longName)).gym_id,null);
     assert.deepEqual((await byName(longName)).items,before.toReversed());
     await tap('＋ 添加训练项',screen());assert.equal(await row().filter({hasText:'测试器械2'}).count(),1);
+    await assertCatalogFilterLayout(page,panel().locator('.catalog-filters'),4);await shot('unbound-four-facets');
     await tap('取消',panel());if(await panel().count())await tap('取消',panel());await saved(page);
     await detailRows().first().tap();await tap('删除训练项',panel());
     await tap('取消',panel());await tap('取消',panel());await saved(page);

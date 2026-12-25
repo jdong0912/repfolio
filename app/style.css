@@ -276,6 +276,12 @@ h1 {
 :is(#filters, .catalog-filters):has(> .selected:first-child) {
   grid-template-columns: var(--filter-selected-columns, minmax(86px, 1.55fr) minmax(0, .92fr) minmax(0, 1.22fr) minmax(0, .96fr));
 }
+/* A gym-bound movement picker omits the gym facet. Its actual three
+   controls fill the strip evenly, including when a filter is selected. */
+.catalog-filters:has(> div:nth-child(3):last-child) {
+  --filter-columns: repeat(3, minmax(0, 1fr));
+  --filter-selected-columns: var(--filter-columns);
+}
 :is(#filters, .catalog-filters) > div {
   display: flex;
   min-width: 0;
