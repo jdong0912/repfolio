@@ -736,16 +736,18 @@ async function scrollIsolation() {
   const top = () => p.locator('dialog[open]').last();
   const offset = () => content.evaluate((node) => node.scrollTop);
   const assertShell = async () => {
-    const r = await p.evaluate(() => ({
+    const r = await content.evaluate((node) => ({
       dock: document.querySelector('.dock').getBoundingClientRect().toJSON(),
-      content: document.querySelector('#content').getBoundingClientRect().toJSON(),
+      content: node.getBoundingClientRect().toJSON(),
+      clearance: parseFloat(getComputedStyle(node).scrollPaddingBottom),
       viewportBottom: visualViewport.offsetTop + visualViewport.height,
       width: visualViewport.width,
       documentScroll: window.scrollY,
     }));
     assert.equal(r.documentScroll, 0);
     assert(Math.abs(r.dock.bottom - r.viewportBottom) <= 2);
-    assert(Math.abs(r.content.bottom - r.dock.top) <= 2);
+    assert(Math.abs(r.content.bottom - r.viewportBottom) <= 2);
+    assert(Math.abs(r.content.bottom - r.clearance - r.dock.top) <= 2);
     assert(r.dock.left >= 0 && r.dock.right <= r.width + 1);
   };
   const assertSheet = async () => {
@@ -761,6 +763,26 @@ async function scrollIsolation() {
   };
   const settle = () => p.evaluate(() => new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  // The list paints behind the glass, but its final action must scroll
+  // entirely clear of the dock and be reachable without a second gesture.
+  await p.setViewportSize({ width: 440, height: 956 });
+  await settle();
+  await assertShell();
+  const end = await content.evaluate((node) => {
+    const bar = getComputedStyle(document.querySelector('nav'));
+    const blur = bar.backdropFilter || bar.webkitBackdropFilter;
+    const supported = CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)');
+    const reduced = matchMedia('(prefers-reduced-transparency: reduce)').matches;
+    const last = node.querySelector('#rows .row:last-child');
+    node.scrollTop = node.scrollHeight;
+    const r = last.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    const gap = document.querySelector('.dock').getBoundingClientRect().top - r.bottom;
+    node.scrollTop = 0;
+    return { gap, reachable: last.contains(hit), blur, expected: supported && !reduced };
+  });
+  assert.equal(!!end.blur?.includes('blur('), end.expected, 'use glass when supported, including WebKit without the media query');
+  assert(end.reachable && end.gap >= 0, 'last library row must clear the floating dock');
   for (const [width, height] of [[320,568],[844,390],[1024,768],[390,844]]) {
     await p.setViewportSize({ width, height });
     await settle();

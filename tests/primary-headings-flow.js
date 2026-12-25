@@ -66,13 +66,16 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       const checkDock=async current=>{
         const dock=p.locator('nav > :visible');
         assert.deepEqual(await dock.allTextContents(),labels);
-        const geometry=await dock.evaluateAll(rows=>rows.map(n=>({
-          id:n.id,x:n.getBoundingClientRect().x,right:n.getBoundingClientRect().right,
-          current:n.getAttribute('aria-current'),tabIndex:n.tabIndex
-        })));
+        const geometry=await dock.evaluateAll(rows=>rows.map(n=>{
+          const {x,y,width,height,right}=n.getBoundingClientRect();
+          return {id:n.id,x,right,width,height,current:n.getAttribute('aria-current'),tabIndex:n.tabIndex,
+            hit:n.contains(document.elementFromPoint(x+width/2,y+height/2))};
+        }));
         assert.deepEqual(geometry.map((n,i)=>n.id),tabIds.map(id=>id===current?id+'-current':'open-'+id));
         assert.deepEqual(geometry.map((n,i)=>n.current==='page'?i:-1).filter(i=>i>=0),[tabIds.indexOf(current)]);
         for(let i=0;i<geometry.length;i++) {
+          const {hit,width:w,height:h}=geometry[i];
+          assert(hit&&w>=44&&h>=44,'unobstructed tab target: '+tabIds[i]);
           assert(geometry[i].x>=0&&geometry[i].right<=width+1);
           if(i) assert(geometry[i].x>=geometry[i-1].right-.55);
           assert.equal(geometry[i].tabIndex,tabIds[i]===current?-1:0);
@@ -360,6 +363,8 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       });
       const cdp = engine==='chromium' ? await context.newCDPSession(p) : null;
       for (const inset of [0,37]) {
+        // Reuse the second tour to check every lens position without animation waits.
+        if (inset) await p.emulateMedia({reducedMotion:'reduce'});
         // Chromium overrides the platform env() value itself; WebKit exposes
         // no such automation API. Supply the input to the shared formula there.
         const side=cdp && inset ? 28 : 0;
@@ -378,6 +383,18 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         };
         for (const tab of tabIds) {
           await nav(tab); await check(tab);
+          if (inset) {
+            const lens=await p.locator('nav').evaluate(bar=>{
+              const style=getComputedStyle(bar,'::before');
+              const active=bar.querySelector('[aria-current]:not([hidden])').getBoundingClientRect();
+              const start=bar.getBoundingClientRect().x+bar.clientLeft+parseFloat(style.left);
+              const steps=(parseFloat(style.translate)||0)/100;
+              return {center:start+parseFloat(style.width)*(steps+.5),target:active.x+active.width/2,
+                moving:bar.getAnimations({subtree:true}).length};
+            });
+            assert.equal(lens.moving,0);
+            near(lens.center,lens.target,tab+' selected lens center');
+          }
           const snap=async suffix=>{
             if(process.env.PRIMARY_TITLE_SHOTS && inset===0)
               await p.screenshot({path:join(process.env.PRIMARY_TITLE_SHOTS,engine+'-'+width+'-'+suffix+'.png'),
@@ -390,6 +407,7 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
           }
         }
       }
+      await p.emulateMedia({reducedMotion:null});
       // The first-level alignments must not make ordinary gyms sticky, disable
       // library's sticky header, or move its scroll position between tab visits.
       const scroll=y=>p.locator('#content').evaluate((s,n)=>{s.scrollTop=n;return s.scrollTop;},y);
