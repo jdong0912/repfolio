@@ -585,7 +585,7 @@ h1 {
   background: none;
   box-shadow: none;
 }
-#library-view #filters > div + div::before { background: #61799435; height: 15px; }
+#library-view #filters > div + div::before { background: #61799435; }
 #library-view #filters svg { color: #435776; }
 #library-view #filters .arrow { color: #64728a; width: 6px; height: 6px; }
 #library-view #filters .selected {
