@@ -38,6 +38,7 @@ export async function workoutCalendarFlow({
   const descriptions = [
     ['2028-01-30', '单次训练', 10], ['2028-01-29', '训练一', 20], ['2028-01-29', '训练二', 30],
     ['2028-01-29', '训练三', 40], ['2028-01-29', '训练四', 50], ['2028-01-29', longTitle, 60],
+    ['2028-01-18', '上午训练', 61], ['2028-01-18', '下午训练', 62],
     ['2028-02-29', '闰日训练', 70], ['2028-02-02', '今天训练', 80],
   ];
   for (const [date, name, ms] of descriptions) {
@@ -289,6 +290,29 @@ export async function workoutCalendarFlow({
         const labels = await badge.locator('.workout-day-session').evaluateAll(nodes =>
           nodes.map(n => getComputedStyle(n).fontSize === '11px' && n.scrollWidth <= n.clientWidth));
         assert.deepEqual(labels, [true, true, true], 'short strength and cardio labels fit at large portrait size');
+        // Reserve the home-screen insets in the same portrait viewport. January
+        // spans six weeks, with an overflow counter in a different week.
+        const setInsets = enabled => p.evaluate(on => {
+          document.documentElement.style.setProperty('--primary-safe-top', on ? '62px' : '');
+          document.querySelector('#app').style.setProperty('--dock-bottom', on ? '34px' : '');
+        }, enabled);
+        await setInsets(true);
+        await btn(p, '上个月').tap();
+        assert.equal(await selected(p).getAttribute('data-date'), '2028-01-18');
+        await verifyCalendarDay('2028-01-18', 2);
+        const portrait = await cal(p).evaluate(calendar => {
+          const top = document.querySelector('.dock').getBoundingClientRect().top;
+          const rows = [...calendar.querySelectorAll('.workout-record')];
+          const days = [...calendar.querySelectorAll('.workout-day')];
+          return {
+            scroll: document.querySelector('#content').scrollTop,
+            visible: rows.filter(row => row.getBoundingClientRect().bottom <= top).length,
+            sameMinimum: getComputedStyle(days[0]).minHeight === getComputedStyle(days.at(-1)).minHeight,
+          };
+        });
+        assert.deepEqual(portrait, {scroll:0, visible:2, sameMinimum:true});
+        await btn(p, '下个月').tap();
+        await setInsets(false);
         await p.setViewportSize({ width, height });
       }
       if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
