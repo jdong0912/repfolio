@@ -6,7 +6,8 @@ import { check, newId, gymTitle, catalogTypes } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { actionTarget, workoutActionKey } from './workout-model.js';
 import { chooseMovements } from './workouts.js';
-import { venuePlanCandidates, venueCandidateSnapshot, venueCandidateState, venuePlanTotals } from './venue-plan-model.js';
+import { venuePlanCandidates, venueCandidateSnapshot, venueCandidateState, venuePlanTotals, ideaDayIssue, draftVenueIdea, completeVenueDraft } from './venue-plan-model.js';
+import { primaryIdea, planCapacity } from './plan-model.js';
 import { orderGesture, gripIcon, sortIcon } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
 
@@ -135,6 +136,126 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
       await commitMetadata();
     },plan?'保存':'创建方案');
   }
+  function createMenu(){
+    const p=sheet('新建训练方案','取消','menu');
+    const options=[
+      ['从零创建','M6 3h9l4 4v14H6zM14 3v5h5M9 14h7m-3.5-3.5v7',()=>metadataEditor(null)],
+      ['基于思路创建','M4 4h13v14H4zM7 8h7m-7 4h7M20 7v14H7',fromIdea],
+    ];
+    for(const [label,path,open] of options){
+      const row=button(el('span','venue-create-option',glyph(path),el('strong','',label),el('span','plan-chevron','›')),()=>{p.dialog.close();open();},'menu');
+      row.setAttribute('aria-label',label);p.body.append(row);
+    }
+  }
+
+  // A document restored from the browser's back/forward cache must not
+  // resurrect abandoned setup or arrangement state. Only this sheet's own
+  // stack is closed; the listener lives no longer than the transient flow.
+  function discardOnLeave(p){
+    const discard=()=>{
+      const stack=[...document.querySelectorAll('dialog[open]')],start=stack.indexOf(p.dialog);
+      if(start!==-1)stack.slice(start).reverse().forEach(dialog=>dialog.close());
+    };
+    window.addEventListener('pagehide',discard);
+    p.dialog.addEventListener('close',()=>window.removeEventListener('pagehide',discard),{once:true});
+  }
+
+  function fromIdea(){
+    const p=sheet('基于思路创建');
+    p.dialog.classList.add('venue-idea-setup');discardOnLeave(p);
+    let idea=primaryIdea(current().data), day=null, gymId=null, gymName='', nameEdited=false;
+    const name=input('方案名称');Object.assign(name,{required:true,maxLength:160,autocomplete:'off',name:'plan-name'});
+    const summary=el('p','venue-source-summary');
+    const duplicate=hint('同一健身房已有同名方案');duplicate.hidden=true;
+    const choose=(label,values,selected,onPick,invoker)=>{
+      const choices=el('div','venue-source-options');
+      const back=p.replace('选择'+label,choices,null,invoker,{backdrop:'picker'});
+      for(const row of values){
+        const issue=label==='训练日'?ideaDayIssue(row):'';
+        const caption=el('span','venue-source-option',el('span','',row.name));
+        if(issue)caption.append(el('small','',issue));
+        else if(label==='训练日'){
+          const {working,warmup}=planCapacity([row]);
+          caption.append(el('small','',row.items.length+' 项 · 热身 '+warmup+' 组 · 正式 '+working+' 组'));
+        }
+        const control=button(caption,()=>{back();onPick(row);},'menu venue-source-choice');
+        control.disabled=Boolean(issue);control.setAttribute('aria-pressed',String(row.id===selected));
+        choices.append(control);
+      }
+      if(!values.length)choices.append(hint(label==='训练思路'?'还没有训练思路':'还没有训练日'));
+    };
+    const control=(label,onClick)=>{
+      const ctl=button('',onClick,'venue-gym-control');
+      ctl.setAttribute('aria-label',label);ctl.setAttribute('aria-haspopup','dialog');
+      ctl.setAttribute('aria-describedby','venue-source-'+newId());return ctl;
+    };
+    const ideaCtl=control('训练思路',()=>choose('训练思路',current().data.training_ideas??[],idea?.id,row=>{
+      if(row.id!==idea?.id){day=null;if(!nameEdited)name.value='';}idea=row;sync();
+    },ideaCtl));
+    const dayCtl=control('训练日',()=>choose('训练日',current().data.training_ideas?.find(i=>i.id===idea?.id)?.days??[],day?.id,row=>{
+      day=structuredClone(row);if(!nameEdited)name.value=row.name;sync();
+    },dayCtl));
+    const gymCtl=control('健身房',()=>chooseGym(p,gymId,g=>{gymId=g.id;gymName=g.id===null?'':g.name;sync();},gymCtl));
+    const choiceField=(label,ctl,optional=false)=>el('div','field venue-gym-field',el('span','',label,...(optional?[el('small','',' 可选')]:[])),ctl);
+    const form=submit(p,[choiceField('训练思路',ideaCtl),choiceField('训练日',dayCtl),summary,choiceField('健身房',gymCtl,true),field('方案名称',name),duplicate],async()=>{
+      const draft=draftVenueIdea(current().data,idea?.id,day,name.value,gymId);
+      p.dialog.close();ideaDraft(draft);
+    },'继续编排');
+    const forward=form.querySelector('.primary');
+    function sync(){
+      for(const [ctl,label] of [[ideaCtl,idea?.name??'选择训练思路'],[dayCtl,day?.name??'选择训练日'],[gymCtl,labelGym(current().data,{gym_id:gymId,gym_name:gymName})]]){
+        const value=el('span','',label);value.id=ctl.getAttribute('aria-describedby');
+        ctl.replaceChildren(value,glyph('m6 9 6 6 6-6'));
+      }
+      dayCtl.disabled=!idea;
+      summary.textContent=day?day.items.length+' 项 · 热身 '+planCapacity([day]).warmup+' 组 · 正式 '+planCapacity([day]).working+' 组':!idea?'请先创建训练思路':!idea.days.length?'此思路还没有训练日':'';
+      summary.hidden=!summary.textContent;
+      duplicate.hidden=!name.value.trim()||!plans().some(other=>other.gym_id===gymId&&other.name.trim()===name.value.trim());
+      forward.disabled=Boolean(ideaDayIssue(day))||!name.value.trim();
+    }
+    name.oninput=()=>{nameEdited=true;sync();};sync();
+  }
+
+  function ideaDraft({plan,references}){
+    const p=sheet('编排方案');
+    p.dialog.classList.add('venue-idea-draft');discardOnLeave(p);
+    const urls=photoURLs();
+    p.dialog.addEventListener('close',()=>urls.release(),{once:true});
+    const intro=el('div','plan-day-intro',el('h1','venue-draft-name',plan.name));
+    const progress=el('span','venue-draft-progress');progress.setAttribute('role','status');
+    const heading=el('div','plan-section venue-draft-heading',el('h3','','训练项'),progress);
+    const columns=el('div','plan-section plan-columns venue-detail-columns venue-draft-columns',el('span'),el('span','plan-column-label','热身'),el('span','plan-column-label','正式'));
+    const rows=el('div','venue-draft-rows');
+    const remaining=el('p','venue-draft-remaining');
+    const save=button('保存方案',()=>p.run(async()=>{
+      await change(null,(all,_i,data)=>{
+        check(!all.some(row=>row.id===plan.id),'训练方案已保存，请关闭并重新打开');
+        all.push(completeVenueDraft(data,plan));
+      },()=>{planId=plan.id;scroller.scrollTop=0;});
+      p.dialog.close();
+    }),'primary');
+    const footer=el('div','venue-draft-footer',save,remaining);
+    p.body.append(intro,heading,columns,rows,footer);
+    function renderDraft(){
+      const {data,media}=current();
+      intro.querySelector('.venue-plan-overview')?.remove();intro.append(overview(plan,data));
+      const allowed=venuePlanCandidates(data,plan.gym_id), directory=venuePlanCandidates(data,null);
+      const complete=item=>item.candidates.length&&item.candidates.every(c=>allowed.get(keyOf(c))?.row.type===c.type);
+      const selected=plan.items.filter(complete).length;
+      progress.replaceChildren(el('b','',selected+' / '+plan.items.length),' 已选');
+      rows.replaceChildren(...plan.items.map((item,i)=>itemRow(data,media,plan,item,i,directory,()=>{
+        itemEditor(plan,item,[],{reference:references[i],apply:values=>{Object.assign(item,values);renderDraft();rows.children[i]?.focus({preventScroll:true});}});
+      },{reference:references[i],urls})));
+      const left=plan.items.length-selected;
+      remaining.textContent=left?'为剩余 '+left+' 个训练项选择动作':'';
+      remaining.hidden=!left;save.disabled=Boolean(left);
+    }
+    renderDraft();
+    // This full-height modal has no persisted state. Nested editors and
+    // pickers cannot activate the dock; confirmed cancel discards all drafts.
+    protectDraft(p,()=>plan.items.some(item=>item.candidates.length));
+  }
+
   function planMenu(plan) {
     const p=sheet('方案操作','关闭','menu');
     p.body.append(button('编辑方案',()=>{p.dialog.close();metadataEditor(plan);},'menu'),
@@ -163,14 +284,14 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
   // Plans keep text snapshots, not pictures. Resolve today's exact catalog
   // identity for imagery; stale candidates still display their saved label and
   // their type icon, never a same-name machine or someone else's photo.
-  function detailCandidateList(data,media,plan,candidates,directory){
+  function detailCandidateList(data,media,plan,candidates,directory,urls=detailURLs){
     const wrap=el('div','venue-candidates');
     candidates.forEach((candidate,i)=>{
       if(i)wrap.append(el('span','venue-or','或'));
       const {name,use,status}=venueCandidateState(data,plan,candidate,directory);
       const match=directory.get(keyOf(candidate));
       const exact=match&&match.row.type===candidate.type?match:null;
-      const thumb=catalogThumb(exact?{...exact.row,actions:[exact.action]}:{type:candidate.type,actions:[]},media,detailURLs);
+      const thumb=catalogThumb(exact?{...exact.row,actions:[exact.action]}:{type:candidate.type,actions:[]},media,urls);
       thumb.classList.add('venue-plan-photo');
       const copy=el('div','venue-candidate-copy',el('strong','',name));
       // Named machine or station first. Free-weight rows retain the catalog
@@ -181,6 +302,14 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
       wrap.append(el('div','venue-candidate',thumb,copy));
     });
     return wrap;
+  }
+  function itemRow(data,media,plan,item,i,directory,open,draft=null){
+    const content=draft?el('div',''):detailCandidateList(data,media,plan,item.candidates,directory);
+    if(draft)content.append(el(item.candidates.length?'small':'strong','venue-reference',draft.reference));
+    if(draft&&item.candidates.length)content.append(detailCandidateList(data,media,plan,item.candidates,directory,draft?.urls));
+    else if(draft)content.append(el('span','venue-draft-pick','＋ 选择动作'));
+    const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(i+1).padStart(2,'0')),content);
+    return button(el('div','plan-columns venue-detail-columns',copy,el('span','plan-warm',String(item.warmup_sets)),el('strong','',String(item.work_sets))),open,'plan-row venue-item-row'+(draft?' venue-draft-row':''));
   }
   function overview(plan,data){
     const {working,warmup}=venuePlanTotals(plan);
@@ -216,9 +345,10 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
       setTimeout(()=>itemEditor(plan,null,candidates),0);
     });
   }
-  function itemEditor(plan,item,initial=[]) {
+  function itemEditor(plan,item,initial=[],draftOptions=null) {
     const idx=plan.items.findIndex(i=>i.id===item?.id);
-    const p=sheet(item?'编辑第 '+(idx+1)+' 项':'添加训练项');
+    const p=sheet(draftOptions?'第 '+(idx+1)+' 项 · '+draftOptions.reference:item?'编辑第 '+(idx+1)+' 项':'添加训练项');
+    if(draftOptions)p.dialog.classList.add('venue-draft-item-editor');
     p.dialog.classList.add('venue-item-editor');
     const draft=structuredClone(item?.candidates??initial);
     const warm=quantity('热身组',item?.warmup_sets??0), work=quantity('正式组',item?.work_sets??1);
@@ -236,18 +366,23 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
       el('div','plan-two',field('热身组',warm),field('正式组',work)));
     submit(p,[title,candidates,counts],async()=>{
       check(draft.length>0,'至少保留一个候选动作');
+      const values={candidates:draft,warmup_sets:warm.valueAsNumber,work_sets:work.valueAsNumber};
+      if(draftOptions){
+        const allowed=venuePlanCandidates(current().data,plan.gym_id);
+        check(draft.every(c=>allowed.get(keyOf(c))?.row.type===c.type),'候选动作已更新，请重新选择');
+        p.dialog.close();draftOptions.apply(values);return;
+      }
       const priorKeys=new Set(item?.candidates.map(keyOf)??[]);
       await savePlan(plan,(row,data)=>{
         const allowed=venuePlanCandidates(data,row.gym_id);
         check(draft.every(c=>priorKeys.has(keyOf(c))||allowed.has(keyOf(c))),'候选动作已更新，请重新选择');
-        const values={candidates:draft,warmup_sets:warm.valueAsNumber,work_sets:work.valueAsNumber};
         if(item)Object.assign(row.items.find(i=>i.id===item.id),values);
         else row.items.push({id:newId(),...values});
       });p.dialog.close();
     });
     const original=JSON.stringify(item?.candidates??initial);
     protectDraft(p,()=>JSON.stringify(draft)!==original||warm.value!==String(item?.warmup_sets??0)||work.value!==String(item?.work_sets??1));
-    if(item)p.body.append(button('删除训练项',()=>closeConfirm(p,'只删除本方案内第 '+(idx+1)+' 项，不会更改动作库或训练记录','删除训练项',()=>savePlan(plan,row=>{row.items=row.items.filter(i=>i.id!==item.id);})), 'menu danger'));
+    if(item&&!draftOptions)p.body.append(button('删除训练项',()=>closeConfirm(p,'只删除本方案内第 '+(idx+1)+' 项，不会更改动作库或训练记录','删除训练项',()=>savePlan(plan,row=>{row.items=row.items.filter(i=>i.id!==item.id);})), 'menu danger'));
   }
   function reorder(plan) {
     const p=sheet('排序训练项','完成');
@@ -312,7 +447,7 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
     const header=el('header','plan-header');
     const title=el('h1','',plan?.name??'计划');title.id='plans-heading';title.tabIndex=-1;
     if(!plan) {
-      const plus=button('＋',()=>metadataEditor(null),'plan-add');plus.setAttribute('aria-label','新建训练方案');
+      const plus=button('＋',createMenu,'plan-add');plus.setAttribute('aria-label','新建训练方案');
       const ideas=button('思路',switchIdeas),venue=button('方案',()=>{});ideas.setAttribute('aria-pressed','false');venue.setAttribute('aria-pressed','true');
       header.append(el('div','heading',title,plus),el('div','plan-segments',ideas,venue));
       root.replaceChildren(header);
@@ -327,10 +462,7 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
     root.append(el('div','plan-section plan-columns venue-detail-columns',tools,el('span','plan-column-label','热身'),el('span','plan-column-label','正式')));
     if(!plan.items.length)root.append(hint('还没有训练项'));
     const directory=venuePlanCandidates(data,null);
-    plan.items.forEach((item,i)=>{
-      const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(i+1).padStart(2,'0')),detailCandidateList(data,media,plan,item.candidates,directory));
-      root.append(button(el('div','plan-columns venue-detail-columns',copy,el('span','plan-warm',String(item.warmup_sets)),el('strong','',String(item.work_sets))),()=>itemEditor(plan,item),'plan-row venue-item-row'));
-    });
+    plan.items.forEach((item,i)=>root.append(itemRow(data,media,plan,item,i,directory,()=>itemEditor(plan,item))));
     root.append(addRow('添加训练项',()=>addItem(plan)));
   }
   return {render,suspend,reset(){suspend();planId=null;}};
