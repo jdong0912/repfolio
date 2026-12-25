@@ -444,7 +444,13 @@ export function momentTimeline(current, commit, { groups: selection = null, read
   const groups=[...(selection??(readOnly?[]:data.moments??[]))].sort((a,b)=>b.date.localeCompare(a.date)); // Stable insertion order on ties.
   const list=el('div','moment-timeline');
   for(const group of groups) {
-    const time=el('time','',group.date.replaceAll('-','.'));time.dateTime=group.date;
+    // Keep the full date in reading order. Journey lifts the day above
+    // the month only when there is a venue to set alongside it.
+    const date=group.date.replaceAll('-','.');
+    const time=editable && group.gym_name
+      ? el('time','',date.slice(0,7),el('span','','.'),el('strong','',date.slice(8)))
+      : el('time','',date);
+    time.dateTime=group.date;
     const meta=el('div','moment-meta',time);
     if(group.city) meta.append(el('span','moment-city',pin(),group.city));
     const edit=editable ? [action('···','编辑这个瞬间',()=>editor(current,commit,group))] : [];
@@ -453,6 +459,7 @@ export function momentTimeline(current, commit, { groups: selection = null, read
       const img=el('img');img.loading='lazy';img.decoding='async';img.width=item.width;img.height=item.height;img.alt='';
       img.src=urls.get(media.get(item.thumb));
       const b=action(img,'查看'+(isVideoMoment(item)?'视频':'照片')+' '+(index+1),()=>viewer(group,index,current),'moment-tile');
+      if(editable) b.style.setProperty('--media-ratio', item.width / item.height);
       if(isVideoMoment(item)) b.append(el('span','moment-play','▶'));
       return b;
     });

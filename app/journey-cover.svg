@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 404 240" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="face" x2=".81" y2=".7">
+      <stop stop-color="#fefefe"/>
+      <stop offset=".07" stop-color="#edf1f6"/>
+      <stop offset=".2" stop-color="#9caec3"/>
+      <stop offset=".38" stop-color="#778ba8" stop-opacity=".38"/>
+      <stop offset=".55" stop-color="#f4f6fa" stop-opacity=".9"/>
+      <stop offset=".79" stop-color="#d3dce9" stop-opacity=".38"/>
+      <stop offset=".95" stop-color="#c1d5ef" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".22" y2=".85">
+      <stop stop-color="#fff"/>
+      <stop offset=".3" stop-color="#fff" stop-opacity=".9"/>
+      <stop offset=".75" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset=".98" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <g id="pane" stroke="url(#rim)">
+      <path d="M0 171V18Q0 0 18 0H74Q92 0 92 18V171" fill="url(#face)"/>
+      <path fill="none" opacity=".96" d="M4 158V22Q4 4 22 4H78 M8 158V26Q8 8 26 8H78
+        M12 158V30Q12 12 30 12H78 M16 158V34Q16 16 34 16H78
+        M20 158V38Q20 20 38 20H78 M24 158V42Q24 24 42 24H78"/>
+    </g>
+  </defs>
+  <g transform="translate(184 97) skewY(-21) skewX(-16)">
+    <use href="#pane" opacity=".21"/>
+    <use href="#pane" x="43" y="-19" opacity=".52"/>
+    <use href="#pane" x="86" y="-38" opacity=".89"/>
+    <use href="#pane" x="129" y="-57"/>
+    <use href="#pane" x="172" y="-76" opacity=".8"/>
+  </g>
+</svg>
