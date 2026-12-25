@@ -45,7 +45,7 @@
 .journey-trend-head h2 { font-size: 1.33rem; letter-spacing: -.04em; }
 .journey-mode { width: min(127px,44%); flex: none; }
 .journey-mode button { font-size: .77rem; min-height: 30px; padding: 4px; }
-.journey-trend-period { align-items: center; font-size: .73rem; color: var(--gray); margin-block: 7px 5px; }
+.journey-trend-period { align-items: center; line-height: 1.5; font-size: .73rem; color: var(--gray); margin-block: 7px 5px; }
 .journey-asof { text-align: end; }
 .journey-series { display: grid; grid-template-columns: minmax(0,var(--stat-track)) minmax(0,1fr); align-items: center; padding-block: 9px; }
 .journey-series-stat { min-width: 0; }
