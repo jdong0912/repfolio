@@ -64,6 +64,7 @@ const app = [
   'day-order-sheet.js',
   'workout-calendar.js',
   'workout-calendar.css',
+  'workout-dial.svg',
   'workouts.js',
   'workouts.css',
   'ui.js',

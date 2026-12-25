@@ -13,7 +13,7 @@ import { catalogTypes, gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { normalizeCableName } from './cable-catalog.js';
 import {
-  calendarPalette, setCalendarColor,
+  calendarPalette, setCalendarColor, workoutBadgeColor,
   actionTarget, workoutActionKey, workoutAction, workoutDisplayImage, createWorkout, createWorkoutSet,
   localWorkoutDate, workoutHistory, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
   validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
@@ -25,6 +25,8 @@ const icons = {
   forward: 'm9 5 7 7-7 7',
   edit: 'm14 6 4 4M5 19l4-.9L20 7l-4-4L5 14.5Z',
   time: 'M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm0-8 3-2m-6-9h6m-3 3V3',
+  play: 'M5 4.3Q5 2 7 3.2l13 7.6q2 1.2 0 2.4L7 20.8q-2 1.2-2-1.1Z',
+  stop: 'M6 4h12q2 0 2 2v12q0 2-2 2H6q-2 0-2-2V6q0-2 2-2Z',
   calendar: 'M3 6h18v15H3Zm0 4h18M7 3v5m10-5v5',
   pin: 'M12 22S5 17 5 10a7 7 0 1 1 14 0c0 7-7 12-7 12Zm0-10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
   check: 'm5 12 4 4L19 7',
@@ -694,13 +696,19 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
     });
   }
 
+  // A palette change only repaints the mark. Keep the live set inputs mounted.
+  function syncTitleColor() {
+    const title = root.querySelector('.workout-title h1'), workout = here();
+    if (title && workout) title.dataset.workoutColor = workoutBadgeColor(workout, current().data.calendar_color_rules);
+  }
+
   function chooseCalendarColor(w) {
     const panel = sheet('日历颜色', '取消', 'picker');
     const palette = el('div', 'workout-color-palette');
     const follows = !Object.hasOwn(w, 'calendar_color');
     const selected = !follows && typeof w.calendar_color === 'string' && Object.hasOwn(calendarPalette, w.calendar_color) ? w.calendar_color : null;
     const follow = button('跟随规则', () => panel.run(async () => {
-      if (!follows) await edit(next => { delete next.calendar_color; }, {sheetError: true, after: () => {}});
+      if (!follows) await edit(next => { delete next.calendar_color; }, {sheetError: true, after: syncTitleColor});
       panel.dialog.close();
     }), 'menu');
     follow.setAttribute('aria-pressed', String(follows));
@@ -709,7 +717,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
       sample.dataset.workoutColor = key;
       const choice = button(sample, () => panel.run(async () => {
         if (key !== selected) {
-          await edit(next => setCalendarColor(next, key), {sheetError: true, after: () => {}});
+          await edit(next => setCalendarColor(next, key), {sheetError: true, after: syncTitleColor});
         }
         panel.dialog.close();
       }), 'workout-color-choice');
@@ -1116,7 +1124,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
       if (running && !root.hidden) {
         tick = setInterval(() => { time.textContent = showElapsed(elapsedWorkout(w)); }, 500);
       }
-      const timer = button(running ? '■ 停止' : '▶ 开始', () => {
+      const timer = button(el('span', '', icon(running ? 'stop' : 'play'), running ? '停止' : '开始'), () => {
         const now = Date.now();
         edit((next) => toggleWorkoutTimer(next, now), { after: () => {
           if ((current().data.workouts ?? []).some(record => record.id === w.id && record.running_since !== null))
@@ -1146,6 +1154,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
       const add = button('＋ 添加动作', () => openPicker(w), 'workout-add-action');
       add.setAttribute('aria-label', '添加动作');
       root.replaceChildren(...(toolbar ? [toolbar] : []), head, items, el('div', 'workout-footer', add, problem));
+      syncTitleColor();
     }
     title.id = 'records-heading';
     title.tabIndex = -1;
