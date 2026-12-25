@@ -4,25 +4,7 @@
 /* The gym toolbar scrolls normally except while reordering. Its title
    shares the tab inset, not the sticky behavior, of the other pages. */
 .gym-view-top { padding-block-start: var(--primary-title-top); }
-.gym-view-top .heading {
-  margin-inline-end: 2px;
-}
-.gym-add {
-  inline-size: 44px;
-  min-block-size: 44px;
-  display: grid;
-  place-items: center;
-}
-.gym-add span {
-  inline-size: 38px;
-  block-size: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: white;
-  font-size: 25px;
-  font-weight: 400;
-}
+.gym-view.is-sorting .gym-view-top .heading { margin-inline-end: 2px; }
 .gym-list {
   list-style: none;
   margin: 0;
@@ -205,7 +187,7 @@
 .gym-note-footer button { min-block-size: 48px; }
 .gym-note-footer .primary { margin: 0; }
 
-.gym-order-controls { display: flex; align-items: center; gap: 7px; }
+.gym-order-controls { display: flex; align-items: center; gap: 12px; }
 .gym-order-toggle, .gym-sort-grip { min-width: 44px; min-height: 44px; }
 .gym-order-toggle { font-size: .87rem; }
 .gym-order-trigger { display: grid; place-items: center; }

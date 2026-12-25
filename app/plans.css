@@ -2,7 +2,6 @@
 .plan-header .heading h1,.plan-name h2 { min-width:0; overflow-wrap:anywhere; }
 .plan-header .heading { gap:12px; }
 .plan-header .heading > :last-child { flex-shrink:0; }
-.plan-add { width:38px;height:38px;border-radius:50%;color:white;font-size:26px;line-height:1; }
 .plan-segments { display:flex;padding:3px;background:var(--well);box-shadow:var(--rim);border-radius:22px; }
 .plan-segments button { flex:1;padding:7px;border-radius:20px;font-size:.88rem;font-weight:600; }
 .plan-segments button[aria-pressed=true] { color:var(--blue);background:white;box-shadow:0 1px 3px #172e541f; }
