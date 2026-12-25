@@ -1,4 +1,6 @@
 import { empty, validate, references, check, version } from './model.js';
+import { momentMime } from './moment-model.js';
+import { deferOriginal, mediaBlob } from './photos.js';
 
 const DB = 'repfolio';
 const VERSION = 2;
@@ -91,19 +93,34 @@ export class IncompatibleLocalData extends Error {
   }
 }
 
-async function readSnapshot(allowUpgrade) {
+async function readSnapshot(allowUpgrade, deferOriginals = false) {
   const before = await usingDatabase((db, recovering) => new Promise((resolve, reject) => {
-    // One transaction pins the catalog/records and all image blobs to one
+    // One transaction pins the catalog/records and all media payloads to one
     // committed revision, even when another tab writes or deletes in parallel.
     const tx = db.transaction(['state', 'media'], 'readonly');
     const current = tx.objectStore('state').get('current');
     const media = new Map();
+    const originals = new Set();
+    // This request completes before the cursor's first success. Every actual
+    // media value is still read in this same transaction. The recovery frame
+    // uses the established eager path, independent of its lifetime.
+    if (deferOriginals && !recovering) current.onsuccess = () => {
+      const moments = current.result?.data?.moments;
+      if (Array.isArray(moments)) for (const group of moments) {
+        if (Array.isArray(group?.items)) for (const item of group.items) {
+          if (typeof item?.path === 'string' && item.path.startsWith('moments/')) originals.add(item.path);
+        }
+      }
+    };
     tx.objectStore('media').openCursor().onsuccess = ({ target }) => {
       const cursor = target.result;
       if (!cursor) return;
       // ArrayBuffer data is detached from the on-disk record. A snapshot
       // survives a later delete in a different window and recovery-iframe teardown.
-      media.set(cursor.key,new Blob([cursor.value.bytes],{type:cursor.value.type}));
+      const { bytes, type } = cursor.value;
+      media.set(cursor.key, originals.has(cursor.key) && bytes instanceof ArrayBuffer &&
+        typeof type === 'string' && type === momentMime(cursor.key)
+        ? deferOriginal(bytes, type) : new Blob([bytes], {type}));
       cursor.continue();
     };
     tx.onabort = () => reject(new Error('无法读取本机资料，请重新打开'));
@@ -127,6 +144,7 @@ async function readSnapshot(allowUpgrade) {
 }
 
 export const load = () => readSnapshot(true);
+export const loadInitialSnapshot = () => readSnapshot(true, true);
 
 // A capacity sheet only needs to know whether its already-loaded media map
 // belongs to the latest commit. This probe must not read the media store or
@@ -175,7 +193,7 @@ export async function save(previous, next) {
     function guarded(fn){return ()=>{if(!aborted)try{fn();}catch{abort();}};}
     function advance(){
       if(at===updates.length){finish();return;}
-      const [key,file]=updates[at++];
+      const [key,asset]=updates[at++], file=mediaBlob(asset);
       let bytes, error, ready=false;
       const deadline=Date.now()+60000; // bounded read per media payload
       // A request chain keeps the single native transaction alive while one

@@ -42,17 +42,30 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     await openBackup(p);await pick(p,Buffer.from(await (await pack(seed)).arrayBuffer()));
     const btn=(name,root=p)=>root.getByRole('button',{name,exact:true}).last();
     await btn('确认导入').tap();await saved(p);
+    await p.addInitScript(()=>{
+      const Native=Blob;window.__startupBlobCreations=[];
+      window.Blob=new Proxy(Native,{construct(target,args,receiver){
+        const blob=Reflect.construct(target,args,receiver);
+        window.__startupBlobCreations.push([blob.type,blob.size]);return blob;
+      }});
+    });
     await disconnect(ctx);await p.reload();
     await p.waitForFunction(()=>document.body.dataset.offline==='ready');
+    await p.locator('#records-view .workout-calendar').waitFor();
+    await p.locator('#backup:enabled').waitFor({state:'attached'});
+    const copied=await p.evaluate(()=>window.__startupBlobCreations);
+    for(const asset of [photo,moving])assert(!copied.some(([type,size])=>type===asset.type&&size===asset.size),
+      'launch validates actual stored bytes without eagerly copying full-size Moment originals');
     const state=()=>p.evaluate(async()=>{const s=await (await import('/storage.js')).load();
       return {revision:s.revision,data:s.data,media:await Promise.all([...s.media].map(async([path,b])=>[path,b.size,b.type,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer())))]))};});
     const before=await state();
+    await p.evaluate(()=>{window.__startupBlobCreations=[];});
     // Observe actual object URL ownership in this document, never persistent data.
     await p.evaluate(()=>{
       const make=URL.createObjectURL,drop=URL.revokeObjectURL;
-      window.momentURLTrace={active:new Map(),created:[],revoked:[]};
-      URL.createObjectURL=function(blob){const url=make.call(URL,blob),record={url,type:blob.type,size:blob.size};window.momentURLTrace.active.set(url,record);window.momentURLTrace.created.push(record);return url;};
-      URL.revokeObjectURL=function(url){window.momentURLTrace.active.delete(url);window.momentURLTrace.revoked.push(url);return drop.call(URL,url);};
+      window.momentURLTrace={active:new Map(),payloads:new Map(),created:[],revoked:[]};
+      URL.createObjectURL=function(blob){const url=make.call(URL,blob),record={url,type:blob.type,size:blob.size};window.momentURLTrace.active.set(url,record);window.momentURLTrace.payloads.set(url,blob);window.momentURLTrace.created.push(record);return url;};
+      URL.revokeObjectURL=function(url){window.momentURLTrace.active.delete(url);window.momentURLTrace.payloads.delete(url);window.momentURLTrace.revoked.push(url);return drop.call(URL,url);};
     });
     await btn('历程').tap();
     const global=p.locator('.journey-body .moment-album');
@@ -113,14 +126,28 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     await gallery.locator('.moment-entry').first().getByRole('button',{name:'查看照片 1',exact:true}).tap();
     const viewer=p.locator('.moment-viewer[open]');await viewer.waitFor();
     let photoURL=await viewer.locator('.moment-photo').getAttribute('src');assert(await active([photoURL]));
+    const assertSourceBytes=async(url,asset)=>assert.deepEqual(
+      Buffer.from(await p.evaluate(async src=>Array.from(new Uint8Array(await window.momentURLTrace.payloads.get(src).arrayBuffer())),url)),
+      Buffer.from(await asset.arrayBuffer()));
+    await p.waitForFunction(()=>{const img=document.querySelector('.moment-photo');return img?.complete&&img.naturalWidth>0;});
+    await assertSourceBytes(photoURL,photo);
     await viewer.locator('.moment-next').tap();
     const video=viewer.locator('video');
     await video.waitFor();
     await p.waitForFunction(()=>{const v=document.querySelector('.moment-video');return v&&!v.paused&&v.currentTime>=.6},{},{timeout:10000});
     const videoURLs=[await video.getAttribute('src'),await video.getAttribute('poster')];
+    await assertSourceBytes(videoURLs[0],moving);
+    assert(await p.evaluate(([type,size])=>window.__startupBlobCreations.some(([mime,n])=>mime===type&&n===size),[moving.type,moving.size]),
+      'first Story video creates the actual native Blob only when needed');
     await released([photoURL]);assert(await active(videoURLs));
     await btn('关闭',viewer).tap();await viewer.waitFor({state:'detached'});await released(videoURLs);
     assert(await active(scoped));assert(await active(globalURLs));await noEditors();
+    const copies=await p.evaluate(([type,size])=>window.__startupBlobCreations.filter(([mime,n])=>mime===type&&n===size).length,[moving.type,moving.size]);
+    await gallery.locator('.moment-entry').first().getByRole('button',{name:'查看视频 2',exact:true}).tap();
+    await viewer.waitFor();await assertSourceBytes(await viewer.locator('.moment-video').getAttribute('src'),moving);
+    assert.equal(await p.evaluate(([type,size])=>window.__startupBlobCreations.filter(([mime,n])=>mime===type&&n===size).length,[moving.type,moving.size]),copies,
+      'reopening the same original does not create another native Blob copy');
+    await btn('关闭',viewer).tap();await viewer.waitFor({state:'detached'});
     // Return via the existing same-sheet replacement, preserving actual focus/scroll.
     await p.setViewportSize({width:390,height:720});await btn('返回',detail).tap();await entry.waitFor();await released(scoped);
     assert(await entry.evaluate(n=>document.activeElement===n));
@@ -176,6 +203,37 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     assert.deepEqual(exported.snapshot.data,expected);
     assert.deepEqual([...exported.snapshot.media.keys()].sort(),[...seed.media.keys()].sort());
     for(const [path,blob] of seed.media)assert.deepEqual(Buffer.from(await exported.snapshot.media.get(path).arrayBuffer()),Buffer.from(await blob.arrayBuffer()));
-    console.log('Gym Moments read-only entry, exact group filtering, shared Story, lifecycle/scroll, offline data and reassignment passed',engine);
+
+    // A second window removes the still-unmaterialized original from disk.
+    // The old window retains its detached exact snapshot, not a lazy lookup
+    // of the newest DB revision. The existing CAS must still reject stale edits.
+    const peer=await ctx.newPage();
+    try {
+      await peer.goto(p.url());
+      await peer.locator('#records-view .workout-calendar').waitFor();
+      await peer.evaluate(async()=>{
+        const {load,edit}=await import('/storage.js'),{deleteMoment}=await import('/moment-model.js');
+        const snapshot=await load(), original=snapshot.data.moments.find(g=>g.id==='unplaced');
+        await edit(snapshot,data=>deleteMoment(data,original));
+      });
+    } finally {await peer.close();}
+    await p.bringToFront();
+    await btn('历程').tap();
+    const staleGroup=global.locator('.moment-entry').filter({has:p.locator('time[datetime="2028-01-05"]')});
+    await staleGroup.getByRole('button',{name:'查看照片 1',exact:true}).tap();
+    await viewer.waitFor();
+    await p.waitForFunction(()=>{const img=document.querySelector('.moment-photo');return img?.complete&&img.naturalWidth>0;});
+    await assertSourceBytes(await viewer.locator('.moment-photo').getAttribute('src'),photo);
+    await btn('关闭',viewer).tap();await viewer.waitFor({state:'detached'});
+    await staleGroup.getByRole('button',{name:'编辑这个瞬间',exact:true}).tap();
+    await p.locator('.moment-editor input[type=date]').fill('2028-01-06');
+    await btn('保存').tap();
+    await p.locator('.moment-editor[open]').getByRole('alert').getByText(/资料已在其他窗口更新/).waitFor();
+    await btn('取消').tap();
+    const latest=await state();
+    const deleted=expected.moments.find(g=>g.id==='unplaced'), paths=new Set(deleted.items.flatMap(i=>[i.path,i.thumb]));
+    assert.deepEqual(latest.data,{...expected,moments:expected.moments.filter(g=>g.id!=='unplaced')});
+    assert.deepEqual(latest.media,after.media.filter(([path])=>!paths.has(path)));
+    console.log('Gym Moments read-only entry, exact group filtering, shared Story, lifecycle/scroll, deferred original bytes, stale snapshot and reassignment passed',engine);
   } finally { await connect(ctx);await ctx.close(); }
 }

@@ -1,6 +1,6 @@
 import { el, button, field, sheet, submit, confirmChange } from './ui.js';
 import { maxBytes } from './model.js';
-import { photoURLs } from './photos.js';
+import { photoURLs, mediaBlob } from './photos.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { localWorkoutDate } from './workout-model.js';
 import { writeMoment, deleteMoment, isVideoMoment, momentVenue } from './moment-model.js';
@@ -178,7 +178,9 @@ function viewer(group, start, current) {
   function paint(fresh=false) {
     const moveFocus=surface.contains(document.activeElement)||document.activeElement===sound;
     release();sound.hidden=true;
-    const item=group.items[at], media=current().media, file=media.get(item.path), video=isVideoMoment(item);
+    const item=group.items[at], media=current().media, video=isVideoMoment(item);
+    let file, readFailed=false;
+    try { file=mediaBlob(media.get(item.path)); } catch { readFailed=true; }
     const session={video:false,node:null,poster:null,manual:null,error:el('p','moment-play-error'),
       events:new AbortController(),urls:[],attempt:0,suspended:false,failed:false,
       timer:null,awaiting:false,retried:false,recovering:false,ownPause:false,retryFresh:false,clockTime:0,clockAt:0,seekAt:null};
@@ -242,14 +244,14 @@ function viewer(group, start, current) {
         node.src=localURL(session,file);
         if(fresh)node.load();
         if(inactive())manualFace(session);else play(session);
-      } else fail(session,'未找到此媒体');
+      } else fail(session,readFailed?'暂无法读取此媒体，请重新打开后再试':'未找到此媒体');
     } else {
       const node=el('img','moment-photo');session.node=node;
       node.alt=(group.gym_name||'瞬间')+'照片';node.width=item.width;node.height=item.height;
       surface.append(node,session.error);
       listen(node,'error',()=>fail(session,'当前设备无法显示此媒体'));
       if(file)node.src=localURL(session,file);
-      else fail(session,'未找到此媒体');
+      else fail(session,readFailed?'暂无法读取此媒体，请重新打开后再试':'未找到此媒体');
     }
     if(moveFocus||[prev,next].some(b=>document.activeElement===b&&b.tabIndex===-1))p.heading.focus({preventScroll:true});
   }
