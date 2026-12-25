@@ -6,7 +6,14 @@ import { localWorkoutDate } from '../app/workout-model.js';
 
 export async function planTrainingFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,connect}) {
   const context=await testDevice(browser,{...options,viewport:{width:390,height:844}});
-  const seed=launchFixture(),zip=Buffer.from(await (await pack(seed)).arrayBuffer());
+  const seed=launchFixture();
+  // Many training items with a normal overview must not push Start below
+  // the first screen. This is separate from the extreme-name fixture.
+  const source=seed.data.training_plans[0];
+  seed.data.training_plans.push({id:'long-list',name:'Long list',gym_id:'g',gym_name:'测试馆',
+    items:Array.from({length:12},(_,i)=>({id:'long-list-'+i,warmup_sets:1,work_sets:2,
+      candidates:[{...structuredClone(source.items[0].candidates[0]),id:crypto.randomUUID()}]}))});
+  const zip=Buffer.from(await(await pack(seed)).arrayBuffer());
   let fresh;
   try {
     const page=await open(context);
@@ -35,6 +42,72 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
       await page.setViewportSize(prior);
     }
     const shot=async n=>{if(process.env.PLAN_TRAINING_SHOTS)await page.screenshot({path:process.env.PLAN_TRAINING_SHOTS+'/'+browser.browserType().name()+'-'+n+'.png'});};
+    const planScreen=page.locator('#plans-view'),start=()=>btn('开始训练',planScreen);
+    const viewportBefore=page.viewportSize();
+    const luminance=css=>{
+      const values=css.match(/\d+/g).slice(0,3).map(x=>Number(x)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+      return values[0]*.2126+values[1]*.7152+values[2]*.0722;
+    };
+    const contrast=(a,b)=>{const l=[luminance(a),luminance(b)].sort((x,y)=>y-x);return(l[0]+.05)/(l[1]+.05);};
+    async function detailGeometry(id,requireFirstScreen=true){
+      const box=await planScreen.evaluate(root=>{
+        const rect=n=>n.getBoundingClientRect().toJSON();
+        const action=root.querySelector('.venue-start-workout'),intro=root.querySelector('.plan-day-intro'),
+          tools=root.querySelector('.plan-section.venue-detail-columns'),content=root.closest('main'),style=getComputedStyle(action);
+        return {action:rect(action),intro:rect(intro),tools:rect(tools),content:rect(content),
+          one:root.querySelectorAll('.venue-start-workout').length===1,
+          order:action.previousElementSibling===intro&&action.nextElementSibling===tools,
+          position:style.position,background:style.backgroundColor,color:style.color,radius:style.borderRadius,
+          opacity:style.opacity,overflow:root.scrollWidth-root.clientWidth,global:document.documentElement.scrollWidth-innerWidth};
+      });
+      const info=id+' '+page.viewportSize().width+'x'+page.viewportSize().height;
+      assert(box.one&&box.order&&box.position==='static',info+' one naturally scrolling Start after intro/before items');
+      assert(box.action.top>=box.intro.bottom-1&&box.action.bottom<=box.tools.top+1,info+' button vertically ordered');
+      assert(Math.abs(box.action.left-box.intro.left)<=1&&Math.abs(box.action.width-box.intro.width)<=1,info+' full width');
+      assert(box.action.height>=48&&box.radius==='14px'&&box.opacity==='1'&&box.overflow<=1&&box.global<=1,info+' original target and no overflow');
+      assert.equal(box.background,id==='empty'?'rgb(243, 244, 247)':'rgb(234, 240, 255)');
+      assert.equal(box.color,id==='empty'?'rgb(101, 108, 121)':'rgb(34, 90, 244)');
+      assert(contrast(box.background,box.color)>=4.5,info+' text contrast');
+      assert.equal(await start().isDisabled(),id==='empty');
+      if(requireFirstScreen)assert(box.action.top>=box.content.top&&box.action.bottom<=box.content.bottom+1,info+' Start entirely visible on first entry');
+      return box;
+    }
+    // First entry, multiple phone widths, short/long/empty plans; exact
+    // ordinary scroll position, no duplicate and no writes until launch.
+    await page.locator('#open-plans:enabled').tap();await tap('方案',planScreen);
+    for(const id of ['any','long-list','empty']){
+      await planScreen.locator('[data-id="'+id+'"]').tap();
+      for(const [width,height] of [[320,568],[320,844],[390,844],[430,932]]){
+        await page.setViewportSize({width,height});
+        await page.locator('#content').evaluate(n=>{n.scrollTop=0;});
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        const before=await detailGeometry(id);
+        if(id==='long-list'){
+          await shot('start-top-'+width+'x'+height);
+          await page.locator('#content').evaluate(n=>{n.scrollTop=n.scrollHeight;});
+          const scrolled=await start().boundingBox();
+          assert(scrolled.y+scrolled.height<=before.content.top+1,'long list must scroll Start away; no sticky action');
+          await page.locator('#content').evaluate(n=>{n.scrollTop=0;});
+          await detailGeometry(id);
+        }
+      }
+      if(id!=='empty'){
+        await start().tap();await preview().waitFor();
+        assert(await btn('创建训练',preview()).isEnabled(),'existing single-candidate preview intact');
+        await tap('取消',preview());await preview().waitFor({state:'hidden'});
+        assert(await planScreen.isVisible(),'cancel stays on same plan');
+      }
+      await unchanged();
+      await tap('‹ 方案',planScreen);
+    }
+    // Pathological legal title/location can fill the first screen, but Start
+    // still follows their complete overview, scrolls into view, and works.
+    await planScreen.locator('[data-id=long]').tap();
+    await page.setViewportSize({width:320,height:568});
+    await detailGeometry('long',false);await start().scrollIntoViewIfNeeded();
+    await start().tap();await preview().waitFor();await tap('取消',preview());await preview().waitFor({state:'hidden'});
+    await unchanged();await tap('‹ 方案',planScreen);await page.setViewportSize(viewportBefore);
+    console.log('Plan Start: short/long-list/empty first screen and extreme heading reachability, four viewports, contrast, natural scroll and no writes passed');
     await startPicker();await fit();await shot('plans');
     assert(await preview().locator('[data-plan-id=empty]').isDisabled());
     await pickPlan('long');

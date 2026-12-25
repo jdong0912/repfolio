@@ -211,5 +211,5 @@ dialog.venue-idea-draft:modal {
 .venue-draft-remaining { color:var(--gray);font-size:.8rem;text-align:center;margin:8px 0 0; }
 .venue-idea-setup .primary:disabled,.venue-draft-footer .primary:disabled { opacity:.5; }
 
-.venue-start-workout { margin:16px 0 8px; }
-.venue-start-workout:disabled { opacity:.5; }
+.venue-start-workout { margin:2px 0 8px;background:#eaf0ff;color:var(--blue); }
+.venue-start-workout:disabled { background:var(--soft);color:var(--gray);opacity:1; }
