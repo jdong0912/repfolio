@@ -138,6 +138,7 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas,openPla
   }
   function createMenu(){
     const p=sheet('新建训练方案','取消','menu');
+    p.dialog.classList.add('venue-create-menu');
     const options=[
       ['从零创建','M6 3h9l4 4v14H6zM14 3v5h5M9 14h7m-3.5-3.5v7',()=>metadataEditor(null)],
       ['基于思路创建','M4 4h13v14H4zM7 8h7m-7 4h7M20 7v14H7',fromIdea],

@@ -432,13 +432,14 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
       },ids);
       assert.deepEqual(await data(),expected,'reorder changed a different group or plan content');
     };
-    // Normal management entry is a quiet ellipsis but keeps the exact
+    // Normal management entry is a quiet shared list-edit glyph and keeps the exact
     // accessible action name and a group-specific description. Done remains
     // a blue text control. Every target stays at least 44px at all phone widths.
     async function toggleStyle(r,active){
       const button=r.getByRole('button',{name:active?'完成':'管理',exact:true});
       assert.equal(await button.count(),1);
-      assert.equal(await button.textContent(),active?'完成':'⋯');
+      assert.equal(await button.textContent(),active?'完成':'');
+      assert.equal(await button.locator('svg.list-edit-icon[aria-hidden=true]').count(),active?0:1);
       assert.equal(await button.evaluate(e=>getComputedStyle(e).color),active?'rgb(34, 90, 244)':'rgb(101, 108, 121)');
       if(!active)assert.equal(await button.getAttribute('aria-label'),'管理');
       const label=await r.locator('.venue-group-label').innerText();

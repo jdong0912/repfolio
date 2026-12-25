@@ -54,7 +54,10 @@
 .venue-gym-group .venue-plan-stats > span {white-space:nowrap}
 .venue-gym-group.is-managing > .venue-group-heading {border-bottom:1px solid var(--line)}
 .venue-group-toggle {min-inline-size:44px;min-block-size:44px;text-align:end;flex:none}
-.venue-group-toggle.plan-more {text-align:center}
+.venue-group-toggle.plan-more {display:grid;place-items:center end}
+/* Use the edit icon's 10px trailing center rail without widening the narrow
+   chevron track or pushing the count out of its existing single-line space. */
+.venue-gym-group .venue-plan-row .plan-chevron {position:relative;inset-inline-end:5.5px}
 .venue-group-toggle:disabled {opacity:.45}
 .venue-group-management {position:relative;list-style:none;padding:0;margin:0}
 .venue-group-management .venue-group-manage-row {

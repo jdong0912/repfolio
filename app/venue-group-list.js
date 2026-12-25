@@ -3,7 +3,7 @@ import { check } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { gymCover } from './gyms.js';
 import { venuePlanTotals } from './venue-plan-model.js';
-import { gripIcon, orderGesture } from './list-order.js';
+import { gripIcon, listEditIcon, orderGesture } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
 
 const groupFor = (data,id) => (data.training_plans??[]).filter(plan=>plan.gym_id===id);
@@ -56,7 +56,7 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
       const managing=active&&groupId===id;
       const section=el('section','venue-gym-group');
       section.dataset.gymId=id??'';
-      const toggle=button(managing?'完成':'⋯',()=>{
+      const toggle=button(managing?'完成':listEditIcon(),()=>{
         if(saving)return;
         const scroll=scroller?.scrollTop;
         active=!managing;groupId=active?id:null;refresh();

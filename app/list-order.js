@@ -21,6 +21,20 @@ export function sortIcon() {
   return svg;
 }
 
+// Both inline list managers use this descriptive edit-list glyph, unlike
+// sort-only controls or general overflow menus.
+export function listEditIcon() {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('class','list-edit-icon');
+  svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('focusable','false');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d','M4 5h11M4 10h8M4 15h5m7-5 4 4M12 20l1-5 6-6 4 4-6 6z');
+  svg.append(path);
+  return svg;
+}
+
 // Drag by the grip only. The host's content track remains normally scrollable
 // from every other part of the row. A preview never changes DOM/storage order.
 export function orderGesture({ list, header, scroller, place, announce, grip, enabled = () => true, singleTouch = false, headerScrolls = false }) {
