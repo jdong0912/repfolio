@@ -37,7 +37,10 @@
   display: grid; place-items: center; width: 44px; height: 44px; color: var(--blue);
 }
 .workout-month-step:disabled { opacity: .3; }
-.workout-month-caret { font-size: 1.45rem; font-weight: 400; line-height: 1; }
+.workout-month-caret {
+  width: .5rem; height: .75rem; fill: none;
+  stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
 /* Spend the page gutter on dates, not on shorter names. Reclaim only space
    outside the safe area; the heading and detail rows keep their own insets. */
 .workout-month-grid {

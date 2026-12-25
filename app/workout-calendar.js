@@ -186,15 +186,22 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
     const next = shiftWorkoutMonth(selected, delta, anchorDay);
     if (next) select(next, true);
   };
-  const step = (delta, text, name) => {
-    const caret = el('span', 'workout-month-caret', text);
+  const step = (delta, name) => {
+    // Symmetric paths keep the painted chevrons centered without relying on font metrics.
+    const caret = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    caret.setAttribute('class', 'workout-month-caret');
+    caret.setAttribute('viewBox', '0 0 8 12');
     caret.setAttribute('aria-hidden', 'true');
+    caret.setAttribute('focusable', 'false');
+    const path = document.createElementNS(caret.namespaceURI, 'path');
+    path.setAttribute('d', delta < 0 ? 'M6 1.5 2 6l4 4.5' : 'M2 1.5 6 6l-4 4.5');
+    caret.append(path);
     const control = button(caret, () => changeMonth(delta), 'workout-month-step');
     control.setAttribute('aria-label', name);
     return control;
   };
-  const prev = step(-1, '‹', '上个月');
-  const next = step(1, '›', '下个月');
+  const prev = step(-1, '上个月');
+  const next = step(1, '下个月');
   const heading = el('div', 'workout-month-heading', monthTitle,
     el('div', 'workout-month-nav', prev, next));
   const weekdays = el('tr');
