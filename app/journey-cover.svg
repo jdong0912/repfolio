@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 404 240" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="face" x2=".6" y2=".72">
+      <stop stop-color="#d0ffff"/>
+      <stop offset=".05" stop-color="#71e6ff"/>
+      <stop offset=".16" stop-color="#3b9bff"/>
+      <stop offset=".37" stop-color="#245aff"/>
+      <stop offset=".71" stop-color="#1932c6" stop-opacity=".53"/>
+      <stop offset="1" stop-color="#133386" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".4" y2=".7">
+      <stop stop-color="#f1ffff"/>
+      <stop offset=".19" stop-color="#b8eaff"/>
+      <stop offset=".84" stop-color="#8abaff" stop-opacity="0"/>
+    </linearGradient>
+    <g id="pane" stroke="url(#rim)">
+      <path d="M0 171V18Q0 0 18 0H74Q92 0 92 18V171" fill="url(#face)"/>
+      <path d="M3 133V17Q3 3 18 3H60" fill="none" stroke-width=".75" opacity=".7"/>
+    </g>
+  </defs>
+  <g transform="translate(212 93) skewY(-23) skewX(-16)">
+    <use href="#pane" opacity=".24"/>
+    <use href="#pane" x="43" y="-19" opacity=".58"/>
+    <use href="#pane" x="86" y="-38" opacity=".9"/>
+    <use href="#pane" x="129" y="-57"/>
+    <use href="#pane" x="172" y="-76" opacity=".82"/>
+  </g>
+</svg>

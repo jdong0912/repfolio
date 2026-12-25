@@ -74,6 +74,11 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     });
     const initialCreated=await p.evaluate(()=>window.momentURLTrace.created.length);
     await btn('历程').tap();
+    // This document restarted offline. Both decorative assets must be
+    // available even if this device has never shown the empty album.
+    await p.evaluate(()=>Promise.all(['journey-cover.svg','journey-prints.svg'].map(src=>{
+      const image=new Image();image.src=src;return image.decode();
+    })));
     assert.equal(await p.locator('.moment-album').count(),0);
     assert.equal(await p.evaluate(()=>window.momentURLTrace.created.length),initialCreated,'statistics must not create moment media URLs');
     await btn('瞬间').tap();

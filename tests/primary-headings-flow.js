@@ -61,6 +61,8 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
     const context = await testDevice(browser,{...options,viewport:{width,height:740}});
     try {
       const p=await open(context);
+      // A resize clears the chart preview. Finish it before the next gesture.
+      const settleResize=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       const tabIds=['records','plans','library','gyms','journey','more'];
       const labels=['训练','计划','动作库','健身房','历程','更多'];
       const checkDock=async current=>{
@@ -109,6 +111,12 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       await emptyGrid.focus();await p.keyboard.press('Home');
       assert.deepEqual(await p.locator('.journey-series-stat strong').allTextContents(),['—','—','—']);
       assert.deepEqual(await p.locator('.journey-bar[data-preview] .journey-bar-value').allTextContents(),['—','—','—']);
+      assert(await p.locator('.journey-bar[data-selected]').evaluateAll(bars=>bars.length===3&&bars.every(bar=>{
+        const mark=getComputedStyle(bar,'::before'), grid=bar.parentElement.getBoundingClientRect();
+        const b=bar.getBoundingClientRect(), step=grid.width/12;
+        return b.height===0 && Math.abs(b.left+b.width/2-grid.left-step/2)<1 &&
+          Math.abs(parseFloat(mark.width)-step)<1 && parseFloat(mark.height)>=grid.height && mark.pointerEvents==='none';
+      })), 'the selected month stays visible and hit-transparent without giving an empty bar a height');
       assert.match(await emptyGrid.getAttribute('aria-valuetext'),/无记录$/);
       await p.keyboard.press('End');
       assert.deepEqual(await p.locator('.journey-series-stat strong').allTextContents(),['—','—','—']);
@@ -261,6 +269,26 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       const dayViewport=p.viewportSize();
       await p.evaluate(()=>{document.activeElement?.blur?.();document.querySelector('#content').scrollTop=0;});
       try{
+        if(width===390){
+          await p.setViewportSize({width:440,height:956});
+          assert(await p.locator('.journey-body').evaluate(e=>{
+            const root=document.documentElement, app=e.closest('#app');
+            root.style.setProperty('--primary-safe-top','62px');
+            app.style.setProperty('--dock-bottom','34px');
+            try {
+              const rect=n=>n.getBoundingClientRect();
+              const mini=rect(app.querySelector('.workout-mini:not([hidden])'));
+              const labels=rect(e.querySelector('.journey-months'));
+              const grids=[...e.querySelectorAll('.journey-grid')].map(rect);
+              return mini.height>0 && labels.bottom+2<=mini.top &&
+                grids.every(g=>Math.abs(g.left-labels.left)<1 && Math.abs(g.right-labels.right)<1) &&
+                [...e.querySelectorAll('.journey-value')].every(v=>v.scrollWidth<=v.clientWidth+1);
+            } finally {
+              root.style.removeProperty('--primary-safe-top');
+              app.style.removeProperty('--dock-bottom');
+            }
+          }), '440px portrait fits all three aligned plots above the running workout');
+        }
         for(const w of [320,390,430]){
           await p.setViewportSize({width:w,height:844});
           if(process.env.JOURNEY_SHOTS)await p.screenshot({path:join(process.env.JOURNEY_SHOTS,engine+'-'+w+'-days.png')});
@@ -344,9 +372,7 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         if(process.env.JOURNEY_SHOTS)await p.screenshot({path:join(process.env.JOURNEY_SHOTS,engine+'-'+w+'-duration.png')});
       }
       await p.setViewportSize(previousViewport);
-      // The production resize event intentionally resets chart inspection;
-      // finish the actual viewport transition before beginning a new gesture.
-      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      await settleResize();
       await btn(p,'天数').tap();await verify(11,false);
       assert.equal(await catalogRevision(p),revision,'duration viewing or tab switching must not write');
       console.log('Journey synchronized day/duration touch/mouse/keyboard previews '+engine+' '+width+'px');
@@ -502,6 +528,7 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         assert.deepEqual(await p.locator('.journey-series-stat strong').allTextContents(),['4800000000.0','4800000000.0','0.0']);
         for(const w of [320,390,430]){
           await p.setViewportSize({width:w,height:844});
+          await settleResize();
           const fit=await p.locator('.journey-body').evaluate(e=>{
             const b=e.getBoundingClientRect(),rect=n=>n.getBoundingClientRect();
             const overflow=[...e.querySelectorAll('.journey-value,.journey-axis span,.journey-range,.journey-asof')].filter(n=>{
@@ -509,7 +536,8 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
             }).map(n=>[n.className,n.textContent,rect(n).toJSON()]);
             const ink=n=>{const r=document.createRange();r.selectNodeContents(n);return r.getBoundingClientRect();};
             const within=(r,b)=>r.left>=b.left-1&&r.right<=b.right+1;
-            const textFits=[...e.querySelectorAll('.journey-value')].every(v=>[...v.children].every(c=>within(ink(c),rect(v))));
+            const textFits=[...e.querySelectorAll('.journey-value')].every(v=>[...v.children].every(c=>
+              within(ink(c),rect(v))&&parseFloat(getComputedStyle(c).fontSize)>=11));
             const cardTracks=rect(e.querySelector('.journey-number')).right<=rect(e.querySelector('.journey-total-duration')).left+1;
             const chartTracks=[...e.querySelectorAll('.journey-series')].every(row=>
               rect(row.querySelector('.journey-series-stat .journey-value')).right<=rect(row.querySelector('.journey-plot')).left+1&&
@@ -522,7 +550,7 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
           assert(fit.scroll<=fit.width+1&&fit.textFits&&fit.cardTracks&&fit.chartTracks,'huge duration text/axis overlaps at '+w+': '+JSON.stringify(fit));
           assert(fit.tickGaps.length===4&&fit.tickGaps.every(gap=>gap>=0),'huge duration month labels overlap or disappear at '+w+': '+JSON.stringify(fit));
           await grids.first().focus();await p.keyboard.press('End');
-          assert(await p.locator('.journey-bar[data-preview] .journey-bar-value').evaluateAll(ns=>ns.every(n=>{
+          assert(await p.locator('.journey-bar[data-preview] .journey-bar-value').evaluateAll(ns=>ns.length===3&&ns.every(n=>{
             const r=n.getBoundingClientRect(),g=n.parentElement.parentElement.getBoundingClientRect();
             return r.left>=g.left-1&&r.right<=g.right+1&&r.width>0;
           })), 'huge duration decimal scrub label must fit grid');

@@ -322,10 +322,20 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     await p.locator('.moment-edit-row').nth(2).waitFor();await btn(p,'保存').click();await saved(p);
     const committed=await snapshot(p);assert.equal(committed.data.moments.length,1);assert.equal(committed.paths.length,6);
     await p.locator('.moment-n3 img').first().scrollIntoViewIfNeeded();
-    for(const width of [320,390,430]) {
-      await p.setViewportSize({width,height:820});
+    for(const width of [320,390,430,440]) {
+      await p.setViewportSize({width,height:width===440?956:820});
       const geom=await p.locator('.moment-n3').evaluate(n=>{const r=n.getBoundingClientRect(),b=[...n.children].map(x=>x.getBoundingClientRect());return [r.right,r.left,b[0].height,b[1].height,b[2].top,b[1].bottom];});
       assert(geom[0]<=width && geom[1]>=0 && geom[2]>geom[3]*1.6 && geom[4]>geom[5]);
+      assert(await p.locator('.moment-entry').evaluate(entry=>{
+        const rect=s=>entry.querySelector(s).getBoundingClientRect();
+        const time=entry.querySelector('time'), date=rect('time'), title=rect('h3'), city=rect('.moment-city');
+        const edit=rect('.moment-tool'), frame=rect('.moment-collage'), row=entry.getBoundingClientRect();
+        return time.dateTime==='2030-04-02' && time.textContent==='2030.04.02' &&
+          date.right<=Math.min(title.left,city.left) && title.bottom<=city.top &&
+          Math.max(title.right,city.right)<=edit.left && edit.right<=row.right+1 &&
+          Math.max(date.bottom,city.bottom,edit.bottom)<frame.top &&
+          Math.abs(frame.width-row.width)<1 && entry.scrollWidth<=entry.clientWidth+1;
+      }), 'long venue wraps beside the intact date and edit target above a full-width collage at '+width);
       if(process.env.MOMENT_SCREENSHOTS) await p.locator('.moment-album').screenshot({path:process.env.MOMENT_SCREENSHOTS+'/moments-'+width+'.png'});
     }
     const editTargetPlaced=await btn(p,'编辑这个瞬间').boundingBox();
@@ -413,6 +423,12 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     }
     const editTarget=await btn(p,'编辑这个瞬间').boundingBox();
     assert(editTarget.width>=44&&editTarget.height>=44,'unplaced edit tap target');
+    assert(await p.locator('.moment-unplaced').evaluate(entry=>{
+      const date=entry.querySelector('time'), box=date.getBoundingClientRect();
+      const edit=entry.querySelector('.moment-tool').getBoundingClientRect();
+      return date.textContent===date.dateTime.replaceAll('-','.') && box.right<=edit.left &&
+        Math.max(box.bottom,edit.bottom)<entry.querySelector('.moment-grid').getBoundingClientRect().top;
+    }), 'unplaced entry keeps a readable date and an unobstructed editor');
     await btn(p,'编辑这个瞬间').click();await addPhotos([photos[0],photos[1]],4);
     for(const width of [320,375,390,430]) {
       await p.setViewportSize({width,height:820});

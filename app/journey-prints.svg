@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none">
+ <defs>
+  <linearGradient id="rear" x1="0" y1="0" x2=".85" y2="1">
+   <stop stop-color="#e6efff"/>
+   <stop offset=".64" stop-color="#accdff"/>
+   <stop offset="1" stop-color="#83aaf1"/>
+  </linearGradient>
+  <linearGradient id="paper" x2=".8" y2=".9">
+   <stop stop-color="#ffffff"/>
+   <stop offset="1" stop-color="#f2f7ff"/>
+  </linearGradient>
+  <linearGradient id="sky" x2="0" y2="1">
+   <stop stop-color="#cbdeff"/>
+   <stop offset=".95" stop-color="#f0f9ff"/>
+  </linearGradient>
+  <linearGradient id="ink" x1="0" y1="1" x2="1" y2="0">
+   <stop stop-color="#80b0fc"/>
+   <stop offset="1" stop-color="#427ef5"/>
+  </linearGradient>
+  <clipPath id="frame"><rect width="88" height="80" rx="11"/></clipPath>
+ </defs>
+ <g transform="translate(20 38) rotate(-14)">
+  <rect width="100" height="115" rx="18" fill="url(#rear)"/>
+  <path d="M13 76L35 49Q38 46 41 48L55 59" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
+ </g>
+ <g transform="translate(63 30) rotate(10)">
+  <rect width="100" height="115" rx="18" fill="url(#paper)" stroke="#e2ebff"/>
+  <g transform="translate(6 6)" clip-path="url(#frame)">
+   <rect width="88" height="80" fill="url(#sky)"/>
+   <circle cx="31" cy="23" r="9" fill="white"/>
+   <path d="M-4 79 23 51Q28 45 34 50L72 83H-4Z" fill="#9fc8ff"/>
+   <path d="M4 82 57 37Q63 32 68 37L90 56V82Z" fill="url(#ink)"/>
+  </g>
+ </g>
+</svg>
