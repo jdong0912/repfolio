@@ -309,7 +309,8 @@
   box-shadow: inset 0 1px 2px #ffffffad, var(--rim);
   height: 66px;
   padding-inline: 14px;
-  gap: 24%;
+  --facet-gap: clamp(54px, 20.5vw, 90px);
+  gap: var(--facet-gap);
   border-radius: 22px;
 }
 #gyms-view .gym-filter-bar > div {
@@ -318,7 +319,16 @@
   background: #ffffffde;
   box-shadow: inset 0 0 0 1px #ffffffbf, 0 1px 2px #33466710, 0 4px 10px #43567b0e;
 }
-#gyms-view .gym-filter-bar > div + div::before { content: none; }
+/* The shared 1px rule bisects the gap. Below the pin it continues the
+   marker into its reflection. Between selected labels it stays centered. */
+#gyms-view .gym-filter-bar > div + div::before {
+  left: calc((var(--facet-gap) + 1px) / -2);
+  background: #99aac1;
+}
+#gyms-view .gym-filter-bar:not(:has(.selected)) > div + div::before {
+  top: calc(50% + 12px);
+  background: linear-gradient(transparent, #fff 42%, #fff0);
+}
 #gyms-view .gym-filter-bar button:first-child { gap: 8px; font-size: .94rem; font-weight: 600; }
 #gyms-view .gym-filter-bar svg { width: 18px; color: #38547a; }
 #gyms-view .gym-filter-bar .selected {
@@ -326,7 +336,7 @@
   box-shadow: inset 0 0 0 1px #8aaef8, 0 2px 5px #244b901a;
   padding-left: 10px;
 }
-#gyms-view .gym-filter-bar:has(.selected) { background: var(--terrain); gap: 12px; }
+#gyms-view .gym-filter-bar:has(.selected) { background: var(--terrain); --facet-gap: 12px; }
 .gym-filter-bar {
   --filter-columns: repeat(2, minmax(0, 1fr));
   --filter-selected-columns: var(--filter-columns);
@@ -399,5 +409,5 @@
   .gym-locations { --column-gap: 8px; }
   .gym-visit-count { font-size: .84rem; }
   .gym-visit-count::after { content: none; }
-  #gyms-view .gym-filter-bar { padding-inline: 9px; gap: 20%; }
+  #gyms-view .gym-filter-bar { padding-inline: 9px; --facet-gap: 54px; }
 }
