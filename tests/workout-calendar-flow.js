@@ -123,6 +123,14 @@ export async function workoutCalendarFlow({
             node.contains(document.elementFromPoint(left + width / 2, top + y)));
         }));
       assert.deepEqual(targets, [true, true, true], 'create and both month buttons keep their hit areas');
+      // A centered font line box did not center its visible arrow. Check the
+      // drawn paths against the capsule axis, not the size of their wrappers.
+      const carets = await p.locator('.workout-month-nav').evaluate(nav => {
+        const center = node => { const r = node.getBoundingClientRect(); return r.top + r.height / 2; };
+        return [...nav.querySelectorAll('.workout-month-caret path')].map(path =>
+          path.getBoundingClientRect().height > 0 && Math.abs(center(path) - center(nav)) < .5);
+      });
+      assert.deepEqual(carets, [true, true], 'both painted month chevrons are vertically centered');
       assert.equal(await selected(p).getAttribute('data-date'), today);
       assert.equal(await currentDay(p).getAttribute('data-date'), today);
       assert.deepEqual(await rowNames(p), width === 390 ? ['今天训练'] : []);
