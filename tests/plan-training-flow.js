@@ -37,6 +37,24 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
     const shot=async n=>{if(process.env.PLAN_TRAINING_SHOTS)await page.screenshot({path:process.env.PLAN_TRAINING_SHOTS+'/'+browser.browserType().name()+'-'+n+'.png'});};
     await startPicker();await fit();await shot('plans');
     assert(await preview().locator('[data-plan-id=empty]').isDisabled());
+    await pickPlan('long');
+    const prior=page.viewportSize();
+    for(const [width,height] of [[320,568],[320,844],[390,844],[430,844]]){
+      await page.setViewportSize({width,height});
+      const dims=await preview().evaluate(p=>{
+        const list=p.querySelector('.workout-picker-list'),foot=p.querySelector('.workout-picker-footer');
+        return {height:list.clientHeight,bottom:foot.getBoundingClientRect().bottom,viewport:innerHeight,
+          contextInList:list.contains(p.querySelector('.plan-training-context')),
+          scrolls:list.scrollHeight>list.clientHeight,horizontal:list.scrollWidth<=list.clientWidth+1};
+      });
+      assert(dims.contextInList&&dims.height>100&&dims.bottom<=dims.viewport+1&&(height!==568||dims.scrolls)&&dims.horizontal,'long launch context crowds or clips actions '+width+'x'+height+': '+JSON.stringify(dims));
+      await preview().locator('.plan-training-item').scrollIntoViewIfNeeded();
+      assert(await btn('创建训练',preview()).isEnabled());
+      const box=await btn('创建训练',preview()).boundingBox();
+      assert(box.y>=0&&box.y+box.height<=height+1);
+    }
+    await page.setViewportSize(prior);
+    await tap('返回',preview());
     for(const id of ['or-unlinked','or-deleted']){
       await pickPlan(id);
       assert.equal(await preview().locator('input[type=radio]:checked').count(),0,'original OR must never be automatically selected');
@@ -49,7 +67,24 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
     assert.match(await preview().innerText(),/没有可用候选动作/);await tap('返回',preview());
     await pickPlan('deleted-gym');assert(await btn('创建训练',preview()).isDisabled());
     await preview().getByRole('checkbox').check();assert(await btn('创建训练',preview()).isEnabled());
-    await tap('返回',preview());await pickPlan('bound');await fit();await shot('preview');
+    await tap('返回',preview());await pickPlan('bound');await fit();
+    const initialSize=page.viewportSize();
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      const geometry=await preview().locator('.plan-training-choice .thumb').evaluateAll(async thumbs=>{
+        await Promise.all(thumbs.flatMap(t=>[...t.querySelectorAll('img')]).map(img=>img.decode()));
+        return thumbs.map(t=>{
+          const img=t.firstElementChild,a=t.getBoundingClientRect(),b=img.getBoundingClientRect();
+          return {width:img.naturalWidth??0,height:img.naturalHeight??0,source:img.getAttribute('src')??'svg',
+            fits:b.left>=a.left-1&&b.top>=a.top-1&&b.right<=a.right+1&&b.bottom<=a.bottom+1,
+            centered:Math.abs((a.left+a.right)-(b.left+b.right))<=1&&Math.abs((a.top+a.bottom)-(b.top+b.bottom))<=1,
+            contain:img.tagName.toLowerCase()==='svg'||getComputedStyle(img).objectFit==='contain'};
+        });
+      });
+      assert(geometry.every(g=>g.fits&&g.centered&&g.contain),'thumbnail clipped or off-center at '+width+': '+JSON.stringify(geometry));
+      assert(geometry.some(g=>g.width===24&&g.height===96)&&geometry.some(g=>g.width===96&&g.height===24)&&geometry.some(g=>g.source.endsWith('.svg')));
+    }
+    await page.setViewportSize(initialSize);await shot('preview');
     assert.equal(await preview().locator('input[type=radio]:checked').count(),4);
     assert.equal(await preview().locator('input[type=radio]:disabled').count(),1);
     assert(await btn('创建训练',preview()).isDisabled());

@@ -34,7 +34,7 @@ test('plan launch snapshots exactly one candidate per item, never assigns a weig
   assert.equal(workoutActionKey(w.actions[0]),workoutActionKey(w.actions[2]));
   assert.notEqual(w.actions[0].id,w.actions[2].id);
   assert(w.actions.every(a=>a.sets.every(s=>s.weight===null&&s.reps===null&&!s.done&&s.unit===a.unit)));
-  assert.equal(w.actions[0].image,'media/sample.png');assert.equal(w.actions.at(-1).equipment_id,'cs');
+  assert.equal(w.actions[0].image,'media/launch-portrait.png');assert.equal(w.actions.at(-1).equipment_id,'cs');
   const ids=[w.id,...w.actions.flatMap(a=>[a.id,...a.sets.map(s=>s.id)])];
   assert.equal(new Set(ids).size,ids.length);assert(!ids.includes(plan.id));assert(!ids.includes(plan.items[0].id));
   data.workouts.push(w);validate(data,media);

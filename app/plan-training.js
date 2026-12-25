@@ -92,7 +92,10 @@ export function openPlanTraining({current,plan=null,create,enter}) {
     update();
     const context=el('div','plan-training-context',el('strong','',source.name),
       el('p','plan-meta',gymLabel(data,source)+' · '+counts(source)));
-    const content=el('div','plan-training-frame',context,list,footer);
+    // Context can contain legitimate long names. Let it travel with the
+    // existing candidate scroll rail so the action footer never gets crowded out.
+    list.prepend(context);
+    const content=el('div','plan-training-frame',list,footer);
     if(invoker)panel.replace('选择本次动作',content,null,invoker,{backLabel:'返回',backdrop:'picker',onLeave:urls.release});
     else {
       panel.body.append(content);
