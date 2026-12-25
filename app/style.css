@@ -537,6 +537,152 @@ h1 {
   font-weight: 400;
   letter-spacing: normal;
 }
+/* Library only. The shared pickers keep the compact catalog treatment. */
+#library-view header { padding-bottom: 6px; }
+#library-view .heading { margin-bottom: 5px; }
+#library-view .library-tools {
+  position: relative;
+  isolation: isolate;
+  padding: 9px 9px 3px;
+  border-radius: 23px;
+  background:
+    radial-gradient(ellipse at 67% 110%, #f9fbff, transparent 51%),
+    linear-gradient(118deg, #f4f6fa 5%, #dee5ee 34%, #f6f8fb 45%, #b7c8de 68%, #edf2f8 88%, #d9e1ed);
+  box-shadow: inset 0 0 0 1px #516a8b14, inset 0 2px 2px #ffffff91, 0 2px 4px #34486708;
+}
+#library-view .library-lines {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  pointer-events: none;
+  stroke: white;
+  stroke-width: 1.1;
+  mask-image: linear-gradient(100deg, transparent 12%, black 67%, #0002);
+}
+#library-view .library-lines path:first-child {
+  stroke: #697fa1;
+  stroke-width: .8;
+  opacity: .36;
+}
+#library-view .search {
+  height: 44px;
+  margin-bottom: 2px;
+  border-radius: 16px;
+  color: #465974;
+  background: #ffffffa3;
+  box-shadow: inset 0 0 0 1px #ffffffc9, 0 1px 4px #4253780d;
+}
+#library-view .search:focus-within {
+  background: white;
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+#library-view .search input::placeholder { color: #59677b; }
+#library-view #filters {
+  margin-inline: -5px;
+  background: none;
+  box-shadow: none;
+}
+#library-view #filters > div + div::before { background: #61799435; }
+#library-view #filters svg { color: #435776; }
+#library-view #filters .arrow { color: #64728a; width: 6px; height: 6px; }
+#library-view #filters .selected {
+  background: #fff;
+  box-shadow: var(--lift);
+  border-radius: 14px;
+}
+#library-view #summary { padding: 2px 5px 0; font-weight: 550; }
+#rows .catalog-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #243550;
+  font-size: 1rem;
+  font-weight: 680;
+  line-height: 20px;
+}
+#rows .catalog-group-heading::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #d3dbea, transparent);
+}
+#rows .catalog-group-count {
+  margin: 0;
+  padding: 0 7px;
+  border-radius: 9px;
+  color: #465d80;
+  background: #eaf0f8;
+  font-size: .76rem;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+#rows .row { color: #192438; }
+#rows .row > .arrow { color: #96a4ba; }
+#rows .caption {
+  font: 640 1rem/1.25 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  letter-spacing: -.018em;
+  text-wrap: pretty;
+}
+#rows .library-brand {
+  display: block;
+  margin-bottom: 2px;
+  color: #536783;
+  font-size: .7rem;
+  font-weight: 650;
+  letter-spacing: .088em;
+  text-transform: uppercase;
+}
+#rows .sub { color: #53637b; line-height: 1.4; font-size: .83rem; }
+#rows .thumb {
+  isolation: isolate;
+  border-radius: 15px;
+  background:
+    radial-gradient(ellipse 52% 11% at 50% 87%, #7888a42b, transparent),
+    linear-gradient(149deg, #f8f9fc 12%, #e7ecf4 72%, #f1f4f9);
+  box-shadow: var(--rim);
+}
+#rows .thumb img {
+  padding: 3px;
+  mix-blend-mode: multiply;
+  border-radius: inherit;
+}
+#rows .thumb img[src$=".svg"] { padding: 16px; }
+
+/* A standalone movement with a stock glyph needs less room than a photo. */
+#rows .library-symbol {
+  min-height: 66px;
+  gap: 13px;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+}
+#rows .library-symbol::before { left: 61px; }
+#rows .library-symbol .thumb {
+  height: 48px;
+  background: linear-gradient(130deg, #f3f6fb, #e3ebf8);
+}
+#rows .library-symbol .thumb img {
+  width: 48px;
+  height: 48px;
+  padding: 10px;
+}
+
+#rows .empty h2 { font-size: 1.15rem; }
+#rows .empty::before {
+  content: '';
+  display: block;
+  margin: 0 auto 22px;
+  width: 56px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(125deg, #edf1f7, #c9d5e6 51%, #f4f7fb);
+  box-shadow: inset 0 0 0 1px #52688b21, 0 2px 5px #4959791c,
+    0 5px white, 0 6px #cbd4e1, 0 10px white, 0 11px #d7dfe9;
+  transform: rotate(-9deg);
+}
+
 nav {
   --tab-inset: 4px;
   display: flex;
