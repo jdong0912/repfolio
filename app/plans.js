@@ -4,7 +4,7 @@ import { postDragTap } from './day-order-sheet.js';
 import { newId, check } from './model.js';
 import { calendarColor, matchesColorPattern } from './workout-model.js';
 import { timedPlanKinds, isTimedPlanKind, planParts, planItemLabel, planCapacity, primaryIdea, selectIdea, pinnedIdea, pinIdea } from './plan-model.js';
-import { button, removeButton, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
+import { button, primaryCreate, removeButton, el, input, field, hint, sheet, submit, confirmChange, closeAll } from './ui.js';
 
 const textField = (label, value = '') => {
   const ctl = input(label, value);
@@ -337,7 +337,7 @@ export function mountPlans(root, current, commit, openPlanWorkout) {
     } else {
       const tools=el('div','');
       if(mode==='ideas'){
-        const plus=button('＋',()=>ideaEditor(null),'plan-add');plus.setAttribute('aria-label','新建训练思路');tools.append(plus);
+        tools.append(primaryCreate('新建训练思路',()=>ideaEditor(null)));
       }
       const tabs=el('div','plan-segments');
       for (const [key,label] of [['ideas','思路'],['venues','方案']]){

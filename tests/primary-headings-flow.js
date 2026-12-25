@@ -376,8 +376,20 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
           for (const key of ['x','y','height','baseline']) near(m[key],ref[key],tab+' '+key);
           assert.equal(m.font,ref.font); assert.equal(m.width,m.viewport);
         };
+        const createNames={records:'新建训练',plans:/^新建训练(思路|方案)$/,library:'新建',gyms:'添加健身房'};
+        const createGeometry=tab=>p.getByRole('button',{name:createNames[tab],exact:true}).evaluate(n=>{
+          const metrics=e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width,r.height];};
+          return [metrics(n),metrics(n.firstElementChild)];
+        });
+        const createRef=await createGeometry('library');
         for (const tab of tabIds) {
           await nav(tab); await check(tab);
+          if(Object.hasOwn(createNames,tab)){
+            const [target,face]=await createGeometry(tab);
+            assert.deepEqual([target,face],createRef,tab+' create target and painted face match the library');
+            assert.deepEqual(target.slice(2),[44,44]);assert.deepEqual(face.slice(2),[38,38]);
+            assert.deepEqual(face.slice(0,2),target.slice(0,2));
+          }
           const snap=async suffix=>{
             if(process.env.PRIMARY_TITLE_SHOTS && inset===0)
               await p.screenshot({path:join(process.env.PRIMARY_TITLE_SHOTS,engine+'-'+width+'-'+suffix+'.png'),

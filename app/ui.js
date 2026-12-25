@@ -13,6 +13,16 @@ export function button(label, click, cls = '') {
   return node;
 }
 
+// First-level pages share one target and one painted glyph; the command and
+// accessible name remain specific to the owning page.
+export function primaryCreate(label, click, cls = '') {
+  const face = el('span');
+  face.setAttribute('aria-hidden', 'true');
+  const node = button(face, click, ('primary-create ' + cls).trim());
+  node.setAttribute('aria-label', label);
+  return node;
+}
+
 export function removeButton(label, click) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
