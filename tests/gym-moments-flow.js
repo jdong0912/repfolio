@@ -67,11 +67,15 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
       URL.createObjectURL=function(blob){const url=make.call(URL,blob),record={url,type:blob.type,size:blob.size};window.momentURLTrace.active.set(url,record);window.momentURLTrace.payloads.set(url,blob);window.momentURLTrace.created.push(record);return url;};
       URL.revokeObjectURL=function(url){window.momentURLTrace.active.delete(url);window.momentURLTrace.payloads.delete(url);window.momentURLTrace.revoked.push(url);return drop.call(URL,url);};
     });
+    const initialCreated=await p.evaluate(()=>window.momentURLTrace.created.length);
     await btn('历程').tap();
+    assert.equal(await p.locator('.moment-album').count(),0);
+    assert.equal(await p.evaluate(()=>window.momentURLTrace.created.length),initialCreated,'statistics must not create moment media URLs');
+    await btn('瞬间').tap();
     const global=p.locator('.journey-body .moment-album');
     await global.locator('.moment-entry').first().waitFor();
     assert.equal(await global.locator('.moment-entry').count(),5);
-    const globalURLs=await global.locator('.moment-tile img').evaluateAll(ns=>ns.map(n=>n.getAttribute('src')));
+    let globalURLs=await global.locator('.moment-tile img').evaluateAll(ns=>ns.map(n=>n.getAttribute('src')));
     assert.equal(globalURLs.length,6);
     const active=urls=>p.evaluate(us=>us.every(u=>window.momentURLTrace.active.has(u)),urls);
     const released=async urls=>{
@@ -79,6 +83,22 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
       assert(await p.evaluate(us=>us.every(u=>window.momentURLTrace.revoked.filter(v=>v===u).length===1),urls),'each view releases its own URL exactly once');
     };
     assert(await active(globalURLs));
+    const firstURLs=globalURLs;
+    const content=p.locator('#content');
+    const albumScroll=await content.evaluate(n=>{n.scrollTop=180;return n.scrollTop;});
+    assert(albumScroll>0);
+    // Segment buttons are at the page top; keyboard activation preserves the
+    // pre-switch scroll rather than Playwright's automatic scroll-to-tap.
+    await btn('统计').evaluate(e=>e.focus({preventScroll:true}));await p.keyboard.press('Enter');assert.equal(await global.count(),0);await released(firstURLs);
+    assert.equal(await content.evaluate(n=>n.scrollTop),0);
+    const createdAfterStats=await p.evaluate(()=>window.momentURLTrace.created.length);
+    await btn('时长').tap();await btn('天数').tap();
+    assert.equal(await p.evaluate(()=>window.momentURLTrace.created.length),createdAfterStats);
+    await btn('瞬间').tap();
+    assert.equal(await content.evaluate(n=>n.scrollTop),albumScroll,'moments subview scroll independently restored');
+    globalURLs=await global.locator('.moment-tile img').evaluateAll(ns=>ns.map(n=>n.getAttribute('src')));
+    assert.equal(globalURLs.length,6);assert(await active(globalURLs));
+    assert(globalURLs.every(u=>!firstURLs.includes(u)),'new moment tab owns new URLs, old released once');
     await btn('健身房').tap();
     const detail=p.locator('dialog.gym-detail[open]'), gallery=detail.locator('.gym-moments');
     const openGym=async(id,count)=>{
@@ -185,7 +205,7 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     await released([...scoped,photoURL]);assert(await active(globalURLs));
     assert.deepEqual(await state(),before,'read-only gym navigation makes no revision, record or byte changes');
     // Global timeline still supports its existing editor and explicit reassignment.
-    await btn('历程').tap();await global.locator('.moment-add').waitFor();
+    await btn('历程').tap();await p.locator('#journey-view .moment-add').waitFor();
     assert.equal(await global.locator('[aria-label="编辑这个瞬间"]').count(),5);
     const older=global.locator('.moment-entry').filter({has:p.locator('time[datetime="2028-01-03"]')});
     await older.getByRole('button',{name:'编辑这个瞬间',exact:true}).tap();

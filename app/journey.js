@@ -1,43 +1,34 @@
 import { localWorkoutDate } from './workout-model.js';
 import { momentTimeline } from './moments.js';
-import { el } from './ui.js';
+import { el, button } from './ui.js';
 
-// All inputs are validated catalog records. Treat saved calendar dates as strings,
-// never as UTC instants. A saved blank strength session still appears in the calendar.
-export function journeySnapshot(data, today = localWorkoutDate()) {
-  const [year, month] = today.split('-').map(Number);
-  const monthKeys = Array.from({ length: 12 }, (_, i) => {
-    const n = year * 12 + month - 1 - (11 - i);
-    return String(Math.floor(n / 12)).padStart(4, '0') + '-' + String(n % 12 + 1).padStart(2, '0');
-  });
-  const months = new Map(monthKeys.map(key => [key, { key, total: 0, strength: 0, cardio: 0 }]));
-  const byDate = new Map();
-  for (const [records, kind] of [[data.workouts, 1], [data.cardio, 2]]) {
-    for (const { date } of records ?? []) {
-      if (date <= today) byDate.set(date, (byDate.get(date) ?? 0) | kind);
-    }
-  }
-  let first = null, strength = 0, cardio = 0;
-  for (const [date, kinds] of byDate) {
-    if (!first || date < first) first = date;
-    const s = Number(Boolean(kinds & 1)), c = Number(Boolean(kinds & 2));
-    strength += s;
-    cardio += c;
-    const bin = months.get(date.slice(0, 7));
-    if (bin) { bin.total++; bin.strength += s; bin.cardio += c; }
-  }
-  const series = [...months.values()];
-  const peak = Math.max(...series.map(m => m.total));
-  // A single comparable axis, including a legitimate 31-day month.
-  const ceiling = [8, 16, 24, 32].find(n => n >= peak);
-  return { first, today, total: byDate.size, strength, cardio, months: series, ceiling };
-}
+import { journeySnapshot, formatJourneyHours, hourMs } from './journey-model.js';
+export { journeySnapshot } from './journey-model.js';
 
 const dotted = iso => iso.replaceAll('-', '.');
 const monthName = key => Number(key.slice(5)) + '月';
-const dayUnit = value => el('span', 'journey-value', el('strong', '', String(value)), el('small', '', '天'));
+const valueUnit = (value, unit) => {
+  const node = el('span', 'journey-value', el('strong', '', String(value)), el('small', '', unit));
+  sizeValue(node, value);
+  return node;
+};
+const sizeValue = (node, value) => node.style.setProperty('--digits', Math.max(3, String(value).length));
 const hide = node => { node.setAttribute('aria-hidden', 'true'); return node; };
 const kinds = [['total', '总训练日'], ['strength', '力量'], ['cardio', '有氧']];
+
+function segments(cls, label, choices, selected, onPick) {
+  const group = el('div', 'plan-segments ' + cls);
+  group.setAttribute('role', 'group'); group.setAttribute('aria-label', label);
+  const controls = choices.map(([key, title]) => {
+    const ctl = button(title, () => onPick(key));
+    group.append(ctl); return [key, ctl];
+  });
+  function update(key) {
+    for (const [value, ctl] of controls) ctl.setAttribute('aria-pressed', String(value === key));
+  }
+  update(selected);
+  return { group, update };
+}
 
 function cover(s) {
   const card = el('section', 'journey-cover');
@@ -47,54 +38,95 @@ function cover(s) {
     start.dateTime = s.first;
     meta.append(start);
   }
-  const total = dayUnit(s.total);
+  const total = valueUnit(s.total, '天');
   total.classList.add('journey-number');
-  total.style.setProperty('--digits', Math.max(3, String(s.total).length));
-  const mark = hide(el('span', 'journey-mark', el('i'), el('i'), el('i')));
-  const pair = (title, value) => el('div', '', el('div', 'journey-name', title), dayUnit(value));
-  card.append(meta, el('div', 'journey-feature', total, mark),
-    el('div', 'journey-breakdown', pair('力量训练日', s.strength), pair('有氧训练日', s.cardio)));
+  const hours = raw => formatJourneyHours(raw);
+  const totalDuration = el('div', 'journey-total-duration',
+    el('div', 'journey-name', '累计时长'), valueUnit(hours(s.durations.total), '小时'));
+  const pair = (title, kind) => {
+    const duration = valueUnit(hours(s.durations[kind]), '小时');
+    duration.classList.add('journey-hours');
+    return el('div', '', el('div', 'journey-name', title), valueUnit(s[kind], '天'), duration);
+  };
+  card.append(meta, el('div', 'journey-feature', total, totalDuration),
+    el('div', 'journey-breakdown', pair('力量训练', 'strength'), pair('有氧训练', 'cardio')));
   return card;
 }
 
-function trends(s) {
-  const { months, ceiling } = s, firstMonth = s.first?.slice(0, 7);
+function trends(s, initialMeasure, onMeasure) {
+  const { months } = s, firstMonth = s.first?.slice(0, 7);
   const last = months.length - 1, latest = months[last];
   const recorded = m => Boolean(firstMonth && m.key >= firstMonth);
   const asof = el('div', 'journey-asof');
+  let measure = initialMeasure;
+  const mode = segments('journey-mode', '月度趋势计量方式', [['days', '天数'], ['duration', '时长']], measure, changeMeasure);
+  const range = el('span', 'journey-range', dotted(months[0].key) + ' — ' + dotted(latest.key));
   const section = el('section', 'journey-trends',
-    el('div', 'journey-trend-head', el('h2', '', '月度趋势'),
-      el('span', '', dotted(months[0].key) + ' — ' + dotted(latest.key))), asof);
+    el('div', 'journey-trend-head', el('h2', '', '月度趋势'), mode.group),
+    el('div', 'journey-trend-period', range, asof));
   const rows = [];
+  const isDuration = () => measure === 'duration';
+  const unit = () => isDuration() ? '小时' : '天';
+  const raw = (m, kind) => isDuration() ? m.durations[kind] : m[kind];
+  const text = (m, kind, inspect = true) => !recorded(m) && (inspect || isDuration()) ? '—' :
+    isDuration() ? formatJourneyHours(raw(m, kind), { monthly: true }) : String(raw(m, kind));
+  const labelFor = (kind, label) => kind === 'total' && isDuration() ? '总训练时长' : label;
+  const described = (m, kind) => !recorded(m) ? '无记录' : raw(m, kind) === null ? '时长未知' : text(m, kind) + unit();
   for (const [kind, label] of kinds) {
     const plot = el('div', 'journey-plot');
     plot.setAttribute('role', 'group');
-    plot.setAttribute('aria-label', label + '：' + months.map(m => dotted(m.key) + ' ' +
-      (!recorded(m) ? '无记录' : m[kind] + '天')).join('，'));
-    const axis = hide(el('div', 'journey-axis', ...[ceiling, ceiling / 2, 0].map(n => el('span', '', String(n)))));
+    const axis = hide(el('div', 'journey-axis', el('span'), el('span'), el('span')));
     const grid = el('div', 'journey-grid');
     grid.tabIndex = 0;
     grid.setAttribute('role', 'slider');
-    grid.setAttribute('aria-label', label + '月度趋势');
     grid.setAttribute('aria-valuemin', '1');
     grid.setAttribute('aria-valuemax', String(months.length));
-    const bars = months.map(m => {
-      const bar = hide(el('i', 'journey-bar', el('span', 'journey-bar-value', recorded(m) ? String(m[kind]) : '—')));
-      bar.style.height = (100 * m[kind] / ceiling) + '%';
-      // A compact/zero bar cannot contain a readable number; place it above.
-      bar.classList.toggle('journey-short', 100 * m[kind] / ceiling < 31);
-      grid.append(bar);
-      return bar;
+    const bars = months.map(() => {
+      const bar = hide(el('i', 'journey-bar', el('span', 'journey-bar-value')));
+      grid.append(bar); return bar;
     });
     plot.append(axis, grid);
-    const stat = dayUnit(latest[kind]);
+    const heading = el('h3');
+    const stat = valueUnit('0', unit());
     section.append(el('div', 'journey-series journey-' + kind,
-      el('div', 'journey-series-stat', el('h3', '', label), stat), plot));
-    rows.push({ kind, grid, bars, value: stat.querySelector('strong') });
+      el('div', 'journey-series-stat', heading, stat), plot));
+    rows.push({ kind, label, heading, axis, plot, grid, bars, stat, value: stat.querySelector('strong'), unit: stat.querySelector('small') });
   }
   const tickIndexes = new Set([0, 3, 6, 9, 11]);
   section.append(hide(el('div', 'journey-months', ...months.map((m, i) =>
     el('span', '', tickIndexes.has(i) ? monthName(m.key) : '')))));
+
+  function updateMeasure() {
+    const ceiling = isDuration() ? s.durationCeiling : s.ceiling;
+    const tick = n => String(isDuration() ? n / hourMs : n);
+    const ticks = [ceiling, ceiling / 2, 0].map(tick);
+    const axisDigits = Math.max(...ticks.map(t => t.length), 2);
+    section.style.setProperty('--axis-digits', axisDigits);
+    section.classList.toggle('journey-wide-axis', axisDigits >= 8);
+    section.classList.toggle('journey-duration', isDuration());
+    for (const row of rows) {
+      const label = labelFor(row.kind, row.label);
+      row.heading.textContent = label;
+      row.unit.textContent = unit();
+      row.plot.setAttribute('aria-label', label + '：' + months.map(m => dotted(m.key) + ' ' + described(m, row.kind)).join('，'));
+      row.grid.setAttribute('aria-label', label + '月度趋势');
+      [...row.axis.children].forEach((node, i) => { node.textContent = ticks[i]; });
+      row.bars.forEach((bar, i) => {
+        const percent = 100 * Number(raw(months[i], row.kind) ?? 0) / ceiling;
+        bar.style.height = percent + '%';
+        bar.classList.toggle('journey-short', percent < 31);
+        bar.firstElementChild.textContent = text(months[i], row.kind);
+      });
+    }
+  }
+
+  function changeMeasure(next) {
+    if (next === measure) return;
+    reset();
+    measure = next; mode.update(next); onMeasure(next);
+    updateMeasure();
+    selected = -1; select(last, false);
+  }
 
   let selected = -1, preview = false, press = null, blockedDown;
   const listeners = new AbortController();
@@ -109,9 +141,10 @@ function trends(s) {
     asof.textContent = period;
     const description = m.key.slice(0, 4) + '年' + monthName(m.key) +
       (index === last ? '，至' + Number(s.today.slice(8)) + '日' : '') +
-      (recorded(m) ? '，总训练日' + m.total + '天，力量' + m.strength + '天，有氧' + m.cardio + '天' : '，无记录');
+      (recorded(m) ? '，' + kinds.map(([kind, label]) => labelFor(kind,label) + described(m,kind)).join('，') : '，无记录');
     for (const row of rows) {
-      row.value.textContent = inspect && !recorded(m) ? '—' : String(m[row.kind]);
+      const value = text(m, row.kind, inspect);
+      row.value.textContent = value; sizeValue(row.stat, value);
       row.grid.setAttribute('aria-valuenow', String(index + 1));
       row.grid.setAttribute('aria-valuetext', description);
       row.bars.forEach((bar, i) => {
@@ -200,29 +233,57 @@ function trends(s) {
   }, options);
   for (const event of ['blur', 'pagehide', 'resize']) window.addEventListener(event, reset, options);
   document.addEventListener('visibilitychange', reset, options);
+  updateMeasure();
   select(last, false);
   return { section, reset, destroy() { reset(); listeners.abort(); } };
 }
 
 export function mountJourney(root, current, commit) {
-  const body = root.querySelector('.journey-body');
-  let paintedData, paintedDay, midnight, trend, album;
+  const body = root.querySelector('.journey-body'), header = root.querySelector('header');
+  const heading = header.querySelector('h1'), title = el('div', 'journey-title', heading);
+  const scroller = root.closest('main'), scroll = new Map();
+  let page = 'stats', measure = 'days', paintedData, paintedDay, midnight, trend, album;
+  const tabs = segments('journey-tabs', '历程内容', [['stats', '统计'], ['moments', '瞬间']], page, switchPage);
+  header.append(title, tabs.group);
+  function clearPage() {
+    trend?.destroy(); trend = null;
+    album?.destroy(); album = null;
+    title.querySelector('.moment-add')?.remove();
+    body.replaceChildren();
+  }
+  function switchPage(next) {
+    if (page === next) return;
+    scroll.set(page, scroller.scrollTop);
+    clearPage();
+    page = next; tabs.update(page);
+    render();
+    scroller.scrollTop = scroll.get(page) ?? 0;
+  }
   function render() {
     clearTimeout(midnight);
     if (root.hidden || document.hidden) { trend?.reset(); return; }
     const now = new Date(), day = localWorkoutDate(now), { data } = current();
-    if (data !== paintedData || day !== paintedDay) {
-      const snapshot = journeySnapshot(data, day);
-      trend?.destroy();
-      trend = trends(snapshot);
+    if (page === 'stats') {
+      if (!trend || data !== paintedData || day !== paintedDay) {
+        const snapshot = journeySnapshot(data, day);
+        trend?.destroy();
+        trend = trends(snapshot, measure, next => { measure = next; });
+        body.replaceChildren(cover(snapshot), trend.section);
+      }
+      const next = new Date(now); next.setHours(24, 0, 0, 0);
+      midnight = setTimeout(render, next.getTime() - now.getTime() + 25);
+    } else if (!album || data !== paintedData) {
       album?.destroy();
       album = momentTimeline(current, commit);
-      body.replaceChildren(cover(snapshot), trend.section, album.section);
-      paintedDay = day; paintedData = data;
+      // Reuse the timeline's own action and data lifecycle. The single
+      // journey title now carries Add only in Moments, not a second heading.
+      title.querySelector('.moment-add')?.remove();
+      const toolbar = album.section.querySelector('.moment-heading');
+      const plus = toolbar?.querySelector('.moment-add');
+      if (plus) { title.append(plus); toolbar.remove(); }
+      body.replaceChildren(album.section);
     }
-    const next = new Date(now);
-    next.setHours(24, 0, 0, 0);
-    midnight = setTimeout(render, next.getTime() - now.getTime() + 25);
+    paintedDay = day; paintedData = data;
   }
   window.addEventListener('pageshow', render);
   document.addEventListener('visibilitychange', render);

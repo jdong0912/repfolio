@@ -6,7 +6,7 @@ const app = [
   'index.html',
   'style.css',
   'main.js',
-  'journey.js',
+  'journey.js', 'journey-model.js',
   'journey.css',
   'moments.js',
   'moment-model.js',
