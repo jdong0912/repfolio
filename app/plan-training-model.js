@@ -22,7 +22,7 @@ export function planTrainingChoices(data, plan) {
           ...state,status:missingGym&&available?'':state.status};
       });
       const eligible=choices.filter(c=>c.available&&!c.outside);
-      return {item,choices,defaultId:eligible.length===1?eligible[0].candidate.id:null};
+      return {item,choices,defaultId:choices.length===1&&eligible.length===1?eligible[0].candidate.id:null};
     }),
   };
 }

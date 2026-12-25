@@ -19,6 +19,11 @@ test('plan launch snapshots exactly one candidate per item, never assigns a weig
   assert.equal(view.items[1].defaultId,null,'two eligible concrete alternatives require choice');
   assert.equal(view.items[1].choices.find(c=>c.candidate.action_id==='a2').outside,true);
   assert.equal(view.items[1].choices.at(-1).available,false);
+  for(const id of ['or-unlinked','or-deleted']){
+    const remaining=planTrainingChoices(data,data.training_plans.find(p=>p.id===id)).items[0];
+    assert.equal(remaining.choices.length,2);assert.equal(remaining.choices.filter(c=>c.available&&!c.outside).length,1);
+    assert.equal(remaining.defaultId,null,'original OR item requires an explicit choice even if only one remains');
+  }
   const now=new Date(2026,11,24,23,59);
   const w=workoutFromPlan(data,structuredClone(plan),selections(data,plan),false,now);
   assert.deepEqual(data,before,'pure conversion must not mutate data');

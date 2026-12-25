@@ -37,6 +37,14 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
     const shot=async n=>{if(process.env.PLAN_TRAINING_SHOTS)await page.screenshot({path:process.env.PLAN_TRAINING_SHOTS+'/'+browser.browserType().name()+'-'+n+'.png'});};
     await startPicker();await fit();await shot('plans');
     assert(await preview().locator('[data-plan-id=empty]').isDisabled());
+    for(const id of ['or-unlinked','or-deleted']){
+      await pickPlan(id);
+      assert.equal(await preview().locator('input[type=radio]:checked').count(),0,'original OR must never be automatically selected');
+      assert(await btn('创建训练',preview()).isDisabled());
+      await preview().locator('input[type=radio]').first().check();
+      assert(await btn('创建训练',preview()).isEnabled());
+      await tap('返回',preview());
+    }
     await pickPlan('unavailable');assert(await btn('创建训练',preview()).isDisabled());
     assert.match(await preview().innerText(),/没有可用候选动作/);await tap('返回',preview());
     await pickPlan('deleted-gym');assert(await btn('创建训练',preview()).isDisabled());

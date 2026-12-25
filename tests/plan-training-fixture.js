@@ -26,6 +26,8 @@ export function launchFixture() {
     {id:'deleted-gym',name:'Deleted gym',gym_id:'former',gym_name:'已删除馆',items:[item('k1',1,1,[candidate('solo')])]},
     {id:'unavailable',name:'Unavailable',gym_id:null,gym_name:'',items:[item('l1',1,1,[missing()])]},
     {id:'empty',name:'Empty plan',gym_id:null,gym_name:'',items:[]},
+    {id:'or-unlinked',name:'OR unlinked',gym_id:'g',gym_name:'测试馆',items:[item('m1',0,1,[candidate('a0'),candidate('a2')])]},
+    {id:'or-deleted',name:'OR deleted',gym_id:'g',gym_name:'测试馆',items:[item('n1',0,1,[candidate('a0'),missing()])]},
   ];
   data.workouts=[{id:'old',name:'历史训练',date:'2026-01-01',created_at:1,gym_id:'g',gym_name:'测试馆',elapsed_ms:12345,
     running_since:null,actions:[],extra:'保持'}];
