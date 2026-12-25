@@ -213,5 +213,3 @@ dialog.moment-viewer:modal {
   clip-path: path("M0 1.4Q0 -.4 1.6 .5L9 4.9Q10.7 6 9 7.1L1.6 11.5Q0 12.4 0 10.6Z");
   transform: translateX(1px);
 }
-.journey-body .moment-tile:focus-visible { outline: 2px solid white; outline-offset: -4px; }
-.journey-body .moment-tool:focus-visible { outline: 2px solid var(--blue); border-radius: 50%; }

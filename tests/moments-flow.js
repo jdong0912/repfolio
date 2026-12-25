@@ -340,6 +340,26 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     }
     const editTargetPlaced=await btn(p,'编辑这个瞬间').boundingBox();
     assert(editTargetPlaced.width>=44&&editTargetPlaced.height>=44,'placed edit tap target');
+    // WebKit can report :focus-visible on the native dialog's restored
+    // invoker even after a touch-only round trip. Keep overview buttons
+    // visually quiet without moving or suppressing their actual focus.
+    const quietInvoker=async(name)=>{
+      const target=btn(p,name);
+      assert(await target.evaluate(n=>document.activeElement===n &&
+        (getComputedStyle(n).outlineStyle==='none'||parseFloat(getComputedStyle(n).outlineWidth)===0)),
+      'dialog returns focus without an overview ring: '+name);
+    };
+    await btn(p,'查看照片 1').tap();await story(p,3,0);
+    await btn(p,'关闭').tap();await p.locator('.moment-viewer').waitFor({state:'detached'});
+    await quietInvoker('查看照片 1');
+    await btn(p,'编辑这个瞬间').tap();await p.locator('.moment-editor').waitFor();
+    await btn(p,'取消').tap();await p.locator('.moment-editor').waitFor({state:'detached'});
+    await quietInvoker('编辑这个瞬间');
+    // Keyboard activation and native Escape still work and return to the
+    // same invoker; removal is styling only, not a modality tracker.
+    await btn(p,'查看照片 1').focus();await p.keyboard.press('Enter');await story(p,3,0);
+    await p.keyboard.press('Escape');await p.locator('.moment-viewer').waitFor({state:'detached'});
+    await quietInvoker('查看照片 1');
     await btn(p,'查看照片 1').click();await story(p,3,0);await viewerLayout(p);await capture('viewer-photo',p.locator('.moment-viewer'));
     await exerciseFooterTap(p,ctx,browser.browserType().name());
     await tapPhoto(p,'prev');await story(p,3,0);

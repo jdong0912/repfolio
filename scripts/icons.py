@@ -1,13 +1,20 @@
 from pathlib import Path
+from bisect import bisect_right
 import math
 import struct
 import zlib
 
-# Probe D (蓝底反白), from the approved 100 × 100 vector artwork.
+# Silver Ink A (雾银 A), with the device-tested palette and approved 100 × 100 geometry.
 # These asymmetric six-point faces are intentional. The tile itself is square;
 # the launcher, not the artwork, supplies any rounded mask or system finish.
-BACKGROUND = (24, 60, 157)  # #183C9D
-WHITE = (255, 255, 255)
+INK = (31, 40, 56)  # #1f2838
+# Broad diagonal highlight derived from the silver calendar header. These
+# stops and the interpolation weights match the accepted home-screen probe.
+SILVER_STOPS = (0.0, 0.28, 0.46, 0.66, 0.82, 1.0)
+SILVER_COLORS = (
+    (247, 248, 250), (233, 237, 243), (245, 247, 250),
+    (191, 204, 221), (233, 237, 243), (220, 227, 237),
+)
 FACES = (
     ((15, 39), (29, 33), (33, 33), (33, 71), (19, 77), (15, 77)),
     ((41, 23), (55, 17), (59, 17), (59, 74), (45, 80), (41, 80)),
@@ -33,8 +40,20 @@ def clip(points, axis, bound, keep_above):
     return out
 
 
+def silver_at(x, y, size):
+    t = .68 * (x / (size - 1)) + .32 * (y / (size - 1))
+    i = min(len(SILVER_STOPS) - 2, bisect_right(SILVER_STOPS, t) - 1)
+    lo, hi = SILVER_STOPS[i:i + 2]
+    return tuple((b - a) / (hi - lo) * (t - lo) + a
+                 for a, b in zip(SILVER_COLORS[i], SILVER_COLORS[i + 1]))
+
+
 def raster(size):
-    pixels = bytearray(BACKGROUND) * (size * size)
+    pixels = bytearray(size * size * 3)
+    for y in range(size):
+        for x in range(size):
+            i = (y * size + x) * 3
+            pixels[i:i + 3] = bytes(round(c) for c in silver_at(x, y, size))
     for face in FACES:
         points = [(x * size / 100, y * size / 100) for x, y in face]
         for x in range(math.floor(min(p[0] for p in points)), math.ceil(max(p[0] for p in points))):
@@ -43,14 +62,17 @@ def raster(size):
             for y in range(math.floor(top), math.ceil(bottom)):
                 polygon = clip(clip(strip, 1, y, True), 1, y + 1, False)
                 area = abs(sum(a[0]*b[1] - b[0]*a[1] for a, b in zip(polygon, polygon[1:] + polygon[:1]))) / 2
-                coverage = min(1, area)
+                # The approved mock uses the original geometric 8-bit
+                # coverage mask, keeping exact edges at every size.
+                coverage = round(min(1, area) * 255) / 255
                 i = (y * size + x) * 3
-                pixels[i:i + 3] = bytes(round(bg + coverage * (fg - bg)) for bg, fg in zip(BACKGROUND, WHITE))
+                pixels[i:i + 3] = bytes(round(bg * (1 - coverage) + fg * coverage)
+                                         for bg, fg in zip(silver_at(x, y, size), INK))
     return pixels
 
 
 def filtered_rows(pixels, stride):
-    """Lossless RGB PNG filters used for the device-tested Probe D export."""
+    """Lossless RGB PNG filters used for deterministic icon exports."""
     previous = bytes(stride)
     rows = bytearray()
     for i in range(0, len(pixels), stride):
