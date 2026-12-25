@@ -12,7 +12,7 @@ function turnClockwise(jpeg) {
 export async function photoCompressionFlow({browser,options,open,openBackup,pick,saved,exportBackup}) {
   const ctx=await testDevice(browser,options);
   try {
-    const p=await open(ctx);await button(p,'历程').click();
+    const p=await open(ctx);await button(p,'历程').click();await button(p,'瞬间').click();
     const raw=await p.evaluate(()=>{
       function make(w,h,format,pattern) {
         const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -109,7 +109,7 @@ export async function photoCompressionFlow({browser,options,open,openBackup,pick
     const fresh=await testDevice(browser,options);
     try {
       const r=await open(fresh);await openBackup(r);await pick(r,first.bytes);await button(r,'确认导入').click();await saved(r);
-      await r.reload();await r.locator('body[data-offline=ready]').waitFor();await button(r,'历程').click();
+      await r.reload();await r.locator('body[data-offline=ready]').waitFor();await button(r,'历程').click();await button(r,'瞬间').click();
       await button(r,'编辑这个瞬间').click();assert.deepEqual(await sizes(r),draftSizes);
       await button(r,'后移第 1 项').click();assert.deepEqual(await sizes(r),[draftSizes[1],draftSizes[0],...draftSizes.slice(2)]);
       await button(r,'移除第 1 项').click();assert.deepEqual(await sizes(r),[draftSizes[0],...draftSizes.slice(2)]);

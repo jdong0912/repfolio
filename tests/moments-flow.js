@@ -282,17 +282,18 @@ async function setSyntheticGym(p, renamed=false) {
       else d.gyms.push({id:'test-gym',name,city,cover_image:null});
     });
   },{renamed,originalGym});
-  await p.reload();await p.locator('body[data-offline=ready]').waitFor();await btn(p,'历程').click();
+  await p.reload();await p.locator('body[data-offline=ready]').waitFor();await btn(p,'历程').click();await btn(p,'瞬间').click();
 }
 
 export async function momentsFlow({browser,options,open,openBackup,pick,saved,exportBackup}) {
   const ctx=await testDevice(browser,options);
   try {
-    const p=await open(ctx);await btn(p,'历程').click();
-    await p.getByRole('region',{name:'瞬间',exact:true}).getByRole('heading',{name:'瞬间',exact:true}).waitFor();
+    const p=await open(ctx);await btn(p,'历程').click();await btn(p,'瞬间').click();
+    await p.getByRole('region',{name:'瞬间',exact:true}).waitFor({state:'attached'});
+    await btn(p,'添加瞬间').waitFor();
     const initial=await snapshot(p);assert(!initial.data.moments);
     const capture=async(name,loc)=>{if(process.env.MOMENT_SCREENSHOTS) await loc.screenshot({path:process.env.MOMENT_SCREENSHOTS+'/'+name+'.png'});};
-    await capture('empty',p.locator('.moment-album'));
+    await capture('empty',p.locator('#journey-view'));
     const images=await p.evaluate(()=>{
       return [[195,240,'#687954'],[240,160,'#ae7148'],[250,180,'#475d74'],[201,240,'#627078']].map(([w,h,col])=>{
         const c=document.createElement('canvas');c.width=w;c.height=h;
@@ -383,10 +384,10 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
     {const item=backup.snapshot.data.moments[0].items.at(-1);assert.deepEqual(Buffer.from(await backup.snapshot.media.get(item.path).arrayBuffer()),video);}
     const fresh=await testDevice(browser,options);
     try {const restored=await open(fresh);await openBackup(restored);await pick(restored,backup.bytes);
-      await btn(restored,'确认导入').click();await saved(restored);await btn(restored,'历程').click();
+      await btn(restored,'确认导入').click();await saved(restored);await btn(restored,'历程').click();await btn(restored,'瞬间').click();
       assert.deepEqual((await snapshot(restored)).data,backup.snapshot.data);
     } finally {await fresh.close();}
-    await btn(p,'历程').click();await btn(p,'编辑这个瞬间').click();await btn(p,'删除这个瞬间').click();
+    await btn(p,'历程').click();await btn(p,'瞬间').click();await btn(p,'编辑这个瞬间').click();await btn(p,'删除这个瞬间').click();
     await btn(p,'取消').click();assert.equal((await snapshot(p)).paths.length,8);
     await btn(p,'删除这个瞬间').click();await btn(p,'删除瞬间').click();await saved(p);
     console.log('Moment creation/edits/gallery/complete ZIP',engine,'verified video:',ext);
