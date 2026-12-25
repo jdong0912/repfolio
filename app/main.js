@@ -276,7 +276,7 @@ async function start() {
     current, commit: commitWorkout, showRecords: view.showRecords, refreshCatalog: () => list.refresh(),
   });
 
-  const plans = mountPlans(document.getElementById('plans-view'), current, commitLinks);
+  const plans = mountPlans(document.getElementById('plans-view'), current, commitLinks, plan=>workouts.openPlanWorkout(plan));
 
   inbox = mountInbox({ current, commit: (mutate) => commit(mutate, false, true) });
 

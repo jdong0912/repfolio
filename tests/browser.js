@@ -2094,6 +2094,11 @@ const scenarios = {
     console.log('history-only movement: restore, display, isolation, and round trip passed');
   },
   async workoutData() {
+    const {planTrainingFlow}=await import('./plan-training-flow.js');
+    await planTrainingFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,async connect(context) {
+      networkDown=false;
+      if(engine===chromium)await context.setOffline(false);
+    }});
     const { dayOrderFlow } = await import('./day-order-flow.js');
     await dayOrderFlow({browser, options, open, openBackup, exportBackup, pick, saved});
     await workoutFlow({
