@@ -114,15 +114,15 @@ export async function workoutCalendarFlow({
       await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
       assert.deepEqual(await tabLabels(), ['训练', '计划', '动作库', '健身房', '历程', '更多']);
       assert.equal(await p.locator('#records-current').isVisible(), true);
-      // Decorative discs and the shared month capsule must leave the full
+      // The month artwork and decorative discs must leave the full
       // button hittable, including the space beyond the painted edge.
-      const targets = await p.locator('.workout-create, .workout-month-step').evaluateAll(nodes =>
+      const targets = await p.locator('.workout-create, .workout-month-jump, .workout-month-step').evaluateAll(nodes =>
         nodes.map(node => {
           const { left, top, width, height } = node.getBoundingClientRect();
           return width >= 44 && height >= 44 && [2, height / 2, height - 2].every(y =>
             node.contains(document.elementFromPoint(left + width / 2, top + y)));
         }));
-      assert.deepEqual(targets, [true, true, true], 'create and both month buttons keep their hit areas');
+      assert.deepEqual(targets, [true, true, true, true], 'create, jump and both month steps keep their hit areas');
       // A centered font line box did not center its visible arrow. Check the
       // drawn paths against the capsule axis, not the size of their wrappers.
       const carets = await p.locator('.workout-month-nav').evaluate(nav => {
@@ -229,6 +229,11 @@ export async function workoutCalendarFlow({
         assert(pressed.fill < ordinary.fill && pressed.contrast >= 8 && ordinary.contrast >= 8, key);
       }
       await badge.tap();
+      const numberFill = cell => cell.locator('.workout-day-number').evaluate(n => getComputedStyle(n).backgroundColor);
+      assert.notEqual(await numberFill(badge), await numberFill(day(p, '2028-02-04')),
+        'selection emphasizes the day number independently of session labels');
+      if (width === 390) assert.notEqual(await numberFill(badge), await numberFill(currentDay(p)),
+        'the selected number stays distinct from today');
       const selectionInk = cell => cell.evaluate(n => [getComputedStyle(n).backgroundColor, getComputedStyle(n).boxShadow]);
       assert.deepEqual(await selectionInk(badge), ['rgb(245, 246, 248)', 'rgb(100, 125, 168) 0px 0px 0px 1px inset']);
       assert.equal((await selectionInk(day(p,'2028-02-04')))[1], 'none');

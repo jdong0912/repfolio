@@ -169,6 +169,26 @@ export function dateLabel(date) {
   return year + ' 年 ' + month + ' 月 ' + day + ' 日';
 }
 
+// Two bundles of lane markings cross at the bend. The artwork is static
+// and independent of workout data, even when the month is empty.
+function monthTrack() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'workout-month-track');
+  svg.setAttribute('viewBox', '0 0 400 88');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  for (const curve of [
+    i => `M${42 + i * 4} 100 C175 ${107 - 6 * i} 222 ${-132 + 9 * i} 430 ${34 + 3 * i}`,
+    i => `M${30 + i * 7} 102 C224 ${119 - i * 2} 178 ${-31 + i * 6} ${348 + i * 7} -16`,
+  ]) {
+    const lanes = document.createElementNS(svg.namespaceURI, 'path');
+    lanes.setAttribute('d', Array.from({ length: 19 }, (_, i) => curve(i)).join(' '));
+    svg.append(lanes);
+  }
+  return svg;
+}
+
 export function workoutCalendar({ selected, today, workouts, rules, dayOrder, onOrder, onDelete, initialSaving=false, onSelect, onOpen }) {
   const entries = groupWorkoutDates(workouts, dayOrder);
   let anchorDay = parts(selected)[2];
@@ -176,10 +196,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
   monthTitle.id = 'workout-month-title';
   const monthLabel = el('span');
   monthLabel.setAttribute('aria-live', 'polite');
-  const monthChevron = el('span', 'workout-month-chevron');
-  monthChevron.setAttribute('aria-hidden', 'true');
   const monthButton = button(monthLabel, chooseMonth, 'workout-month-jump');
-  monthButton.append(monthChevron);
   monthButton.setAttribute('aria-haspopup', 'dialog');
   monthTitle.append(monthButton);
   const changeMonth = delta => {
@@ -202,7 +219,8 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
   };
   const prev = step(-1, '上个月');
   const next = step(1, '下个月');
-  const heading = el('div', 'workout-month-heading', monthTitle,
+  const track = monthTrack();
+  const heading = el('div', 'workout-month-heading', track, monthTitle,
     el('div', 'workout-month-nav', prev, next));
   const weekdays = el('tr');
   for (const label of labels) {
@@ -301,7 +319,12 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
     manage.classList.toggle('day-manage-done',managing);
     manage.replaceChildren(managing?'完成':listEditIcon());
     rows.replaceChildren();
-    if(!sessions.length){rows.append(hint('这天没有训练记录。'));return;}
+    if (!sessions.length) {
+      const empty = hint('这天没有训练记录。');
+      empty.append(track.cloneNode(true));
+      rows.append(empty);
+      return;
+    }
     if(!managing){
       for(const session of sessions){const row=workoutRecordRow(session,onOpen);row.disabled=saving;rows.append(row);}
       return;
@@ -330,7 +353,8 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
 
   function renderMonth() {
     const [year, month] = parts(selected);
-    monthLabel.textContent = year + ' 年 ' + month + ' 月';
+    monthLabel.replaceChildren(el('span', 'workout-year', year + ' 年 '),
+      el('span', 'workout-month-value', month), ' 月');
     monthButton.setAttribute('aria-label', monthLabel.textContent + '，选择年月');
     cal.dataset.month = selected.slice(0, 7);
     prev.disabled = shiftWorkoutMonth(selected, -1) === null;

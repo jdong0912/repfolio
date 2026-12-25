@@ -1,12 +1,32 @@
+#records-view .heading:has(.cardio-landing-tools) { margin-bottom: 2px; }
 .workout-calendar {
   --cardio-badge-fill: #e5f4ee; --cardio-badge-selected: #cdebdc;
+  /* Spend only the gutter outside the safe area on wider date labels. */
+  --grid-bleed: clamp(0px, calc(18px - max(env(safe-area-inset-left), env(safe-area-inset-right))), 14px);
   padding-block: 0 24px;
 }
-.workout-month-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.workout-month-title { font-size: 1.23rem; font-weight: 670; letter-spacing: -.016em; margin: 0; }
-.workout-month-jump { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-weight: inherit; text-align: left; }
-.workout-month-chevron {
-  width: 7px; height: 7px; margin-top: -3px; border: solid var(--gray); border-width: 0 1.5px 1.5px 0;
+.workout-month-heading {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px 8px 19px; border-radius: 22px; color: white;
+  background: radial-gradient(ellipse at 58% 105%, #53adff, transparent 47%),
+    linear-gradient(115deg, #0c193d, #173b97 39%, #235aff 69%, #322b9a);
+}
+.workout-month-track {
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
+  stroke: #c7faff; stroke-width: .9; opacity: .9;
+  mask-image: linear-gradient(100deg, transparent 21%, black 56%, #0003 93%);
+}
+.workout-month-track path:first-child { opacity: .48; }
+.workout-month-title { font-size: 1.1rem; font-weight: 650; margin: 0; }
+.workout-month-jump {
+  display: flex; align-items: center; min-height: 64px; font-weight: inherit; text-align: left;
+}
+.workout-year { display: block; font-size: .8rem; letter-spacing: .09em; color: #d1e1ff; }
+.workout-month-value { font-size: 2.35rem; line-height: 1.1; letter-spacing: -.045em; font-weight: 730; }
+.workout-month-jump > span::after {
+  content: ''; display: inline-block; margin: 0 4px .22em .65em;
+  width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.7px 1.7px 0;
   transform: rotate(45deg);
 }
 .workout-month-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; }
@@ -27,30 +47,28 @@
 .workout-month-nav::before {
   content: '';
   position: absolute;
-  inset: 5px 0;
+  inset: 3px 0;
   pointer-events: none;
   z-index: -1;
-  border-radius: 18px;
-  background: linear-gradient(#d7dfec, #d7dfec) center / 1px 14px no-repeat var(--well);
+  border-radius: 22px;
+  background: linear-gradient(#ffffff61, #ffffff61) center / 1px 16px no-repeat #0d20658c;
+  box-shadow: inset 0 0 0 1px #ffffff47;
 }
 .workout-month-step {
-  display: grid; place-items: center; width: 44px; height: 44px; color: var(--blue);
+  display: grid; place-items: center; width: 44px; height: 44px; color: white;
 }
 .workout-month-step:disabled { opacity: .3; }
 .workout-month-caret {
   width: .5rem; height: .75rem; fill: none;
   stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-/* Spend the page gutter on dates, not on shorter names. Reclaim only space
-   outside the safe area; the heading and detail rows keep their own insets. */
 .workout-month-grid {
-  --grid-bleed: clamp(0px, calc(18px - max(env(safe-area-inset-left), env(safe-area-inset-right))), 14px);
-  touch-action: pan-y pinch-zoom; border-collapse: separate; border-spacing: 2px 3px; margin-top: 4px; table-layout: fixed;
-  background: linear-gradient(#e7e9ed, #e7e9ed) center 29px / calc(100% - 4px) 1px no-repeat;
+  touch-action: pan-y pinch-zoom; border-collapse: separate; border-spacing: 2px 3px; margin-top: 5px; table-layout: fixed;
+  background: linear-gradient(#e7e9ed, #e7e9ed) center 30px / calc(100% - 4px) 1px no-repeat;
   margin-inline: calc(0px - var(--grid-bleed)); width: calc(100% + 2 * var(--grid-bleed));
 }
 .workout-month-grid th {
-  color: var(--gray); font-size: .75rem; font-weight: 600; text-align: center; height: 26px; padding-bottom: 3px;
+  color: #5c6c89; font-size: .75rem; font-weight: 600; text-align: center; height: 26px; padding-bottom: 3px;
 }
 .workout-month-grid tbody tr + tr td {
   background: linear-gradient(#eef1f6, #eef1f6) top / 100% 1px no-repeat;
@@ -58,19 +76,23 @@
 .workout-month-grid td { padding: 0; vertical-align: top; }
 .workout-day,
 .workout-day-muted {
-  display: block; width: 100%; min-width: 0; min-height: 74px; border-radius: 10px; padding: 3px 1px;
-  font-size: .82rem; font-weight: 550; font-variant-numeric: tabular-nums; text-align: center;
+  display: block; width: 100%; min-width: 0; min-height: 62px; border-radius: 13px; padding: 4px 1px;
+  font-size: .88rem; font-weight: 550; font-variant-numeric: tabular-nums; text-align: center;
 }
 .workout-day { display: flex; flex-direction: column; align-items: center; padding-bottom: 5px; }
+/* Only reserve the space for a second label between weeks. The last
+   week can use the gap above the detail panel, and still grows to fit. */
+.workout-month-grid tbody tr:last-child :is(.workout-day, .workout-day-muted) { min-height: 46px; }
 .workout-day[aria-pressed="true"] {
   /* An inset stroke marks selection independently of either workout tint. */
   background: #f5f6f8; box-shadow: inset 0 0 0 1px #647da8;
 }
 .workout-day-number {
-  display: grid; place-items: center; height: 21px; min-width: 21px; font-weight: 500; border-radius: 50%;
+  display: grid; place-items: center; height: 21px; font-weight: 600; border-radius: 12px; min-width: 28px;
 }
+.workout-day[aria-pressed="true"] .workout-day-number { background: #142959; color: white; }
 .workout-day[aria-current="date"] .workout-day-number { background: var(--blue); color: #fff; font-weight: 650; }
-.workout-day-muted { color: #9da3ae; font-weight: 450; line-height: 21px; }
+.workout-day-muted { color: #a8b2c4; font-weight: 450; line-height: 21px; }
 .workout-day-summaries { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 100%; min-width: 0; margin-top: 3px; }
 /* Fixed precomposited tints keep opacity and contrast predictable across the two day surfaces. */
 [data-workout-color="blue"] { --strength-badge-fill: #b6c8ff; --strength-badge-selected: #a7bcfa; }
@@ -96,8 +118,12 @@
 .workout-color-sample svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .workout-day-session {
   display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding-inline: 0; border-radius: 5px; background: var(--strength-badge-fill); color: #18212e;
-  font-size: .6875rem; letter-spacing: 0; font-weight: 650; line-height: 15px;
+  padding-inline: 0; border-radius: 6px; background: var(--strength-badge-fill); color: #18212e;
+  box-shadow: inset 0 4px 8px #ffffff30;
+  /* Keep wide Latin capitals within a seven-column cell on systems
+     with wide UI fonts. iOS continues to use its native system face. */
+  font-family: 'Liberation Sans', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  font-size: .6875rem; letter-spacing: 0; font-weight: 650; line-height: 16px;
 }
 .workout-day-session[data-cardio] {
   justify-self: center; max-width: 100%; padding-inline: 5px; border-radius: 8px;
@@ -115,11 +141,34 @@
 .workout-day[aria-pressed="true"] .workout-day-session { background: var(--strength-badge-selected); }
 .workout-day[aria-pressed="true"] .workout-day-session[data-cardio] { background: var(--cardio-badge-selected); }
 .workout-day-more { color: var(--gray); font-size: .63rem; line-height: 10px; }
-.workout-day-results { margin-top: 13px; border-top: 1px solid var(--line); }
+.workout-day-results {
+  margin: 6px calc(0px - min(8px, var(--grid-bleed))) 0;
+  padding: 4px 10px 6px; border-radius: 22px;
+  background: linear-gradient(155deg, #edf4ff, #f7f9fe 72%);
+  box-shadow: inset 0 0 0 1px #1a469411;
+}
+.workout-day-results .workout-day-heading { font-size: 1.05rem; margin: 0; letter-spacing: -.015em; }
+.workout-day-results .day-results-header { min-height: 44px; }
+.workout-records > .workout-record { border: 0; }
+.workout-records > .workout-record + .workout-record {
+  background: linear-gradient(#dae3f2, #dae3f2) top right / calc(100% - 48px) 1px no-repeat;
+}
+.workout-day-results .workout-record :is(.strength-glyph, .cardio-glyph) {
+  background-image: linear-gradient(#ffffffb3, transparent);
+  border-radius: 12px;
+  box-shadow: 0 2px 6px #1e397910, inset 0 0 0 1px #fff;
+}
+.workout-day-results .workout-record-name { font-weight: 650; }
+.workout-day-results .workout-record-facts { color: #516078; }
 .workout-day-heading { margin: 13px 0 2px; font-size: 1rem; font-weight: 680; }
+.workout-day-results:has(.hint) { position: relative; isolation: isolate; overflow: hidden; }
+.workout-day-results .workout-month-track {
+  stroke: #538aec; opacity: .7; mask-image: linear-gradient(90deg, transparent 51%, black);
+  transform: scaleY(-1);
+}
 .workout-day-results .hint {
-  margin: 9px 0;
-  font-size: .86rem;
+  margin: 0 0 9px;
+  color: #566784; font-size: .86rem;
 }
 
 .workout-record {
@@ -146,6 +195,17 @@
 }
 .workout-record[data-kind="strength"] .workout-record-facts > :not(.workout-record-gym) {
   white-space: nowrap;
+}
+
+/* Keep more of the selected day above the fold on short displays. */
+@media (max-height: 880px) {
+  .workout-month-heading { padding-block: 4px; border-radius: 18px; }
+  .workout-month-jump { min-height: 56px; }
+  .workout-month-value { font-size: 1.9rem; }
+  .workout-day, .workout-day-muted { min-height: 51px; padding-top: 3px; }
+  .workout-day-session { line-height: 15px; }
+  .workout-day-results { margin-top: 4px; padding-block: 2px 5px; }
+  .workout-records > .workout-record { min-height: 58px; }
 }
 
 .day-results-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
