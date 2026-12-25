@@ -483,7 +483,9 @@ async function muscleFilterFlow() {
     };
     const checkRow = async (subtitle) => {
       assert.equal(await row.count(), 1);
-      assert.equal(await row.locator('.title').innerText(), 'Synthetic Pec Deck');
+      assert.equal((await row.locator('.title').innerText()).trim().replace(/\s+/g, ' '), 'SYNTHETIC Pec Deck');
+      assert.equal(await row.locator('.title').textContent(), 'Synthetic Pec Deck');
+      assert.equal(await row.locator('.library-brand').textContent(), 'Synthetic');
       assert.equal(await row.locator('.sub').innerText(), subtitle);
       assert.equal(await row.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').length), 3);
       assert.equal(await row.locator('.arrow').count(), 1);
@@ -498,6 +500,11 @@ async function muscleFilterFlow() {
     }
     await checkRow('夹胸 / 反向飞鸟');
     await expectBodyweight();
+    const standalone = p.locator('#rows [data-action-ids="free"]');
+    assert.equal(await standalone.locator('.title').innerText(), '独立肩部动作');
+    assert.equal(await standalone.locator('.library-brand').count(), 0);
+    const compactHeight = (await standalone.boundingBox()).height;
+    assert(compactHeight >= 44 && compactHeight < (await row.boundingBox()).height);
     await choose('部位', '胸');
     await checkRow('夹胸');
     assert.equal(await bodyweight.count(), 0);
@@ -1231,11 +1238,12 @@ async function createFlow(width = 320) {
     assert.equal(await title.textContent(),'合成品牌 ' + machineName);
     const wraps = await title.evaluate(n=>{
       const range = document.createRange();
-      range.selectNodeContents(n);
+      range.selectNodeContents(n.lastChild);
       return new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size;
     });
     assert(wraps > 1,'noted machine label wraps naturally without a marker');
-    assert.equal(await title.evaluate(n=>n.childElementCount),0);
+    assert.deepEqual(await title.evaluate(n => [...n.children].map(child => child.className)), ['library-brand']);
+    assert.equal(await title.locator('.library-brand').evaluate(n => getComputedStyle(n).display), 'block');
     if(process.env.REPFOLIO_CREATE_SHOTS) await machine.screenshot({
       path:process.env.REPFOLIO_CREATE_SHOTS+'/noted-row-'+browser.browserType().name()+'-'+width+'.png',
     });
