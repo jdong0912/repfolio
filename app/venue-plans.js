@@ -458,6 +458,8 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas,openPla
     root.replaceChildren(header);
     const more=button('⋯',()=>planMenu(plan),'plan-more');more.setAttribute('aria-label','方案操作');more.setAttribute('aria-haspopup','dialog');
     root.append(el('div','plan-day-intro',el('div','heading',title,more),overview(plan,data)));
+    const start=button('开始训练',()=>openPlanWorkout(plan),'primary venue-start-workout');
+    start.disabled=!plan.items.length;root.append(start);
     const tools=el('div','plan-heading-group',el('h3','','训练项'));
     if(plan.items.length>1){const sort=button(sortIcon(),()=>reorder(plan),'plan-sort-trigger');sort.setAttribute('aria-label','排序');tools.append(sort);}
     root.append(el('div','plan-section plan-columns venue-detail-columns',tools,el('span','plan-column-label','热身'),el('span','plan-column-label','正式')));
@@ -465,8 +467,6 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas,openPla
     const directory=venuePlanCandidates(data,null);
     plan.items.forEach((item,i)=>root.append(itemRow(data,media,plan,item,i,directory,()=>itemEditor(plan,item))));
     root.append(addRow('添加训练项',()=>addItem(plan)));
-    const start=button('开始训练',()=>openPlanWorkout(plan),'primary venue-start-workout');
-    start.disabled=!plan.items.length;root.append(start);
   }
   return {render,suspend,reset(){suspend();planId=null;}};
 }
