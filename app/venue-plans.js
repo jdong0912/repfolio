@@ -36,7 +36,7 @@ const glyph = (path) => {
 const location = label => el('div','venue-location',glyph('M12 22C9 19 4.5 14 4.5 9.5A7.5 7.5 0 1 1 19.5 9.5C19.5 14 15 19 12 22ZM9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5'),el('span','',label));
 const keyOf = workoutActionKey;
 
-export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
+export function mountVenuePlans(root,current,commit,{refresh,switchIdeas,openPlanWorkout}) {
   let planId=null;
   const plans=()=>current().data.training_plans??[];
   const scroller=root.closest('main');
@@ -464,6 +464,8 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
     const directory=venuePlanCandidates(data,null);
     plan.items.forEach((item,i)=>root.append(itemRow(data,media,plan,item,i,directory,()=>itemEditor(plan,item))));
     root.append(addRow('添加训练项',()=>addItem(plan)));
+    const start=button('开始训练',()=>openPlanWorkout(plan),'primary venue-start-workout');
+    start.disabled=!plan.items.length;root.append(start);
   }
   return {render,suspend,reset(){suspend();planId=null;}};
 }

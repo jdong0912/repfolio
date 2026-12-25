@@ -1,3 +1,5 @@
+import { openPlanTraining } from './plan-training.js';
+import { workoutFromPlan } from './plan-training-model.js';
 import { mountCardio } from './cardio.js';
 import { button, removeButton, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
 import { mountCatalog, catalogSearch } from './list.js';
@@ -30,6 +32,7 @@ const icons = {
   chevron: 'm6 9 6 6 6-6',
   more: 'M4 12h.1m7.9 0h.1m7.9 0h.1',
   grip: 'M9 5h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 19h.1m5.9 0h.1',
+  plan: 'M5 4h14v16H5zm3 4h8m-8 4h8m-8 4h5',
   strength: 'M3 8v8m4-10v12m10-12v12m4-10v8M7 12h10',
 };
 function icon(name) {
@@ -98,7 +101,7 @@ const movementDescription = entry => {
 
 // A type is a creation command, not a draft or a stored field. Only a chosen
 // command may enter the existing write queue.
-function workoutTypePicker(choose, createCardio) {
+function workoutTypePicker(choose, createCardio, startPlan) {
   const trigger = button('＋', null, 'workout-create');
   trigger.setAttribute('aria-label', '新建训练');
   trigger.setAttribute('aria-expanded', 'false');
@@ -132,6 +135,7 @@ function workoutTypePicker(choose, createCardio) {
   }
   for (const type of [
     { name: '力量训练', glyph: 'strength', choose: () => choose(createWorkout) },
+    { name: '基于方案', glyph: 'plan', choose: startPlan },
     { name: '有氧', glyph: 'time', choose: createCardio },
   ]) {
     const option = button(el('span', '', icon(type.glyph), type.name), () => {
@@ -578,13 +582,40 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
     enqueue((data) => (data.workouts ??= []).push(w), { after: () => enter(w) });
   }
 
+  // Both launch surfaces use this exact controller and the existing workout
+  // queue, then open an ordinary stopped-session editor after commit.
+  let planLaunch=null;
+  const canLaunchPlan=()=>!opened&&!cardio.active()&&!failure&&!writing&&!jobs.length;
+  function openPlanWorkout(plan=null) {
+    if(planLaunch?.open||document.querySelector('dialog[open]'))return;
+    if(!canLaunchPlan()) {
+      sheet('请先返回训练','关闭','view').body.append(hint('请先完成当前训练记录的编辑或保存，再创建训练'));
+      return;
+    }
+    const dialog=openPlanTraining({
+      current,plan,
+      create:async(expected,selections,acceptedMissingGym)=>{
+        if(!canLaunchPlan())throw new Error('请先完成当前训练记录的编辑或保存');
+        let session;
+        await enqueue(data=>{
+          session=workoutFromPlan(data,expected,selections,acceptedMissingGym);
+          (data.workouts??=[]).push(session);
+        },{sheetError:true});
+        return session;
+      },
+      enter:session=>{showRecords();enter(session);},
+    });
+    planLaunch=dialog;
+    dialog.addEventListener('close',()=>{if(planLaunch===dialog)planLaunch=null;},{once:true});
+  }
+
   function metadata(w, group) {
     const panel = sheet(group === 'name' ? '训练名称' : '日期与健身房');
     let controls, fields;
     if (group === 'name') {
       const name = input('训练名称', w.name);
       name.name = 'workout-name';
-      name.maxLength = 120;
+      name.maxLength = Math.max(120, w.name.length);
       name.required = true;
       controls = [field('训练名称', name)];
       fields = () => ({ name: name.value.trim() || '训练' });
@@ -1032,7 +1063,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
       opened = null;
       root.classList.remove('workout-open');
       title = el('h1', '', '训练');
-      const typePicker = workoutTypePicker(create, () => enterCardio(cardio.create));
+      const typePicker = workoutTypePicker(create, () => enterCardio(cardio.create), () => openPlanWorkout());
       menuButton = typePicker.trigger;
       disposeTypeMenu = typePicker.dispose;
       const today = localWorkoutDate();
@@ -1110,6 +1141,7 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
   render();
   return {
     openFromGym,
+    openPlanWorkout,
     refresh: () => { if (!root.hidden) render(); },
     transition: () => {
       if (!root.hidden) render();

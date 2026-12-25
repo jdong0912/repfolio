@@ -112,11 +112,11 @@ function capacity(days,title) {
 
 // Editors mutate only a private draft. All successful saves go through the
 // same revision-checked IndexedDB write as the rest of the catalog.
-export function mountPlans(root, current, commit) {
+export function mountPlans(root, current, commit, openPlanWorkout) {
   let mode = 'ideas', dayId = null;
   const ideas = () => current().data.training_ideas ?? [];
   const scroller = root.closest('main');
-  const venues=mountVenuePlans(root,current,commit,{refresh:render,switchIdeas:()=>go(()=>{mode='ideas';dayId=null;})});
+  const venues=mountVenuePlans(root,current,commit,{refresh:render,openPlanWorkout,switchIdeas:()=>go(()=>{mode='ideas';dayId=null;})});
   function go(fn) { fn(); render(); scroller.scrollTop = 0; }
   async function change(before, apply, after) {
     await commit(data => {
