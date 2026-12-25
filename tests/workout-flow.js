@@ -2,7 +2,7 @@ import { testDevice, restartInstalledDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
-import { assertCatalogFilterLayout } from './catalog-filter-layout.js';
+import { assertCatalogFilterLayout, assertWorkoutPickerScrollRail, exerciseWorkoutPickerScrollRail } from './catalog-filter-layout.js';
 import { selectWorkoutDate, workoutCalendarFlow } from './workout-calendar-flow.js';
 import { workoutTypeFlow } from './workout-type-flow.js';
 import { freeWeightFlow } from './free-weight-flow.js';
@@ -69,7 +69,9 @@ export async function workoutFlow({
 
     await click(p, '添加动作');
     await assertCatalogFilterLayout(p,p.locator('dialog[open] .catalog-filters'),4);
+    await exerciseWorkoutPickerScrollRail(p,p.locator('dialog.workout-picker[open]'),browser.browserType().name());
     await click(p, '部位');
+    await assertWorkoutPickerScrollRail(p,p.locator('dialog.workout-picker[open]'),{options:true});
     await click(p, '背');
     await click(p, '健身房');
     await click(p, '测试馆 · 北区');

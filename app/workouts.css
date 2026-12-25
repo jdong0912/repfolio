@@ -431,6 +431,7 @@ html[data-soft-keyboard] #records-view:has(.workout-number input:focus) .workout
 .workout-add-action:disabled { opacity: .4; }
 
 dialog.workout-picker:modal {
+  --picker-end-gutter: max(16px, env(safe-area-inset-right));
   width: min(100%, 620px);
   height: var(--visible-height, 100dvh);
   max-height: var(--visible-height, 100dvh);
@@ -438,14 +439,20 @@ dialog.workout-picker:modal {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));
+  padding: env(safe-area-inset-top) var(--picker-end-gutter) 0 max(16px,env(safe-area-inset-left));
   overflow: hidden;
 }
 .workout-picker > .bar { border: 0; margin: 0; padding: 9px 0; flex: none; }
 .workout-picker > .bar h2 { font-size: 1.85rem; letter-spacing: -.6px; }
 .workout-picker > .body { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 .workout-picker-search { flex: none; }
-.workout-picker-list, .workout-picker-options { overflow: auto; min-height: 0; overscroll-behavior: contain; }
+/* Extend only the scrollport into the sheet gutter. Native overlay
+   indicators stay outside row controls; content keeps its original rail. */
+.workout-picker-list, .workout-picker-options {
+  overflow: auto; min-height: 0; overscroll-behavior: contain;
+  margin-inline-end: calc(-1 * var(--picker-end-gutter));
+  padding-inline-end: var(--picker-end-gutter);
+}
 .workout-picker-list { flex: 1; }
 .workout-picker-footer { flex: none; border-top: 1px solid var(--line); padding: 8px 0 max(8px, env(safe-area-inset-bottom)); }
 .workout-picker-footer .primary { margin: 0; }
