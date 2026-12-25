@@ -66,6 +66,9 @@
   border-radius:18px;
   box-shadow:var(--rim);
 }
+@media (min-width: 420px) and (orientation: portrait) {
+  .plan-capacity { margin-inline:0; padding-inline:14px; }
+}
 .plan-measure { display:inline-flex;align-items:baseline;gap:.23em;white-space:nowrap;font-variant-numeric:tabular-nums; }
 .plan-measure b { font-size:1rem;font-weight:650; }
 .plan-measure small { color:var(--gray);font-size:.78rem; }

@@ -101,6 +101,12 @@
   background: var(--cardio-badge-fill); color: #295c55; font-weight: 550;
 }
 .workout-day-session[data-long] { font-size: .625rem; letter-spacing: -.035em; font-weight: 600; }
+/* Spend the extra width on legibility without changing long-name fitting. */
+@media (min-width: 420px) and (orientation: portrait) {
+  .workout-day, .workout-day-muted { font-size: .94rem; }
+  .workout-month-grid th { font-size: .81rem; }
+  .workout-day-session:not([data-long]) { font-size: .75rem; line-height: 16px; }
+}
 @media (max-width: 350px) {
   .workout-day-session[data-cardio] { padding-inline: 2px; }
 }

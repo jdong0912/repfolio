@@ -262,6 +262,15 @@ export async function workoutCalendarFlow({
         assert.deepEqual(await rowNames(p), [name], 'full name remains available below the calendar');
       }
       await badge.tap();
+      if (width === 390) {
+        await p.setViewportSize({ width: 440, height: 956 });
+        await verifyCalendarDay(mixedDate, 3);
+        await verifyCalendarDay('2028-02-06', 4);
+        const labels = await badge.locator('.workout-day-session').evaluateAll(nodes =>
+          nodes.map(n => parseFloat(getComputedStyle(n).fontSize) >= 12 && n.scrollWidth <= n.clientWidth));
+        assert.deepEqual(labels, [true, true, true], 'short strength and cardio labels fit at large portrait size');
+        await p.setViewportSize({ width, height });
+      }
       if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
         // Keep real CSS width, allow a full-height comparison without scrolling past the month.
         await p.setViewportSize({width,height:width === 390 ? 844 : 780});
