@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fixture } from './fixture.js';
 import { pack } from '../app/archive.js';
+import { createWorkout } from '../app/workout-model.js';
 import { testDevice } from './test-device.js';
 
 export async function gymMomentsFlow({ browser, options, open, openBackup, pick, saved, exportBackup, disconnect, connect }) {
@@ -9,7 +10,11 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
   try {
     const p=await open(ctx), engine=browser.browserType().name();
     const seed=fixture(8);
-    seed.data.gyms.push({id:'b',name:'测试馆',city:'南区'},{id:'empty',name:'空馆'});
+    const longGym={id:'long',name:'合成场馆 · '+ '很长的健身房名称'.repeat(6),
+      city:'合成城市 · '+'很长的地点名称'.repeat(6),notes:'合成备注\n'+'较长的场馆备注'.repeat(8),cover_image:'media/sample.png'};
+    seed.data.gyms.push({id:'b',name:'测试馆',city:'南区'},{id:'empty',name:'空馆'},longGym);
+    (seed.data.workouts ??= []).push({...createWorkout(new Date('2028-01-06T12:00:00Z')),
+      id:'synthetic-gym-history',date:'2028-01-06',gym_id:'g',gym_name:'测试馆'});
     const bits=await p.evaluate(()=>{
       const c=document.createElement('canvas');c.width=240;c.height=160;
       const x=c.getContext('2d');x.fillStyle='#284c77';x.fillRect(0,0,240,160);
@@ -116,15 +121,50 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     await openGym('g',2);
     assert.equal(await detail.locator('.moment-tile,.moment-album').count(),0);
     assert.equal(await p.evaluate(index=>window.momentURLTrace.created.slice(index).filter(r=>r.type==='image/jpeg').length,openedAt),0,'detail creates no Moment preview URLs');
-    for(const width of [320,390,430]){
-      await p.setViewportSize({width,height:720});
-      assert(await detail.evaluate(d=>{
-        const h=d.querySelector('.gym-history-entry'),m=d.querySelector('.gym-moments-entry'),e=d.querySelector('.gym-detail-heading');
-        const r=n=>n.getBoundingClientRect(),a=r(h),b=r(m),c=r(h.querySelector('.arrow')),z=r(m.querySelector('.arrow'));
-        return h.nextElementSibling===m&&m.nextElementSibling===e&&a.height>=44&&b.height>=44&&Math.abs(a.left-b.left)<1&&Math.abs(a.width-b.width)<1&&Math.abs(a.height-b.height)<1&&Math.abs(c.left-z.left)<1&&Math.abs((z.top+z.bottom-b.top-b.bottom)/2)<2&&d.scrollWidth<=d.clientWidth+1;
-      }),'same aligned row geometry and exact position');
-    }
-    await p.setViewportSize({width:390,height:720});
+    // Verify the actual adjacent menu rows, not a detached mock. Their
+    // shared boundary is one CSS pixel (history bottom only); both outer
+    // borders remain one pixel with the same color and no intervening gap.
+    const checkDetailDivider=async(id,historyCount,momentCount,covered)=>{
+      for(const width of [320,390,430]){
+        await p.setViewportSize({width,height:720});
+        await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        const geometry=await detail.evaluate(d=>{
+          const h=d.querySelector('.gym-history-entry'),m=d.querySelector('.gym-moments-entry'),e=d.querySelector('.gym-detail-heading');
+          const r=n=>n.getBoundingClientRect(),a=r(h),b=r(m),c=r(h.querySelector('.arrow')),z=r(m.querySelector('.arrow')),
+            ht=r(h.querySelector('span')),mt=r(m.querySelector('span')),hs=getComputedStyle(h),ms=getComputedStyle(m);
+          const row=(n,s)=>({top:parseFloat(s.borderBlockStartWidth),bottom:parseFloat(s.borderBlockEndWidth),
+            topColor:s.borderBlockStartColor,bottomColor:s.borderBlockEndColor,topStyle:s.borderBlockStartStyle,bottomStyle:s.borderBlockEndStyle,
+            minHeight:parseFloat(s.minHeight),text:n.textContent.trim(),paddingStart:parseFloat(s.paddingInlineStart),paddingEnd:parseFloat(s.paddingInlineEnd)});
+          return {history:row(h,hs),moments:row(m,ms),adjacent:h.nextElementSibling===m&&m.nextElementSibling===e,
+            gap:b.top-a.bottom,heights:[a.height,b.height],rail:[a.left,b.left,ht.left,mt.left],
+            widths:[a.width,b.width],arrowRail:[c.left,z.left],arrowCenters:[(c.top+c.bottom-a.top-a.bottom)/2,(z.top+z.bottom-b.top-b.bottom)/2],
+            textCenters:[(ht.top+ht.bottom-a.top-a.bottom)/2,(mt.top+mt.bottom-b.top-b.bottom)/2],
+            fits:d.scrollWidth<=d.clientWidth+1,cover:!!d.querySelector('.gym-cover img'),notes:!!d.querySelector('.gym-note-text')};
+        });
+        if(process.env.GYM_MOMENT_SCREENSHOTS){
+          await detail.locator('.gym-history-entry').scrollIntoViewIfNeeded();
+          await detail.locator('.gym-moments-entry').scrollIntoViewIfNeeded();
+          await detail.screenshot({path:process.env.GYM_MOMENT_SCREENSHOTS+'/'+engine+'-divider-'+id+'-'+width+'.png'});
+        }
+        assert.deepEqual([geometry.history.top,geometry.history.bottom,geometry.moments.top,geometry.moments.bottom],[1,1,0,1],
+          'single divider thickness '+id+' '+width+': '+JSON.stringify(geometry));
+        assert.equal(geometry.history.topColor,geometry.history.bottomColor);
+        assert.equal(geometry.history.bottomColor,geometry.moments.bottomColor);
+        assert.deepEqual([geometry.history.topStyle,geometry.history.bottomStyle,geometry.moments.bottomStyle],['solid','solid','solid']);
+        assert.deepEqual([geometry.history.text,geometry.moments.text],['训练历史 · '+historyCount,'瞬间 · '+momentCount]);
+        assert.deepEqual([geometry.history.minHeight,geometry.moments.minHeight],[52,52]);
+        assert.deepEqual(geometry.heights,[52,52]);
+        assert.deepEqual([geometry.history.paddingStart,geometry.history.paddingEnd,geometry.moments.paddingStart,geometry.moments.paddingEnd],[0,0,0,0]);
+        assert(geometry.adjacent&&Math.abs(geometry.gap)<1&&Math.max(...geometry.rail)-Math.min(...geometry.rail)<1&&
+          Math.abs(geometry.widths[0]-geometry.widths[1])<1&&Math.abs(geometry.arrowRail[0]-geometry.arrowRail[1])<1&&
+          geometry.arrowCenters.every(y=>Math.abs(y)<2)&&geometry.textCenters.every(y=>Math.abs(y)<2)&&geometry.fits,
+          'same aligned row geometry and exact position: '+JSON.stringify(geometry));
+        assert.equal(geometry.cover,covered);assert.equal(geometry.notes,covered);
+      }
+      await p.setViewportSize({width:390,height:720});
+      console.log('Gym detail single-divider geometry 320/390/430',engine,id);
+    };
+    await checkDetailDivider('g',1,2,false);
     const entry=btn('瞬间 · 2',detail);
     await entry.scrollIntoViewIfNeeded();
     const scroll=await detail.evaluate(d=>d.scrollTop);
@@ -178,6 +218,7 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     await p.keyboard.press('Escape');await entry.waitFor();await released(scoped);assert(await active(globalURLs));
     // Existing equipment management and training history still use the same back path.
     await detail.locator('.gym-history-entry').tap();await detail.locator('.gym-history').waitFor();
+    assert.equal(await detail.locator('.gym-history time[datetime="2028-01-06"]').count(),1);
     await btn('返回',detail).tap();await entry.waitFor();
     await btn('管理器械',detail).tap();await btn('取消',detail).tap();await entry.waitFor();
     await entry.tap();await gallery.waitFor();scoped=await galleryUrls();
@@ -192,10 +233,16 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     await btn('瞬间 · 1',detail).waitFor();await released(scoped);
     await btn('关闭',detail).tap();
     // Empty venue entry is usable and creates nothing.
-    await openGym('empty',0);await btn('瞬间 · 0',detail).tap();
+    await openGym('empty',0);await checkDetailDivider('empty',0,0,false);await btn('瞬间 · 0',detail).tap();
     await gallery.getByText('还没有关联到这家健身房的瞬间',{exact:true}).waitFor();
     assert.equal(await gallery.locator('.moment-tile').count(),0);await noEditors();
     await btn('返回',detail).tap();await btn('关闭',detail).tap();
+    // Long title/city, cover and multiline notes do not shift the row rail
+    // or add a second divider; both zero-count rows remain usable.
+    await openGym('long',0);await checkDetailDivider('long',0,0,true);
+    await detail.locator('.gym-history-entry').tap();await detail.locator('.gym-history').getByText('还没有关联到这家健身房的训练记录。',{exact:true}).waitFor();
+    await btn('返回',detail).tap();await btn('瞬间 · 0',detail).tap();await gallery.waitFor();
+    await noEditors();await btn('返回',detail).tap();await btn('关闭',detail).tap();
     // closeAll can dismiss viewer and gallery together without leaking either owner.
     await openGym('g',2);await btn('瞬间 · 2',detail).tap();scoped=await galleryUrls();
     await gallery.locator('.moment-entry').first().getByRole('button',{name:'查看照片 1',exact:true}).tap();

@@ -262,6 +262,10 @@
   gap: 12px; border-block-start: 1px solid var(--line);
   font-size: .94rem; font-weight: bold;
 }
+/* Adjacent detail rows share the preceding menu's bottom separator. */
+.gym-detail .gym-history-entry + .gym-moments-entry {
+  border-block-start: 0;
+}
 .gym-moments .moment-album { margin-block: 12px 0; }
 .gym-history section + section { margin-block-start: 18px; }
 .gym-history .workout-day-heading { font-size: .92rem; margin: 12px 0 2px; }

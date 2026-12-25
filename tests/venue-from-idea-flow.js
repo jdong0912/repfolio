@@ -78,7 +78,7 @@ export async function venueFromIdeaFlow({browser,options,open,openBackup,pick,sa
       if(!process.env.VENUE_PLAN_TOUCH_SHOTS)return;
       const prior=page.viewportSize();
       try{
-        for(const w of ['setup','draft-empty','editor-or','long-reference','draft-complete','six-slot-draft'].includes(name)?[320,390,430]:[width]){
+        for(const w of ['menu','setup','draft-empty','editor-or','long-reference','draft-complete','six-slot-draft'].includes(name)?[320,390,430]:[width]){
           await page.setViewportSize({width:w,height:844});
           await page.screenshot({path:process.env.VENUE_PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+w+'-from-idea-'+name+'.png'});
         }
@@ -117,9 +117,23 @@ export async function venueFromIdeaFlow({browser,options,open,openBackup,pick,sa
     const baseline=await read();assert.deepEqual(baseline.data,seed.data);
     const unchanged=async()=>assert.deepEqual(await read(),baseline,'draft must never write to IndexedDB');
 
-    await tap('新建训练方案',screen());await shot('menu');
+    await tap('新建训练方案',screen());
+    const creationLabels=panel().locator('.venue-create-option > strong');
+    assert.deepEqual(await creationLabels.allTextContents(),['从零创建','基于思路创建']);
+    assert.deepEqual(await creationLabels.evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).fontWeight)),['500','500']);
+    const title=panel().locator('.bar h2');
+    assert.equal(await title.textContent(),'新建训练方案');
+    assert.equal(await title.evaluate(n=>getComputedStyle(n).fontWeight),'700');
+    await fit();await shot('menu');
     assert(await button('从零创建',panel()).isVisible());
     await tap('基于思路创建',panel());
+    // A separate menu's labels still inherit the usual menu typography; the
+    // new moderate weight applies only to the two creation choices.
+    await tap('训练思路',panel());
+    const ordinary=panel().locator('.menu .venue-source-option > span');
+    assert(await ordinary.count()>0);
+    assert((await ordinary.evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).fontWeight))).every(weight=>weight==='550'));
+    await tap('取消',panel());
     assert.match(await button('训练思路',panel()).innerText(),/当前思路/);
     assert.match(await button('健身房',panel()).innerText(),/未指定健身房/);
     assert(await button('继续编排',panel()).isDisabled());
