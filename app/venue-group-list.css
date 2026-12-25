@@ -2,6 +2,7 @@
    plan rows. Calendar-rule marks stay decorative and never tint the text. */
 .venue-gym-group {
   --venue-avatar:36px;
+  color:#14161b;
   margin-block-start:15px;
 }
 .plan-header + .venue-gym-group {margin-block-start:5px}
