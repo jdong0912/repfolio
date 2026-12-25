@@ -103,14 +103,20 @@ export async function listEditAlignment({browser,options,open,openBackup,pick,sa
           await group.locator('.venue-group-toggle').scrollIntoViewIfNeeded();
           await page.screenshot({path:process.env.REPFOLIO_LIST_EDIT_SCREENSHOTS+'/'+engine+'-'+width+'x'+height+'-venue.png'});
         }
-        if(id==='g'||id==='long-gym'){
+        if(id==='g'||id==='long-gym'||id===''){
           const toggle=btn(group,'管理');await toggle.tap({position:{x:3,y:22}});
           assert.equal(await group.locator('.venue-group-manage-row').count(),groupPlans.length);
           assert.equal(await group.locator('.venue-group-delete').count(),groupPlans.length);
           assert.equal(await group.locator('.list-edit-icon').count(),0);
           await group.locator('.venue-group-delete').first().tap();
           await btn(page.locator('dialog[open]').last(),'取消').tap();
-          await btn(group,'完成').tap();
+          const done=btn(group,'完成');
+          const textCenter=await done.evaluate(button=>{
+            const range=document.createRange();range.selectNodeContents(button);
+            const text=range.getBoundingClientRect();return text.left+text.width/2;
+          });
+          near(textCenter,info.icon.left+info.icon.width/2,'Done label stays on the edit icon axis');
+          await done.tap();
           const restored=await rail(group,'.venue-group-toggle','.venue-group-label','.venue-plan-row .plan-chevron');
           assertRail(restored,'venue restored '+id);
         }
