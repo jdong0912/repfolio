@@ -61,3 +61,28 @@ export function photoURLs() {
     },
   };
 }
+
+// The UI snapshot owns detached IDB bytes. Defer the second, native Blob
+// copy of a moment original until its full-size viewer needs it. Sizes and
+// MIME types are immediately available; the exact bytes remain pinned to
+// this snapshot even if a different window deletes the media row later.
+class DeferredOriginal {
+  #bytes;
+  #blob;
+  constructor(bytes, type) {
+    this.#bytes = bytes;
+    this.size = bytes.byteLength;
+    this.type = type;
+    Object.freeze(this);
+  }
+  materialize() {
+    if (!this.#blob) {
+      this.#blob = new Blob([this.#bytes], { type: this.type });
+      this.#bytes = null;
+    }
+    return this.#blob;
+  }
+}
+
+export const deferOriginal = (bytes, type) => new DeferredOriginal(bytes, type);
+export const mediaBlob = file => file instanceof DeferredOriginal ? file.materialize() : file;

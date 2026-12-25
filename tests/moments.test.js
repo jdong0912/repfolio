@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {empty, validate, references, canImport, remove} from '../app/model.js';
 import {writeMoment, deleteMoment, momentPaths, momentVenue} from '../app/moment-model.js';
-import {pack,unpack} from '../app/archive.js';
+import {pack,unpack,estimateArchive} from '../app/archive.js';
+import {deferOriginal,mediaBlob} from '../app/photos.js';
 import {unzipSync,zipSync} from 'fflate';
 
 const file=(arr,type)=>new Blob([new Uint8Array(arr)],{type});
@@ -63,4 +64,22 @@ test('journal picker stages sequentially against actual stored bytes including p
   calls.length=0;
   assert.equal(await prepareMomentBatch(selection,16,()=>calls.length===0,prepare),null);
   assert.equal(calls.length,1,'cancel while processing: no subsequent file decoded, no partial batch');
+});
+
+test('deferred media snapshots retain exact metadata and bytes and remain packable', async () => {
+  const data=empty(), group=one('pending'), media=blobs(group), path=group.items[0].path;
+  data.moments=[group];
+  const native=media.get(path), bytes=await native.arrayBuffer(), wrapped=deferOriginal(bytes,native.type);
+  media.set(path,wrapped);
+  assert.equal(wrapped.size,native.size);assert.equal(wrapped.type,native.type);
+  assert(!(wrapped instanceof Blob));
+  // Metadata-only capacity and validation do not require a native Blob.
+  validate(data,media);const expected=estimateArchive({data,media});
+  const restored=await unpack(await pack({data,media}),async()=>{});
+  const materialized=mediaBlob(wrapped);
+  assert.equal(materialized,mediaBlob(wrapped),'only one second copy per snapshot asset');
+  assert.deepEqual(await materialized.arrayBuffer(),bytes);
+  assert.deepEqual(await restored.media.get(path).arrayBuffer(),bytes);
+  assert.equal(estimateArchive(restored).total,expected.total);
+  assert.deepEqual(restored.data,data);
 });

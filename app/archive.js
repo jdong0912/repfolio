@@ -9,7 +9,7 @@ import {
 } from './model.js';
 import { momentPath, momentMime, isVideoMoment } from './moment-model.js';
 import { verifyMomentFile } from './moment-media.js';
-import { types, verifyPhoto } from './photos.js';
+import { types, verifyPhoto, mediaBlob } from './photos.js';
 import { isPlanPreference } from './plan-model.js';
 import { schema, readme } from './schema.js';
 
@@ -93,7 +93,7 @@ export async function pack({ data, media, manifest = {} }) {
     hashes[name]=sha;writer.append(name,blob,crc);
   }
   for(const [name,bytes] of Object.entries(files)) await append(name,new Blob([bytes]));
-  for(const [name,blob] of media) await append(name,blob);
+  for(const [name,asset] of media) await append(name,mediaBlob(asset));
   files['manifest.json']=manifestBytes(data,media,manifest,hashes);
   const manifestBlob=new Blob([files['manifest.json']]);
   const {crc}=await fingerprint(manifestBlob,'manifest.json');

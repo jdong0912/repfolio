@@ -1,4 +1,4 @@
-import { load, loadBackupSnapshot, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
+import { loadInitialSnapshot, loadBackupSnapshot, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
 import { library } from './list.js';
 import { mountJourney } from './journey.js';
 import { mountPlans } from './plans.js';
@@ -205,7 +205,7 @@ function views(onChange) {
 }
 
 async function start() {
-  let state = await load();
+  let state = await loadInitialSnapshot();
   const current = () => state;
   const capacity=capacityMonitor(current);
   let timer;
