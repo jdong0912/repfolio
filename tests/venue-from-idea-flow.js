@@ -124,6 +124,28 @@ export async function venueFromIdeaFlow({browser,options,open,openBackup,pick,sa
     const title=panel().locator('.bar h2');
     assert.equal(await title.textContent(),'新建训练方案');
     assert.equal(await title.evaluate(n=>getComputedStyle(n).fontWeight),'700');
+    const priorMenuSize=page.viewportSize();
+    for(const [w,h] of [[320,568],[320,844],[390,844],[430,932]]){
+      await page.setViewportSize({width:w,height:h});
+      const g=await panel().evaluate(e=>{
+        const r=n=>n.getBoundingClientRect().toJSON(),bar=r(e.querySelector('.bar'));
+        const rows=[...e.querySelectorAll('.body > .menu')].map(b=>({box:r(b),icon:r(b.querySelector('svg')),text:r(b.querySelector('strong')),arrow:r(b.querySelector('.plan-chevron'))}));
+        return {bar,rows,overflow:e.scrollWidth-e.clientWidth};
+      });
+      const near=(a,b,note)=>assert(Math.abs(a-b)<=1,note+' at '+w+'x'+h+': '+a+' / '+b);
+      const center=r=>r.top+r.height/2;
+      assert.equal(g.rows.length,2);assert(g.overflow<=1);
+      near(g.rows[0].box.top,g.bar.bottom,'no extra divider-to-row gap');
+      near(g.rows[1].box.top,g.rows[0].box.bottom,'continuous equal row spacing');
+      near(g.rows[0].box.height,g.rows[1].box.height,'equal option heights');
+      for(const row of g.rows){
+        assert(row.box.height>=44&&row.box.left>=0&&row.box.right<=w+1);
+        for(const item of [row.icon,row.text,row.arrow])near(center(item),center(row.box),'centered option content');
+      }
+      for(const part of ['icon','text','arrow'])near(g.rows[0][part].left,g.rows[1][part].left,'aligned option rail '+part);
+      console.log('creation sheet geometry '+browser.browserType().name()+' '+w+'x'+h+': gap '+(g.rows[0].box.top-g.bar.bottom)+', rows '+g.rows.map(r=>r.box.height).join('/'));
+    }
+    await page.setViewportSize(priorMenuSize);
     await fit();await shot('menu');
     assert(await button('从零创建',panel()).isVisible());
     await tap('基于思路创建',panel());

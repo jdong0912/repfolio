@@ -2099,6 +2099,8 @@ const scenarios = {
       networkDown=false;
       if(engine===chromium)await context.setOffline(false);
     }});
+    const {listEditAlignment}=await import('./list-edit-alignment.js');
+    await listEditAlignment({browser,options,open,openBackup,pick,saved});
     const { dayOrderFlow } = await import('./day-order-flow.js');
     await dayOrderFlow({browser, options, open, openBackup, exportBackup, pick, saved});
     await workoutFlow({

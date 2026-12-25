@@ -17,6 +17,21 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
   async function count(p, quantity) {
     await p.waitForFunction((n) => document.querySelectorAll('.workout-record').length === n, quantity);
   }
+  const orderedLabels=['力量训练','有氧','基于方案'];
+  async function assertOrder(p) {
+    const menu=p.locator('.workout-type-menu'),buttons=menu.getByRole('button');
+    assert.equal(await buttons.count(),orderedLabels.length);
+    for(let i=0;i<orderedLabels.length;i++)
+      assert.equal(await buttons.nth(i).and(name(p,orderedLabels[i])).count(),1,'accessible menu order '+orderedLabels[i]);
+    const rects=await buttons.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+    assert(rects.every((r,i)=>r.x>=0&&r.right<=p.viewportSize().width+1&&(!i||r.top>=rects[i-1].bottom-1)),
+      'visual order and fit match accessible order');
+  }
+  async function keyboardOrder(p) {
+    await plus(p).focus();await plus(p).press('Enter');await focused(p,strength(p));await assertOrder(p);
+    await p.keyboard.press('Tab');await focused(p,name(p,'有氧'));
+    await p.keyboard.press('Tab');await focused(p,name(p,'基于方案'));
+  }
 
   try {
     const p = await open(context);
@@ -27,6 +42,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await strength(p).waitFor();
     assert.equal(await plus(p).getAttribute('aria-expanded'), 'true');
     assert.equal(await p.locator('.workout-type-menu button').count(), 3);
+    await assertOrder(p);
     assert.equal(await p.locator('dialog[open]').count(), 0);
     const trigger = await plus(p).boundingBox();
     const menu = await p.locator('.workout-type-menu').boundingBox();
@@ -93,6 +109,38 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await p.reload();
     await openRecords(p);
     await count(p, 2);
+
+    // Menu order remains identical on the small/wide iPhone layouts. The
+    // actual three commands retain their own entry points and write semantics.
+    let quantity=2;
+    for(const [width,height] of [[320,545],[390,844],[430,932]]){
+      await p.setViewportSize({width,height});
+      await plus(p).tap();await assertOrder(p);
+      await name(p,'有氧').tap();
+      await p.getByRole('heading',{name:'选择有氧项目',exact:true}).waitFor();
+      await name(p,'‹ 训练').tap();await count(p,quantity);
+
+      await plus(p).tap();await assertOrder(p);
+      await name(p,'基于方案').tap();
+      const picker=p.locator('dialog.plan-training-picker[open]');
+      await picker.getByRole('heading',{name:'选择训练方案',exact:true}).waitFor();
+      await name(p,'取消').tap();await picker.waitFor({state:'hidden'});
+      await count(p,quantity);
+
+      await keyboardOrder(p);
+      await p.keyboard.press('Enter');
+      await picker.waitFor();await name(p,'取消').tap();await picker.waitFor({state:'hidden'});
+      await count(p,quantity);
+
+      await plus(p).focus();await plus(p).press('Enter');await focused(p,strength(p));await assertOrder(p);
+      await p.keyboard.press('Tab');await focused(p,name(p,'有氧'));
+      await p.keyboard.press('Enter');await p.getByRole('heading',{name:'选择有氧项目',exact:true}).waitFor();
+      await name(p,'‹ 训练').tap();await count(p,quantity);
+
+      await plus(p).focus();await plus(p).press('Enter');await focused(p,strength(p));
+      await p.keyboard.press('Enter');await editor(p).waitFor();
+      await name(p,'返回训练记录').tap();await count(p,++quantity);
+    }
   } finally {
     await connect(context);
     await context.close();
@@ -111,9 +159,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await name(p, '动作库').tap();
     await strength(p).waitFor({ state: 'hidden' });
     assert(await plus(p).isVisible(), 'fallback must consume the covered tab tap');
-    await plus(p).press('Enter');
-    await strength(p).waitFor();
-    await focused(p, strength(p));
+    await keyboardOrder(p);
     await p.keyboard.press('Escape');
     await strength(p).waitFor({ state: 'hidden' });
     await focused(p, plus(p));

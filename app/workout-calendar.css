@@ -126,7 +126,9 @@
 .day-results-header:has(.day-order-trigger:not([hidden])) .workout-day-heading { margin-block: 0; }
 .day-order-trigger { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
 .day-order-trigger[hidden] { display: none; }
-.day-order-trigger svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* The row chevron's 3px padding + 3px margin + 4px half-width is the
+   same 10px trailing rail as a right-aligned 20px icon. Keep the 44px button. */
+.day-order-trigger:not(.day-manage-done) { justify-items:end; }
 .day-order-list { position: relative; margin-block: 6px 0; padding: 0; list-style: none; }
 .day-order-list > li { min-height: 54px; border-block-end: 1px solid var(--line); }
 .day-order-caption { min-width: 0; overflow-wrap: anywhere; }

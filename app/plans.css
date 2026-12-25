@@ -176,6 +176,7 @@
 .venue-item-row .venue-or { margin-inline-start:calc(var(--venue-thumb-size) + 8px); }
 
 /* From-idea creation is transient; selected rows use the normal venue grid. */
+.venue-create-menu > .bar { margin-block-end:0; }
 .venue-create-option { display:grid;grid-template-columns:18px minmax(0,1fr) 12px;gap:12px;align-items:center; }
 .venue-create-option > strong { font-weight:500; }
 .venue-create-option svg { width:18px;height:18px;color:var(--gray); }

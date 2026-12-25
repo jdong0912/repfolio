@@ -134,8 +134,8 @@ function workoutTypePicker(choose, createCardio, startPlan) {
   }
   for (const type of [
     { name: '力量训练', glyph: 'strength', choose: () => choose(createWorkout) },
-    { name: '基于方案', glyph: 'plan', choose: startPlan },
     { name: '有氧', glyph: 'time', choose: createCardio },
+    { name: '基于方案', glyph: 'plan', choose: startPlan },
   ]) {
     const option = button(el('span', '', icon(type.glyph), type.name), () => {
       if (!isOpen() || trigger.disabled) return;

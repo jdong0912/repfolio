@@ -1,5 +1,6 @@
 import { orderedSessions } from './day-order.js';
 import { mountDayManagement } from './day-order-sheet.js';
+import { listEditIcon } from './list-order.js';
 import { cardioTypes } from './cardio-model.js';
 import { cardioDisplayName, cardioGlyph } from './cardio.js';
 import { button, el, field, hint, input, sheet, submit } from './ui.js';
@@ -212,14 +213,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
   listHeading.setAttribute('aria-live', 'polite');
   const rows = el('div', 'workout-records');
   let managing=false,saving=initialSaving,disposeInline=null;
-  function editGlyph(){
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
-    const path=document.createElementNS(svg.namespaceURI,'path');
-    path.setAttribute('d','M4 5h11M4 10h8M4 15h5m7-5 4 4M12 20l1-5 6-6 4 4-6 6z');svg.append(path);
-    return svg;
-  }
-  const manage = button(editGlyph(),()=>{if(!saving){managing=!managing;renderRows();}},'day-order-trigger accent');
+  const manage = button(listEditIcon(),()=>{if(!saving){managing=!managing;renderRows();}},'day-order-trigger accent');
   const resultHeader = el('div', 'day-results-header', listHeading, manage);
   const results = el('section', 'workout-day-results', resultHeader, rows);
   results.setAttribute('aria-labelledby', listHeading.id);
@@ -298,7 +292,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
     manage.setAttribute('aria-label',managing?'完成':'管理当天训练');
     manage.setAttribute('aria-pressed',String(managing));
     manage.classList.toggle('day-manage-done',managing);
-    manage.replaceChildren(managing?'完成':editGlyph());
+    manage.replaceChildren(managing?'完成':listEditIcon());
     rows.replaceChildren();
     if(!sessions.length){rows.append(hint('这天没有训练记录。'));return;}
     if(!managing){
