@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { groupWorkoutDates } from '../app/workout-calendar.js';
-import { forgetSessionPosition, orderedSessions, saveDayOrder, sessionRef } from '../app/day-order.js';
+import { deleteSessionRecord, forgetSessionPosition, orderedSessions, saveDayOrder, sessionRef } from '../app/day-order.js';
 
 const date = '2030-01-01', other = '2030-01-02';
 const base = () => ({
@@ -58,4 +58,27 @@ test('reject stale drafts, duplicate/cross-day/wrong-kind references without a p
   const updated = structuredClone(data);
   assert.throws(() => saveDayOrder(data,date,initial,mixed),/当天记录已变化/);
   assert.deepEqual(data,updated);
+});
+
+test('deleting exact typed session removes only its own order reference; stale date fails closed',()=>{
+  const data=base();saveDayOrder(data,date,initial,mixed);
+  const before=structuredClone(data);
+  assert.throws(()=>deleteSessionRecord(data,{id:'a',date:other,cardio:true},true),/训练记录已变化/);
+  assert.deepEqual(data,before);
+  deleteSessionRecord(data,{id:'a',date,cardio:true},true);
+  assert.deepEqual(data.workouts,before.workouts);
+  assert.deepEqual(data.cardio,[]);
+  assert.deepEqual(data.session_day_order[date],['strength:b','strength:a']);
+  deleteSessionRecord(data,{id:'a',date,cardio:true},false);deleteSessionRecord(data,{id:'b',date},false);
+  assert.deepEqual(data.workouts,[before.workouts[2]]);
+  assert.equal(data.session_day_order,undefined);
+});
+
+test('legacy unknown cardio flag on strength cannot select the opposite table',()=>{
+  const data=base();data.workouts[0].cardio=true;
+  const before=structuredClone(data);
+  deleteSessionRecord(data,data.workouts[0],false);
+  assert.deepEqual(data.cardio,before.cardio);
+  assert.deepEqual(data.workouts,before.workouts.slice(1));
+  assert.throws(()=>deleteSessionRecord(data,before.cardio[0]),/训练记录类型无效/);
 });

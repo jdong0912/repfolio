@@ -1,5 +1,5 @@
 import { orderedSessions } from './day-order.js';
-import { sortIcon } from './list-order.js';
+import { mountDayManagement } from './day-order-sheet.js';
 import { cardioTypes } from './cardio-model.js';
 import { cardioDisplayName, cardioGlyph } from './cardio.js';
 import { button, el, field, hint, input, sheet, submit } from './ui.js';
@@ -168,7 +168,7 @@ export function dateLabel(date) {
   return year + ' 年 ' + month + ' 月 ' + day + ' 日';
 }
 
-export function workoutCalendar({ selected, today, workouts, rules, dayOrder, onOrder, onSelect, onOpen }) {
+export function workoutCalendar({ selected, today, workouts, rules, dayOrder, onOrder, onDelete, initialSaving=false, onSelect, onOpen }) {
   const entries = groupWorkoutDates(workouts, dayOrder);
   let anchorDay = parts(selected)[2];
   const monthTitle = el('h2', 'workout-month-title');
@@ -211,15 +211,25 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
   listHeading.id = 'workout-day-heading';
   listHeading.setAttribute('aria-live', 'polite');
   const rows = el('div', 'workout-records');
-  const sort = button(sortIcon(), () => onOrder(selected, entries.get(selected)), 'day-order-trigger accent');
-  sort.setAttribute('aria-label', '调整当天训练顺序');
-  const resultHeader = el('div', 'day-results-header', listHeading, sort);
+  let managing=false,saving=initialSaving,disposeInline=null;
+  function editGlyph(){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d','M4 5h11M4 10h8M4 15h5m7-5 4 4M12 20l1-5 6-6 4 4-6 6z');svg.append(path);
+    return svg;
+  }
+  const manage = button(editGlyph(),()=>{if(!saving){managing=!managing;renderRows();}},'day-order-trigger accent');
+  const resultHeader = el('div', 'day-results-header', listHeading, manage);
   const results = el('section', 'workout-day-results', resultHeader, rows);
   results.setAttribute('aria-labelledby', listHeading.id);
   const cal = el('div', 'workout-calendar', heading, grid, results);
   let selectedControl;
+  cal.disposeManagement=()=>{managing=false;disposeInline?.();disposeInline=null;};
 
   function select(date, monthChange = false, control = null) {
+    if(saving)return;
+    if(date!==selected)managing=false;
     selectedControl?.setAttribute('aria-pressed', 'false');
     selected = date;
     if (!monthChange) anchorDay = parts(date)[2];
@@ -233,6 +243,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
   }
 
   function chooseMonth() {
+    if(saving)return;
     const [currentYear, currentMonth] = parts(selected);
     const [todayYear] = parts(today);
     const yearSelect = input('年份', '', 'select');
@@ -277,17 +288,43 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
   }
 
   function renderRows() {
-    const sessions = entries.get(selected) ?? [];
-    const shownDay = el('time', '', dateLabel(selected));
-    shownDay.dateTime = selected;
-    listHeading.replaceChildren(shownDay);
-    sort.hidden = sessions.length < 2 || !onOrder;
+    disposeInline?.();disposeInline=null;
+    const sessions=entries.get(selected)??[];
+    const shownDay=el('time','',dateLabel(selected));
+    shownDay.dateTime=selected;listHeading.replaceChildren(shownDay);
+    if(!sessions.length)managing=false;
+    manage.hidden=!sessions.length||!onDelete||!onOrder;
+    manage.disabled=saving;
+    manage.setAttribute('aria-label',managing?'完成':'管理当天训练');
+    manage.setAttribute('aria-pressed',String(managing));
+    manage.classList.toggle('day-manage-done',managing);
+    manage.replaceChildren(managing?'完成':editGlyph());
     rows.replaceChildren();
-    if (!sessions.length) {
-      rows.append(hint('这天没有训练记录。'));
+    if(!sessions.length){rows.append(hint('这天没有训练记录。'));return;}
+    if(!managing){
+      for(const session of sessions){const row=workoutRecordRow(session,onOpen);row.disabled=saving;rows.append(row);}
       return;
     }
-    for (const session of sessions) rows.append(workoutRecordRow(session, onOpen));
+    const scope=selected;
+    disposeInline=mountDayManagement({cal,rows,header:resultHeader,sessions,
+      caption:session=>{
+        // Retain the same name, icon and factual summary without nesting a
+        // button or opening the record while the user manages the list.
+        const source=workoutRecordRow(session,()=>{});
+        source.querySelector('.arrow')?.remove();
+        const copy=el('div','workout-record day-inline-caption',...source.childNodes);
+        copy.dataset.kind=source.dataset.kind;return copy;
+      },
+      onOrder:(expected,order)=>onOrder(scope,expected,order),
+      onDelete,
+      onChange:(next,deleted)=>{
+        entries.set(scope,next);
+        if(scope!==selected)return;
+        renderMonth();
+        if(deleted)renderRows();
+      },
+      setBusy:value=>{saving=value;manage.disabled=value;}
+    });
   }
 
   function renderMonth() {

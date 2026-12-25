@@ -1,4 +1,4 @@
-import { forgetSessionPosition } from './day-order.js';
+import { forgetSessionPosition, deleteSessionRecord } from './day-order.js';
 import { button, el, hint, field, confirmChange } from './ui.js';
 import { gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
@@ -134,10 +134,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
       const edit = button('编辑', () => show(() => editor(r, true)), 'accent cardio-history-link');
       const remove = button('删除这次有氧', () => {
         confirmChange('这次有氧记录将从本机删除。', '删除有氧', async () => {
-          await write((data) => {
-            data.cardio = data.cardio.filter((item) => item.id !== r.id);
-            forgetSessionPosition(data, r.date, 'cardio:' + r.id);
-          });
+          await write(data=>deleteSessionRecord(data,r,true));
           document.querySelector('dialog[open]')?.close();
           stack.pop();
           if (top()) {
