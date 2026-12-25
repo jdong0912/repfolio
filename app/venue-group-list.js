@@ -3,6 +3,7 @@ import { check } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { gymCover } from './gyms.js';
 import { venuePlanTotals } from './venue-plan-model.js';
+import { workoutBadgeColor } from './workout-model.js';
 import { gripIcon, listEditIcon, orderGesture } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
 
@@ -28,6 +29,15 @@ function removePlan(data,id,before) {
 }
 const planStats = p => el('small','venue-plan-stats',
   el('span','',p.items.length+' 项 ·'),' ',el('span','',venuePlanTotals(p).working+' 正式组'));
+// Color is a view-derived calendar rule, not a stored property or a new
+// plan category. Pass only the name: a plan's opaque extension fields
+// must never be interpreted as a workout's manual color override.
+function planName(plan,rules) {
+  const mark=el('span','plan-day-mark');
+  mark.setAttribute('aria-hidden','true');
+  mark.dataset.workoutColor=workoutBadgeColor({name:plan.name},rules);
+  return el('strong','plan-day-name',mark,el('span','',plan.name));
+}
 function removeIcon() {
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
@@ -76,7 +86,7 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
       section.append(heading);root.append(section);
       if(!managing) {
         for(const p of group){
-          const row=button(el('div','plan-row-content',el('strong','',p.name),planStats(p),el('span','plan-chevron','›')),()=>{if(!saving){reset();openPlan(p.id);}},'plan-row venue-plan-row');
+          const row=button(el('div','plan-row-content',planName(p,data.calendar_color_rules??[]),planStats(p),el('span','plan-chevron','›')),()=>{if(!saving){reset();openPlan(p.id);}},'plan-row venue-plan-row');
           row.dataset.id=p.id;section.append(row);
         }
         continue;

@@ -4,7 +4,7 @@ import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
 import { assertCatalogFilterLayout, assertWorkoutPickerScrollRail, exerciseWorkoutPickerScrollRail } from './catalog-filter-layout.js';
 import { testDevice } from './test-device.js';
-import { assertVenueGroupLayout, traceVenueAvatarURLs, assertVenueAvatarBytes, assertVenueAvatarReleased } from './venue-group-layout.js';
+import { assertVenueGroupLayout, assertVenueRuleMark, traceVenueAvatarURLs, assertVenueAvatarBytes, assertVenueAvatarReleased } from './venue-group-layout.js';
 
 // Small but asymmetric and distinct RGB catalog photos. No real media.
 function patternedPhoto(width,height){
@@ -394,6 +394,10 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
           {id:'g5',name:'合成长场馆名称'.repeat(14),city:'合成长城市名称'.repeat(8)},
           {id:'g6',name:'第六场馆',city:'合成区'});
         d.gym_order={version:1,ids:['g2','g3','g5','g4','g6']};
+        d.calendar_color_rules=[
+          {id:'a1-rule-wild',pattern:' pUl* ',color:'aqua',future:{untouched:true}},
+          {id:'a1-rule-later',pattern:'PULL*',color:'violet',future:'keep'}
+        ];
         const make=(id,name,gym_id,gym_name)=>({id,name,gym_id,gym_name,items:[]});
         d.training_plans.push(
           make('mg-a','测试排序 甲','g2','远端馆'),
@@ -406,7 +410,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
               equipment_id:null,action_id:'solo',cable_definition_id:null}]
           }))},
           make('mg-null-b','未指定乙',null,''),
-          make('mg-single','同名新馆方案','g4','测试馆'),
+          {...make('mg-single','PuLL · 背','g4','测试馆'),calendar_color:'rose',future:{untouched:true}},
           {...make('mg-large','大容量长方案名'.repeat(8),'g5','合成长场馆名称'.repeat(14)),items:Array.from({length:120},(_,i)=>({
             id:'big-item-'+i,warmup_sets:0,work_sets:9999,candidates:[{id:'big-candidate-'+i,name:'俯卧撑',use:'',type:'other',
               equipment_id:null,action_id:'solo',cable_definition_id:null}]
@@ -456,24 +460,28 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     const allGroups=screen().locator('.venue-gym-group');
     const expectedGroupIds=['g2','g3','g5','g4','g6','g',''];
     const togglePrior=page.viewportSize();
-    const groupShots=async(mode,w)=>{
+    const groupShots=async(mode,w,h=844)=>{
       if(process.env.VENUE_GROUP_SHOTS){
         await page.locator('#content').evaluate(n=>n.scrollTop=0);
-        await page.screenshot({path:process.env.VENUE_GROUP_SHOTS+'/'+browser.browserType().name()+'-'+mode+'-'+w+'.png'});
-        if(mode==='normal'){
+        await page.screenshot({path:process.env.VENUE_GROUP_SHOTS+'/'+browser.browserType().name()+'-'+mode+'-'+w+(h===568?'-short':'')+'.png'});
+        if(mode==='normal'&&h===844){
           await screen().locator('.venue-gym-group[data-gym-id=g5]').scrollIntoViewIfNeeded();
           await page.screenshot({path:process.env.VENUE_GROUP_SHOTS+'/'+browser.browserType().name()+'-stress-'+w+'.png'});
           await page.locator('#content').evaluate(n=>n.scrollTop=0);
         }
       }
     };
-    for(const w of [320,390,430]){
-      await page.setViewportSize({width:w,height:844});
+    for(const [w,h] of [[320,568],[320,844],[390,844],[430,844]]){
+      await page.setViewportSize({width:w,height:h});
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       await assertVenueGroupLayout(allGroups,{data:expected,ids:expectedGroupIds,width:w});
       for(const r of await allGroups.all())await toggleStyle(r,false);
-      await groupShots('normal',w);
+      await groupShots('normal',w,h);
     }
+    const matchingRow=()=>screen().locator('.venue-plan-row[data-id=mg-single]');
+    const unrelatedRow=()=>screen().locator('.venue-plan-row[data-id=mg-six]');
+    await assertVenueRuleMark(matchingRow(),'aqua'); // case, whitespace, wildcard, earlier matching rule
+    await assertVenueRuleMark(unrelatedRow(),'blue'); // unmatched default, no manual plan setting
     await page.setViewportSize(togglePrior);
     const cover=await assertVenueAvatarBytes(page,group(),source.media.get('media/gym-cover.png'));
     await assertVenueAvatarBytes(page,screen().locator('.venue-gym-group[data-gym-id=g4]'),source.media.get('media/sample.png'));
@@ -487,11 +495,11 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.equal(await screen().locator('.venue-group-manage-row').count(),3);
     assert.equal(await group().locator('.venue-plan-row').count(),0);
     assert.equal(await screen().locator('.venue-plan-row').count(),expected.training_plans.length-3);
-    for(const w of [320,390,430]){
-      const prior=page.viewportSize();await page.setViewportSize({width:w,height:844});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await group().scrollIntoViewIfNeeded();
+    for(const [w,h] of [[320,568],[320,844],[390,844],[430,844]]){
+      const prior=page.viewportSize();await page.setViewportSize({width:w,height:h});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await group().scrollIntoViewIfNeeded();
       await toggleStyle(group(),true);
       await assertVenueGroupLayout(allGroups,{data:expected,ids:expectedGroupIds,width:w,managing:'g2'});
-      await groupShots('management',w);
+      await groupShots('management',w,h);
       await toggleStyle(screen().locator('.venue-gym-group[data-gym-id=g3]'),false);
       for(const r of await managed().all()){
         const del=await r.locator('.venue-group-delete').boundingBox(),grip=await r.locator('.gym-sort-grip').boundingBox();
@@ -559,6 +567,38 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await page.waitForFunction(()=>document.querySelector('.venue-group-management').getAttribute('aria-busy')==='false');
     assert.deepEqual(await data(),expected);
     await tap('完成',unbound);
+    // The real More → calendar rule editor is the only write path here.
+    // Changes are immediately projected by name, never persisted on plans.
+    // The injected unknown calendar_color field is intentionally ignored as
+    // a manual override and, like other future fields, remains byte-for-byte.
+    const openRules=async()=>{
+      const before=await read();
+      await page.locator('#open-more:enabled').tap();await tap('日历颜色规则');
+      return before.revision;
+    };
+    const returnFromRules=async(revision,color)=>{
+      await page.waitForFunction(async revision=>(await (await import('/storage.js')).load()).revision===revision+1,revision);
+      await tap('关闭',panel());await plans();
+      await matchingRow().waitFor();await assertVenueRuleMark(matchingRow(),color);await assertVenueRuleMark(unrelatedRow(),'blue');
+      const now=await read();assert.equal(now.revision,revision+1,'rule view must not create extra revision');
+      assert.deepEqual(now.data,expected,'calendar rule edit changed plan or other existing data');
+    };
+    let ruleRevision=await openRules();
+    const later=page.locator('.calendar-rule-list li[data-id=a1-rule-later]');
+    await later.locator('.gym-sort-grip').tap();await tap('向上移',panel());
+    await page.locator('.calendar-rule-list li:first-child[data-id=a1-rule-later]').waitFor();
+    expected.calendar_color_rules.reverse();
+    await returnFromRules(ruleRevision,'violet');
+    ruleRevision=await openRules();
+    await later.locator('.calendar-rule-open').tap();await tap('杏橙',panel());await tap('保存',panel());
+    await page.getByRole('dialog',{name:'编辑规则',exact:true}).waitFor({state:'detached'});
+    expected.calendar_color_rules[0].color='orange';
+    await returnFromRules(ruleRevision,'orange');
+    ruleRevision=await openRules();
+    await later.locator('.calendar-rule-open').tap();await tap('删除规则',panel());await tap('删除规则',panel());
+    await later.waitFor({state:'detached'});
+    expected.calendar_color_rules=expected.calendar_color_rules.filter(r=>r.id!=='a1-rule-later');
+    await returnFromRules(ruleRevision,'aqua');
     const groupBackup=await exportBackup(page);
     assert.deepEqual(groupBackup.snapshot.data,expected);
     assert.deepEqual(await groupBackup.snapshot.media.get('media/sample.png').arrayBuffer(),await source.media.get('media/sample.png').arrayBuffer());
@@ -566,6 +606,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await disconnect(context);
     try{await page.reload();await page.locator('#open-plans:enabled').waitFor();await plans();
       assert.equal(await group().locator('.venue-plan-row').count(),2);assert.deepEqual(await data(),expected);
+      await assertVenueRuleMark(matchingRow(),'aqua');await assertVenueRuleMark(unrelatedRow(),'blue');
     }finally{await connect(context);}
     console.log('Venue plans: scoped and standalone candidates, shared sets, draft cancellation, reorder, deletion, offline and ZIP restore',width);
   }finally{await fresh?.close();await context.close();}

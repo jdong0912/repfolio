@@ -1,21 +1,18 @@
-/* Group headers and plans share one reading column (36px avatar + 10px gap).
-   The A2 branch is purely decorative: it follows intrinsic row heights and
-   never adds a clickable layer, a persisted field, or a second scrollport. */
+/* A compact venue directory: a soft header band, then ordinary full-width
+   plan rows. Calendar-rule marks stay decorative and never tint the text. */
 .venue-gym-group {
   --venue-avatar:36px;
-  --venue-label-start:46px;
-  --venue-spine:18px;
-  --venue-branch:#cbd2dc;
-  margin-block-start:22px;
+  margin-block-start:15px;
 }
+.plan-header + .venue-gym-group {margin-block-start:5px}
 .venue-group-heading {
   display:grid;grid-template-columns:var(--venue-avatar) minmax(0,1fr) 44px;
-  align-items:center;column-gap:10px;min-height:44px;position:relative;
+  align-items:center;column-gap:9px;min-height:48px;padding:3px 0 3px 7px;
+  background:#f2f4f6;border-radius:10px;
 }
 .venue-group-avatar {
   inline-size:var(--venue-avatar);block-size:var(--venue-avatar);
   display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;
-  align-self:start;margin-block-start:4px;
 }
 .venue-group-avatar > :is(img,svg) {
   display:block;inline-size:100%;block-size:100%;min-inline-size:0;min-block-size:0;
@@ -25,39 +22,26 @@
   min-width:0;overflow-wrap:anywhere;font-size:1.01rem;line-height:1.35;
   font-weight:650;color:#364151;
 }
-.venue-group-heading .venue-group-toggle {align-self:start}
-.venue-gym-group:not(.is-managing) > .venue-group-heading::after,
-.venue-gym-group:not(.is-managing) > .venue-plan-row::before,
-.venue-gym-group:not(.is-managing) > .venue-plan-row::after {
-  content:'';position:absolute;inset-inline-start:var(--venue-spine);
-  background:var(--venue-branch);pointer-events:none;
-}
-.venue-gym-group:not(.is-managing) > .venue-group-heading::after {
-  inline-size:1px;inset-block:40px 0;
-}
 .venue-gym-group > .venue-plan-row {
-  padding-inline-start:var(--venue-label-start);border-bottom:0;position:relative;
+  min-height:44px;padding:5px 16px 5px 12px;border-bottom:0;position:relative;
 }
-.venue-gym-group:not(.is-managing) > .venue-plan-row::before {
-  inline-size:1px;inset-block:0;
-}
-.venue-gym-group:not(.is-managing) > .venue-plan-row:last-child::before {inset-block-end:50%}
-.venue-gym-group:not(.is-managing) > .venue-plan-row::after {
-  inline-size:15px;block-size:1px;inset-block-start:50%;
+.venue-group-heading + .venue-plan-row {margin-block-start:2px}
+.venue-gym-group > .venue-plan-row + .venue-plan-row::before {
+  content:'';position:absolute;inset-block-start:0;inset-inline:25px 16px;
+  block-size:1px;background:#edf0f3;pointer-events:none;
 }
 .venue-gym-group .venue-plan-row .plan-row-content {
-  grid-template-columns:minmax(0,1fr) fit-content(55%) 9px;
+  gap:9px;grid-template-columns:minmax(0,1fr) fit-content(56%) 12px;
 }
+.venue-gym-group .venue-plan-row .plan-day-name {gap:9px}
+.venue-gym-group .venue-plan-row .plan-day-mark {block-size:17px;border-radius:2px}
+.venue-gym-group .venue-plan-row .plan-chevron {text-align:center}
 .venue-gym-group .venue-plan-row .plan-row-content > .venue-plan-stats {
-  min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;
+  min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;font-size:.78rem;
 }
 .venue-gym-group .venue-plan-stats > span {white-space:nowrap}
-.venue-gym-group.is-managing > .venue-group-heading {border-bottom:1px solid var(--line)}
 .venue-group-toggle {min-inline-size:44px;min-block-size:44px;text-align:end;flex:none}
-.venue-group-toggle.plan-more {display:grid;place-items:center end}
-/* Use the edit icon's 10px trailing center rail without widening the narrow
-   chevron track or pushing the count out of its existing single-line space. */
-.venue-gym-group .venue-plan-row .plan-chevron {position:relative;inset-inline-end:5.5px}
+.venue-group-toggle.plan-more {display:grid;place-items:center}
 .venue-group-toggle:disabled {opacity:.45}
 .venue-group-management {position:relative;list-style:none;padding:0;margin:0}
 .venue-group-management .venue-group-manage-row {

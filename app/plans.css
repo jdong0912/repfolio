@@ -109,10 +109,8 @@
 .plan-sort-list .gym-sort-item { scroll-margin-block:0; }
 
 /* Venue plans share the plan reading column, not the concept model. */
-.venue-gym-group { margin-top:14px; }
 .venue-location { display:flex;align-items:center;gap:5px;color:var(--gray);font-size:.82rem;min-width:0;overflow-wrap:anywhere;line-height:1.5; }
 .venue-location svg { width:13px;height:13px; }
-.venue-plan-row .plan-row-content > .venue-plan-stats { max-width:none;white-space:nowrap; }
 .venue-item-row { padding-block:12px; }
 .venue-item-row .plan-item-copy { align-items:start; }
 .venue-item-row .plan-ordinal { line-height:1.55rem; }
