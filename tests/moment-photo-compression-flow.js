@@ -92,10 +92,19 @@ export async function photoCompressionFlow({browser,options,open,openBackup,pick
     const corners=await p.locator('.moment-stage img').evaluate(async image=>{
       await image.decode();const c=document.createElement('canvas');c.width=4;c.height=20;
       const ctx=c.getContext('2d');ctx.drawImage(image,0,0,4,20);
-      return [[...ctx.getImageData(2,3,1,1).data],[...ctx.getImageData(2,17,1,1).data],image.naturalWidth,image.naturalHeight];
+      const pixel=(x,y)=>[...ctx.getImageData(x,y,1,1).data];
+      const scaled=[pixel(2,3),pixel(2,17)];
+      // Check the same pixel centers before downsampling, too. Preserve both
+      // readings on failure so an orientation error can be distinguished from a scaling error.
+      c.width=image.naturalWidth;c.height=image.naturalHeight;
+      ctx.drawImage(image,0,0);
+      const native=[3,17].map(y=>pixel(Math.floor(2.5*c.width/4),Math.floor((y+.5)*c.height/20)));
+      return {size:[c.width,c.height],scaled,native};
     });
-    assert(corners[0][0]>corners[0][2]+100 && corners[1][2]>corners[1][0]+100,'upright corner colors');
-    assert.deepEqual(corners.slice(2),[320,2560]);
+    assert.deepEqual(corners.size,[320,2560]);
+    for(const [top,bottom] of [corners.scaled,corners.native]){
+      assert(top[0]>top[2]+100 && bottom[2]>bottom[0]+100,'upright corner colors '+JSON.stringify(corners));
+    }
     await button(p,'关闭').click();await saved(p);
     const first=await exportBackup(p),{items}=first.snapshot.data.moments[0];
     assert.equal(items.length,6);assert.deepEqual(draftSizes,items.map(it=>sizeText(first.snapshot.media.get(it.path).size+first.snapshot.media.get(it.thumb).size)));

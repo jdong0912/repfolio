@@ -56,6 +56,16 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     assert.equal(await choices.first().locator('.plan-pin').count(),1);
     assert.equal(await choices.nth(1).getAttribute('aria-current'),'true');
     await tap('关闭');await saved(p);
+    // WebKit can report :focus-visible even after a touch-only round trip.
+    // Keep native focus on the switch without repainting the title.
+    const ideaSwitch=p.locator('.plan-switch');
+    const checkReturn=async()=>assert(await ideaSwitch.evaluate(n=>
+      document.activeElement===n && getComputedStyle(n).outlineStyle==='none'
+    ),'closing the picker restores focus without a ring on the idea title');
+    await checkReturn();
+    await ideaSwitch.press('Enter');await choices.first().waitFor();
+    await p.keyboard.press('Escape');await saved(p);
+    await checkReturn();
     await tap('思路操作');await tap('置顶');await saved(p);
     await tap('切换思路：合成循环，已置顶');
     assert.equal(await choices.locator('.plan-pin').count(),1);
@@ -66,6 +76,10 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     await tap('思路操作');await tap('置顶');await saved(p);
     await p.reload();await p.locator('#open-plans:enabled').tap();
     assert.equal(await p.locator('.plan-switch').innerText(),'合成循环');assert.equal(await pin(p).count(),1);
+    assert(await p.locator('.plan-switch').evaluate(n=>{
+      const arrow=getComputedStyle(n,'::after');
+      return n.getBoundingClientRect().height>=44 && arrow.content!=='none' && parseFloat(arrow.borderRightWidth)>0;
+    }),'multiple ideas have a visible switch affordance');
     if(process.env.PLAN_TOUCH_SHOTS)await p.screenshot({path:process.env.PLAN_TOUCH_SHOTS+'/'+browser.browserType().name()+'-'+width+'-main.png'});
     const layout=async(page,sort,add)=>{
       const head=page.locator(add==='添加训练项'?'#plans-view > .plan-section':'.plan-overview-actions'), plus=btn(page,'＋ '+add);

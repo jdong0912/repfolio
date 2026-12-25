@@ -27,8 +27,9 @@ function removePlan(data,id,before) {
   plans.splice(plans.findIndex(p=>p.id===before.id),1);
   if(!plans.length)delete data.training_plans;
 }
-const planStats = p => el('small','venue-plan-stats',
-  el('span','',p.items.length+' 项 ·'),' ',el('span','',venuePlanTotals(p).working+' 正式组'));
+const planStats = (p,working=venuePlanTotals(p).working) => el('small','venue-plan-stats',
+  el('span','',el('b','',String(p.items.length)),' 项 ·'),' ',
+  el('span','',el('b','',String(working)),' 正式组'));
 // Color is a view-derived calendar rule, not a stored property or a new
 // plan category. Pass only the name: a plan's opaque extension fields
 // must never be interpreted as a workout's manual color override.
@@ -85,10 +86,17 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
       const heading=el('div','venue-group-heading',avatar,groupLabel,toggle);
       section.append(heading);root.append(section);
       if(!managing) {
+        // A short pair or trio can share a line. Longer directories, titles
+        // and counts get a full row each, with no clamping or abbreviation.
+        let compact=group.length===2 || group.length===3;
         for(const p of group){
-          const row=button(el('div','plan-row-content',planName(p,data.calendar_color_rules??[]),planStats(p),el('span','plan-chevron','›')),()=>{if(!saving){reset();openPlan(p.id);}},'plan-row venue-plan-row');
+          const {working}=venuePlanTotals(p);
+          if(p.name.length>12 || p.items.length>=100 || working>=1000)compact=false;
+          const content=el('div','plan-row-content',planName(p,data.calendar_color_rules??[]),planStats(p,working),el('span','plan-chevron','›'));
+          const row=button(content,()=>{if(!saving){reset();openPlan(p.id);}},'plan-row venue-plan-row');
           row.dataset.id=p.id;section.append(row);
         }
+        if(compact)section.classList.add('venue-options');
         continue;
       }
       section.classList.add('is-managing');

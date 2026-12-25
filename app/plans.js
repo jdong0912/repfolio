@@ -25,12 +25,14 @@ function partSelect(value) {
   select.value = value;
   return select;
 }
-const short = (day) => {
-  const c = planCapacity([day]);
-  return [c.working || !(c.minutes || c.conditioningMinutes) ? c.working + ' 正式组' : '',
-    c.minutes ? '有氧 ' + c.minutes + ' 分钟' : '',
-    c.conditioningMinutes ? '心肺训练 ' + c.conditioningMinutes + ' 分钟' : ''].filter(Boolean).join(' · ');
-};
+// Format the same workload inline in a day and as separate lines in the cycle.
+function workload({working,minutes,conditioningMinutes}) {
+  const lines=[];
+  if(working || !(minutes || conditioningMinutes))lines.push(['',working,' 正式组']);
+  if(minutes)lines.push(['有氧 ',minutes,' 分钟']);
+  if(conditioningMinutes)lines.push(['心肺训练 ',conditioningMinutes,' 分钟']);
+  return lines;
+}
 // The plan and calendar share the same ordered name rules. An unmatched
 // pure cardio day borrows the cardio color; every other unmatched day
 // uses the calendar's default blue. No new choices are saved.
@@ -80,6 +82,29 @@ function listHeading(title, count, onSort, items) {
   return row;
 }
 const addRow=(label,fn)=>button('＋ '+label,fn,'plan-list-add');
+
+// Use the same ordered buckets and color keys as the strip. Reserve the
+// hairlines first so each share of the painted circumference stays exact.
+function capacityRing(entries,total) {
+  const ns='http://www.w3.org/2000/svg';
+  const ring=document.createElementNS(ns,'svg');
+  ring.classList.add('plan-capacity-ring');
+  ring.setAttribute('aria-hidden','true');
+  ring.setAttribute('viewBox','-60 -60 120 120');
+  const radius=53, perimeter=2*Math.PI*radius, gap=1.5;
+  const scale=(perimeter-gap*entries.length)/total;
+  let offset=gap/2;
+  for(const [key,value] of entries) {
+    const arc=document.createElementNS(ns,'circle'), length=value*scale;
+    arc.dataset.planPart=key;
+    arc.setAttribute('r',String(radius));
+    arc.setAttribute('stroke-dasharray',length+' '+(perimeter-length));
+    arc.setAttribute('stroke-dashoffset',String(-offset));
+    ring.append(arc);
+    offset+=length+gap;
+  }
+  return ring;
+}
 function capacity(days,title) {
   const c=planCapacity(days), stats=el('dl','plan-totals');
   const number=(n)=>el('span','plan-measure',el('b','',String(n)),el('small','',' 组'));
@@ -105,8 +130,16 @@ function capacity(days,title) {
     const name=el('dt','',dot,text);
     stats.append(el('div','plan-metric'+(choice?' plan-metric-choice':''),name,el('dd','',number(n))));
   }
-  const node=el('section','plan-capacity',section(title,number(c.working)));
-  if(stats.childElementCount)node.append(strip,stats);
+  const total=number(c.working);
+  const node=el('section','plan-capacity',section(title,total));
+  if(stats.childElementCount){
+    // Long alternative labels and large totals need the full reading width.
+    if(!c.choices.size && entries.length>=5 && entries.length<=10 && c.working<1000){
+      if(c.working>=100)total.classList.add('plan-large-total');
+      node.append(capacityRing(entries,c.working));
+    }
+    node.append(strip,stats);
+  }
   return node;
 }
 
@@ -116,8 +149,23 @@ export function mountPlans(root, current, commit, openPlanWorkout) {
   let mode = 'ideas', dayId = null;
   const ideas = () => current().data.training_ideas ?? [];
   const scroller = root.closest('main');
-  const venues=mountVenuePlans(root,current,commit,{refresh:render,openPlanWorkout,switchIdeas:()=>go(()=>{mode='ideas';dayId=null;})});
+  const venues=mountVenuePlans(root,current,commit,{refresh:render,openPlanWorkout,tabs});
   function go(fn) { fn(); render(); scroller.scrollTop = 0; }
+  function tabs(openVenues=()=>{}) {
+    const node=el('div','plan-segments');
+    const tab=(key,label,path,select)=>{
+      const control=button(label,select);
+      control.setAttribute('aria-pressed',String(mode===key));
+      const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      const glyph=document.createElementNS(icon.namespaceURI,'path');
+      icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');
+      glyph.setAttribute('d',path);icon.append(glyph);
+      control.prepend(icon);node.append(control);
+    };
+    tab('ideas','思路','M3 8 12 3 21 8 12 13ZM3 12l9 5 9-5M3 16l9 5 9-5',()=>go(()=>{mode='ideas';dayId=null;}));
+    tab('venues','方案','M7 4h10a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM8 2v4m8-4v4M4 9h16M8.5 14.5l2.4 2.3 4.8-4.8',openVenues);
+    return node;
+  }
   async function change(before, apply, after) {
     await commit(data => {
       const all = data.training_ideas ??= [];
@@ -329,21 +377,17 @@ export function mountPlans(root, current, commit, openPlanWorkout) {
     title.id='plans-heading';title.tabIndex=-1;
     const header=el('header','plan-header'),intro=el('div','plan-day-intro');
     if (day && mode==='ideas') {
-      header.classList.add('plan-day-header');
       header.append(button('‹ '+idea.name,()=>go(()=>{dayId=null;}),'plan-back'));
       intro.append(el('div','heading',title,menuButton('训练日操作',()=>dayMenu(idea,day))));
       const cap=planCapacity([day]);
-      intro.append(el('p','plan-meta',day.items.length+' 个训练项 · '+short(day)+(cap.warmup?' · 热身 '+cap.warmup+' 组':'')));
+      const summary=workload(cap).map(line=>line.join('')).join(' · ');
+      intro.append(el('p','plan-meta',day.items.length+' 个训练项 · '+summary+(cap.warmup?' · 热身 '+cap.warmup+' 组':'')));
     } else {
       const tools=el('div','');
       if(mode==='ideas'){
         tools.append(primaryCreate('新建训练思路',()=>ideaEditor(null)));
       }
-      const tabs=el('div','plan-segments');
-      for (const [key,label] of [['ideas','思路'],['venues','方案']]){
-        const b=button(label,()=>go(()=>{mode=key;dayId=null;}));b.setAttribute('aria-pressed',String(mode===key));tabs.append(b);
-      }
-      header.append(el('div','heading',title,tools),tabs);
+      header.append(el('div','heading',title,tools),tabs(()=>go(()=>{mode='venues';dayId=null;})));
     }
     root.replaceChildren(header);
     if(day && mode==='ideas')root.append(intro);
@@ -353,14 +397,20 @@ export function mountPlans(root, current, commit, openPlanWorkout) {
       const label=ideaName(idea,pinned), heading=el('h2','',label);
       if (all.length>1) {
         const toggle=button(label,()=>switchIdea(idea),'plan-switch');
-        toggle.append(el('span','workout-month-chevron'));
         toggle.setAttribute('aria-label','切换思路：'+idea.name+(pinned?'，已置顶':''));
         toggle.setAttribute('aria-haspopup','dialog');
         heading.replaceChildren(toggle);
       }
-      root.append(el('div','plan-intro',el('div','plan-name',heading,menuButton('思路操作',()=>ideaMenu(idea))),
-        el('p','plan-meta',(idea.cycle_days ? '每 '+idea.cycle_days+' 天一循环 · ' : '')+idea.days.length+' 个训练日')));
-      for(const d of idea.days)root.append(button(el('div','plan-row-content',dayName(d,current().data.calendar_color_rules??[]),el('small','plan-row-stats',...short(d).split(' · ').map(label=>el('span','',label))),el('span','plan-chevron','›')),()=>go(()=>{dayId=d.id;}),'plan-row'));
+      const name=el('div','plan-name',heading,menuButton('思路操作',()=>ideaMenu(idea)));
+      const meta=el('p','plan-meta',(idea.cycle_days ? '每 '+idea.cycle_days+' 天一循环 · ' : '')+idea.days.length+' 个训练日');
+      root.append(el('div','plan-intro',el('div','plan-identity',name,meta),el('span','plan-art')));
+      for(const d of idea.days) {
+        const stats=el('small','plan-row-stats');
+        for(const [prefix,n,unit] of workload(planCapacity([d])))
+          stats.append(el('span','',prefix,el('b','',String(n)),unit));
+        const content=el('div','plan-row-content',dayName(d,current().data.calendar_color_rules??[]),stats,el('span','plan-chevron','›'));
+        root.append(button(content,()=>go(()=>{dayId=d.id;}),'plan-row plan-day-row'));
+      }
       if(!idea.days.length)root.append(hint('尚未添加训练日'));
       const actions=el('div','plan-overview-actions',addRow('添加训练日',()=>dayEditor(idea,null)));
       if(idea.days.length>1)actions.append(sortButton(()=>reorder(idea,null)));
@@ -368,12 +418,14 @@ export function mountPlans(root, current, commit, openPlanWorkout) {
     } else {
       root.append(listHeading('训练项',day.items.length,()=>reorder(idea,day),day.items));
       day.items.forEach((item,idx)=>{
-        const sub=isTimedPlanKind(item.kind)?timedPlanKinds[item.kind]:[...new Set(item.directions.map(d=>planParts[d.part]))].join(' / ');
-        const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(idx+1).padStart(2,'0')),el('div','',el('strong','',planItemLabel(item)),el('small','',sub)));
+        const parts=isTimedPlanKind(item.kind)?[]:[...new Set(item.directions.map(d=>d.part))];
+        const sub=el('small','plan-item-part',parts.length?parts.map(key=>planParts[key]).join(' / '):timedPlanKinds[item.kind]);
+        if(parts.length)sub.dataset.planPart=parts.length===1?parts[0]:'choice';
+        const copy=el('div','plan-item-copy',el('small','plan-ordinal',String(idx+1).padStart(2,'0')),el('div','',el('strong','',planItemLabel(item)),sub));
         const content=el('div','plan-columns',copy);
         if(item.kind==='strength')content.append(el('span','plan-warm',String(item.warmup_sets)),el('strong','',String(item.work_sets)));
         else content.append(el('span','plan-minutes',item.minutes+' 分钟'));
-        root.append(button(content,()=>itemEditor(idea,day,item),'plan-row'));
+        root.append(button(content,()=>itemEditor(idea,day,item),'plan-row plan-exercise'));
       });
       if(!day.items.length)root.append(hint('尚未添加训练项'));
       root.append(addRow('添加训练项',()=>itemEditor(idea,day,null)),capacity([day],'正式组容量'));

@@ -13,6 +13,8 @@ const app = [
   'moment-media.js',
   'moments.css',
   'plans.js',
+  'plan-layers.svg',
+  'plan-traces.svg',
   'plan-model.js',
   'venue-plan-model.js',
   'venue-plans.js',

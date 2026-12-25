@@ -36,7 +36,7 @@ const glyph = (path) => {
 const location = label => el('div','venue-location',glyph('M12 22C9 19 4.5 14 4.5 9.5A7.5 7.5 0 1 1 19.5 9.5C19.5 14 15 19 12 22ZM9.5 9.5A2.5 2.5 0 1 0 14.5 9.5A2.5 2.5 0 1 0 9.5 9.5'),el('span','',label));
 const keyOf = workoutActionKey;
 
-export function mountVenuePlans(root,current,commit,{refresh,switchIdeas,openPlanWorkout}) {
+export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkout}) {
   let planId=null;
   const plans=()=>current().data.training_plans??[];
   const scroller=root.closest('main');
@@ -449,8 +449,7 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas,openPla
     const title=el('h1','',plan?.name??'计划');title.id='plans-heading';title.tabIndex=-1;
     if(!plan) {
       const plus=primaryCreate('新建训练方案',createMenu);
-      const ideas=button('思路',switchIdeas),venue=button('方案',()=>{});ideas.setAttribute('aria-pressed','false');venue.setAttribute('aria-pressed','true');
-      header.append(el('div','heading',title,plus),el('div','plan-segments',ideas,venue));
+      header.append(el('div','heading',title,plus),tabs());
       root.replaceChildren(header);
       groups.render();return;
     }

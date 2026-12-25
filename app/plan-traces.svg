@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 88" fill="none">
+  <defs>
+    <linearGradient id="fade">
+      <stop stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".35"/>
+    </linearGradient>
+    <path id="fold" stroke="url(#fade)" d="M0 48 106 4Q116 0 126 4L224 45"/>
+  </defs>
+  <use href="#fold"/>
+  <use href="#fold" y="5"/>
+  <use href="#fold" y="10"/>
+  <use href="#fold" y="15"/>
+  <use href="#fold" y="20"/>
+  <use href="#fold" y="25"/>
+  <use href="#fold" y="30"/>
+  <use href="#fold" y="35"/>
+  <use href="#fold" y="40"/>
+</svg>

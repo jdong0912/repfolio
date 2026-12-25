@@ -22,7 +22,7 @@ async function rail(scope,toggleSelector,headerSelector,arrowSelector){
     return {button:b,head:box(head),root:box(root),icon:svg?box(svg):null,
       path:svg?.querySelector('path')?.getAttribute('d'),hidden:svg?.getAttribute('aria-hidden'),
       focusable:svg?.getAttribute('focusable'),color:getComputedStyle(button).color,
-      arrows:[...root.querySelectorAll(arrowSelector)].map(box),
+      arrows:[...root.querySelectorAll(arrowSelector)].map(n=>({...box(n),edge:n.closest('.venue-plan-row')?.getBoundingClientRect().right??b.right})),
       overflow:root.scrollWidth-root.clientWidth,viewport:innerWidth,globalOverflow:document.documentElement.scrollWidth-innerWidth};
   },{toggleSelector,headerSelector,arrowSelector});
 }
@@ -33,8 +33,42 @@ function assertRail(r,note){
   assert(r.head.right<=r.button.left+1,note+' header text never overlaps hit target');
   assert(r.button.left>=0&&r.button.right<=r.viewport+1&&r.overflow<=1&&r.globalOverflow<=1,note+' no horizontal overflow');
   assert(r.arrows.length>0);
-  for(const arrow of r.arrows)near(r.icon.left+r.icon.width/2,arrow.left+arrow.width/2,note+' aligned center axis');
+  const axis=r.icon.left+r.icon.width/2, last=r.arrows.at(-1);
+  near(axis,last.left+last.width/2,note+' rightmost arrow on the edit axis');
+  for(const arrow of r.arrows)near(r.button.right-axis,arrow.edge-arrow.left-arrow.width/2,note+' same inset on each target');
   return r.path;
+}
+
+// Check the chart in the same installed library before switching to venues.
+const allocation=[['back',11],['side_delts',9],['core',7],['chest',6],['biceps',2],['glutes',1]];
+async function assertAllocation(page,width){
+  const view=await page.locator('.plan-capacity').evaluate(root=>{
+    const q=selector=>root.querySelector(selector),rect=n=>n.getBoundingClientRect().toJSON();
+    const chart=q('.plan-capacity-ring'),metrics=root.querySelectorAll('.plan-metric');
+    const arcs=[...chart.children].map((n,i)=>({
+      key:n.dataset.planPart,stroke:getComputedStyle(n).stroke,start:-Number(n.getAttribute('stroke-dashoffset')),
+      length:Number(n.getAttribute('stroke-dasharray').split(' ')[0]),radius:n.r.baseVal.value,
+      value:Number(metrics[i].querySelector('b').textContent),color:getComputedStyle(metrics[i].querySelector('.plan-metric-dot')).backgroundColor
+    }));
+    return {arcs,chart:rect(chart),strip:rect(q('.plan-capacity-strip')),legend:rect(q('.plan-totals')),hidden:chart.getAttribute('aria-hidden'),
+      number:rect(q('.plan-section .plan-measure')),total:Number(q('.plan-section b').textContent),
+      panel:rect(root),dock:rect(document.querySelector('.dock')),overflow:root.scrollWidth-root.clientWidth};
+  });
+  const {chart,strip,legend,number,arcs,total}=view;
+  assert.equal(view.hidden,'true');assert.equal(total,36);assert(view.overflow<=1);
+  assert.deepEqual(arcs.map(a=>[a.key,a.value]),allocation);
+  if(width<410){assert(chart.width===0&&strip.width>0);return;}
+  assert(strip.width===0&&chart.width>100&&chart.right<legend.left&&view.panel.bottom<=view.dock.top);
+  near(number.left+number.width/2,chart.left+chart.width/2,'center of total');
+  near(number.top+number.height/2,chart.top+chart.height/2,'vertical center of total');
+  const painted=arcs.reduce((sum,a)=>sum+a.length,0),gap=(2*Math.PI*arcs[0].radius-painted)/arcs.length;
+  assert(gap>0&&gap<2);
+  let start=gap/2;
+  for(const a of arcs){
+    assert.equal(a.stroke,a.color);
+    assert(Math.abs(a.start-start)<.01&&Math.abs(a.length/painted-a.value/total)<.0001);
+    start+=a.length+gap;
+  }
 }
 
 export async function listEditAlignment({browser,options,open,openBackup,pick,saved}){
@@ -46,6 +80,11 @@ export async function listEditAlignment({browser,options,open,openBackup,pick,sa
     make('single','Pull',single,'g','测试馆'),
   ];
   data.cardio=[{...createCardio('run',stamp),id:'cardio-mixed',date,duration_s:1000}];
+  data.training_ideas=[{id:'cycle',name:'合成周期',days:[0,1,2].map(i=>({
+    id:'day-'+i,name:'训练日 '+i,items:allocation.slice(2*i,2*i+2).map(([part,work_sets])=>({
+      id:'item-'+part,kind:'strength',warmup_sets:0,work_sets,directions:[{id:'dir-'+part,part,name:'合成动作'}]
+    }))
+  }))}];
   const bytes=Buffer.from(await(await pack(snapshot)).arrayBuffer());
   const engine=browser.browserType().name();
   for(const [width,height] of [[320,568],[320,844],[390,844],[430,932]]){
@@ -87,7 +126,7 @@ export async function listEditAlignment({browser,options,open,openBackup,pick,sa
       assert.equal(await edit.count(),0);
       assert.deepEqual(await read(page),baseline,'calendar browse/manage/cancel/Done are read-only');
 
-      await btn(page,'计划').tap();await btn(page,'方案').tap();
+      await btn(page,'计划').tap();await assertAllocation(page,width);await btn(page,'方案').tap();
       const groups=page.locator('.venue-gym-group');
       const expectedIds=[...gymDisplayOrder(data).map(g=>g.id),...new Set(data.training_plans.filter(p=>p.gym_id&&!data.gyms.some(g=>g.id===p.gym_id)).map(p=>p.gym_id)),''].filter(id=>data.training_plans.some(p=>(p.gym_id??'')===id));
       assert.deepEqual(await groups.evaluateAll(nodes=>nodes.map(n=>n.dataset.gymId)),expectedIds);
