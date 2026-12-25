@@ -1,11 +1,17 @@
 :root {
   font-family:
     -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans CJK SC', system-ui, sans-serif;
-  color: #14161b;
+  color: #151e31;
   background: white;
   --blue: #225af4;
   --soft: #f3f4f7;
-  --line: #e5e6ea;
+  --line: #e6eaf1;
+  --panel: #f6f8fc;
+  --well: #eff3f9;
+  --rim: inset 0 0 0 1px #25426b0b;
+  --lift: 0 1px 3px #15295012, 0 5px 16px #1e41740a;
+  --tint: linear-gradient(165deg, #386ffb, var(--blue) 72%, #2050df);
+  --tint-shadow: inset 0 1px 1px #ffffff66, inset 0 -1px 1px #132f921a, 0 3px 8px #225af422;
   --gray: #656c79;
   --primary-safe-top: env(safe-area-inset-top, 0px);
   --primary-title-top: calc(var(--primary-safe-top) + 9px);
@@ -104,23 +110,29 @@ body {
 .more-list {
   list-style: none;
   padding: 0;
-  margin: 0;
+  margin: 10px 0;
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 0 0 1px var(--line), var(--lift);
 }
 .more-list .settings-row {
   display: grid;
-  grid-template-columns: 21px 1fr auto;
+  grid-template-columns: 32px 1fr auto;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 52px;
-  padding: 0 2px;
+  min-height: 60px;
+  padding: 0 15px 0 12px;
   text-align: start;
   font-weight: 500;
 }
 .settings-row > svg {
-  width: 21px;
-  height: 21px;
-  color: #68778a;
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #edf3ff;
+  color: #2857b8;
   stroke-width: 1.65;
 }
 .more-list li {
@@ -129,7 +141,7 @@ body {
 .more-list li:not(:last-child)::after {
   content: '';
   position: absolute;
-  inset: auto 0 0 35px;
+  inset: auto 14px 0 56px;
   border-bottom: 1px solid var(--line);
   pointer-events: none;
 }
@@ -146,6 +158,7 @@ body {
   color: #a43d46;
 }
 .settings-row.danger > svg {
+  background: #fff0f1;
   color: inherit;
 }
 .primary.danger.erase-submit:disabled {
@@ -154,6 +167,7 @@ body {
 }
 
 .dock {
+  background: linear-gradient(white, var(--panel));
   padding: 6px max(17px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
     max(17px, env(safe-area-inset-left));
 }
@@ -194,7 +208,8 @@ nav,
 #more-heading { margin-inline-start: var(--primary-title-start); }
 h1 {
   font-size: 1.96rem;
-  letter-spacing: -1px;
+  letter-spacing: -.036em;
+  font-weight: 740;
   line-height: 44px;
 }
 #add {
@@ -209,7 +224,24 @@ h1 {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: linear-gradient(165deg, #5278ff, #2354f2);
+}
+/* Keep the painted 38px disc within the existing 44px hit area. */
+.workout-create, .journey-title .moment-add {
+  position: relative;
+  isolation: isolate;
+  color: white;
+}
+.workout-create::before, .journey-title .moment-add::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -1;
+}
+#add span, .gym-add span, .plan-add, .workout-create::before, .journey-title .moment-add::before {
+  background: var(--tint);
+  box-shadow: var(--tint-shadow);
 }
 #add span:before,
 #add span:after {
@@ -225,8 +257,9 @@ h1 {
 }
 .search {
   height: 43px;
-  background: var(--soft);
-  border-radius: 14px;
+  background: var(--well);
+  box-shadow: var(--rim);
+  border-radius: 22px;
   padding-left: 13px;
   gap: 8px;
   color: var(--gray);
@@ -251,7 +284,8 @@ h1 {
   color: #727782;
 }
 .search:focus-within {
-  box-shadow: inset 0 0 0 1px var(--blue);
+  background: white;
+  box-shadow: inset 0 0 0 1.5px var(--blue);
 }
 .search input:focus-visible {
   outline: none;
@@ -267,8 +301,9 @@ h1 {
   display: grid;
   grid-template-columns: var(--filter-columns, minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr));
   align-items: center;
-  border-radius: 14px;
-  background: var(--soft);
+  border-radius: 16px;
+  background: white;
+  box-shadow: inset 0 0 0 1px #dfe5ef, 0 2px 5px #203e6c08;
   height: 44px;
   padding: 0 4px;
   gap: 6px;
@@ -306,10 +341,10 @@ h1 {
   gap: 4px;
   height: 44px;
   font-size: 0.88rem;
-  color: #33363e;
+  color: #303e55;
 }
 :is(#filters, .catalog-filters) svg {
-  color: #50535c;
+  color: #536780;
   width: 16px;
 }
 .list-edit-icon {
@@ -333,7 +368,7 @@ h1 {
   color: #848892;
 }
 :is(#filters, .catalog-filters) .selected {
-  background: #e2e9ff;
+  background: #eaf0ff;
   border-radius: 11px;
 }
 :is(#filters, .catalog-filters) .selected button {
@@ -367,7 +402,7 @@ h1 {
   margin: 14px 0 1px;
   padding: 9px 2px 0;
   border-top: 1px solid var(--line);
-  color: var(--gray);
+  color: #425571;
   font-size: .82rem;
   font-weight: 650;
 }
@@ -375,7 +410,7 @@ h1 {
   margin-inline-start: .32em;
   font-size: .9em;
   font-weight: 400;
-  opacity: .82;
+  color: var(--gray);
   font-variant-numeric: tabular-nums;
 }
 .facet-count {
@@ -459,6 +494,12 @@ h1 {
   height: 72px;
   object-fit: contain;
 }
+.row .thumb img { border-radius: 10px; }
+.row .thumb:has(> svg:not(.gym-avatar)) {
+  background: var(--panel);
+  border-radius: 12px;
+  color: #7284a0;
+}
 .thumb svg {
   width: 38px;
   height: 38px;
@@ -482,16 +523,19 @@ h1 {
 }
 nav {
   margin-inline: auto;
-  background: #fafbfde8;
-  -webkit-backdrop-filter: blur(22px);
-  backdrop-filter: blur(22px);
+  /* The dock owns a separate grid track. A light rim gives depth
+     without blurring an empty area beneath the navigation. */
+  background: linear-gradient(175deg, #fff, #f8faffed);
+  color: #354157;
   border: 1px solid white;
   border-radius: 40px;
   padding: 4px;
   width: min(402px, 100%);
   box-shadow:
-    0 5px 22px #25334e24,
-    0 1px 4px #25334e13;
+    inset 0 -1px 2px #37547e0c,
+    0 0 0 1px #2647750d,
+    0 2px 5px #243f680a,
+    0 8px 21px #243f681c;
 }
 nav > * {
   display: grid;
@@ -506,11 +550,13 @@ nav > * {
 nav svg {
   width: 24px;
   height: 24px;
+  stroke-width: 1.75;
 }
 nav [aria-current] {
-  font-weight: 550;
+  font-weight: 650;
   color: var(--blue);
-  background: #e4ecff;
+  background: linear-gradient(#e2ebff, #edf4ff);
+  box-shadow: inset 0 1px 2px #225af41a, 0 1px 0 white;
 }
 nav button:disabled {
   color: var(--gray);
@@ -521,7 +567,8 @@ nav button:disabled {
   left: 50%;
   transform: translateX(-50%);
   border-radius: 22px;
-  background: #232833;
+  background: #202d45;
+  box-shadow: 0 4px 18px #14264c26;
   color: white;
   padding: 10px 18px;
   font-size: 0.875rem;
@@ -547,13 +594,14 @@ dialog:modal {
     max(20px, env(safe-area-inset-left));
   color: inherit;
   border: 0;
-  border-radius: 24px 24px 0 0;
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -6px 36px #0f234322;
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 dialog::backdrop {
-  background: #161d314a;
+  background: #101e384f;
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -576,6 +624,15 @@ dialog[aria-busy='true'] {
   border-bottom: 1px solid var(--line);
   margin-bottom: 10px;
 }
+/* Only surfaces that actually cross scrolling content need blur.
+   The opaque defaults also serve engines without backdrop support. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  dialog:not(.moment-viewer):not(:has(~ dialog[open])) > .bar, #workout-type-menu {
+    background: #ffffffe6;
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+}
 .bar-tools {
   display: flex;
   flex: none;
@@ -587,10 +644,25 @@ dialog[aria-busy='true'] {
   color: var(--blue);
   flex: none;
 }
+dialog:not(.moment-viewer) .bar-tools > button:first-child {
+  position: relative;
+  isolation: isolate;
+  color: #354764;
+  font-size: .88rem;
+}
+dialog:not(.moment-viewer) .bar-tools > button:first-child::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+  inset: 5px 0;
+  border-radius: 18px;
+  background: var(--well);
+}
 .bar .link-picker-done {
   color: white;
   background: var(--blue);
-  border-radius: 10px;
+  border-radius: 22px;
   padding-inline: 12px;
 }
 .bar .link-picker-done:disabled {
@@ -662,7 +734,8 @@ h4 {
 .primary {
   display: block;
   text-align: center;
-  background: var(--blue);
+  background: var(--tint);
+  box-shadow: var(--tint-shadow);
   color: white;
   min-height: 48px;
   width: 100%;
@@ -670,6 +743,7 @@ h4 {
   border-radius: 14px;
   padding: 12px;
 }
+.primary:disabled, .primary.danger { box-shadow: none; }
 .detail-controls .menu,
 .detail-footer .menu {
   border-bottom: 0;
@@ -712,7 +786,8 @@ legend {
 .field select {
   display: block;
   border: 0;
-  background: var(--soft);
+  background: var(--well);
+  box-shadow: var(--rim);
   font-weight: 400;
   padding: 11px;
   font-size: 16px;
@@ -721,6 +796,18 @@ legend {
   width: 100%;
   min-height: 46px;
   resize: vertical;
+}
+.field input[type='file']::file-selector-button {
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 550;
+  background: white;
+  color: #274675;
+  border: none;
+  border-radius: 8px;
+  box-shadow: var(--lift);
+  padding: 3px 8px;
+  margin-inline-end: 8px;
 }
 /* Size the native controls to their field, independent of the localized value.
    Keep the native picker; only style the collapsed face of the control. */
@@ -780,6 +867,7 @@ fieldset {
 }
 .hero img {
   height: 158px;
+  border-radius: 14px;
 }
 @media (max-width: 365px) {
   :is(#filters, .catalog-filters) button:first-of-type {

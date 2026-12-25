@@ -19,7 +19,6 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: linear-gradient(165deg, #5278ff, #2354f2);
   color: white;
   font-size: 25px;
   font-weight: 400;
@@ -56,7 +55,7 @@
 .gym-row-accessories { display: inline-flex; align-items: center; gap: 18px; }
 .gym-visit-count {
   flex: none; display: inline-flex; align-items: center; gap: 4px;
-  color: #465e83; font-size: .77rem; font-weight: 600; line-height: 1;
+  color: #375580; font-size: .77rem; font-weight: 600; line-height: 1;
   letter-spacing: normal; font-variant-numeric: tabular-nums;
 }
 .gym-visit-count::before {
@@ -136,6 +135,7 @@
   margin-block: 10px 4px;
 }
 .gym-cover img {
+  border-radius: 15px;
   display: block;
   inline-size: auto;
   block-size: auto;

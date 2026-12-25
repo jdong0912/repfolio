@@ -580,9 +580,13 @@ async function currentLibraryTab() {
   assert.deepEqual(await p.locator('#more-view button').allTextContents(), ['器械收件箱','日历颜色规则','备份与恢复','抹掉全部数据']);
   const geometry = await p.locator('#more-view li').evaluateAll(nodes => nodes.map(li => {
     const button = li.querySelector('button'), label = button.querySelector('span');
+    const icon = button.querySelector('svg').getBoundingClientRect();
+    const text = label.getBoundingClientRect();
     const {top,bottom,height} = button.getBoundingClientRect();
-    return [top,bottom,height,label.getBoundingClientRect().x];
+    return [top,bottom,height,text.x,icon.right <= text.left && icon.top >= top &&
+      icon.bottom <= bottom && label.scrollWidth <= label.clientWidth && text.right <= innerWidth];
   }));
+  assert(geometry.every(row => row[4]), 'settings icon tiles leave room for the complete action label');
   assert(geometry.every((r,i) => r[2] >= 44 && r[2] === geometry[0][2] &&
     r[3] === geometry[0][3] && (!i || r[0] === geometry[i - 1][1])), 'four continuous aligned settings rows');
   await toLibrary(p);

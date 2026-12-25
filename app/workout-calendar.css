@@ -1,9 +1,9 @@
 .workout-calendar {
   --cardio-badge-fill: #e5f4ee; --cardio-badge-selected: #cdebdc;
-  padding-block: 4px 24px;
+  padding-block: 0 24px;
 }
 .workout-month-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.workout-month-title { font-size: 1.14rem; font-weight: 670; letter-spacing: -.016em; margin: 0; }
+.workout-month-title { font-size: 1.23rem; font-weight: 670; letter-spacing: -.016em; margin: 0; }
 .workout-month-jump { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-weight: inherit; text-align: left; }
 .workout-month-chevron {
   width: 7px; height: 7px; margin-top: -3px; border: solid var(--gray); border-width: 0 1.5px 1.5px 0;
@@ -19,7 +19,20 @@
   border-radius: 14px; background: var(--soft); color: var(--blue); font-size: .9rem;
 }
 .workout-month-fields .field { min-width: 0; margin-top: 0; }
-.workout-month-nav { display: flex; }
+.workout-month-nav {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+}
+.workout-month-nav::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: 18px;
+  background: linear-gradient(#d7dfec, #d7dfec) center / 1px 14px no-repeat var(--well);
+}
 .workout-month-step {
   display: grid; place-items: center; width: 44px; height: 44px; color: var(--blue);
 }
@@ -29,12 +42,15 @@
    outside the safe area; the heading and detail rows keep their own insets. */
 .workout-month-grid {
   --grid-bleed: clamp(0px, calc(18px - max(env(safe-area-inset-left), env(safe-area-inset-right))), 14px);
-  touch-action: pan-y pinch-zoom; border-collapse: separate; border-spacing: 2px 3px; table-layout: fixed;
+  touch-action: pan-y pinch-zoom; border-collapse: separate; border-spacing: 2px 3px; margin-top: 4px; table-layout: fixed;
   background: linear-gradient(#e7e9ed, #e7e9ed) center 29px / calc(100% - 4px) 1px no-repeat;
   margin-inline: calc(0px - var(--grid-bleed)); width: calc(100% + 2 * var(--grid-bleed));
 }
 .workout-month-grid th {
-  color: var(--gray); font-size: .75rem; font-weight: 500; text-align: center; height: 26px; padding-bottom: 3px;
+  color: var(--gray); font-size: .75rem; font-weight: 600; text-align: center; height: 26px; padding-bottom: 3px;
+}
+.workout-month-grid tbody tr + tr td {
+  background: linear-gradient(#eef1f6, #eef1f6) top / 100% 1px no-repeat;
 }
 .workout-month-grid td { padding: 0; vertical-align: top; }
 .workout-day,
@@ -77,7 +93,7 @@
 .workout-color-sample svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .workout-day-session {
   display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding-inline: 0; border-radius: 3px; background: var(--strength-badge-fill); color: #18212e;
+  padding-inline: 0; border-radius: 5px; background: var(--strength-badge-fill); color: #18212e;
   font-size: .6875rem; letter-spacing: 0; font-weight: 650; line-height: 15px;
 }
 .workout-day-session[data-cardio] {
@@ -92,8 +108,11 @@
 .workout-day[aria-pressed="true"] .workout-day-session[data-cardio] { background: var(--cardio-badge-selected); }
 .workout-day-more { color: var(--gray); font-size: .63rem; line-height: 10px; }
 .workout-day-results { margin-top: 13px; border-top: 1px solid var(--line); }
-.workout-day-heading { margin: 13px 0 2px; font-size: .92rem; font-weight: 670; }
-.workout-day-results .hint { margin: 14px 0; }
+.workout-day-heading { margin: 13px 0 2px; font-size: 1rem; font-weight: 680; }
+.workout-day-results .hint {
+  margin: 9px 0;
+  font-size: .86rem;
+}
 
 .workout-record {
   display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center;
@@ -102,9 +121,8 @@
 }
 .workout-record :is(.strength-glyph, .cardio-glyph) {
   display: grid; place-items: center; inline-size: 34px; block-size: 34px;
-  border-radius: 10px;
+  border-radius: 10px; background: #f1f5fc; color: #2857b8;
 }
-.workout-record .strength-glyph { background: #f1f5fc; color: #2857b8; }
 .workout-record svg { display: block; inline-size: 20px; block-size: 20px; }
 .workout-record-copy { min-width: 0; }
 .workout-record-name { display: block; font-size: 1rem; line-height: 1.3; overflow-wrap: anywhere; }

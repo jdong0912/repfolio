@@ -32,8 +32,8 @@
 .cardio-glyph {
   display: inline-grid;
   place-items: center;
-  color: #2857b8;
-  background: #f1f5fc;
+  color: #1b6a62;
+  background: #e6f5f0;
   border-radius: .7rem;
   inline-size: 2.55rem;
   block-size: 2.55rem;
@@ -53,8 +53,8 @@
   padding: .12rem .43rem;
   border-radius: .38rem;
   font-size: .8rem;
-  color: #4d6180;
-  background: #f1f5fc;
+  color: #28675f;
+  background: #e6f5f0;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
@@ -69,7 +69,15 @@
 .cardio-error { margin: 0; }
 .cardio-error:empty { display: none; }
 .cardio-submit { margin-top: .25rem; }
-.cardio-metrics { margin: .8rem 0 1.2rem; }
+.cardio-metrics {
+  margin: .8rem 0 1.2rem;
+  padding-inline: 14px;
+  background: var(--panel);
+  border-radius: 18px;
+  box-shadow: var(--rim);
+}
+.cardio-metrics dt { color: #53627b; }
+.cardio-metrics > div:last-child { border-bottom: 0; }
 .cardio-metrics > div {
   display: flex;
   justify-content: space-between;

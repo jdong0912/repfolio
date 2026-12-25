@@ -114,6 +114,15 @@ export async function workoutCalendarFlow({
       await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
       assert.deepEqual(await tabLabels(), ['训练', '计划', '动作库', '健身房', '历程', '更多']);
       assert.equal(await p.locator('#records-current').isVisible(), true);
+      // Decorative discs and the shared month capsule must leave the full
+      // button hittable, including the space beyond the painted edge.
+      const targets = await p.locator('.workout-create, .workout-month-step').evaluateAll(nodes =>
+        nodes.map(node => {
+          const { left, top, width, height } = node.getBoundingClientRect();
+          return width >= 44 && height >= 44 && [2, height / 2, height - 2].every(y =>
+            node.contains(document.elementFromPoint(left + width / 2, top + y)));
+        }));
+      assert.deepEqual(targets, [true, true, true], 'create and both month buttons keep their hit areas');
       assert.equal(await selected(p).getAttribute('data-date'), today);
       assert.equal(await currentDay(p).getAttribute('data-date'), today);
       assert.deepEqual(await rowNames(p), width === 390 ? ['今天训练'] : []);

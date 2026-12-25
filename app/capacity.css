@@ -1,7 +1,9 @@
 .backup-capacity {
   margin-block: 15px 4px;
-  padding-block: 3px 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: var(--rim);
   font-variant-numeric: tabular-nums;
 }
 .backup-capacity-head, .backup-capacity-row {
