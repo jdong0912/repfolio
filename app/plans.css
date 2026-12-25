@@ -2,10 +2,10 @@
 .plan-header .heading h1,.plan-name h2 { min-width:0; overflow-wrap:anywhere; }
 .plan-header .heading { gap:12px; }
 .plan-header .heading > :last-child { flex-shrink:0; }
-.plan-add { width:38px;height:38px;border-radius:50%;background:linear-gradient(165deg,#5278ff,#2354f2);color:white;font-size:26px;line-height:1; }
-.plan-segments { display:flex;padding:3px;background:var(--soft);border-radius:11px; }
-.plan-segments button { flex:1;padding:7px;border-radius:8px;font-size:.88rem;font-weight:600; }
-.plan-segments button[aria-pressed=true] { color:var(--blue);background:white;box-shadow:0 1px 4px #12162512; }
+.plan-add { width:38px;height:38px;border-radius:50%;color:white;font-size:26px;line-height:1; }
+.plan-segments { display:flex;padding:3px;background:var(--well);box-shadow:var(--rim);border-radius:22px; }
+.plan-segments button { flex:1;padding:7px;border-radius:20px;font-size:.88rem;font-weight:600; }
+.plan-segments button[aria-pressed=true] { color:var(--blue);background:white;box-shadow:0 1px 3px #172e541f; }
 .plan-link { color:var(--blue);font-size:.88rem;min-height:40px; }
 .plan-link:disabled { color:var(--gray);opacity:.5; }
 .plan-section,.plan-name { display:flex;gap:12px;align-items:center; }
@@ -59,7 +59,16 @@
 .plan-warm { color:var(--gray);font-weight:500; }
 .plan-minutes { grid-column:span 2;text-align:right;color:var(--gray);font-size:.85rem; }
 .plan-list-add { display:block;text-align:left;color:var(--blue);min-height:44px;font-size:.88rem;font-weight:550; }
-.plan-capacity { margin-top:18px; }
+.plan-capacity {
+  margin:15px -10px 0;
+  padding:4px 10px 14px;
+  background:var(--panel);
+  border-radius:18px;
+  box-shadow:var(--rim);
+}
+@media (min-width: 420px) and (orientation: portrait) {
+  .plan-capacity { margin-inline:0; padding-inline:14px; }
+}
 .plan-measure { display:inline-flex;align-items:baseline;gap:.23em;white-space:nowrap;font-variant-numeric:tabular-nums; }
 .plan-measure b { font-size:1rem;font-weight:650; }
 .plan-measure small { color:var(--gray);font-size:.78rem; }
@@ -67,7 +76,7 @@
 /* The full width represents the sum of the nonzero working-set buckets.
    Keep the gaps tiny, and remove them in dense charts rather than distorting
    the proportional widths or introducing horizontal scrolling. */
-.plan-capacity-strip { display:flex;gap:2px;block-size:7px;margin-block-start:12px; }
+.plan-capacity-strip { display:flex;gap:2px;block-size:8px;border-radius:4px;overflow:hidden;margin-block-start:12px; }
 .plan-capacity-segment { flex:1 1 0;min-inline-size:0;border-radius:1.5px;background:var(--plan-part-color); }
 .plan-capacity-strip.plan-capacity-dense { gap:0; }
 .plan-capacity-dense .plan-capacity-segment { border-radius:0; }
@@ -130,7 +139,8 @@
 .venue-counts .plan-section { border:0; }
 .venue-counts .plan-section small { color:var(--gray);font-size:.78rem; }
 .venue-item-editor .menu.danger { text-align:center;font-size:.84rem;border:none; }
-.venue-gym-control { display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;text-align:start;padding:11px;background:var(--soft);border-radius:12px;margin:6px 0; }
+.venue-gym-control { display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;text-align:start;padding:11px;background:var(--well);box-shadow:var(--rim);border-radius:12px;margin:6px 0; }
+.venue-gym-control:disabled { color:var(--gray); }
 .venue-gym-control span { min-width:0;overflow-wrap:anywhere; }
 .venue-gym-control svg { width:15px;height:15px;color:var(--gray); }
 .venue-gym-field > span small { font-size:.75rem;color:var(--gray);font-weight:450; }
@@ -207,7 +217,5 @@ dialog.venue-idea-draft:modal {
 .venue-draft-footer { margin-top:auto;padding-top:18px; }
 .venue-draft-footer .primary { margin-top:0; }
 .venue-draft-remaining { color:var(--gray);font-size:.8rem;text-align:center;margin:8px 0 0; }
-.venue-idea-setup .primary:disabled,.venue-draft-footer .primary:disabled { opacity:.5; }
 
-.venue-start-workout { margin:2px 0 8px;background:#eaf0ff;color:var(--blue); }
-.venue-start-workout:disabled { background:var(--soft);color:var(--gray);opacity:1; }
+.venue-start-workout { box-shadow:var(--rim);margin:2px 0 8px;background:#eaf0ff;color:var(--blue); }

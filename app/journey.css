@@ -6,12 +6,16 @@
 .journey-body > .moment-album { margin-block: 0 20px; }
 .journey-body { font-variant-numeric: tabular-nums; }
 .journey-cover {
-  container-type: inline-size; background: #183c9d; color: #fff;
-  padding: 16px 19px 15px; border-radius: 18px;
+  container-type: inline-size;
+  background:
+    radial-gradient(ellipse at 100% 0%, #79bdff50, transparent 68%),
+    linear-gradient(128deg, #214fc7, #17378a 78%);
+  color: #fff;
+  padding: 16px 19px 15px; border-radius: 22px;
 }
 .journey-meta, .journey-trend-head, .journey-trend-period { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .journey-meta h2 { font-size: .77rem; font-weight: 600; }
-.journey-meta time, .journey-name { font-size: .72rem; color: #d2dff9; }
+.journey-meta time, .journey-name { font-size: .72rem; color: #e2edff; }
 .journey-feature {
   display: grid; grid-template-columns: minmax(0,1fr) minmax(0,42%); align-items: end;
   gap: 8px; margin: 9px 0 9px; min-height: 80px;
@@ -24,7 +28,7 @@
 .journey-number small { font-size: .99rem; font-weight: 500; letter-spacing: 0; }
 .journey-total-duration { text-align: end; min-width: 0; padding-bottom: 3px; }
 .journey-total-duration .journey-value { font-size: min(1.5rem,calc(52cqi / var(--digits))); margin-top: 8px; }
-.journey-total-duration small, .journey-hours small { color: #d2dff9; }
+.journey-total-duration small, .journey-hours small { color: #e2edff; }
 .journey-breakdown { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border-top: 1px solid #ffffff40; padding-top: 10px; }
 .journey-breakdown > div { min-width: 0; }
 .journey-breakdown > div + div { padding-inline-start: 16px; border-inline-start: 1px solid #ffffff40; }
@@ -40,7 +44,7 @@
 .journey-trend-head h2 { font-size: 1.33rem; letter-spacing: -.04em; }
 .journey-mode { width: min(127px,44%); flex: none; }
 .journey-mode button { font-size: .77rem; min-height: 30px; padding: 4px; }
-.journey-trend-period { font-size: .73rem; color: var(--gray); margin-block: 7px 5px; }
+.journey-trend-period { align-items: center; line-height: 1.5; font-size: .73rem; color: var(--gray); margin-block: 7px 5px; }
 .journey-asof { text-align: end; }
 .journey-series { display: grid; grid-template-columns: minmax(0,var(--stat-track)) minmax(0,1fr); align-items: center; padding-block: 9px; }
 .journey-series-stat { min-width: 0; }
@@ -57,7 +61,7 @@
 .journey-grid, .journey-months { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); justify-items: center; }
 .journey-grid { height: 100%; position: relative; align-items: end; border-block: 1px solid #e4e7ec; }
 .journey-grid:before { content:""; position:absolute; top:50%; width:100%; border-top:1px dashed #eceef1; }
-.journey-bar { position:relative; display:block; width:59%; max-width:18px; border-radius:2px 2px 0 0; background:var(--faint); }
+.journey-bar { position:relative; display:block; width:59%; max-width:18px; border-radius:4px 4px 1px 1px; background:var(--faint); }
 /* Full column is hit-testable, even where its bar is empty. Leave native
    vertical panning and pinch zoom available on the chart. */
 /* A press can begin on a tick or the row label, outside the bar grid.

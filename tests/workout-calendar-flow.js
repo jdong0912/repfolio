@@ -74,7 +74,7 @@ export async function workoutCalendarFlow({
     {type:'stairs', id:'sample-stairs', date:mixedDate, duration_s:24 * 60, floors:68, created_at:120},
     {type:'run', id:'sample-run', date:mixedDate, duration_s:15 * 60, distance_km:2.4, created_at:110},
   ];
-  for (const [day, name] of [[4,'Upper'],[8,'Chest+Delt'],[12,'Push- 轻量'],[16,'Core'],[21,'Upper']]) {
+  for (const [day, name] of [[4,'Upper'],[8,'Chest+Delt'],[12,'Push- 轻量'],[16,'Core'],[21,'Upper'],[23,'ARMS+AB'],[25,'MMMMMM']]) {
     snapshot.data.workouts.push({...createWorkout(new Date(125)), date:'2028-02-' + String(day).padStart(2,'0'), name});
   }
   for (const [day, type] of [[1,'incline'],[4,'ride'],[7,'hike'],[13,'run'],[16,'stairs'],[24,'incline']]) {
@@ -114,6 +114,15 @@ export async function workoutCalendarFlow({
       await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
       assert.deepEqual(await tabLabels(), ['训练', '计划', '动作库', '健身房', '历程', '更多']);
       assert.equal(await p.locator('#records-current').isVisible(), true);
+      // Decorative discs and the shared month capsule must leave the full
+      // button hittable, including the space beyond the painted edge.
+      const targets = await p.locator('.workout-create, .workout-month-step').evaluateAll(nodes =>
+        nodes.map(node => {
+          const { left, top, width, height } = node.getBoundingClientRect();
+          return width >= 44 && height >= 44 && [2, height / 2, height - 2].every(y =>
+            node.contains(document.elementFromPoint(left + width / 2, top + y)));
+        }));
+      assert.deepEqual(targets, [true, true, true], 'create and both month buttons keep their hit areas');
       assert.equal(await selected(p).getAttribute('data-date'), today);
       assert.equal(await currentDay(p).getAttribute('data-date'), today);
       assert.deepEqual(await rowNames(p), width === 390 ? ['今天训练'] : []);
@@ -253,6 +262,22 @@ export async function workoutCalendarFlow({
         assert.deepEqual(await rowNames(p), [name], 'full name remains available below the calendar');
       }
       await badge.tap();
+      if (width === 390) {
+        // Seven columns leave little extra room even on wider phones.
+        for (const [wide, date, name] of [[420, '2028-02-23', 'ARMS+AB'], [440, '2028-02-25', 'MMMMMM']]) {
+          await p.setViewportSize({ width: wide, height: 956 });
+          const label = day(p, date).locator('.workout-day-session');
+          assert.equal(await label.textContent(), name);
+          assert(await label.evaluate(n => getComputedStyle(n).fontSize === '11px' && n.scrollWidth <= n.clientWidth),
+            name + ' keeps its original fit at ' + wide + 'px');
+        }
+        await verifyCalendarDay(mixedDate, 3);
+        await verifyCalendarDay('2028-02-06', 4);
+        const labels = await badge.locator('.workout-day-session').evaluateAll(nodes =>
+          nodes.map(n => getComputedStyle(n).fontSize === '11px' && n.scrollWidth <= n.clientWidth));
+        assert.deepEqual(labels, [true, true, true], 'short strength and cardio labels fit at large portrait size');
+        await p.setViewportSize({ width, height });
+      }
       if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) {
         // Keep real CSS width, allow a full-height comparison without scrolling past the month.
         await p.setViewportSize({width,height:width === 390 ? 844 : 780});

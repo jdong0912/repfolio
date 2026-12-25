@@ -580,9 +580,13 @@ async function currentLibraryTab() {
   assert.deepEqual(await p.locator('#more-view button').allTextContents(), ['器械收件箱','日历颜色规则','备份与恢复','抹掉全部数据']);
   const geometry = await p.locator('#more-view li').evaluateAll(nodes => nodes.map(li => {
     const button = li.querySelector('button'), label = button.querySelector('span');
+    const icon = button.querySelector('svg').getBoundingClientRect();
+    const text = label.getBoundingClientRect();
     const {top,bottom,height} = button.getBoundingClientRect();
-    return [top,bottom,height,label.getBoundingClientRect().x];
+    return [top,bottom,height,text.x,icon.right <= text.left && icon.top >= top &&
+      icon.bottom <= bottom && label.scrollWidth <= label.clientWidth && text.right <= innerWidth];
   }));
+  assert(geometry.every(row => row[4]), 'settings icon tiles leave room for the complete action label');
   assert(geometry.every((r,i) => r[2] >= 44 && r[2] === geometry[0][2] &&
     r[3] === geometry[0][3] && (!i || r[0] === geometry[i - 1][1])), 'four continuous aligned settings rows');
   await toLibrary(p);
@@ -1117,11 +1121,17 @@ async function createFlow(width = 320) {
       ['哑铃', '杠铃', '史密斯', '绳索', '器械', '其他']);
     assert.equal(await panel.locator('input[type=radio]:checked').count(), 0);
     assert.equal(await button(panel, '保存').isDisabled(), true);
+    const saveColors = () => button(panel, '保存').evaluate(node => {
+      const style = getComputedStyle(node);
+      return [style.color, style.backgroundColor, style.backgroundImage];
+    });
+    const inactive = await saveColors();
     for (const [i, caption] of ['哑铃', '杠铃', '史密斯', '其他'].entries()) {
       if (i) await click(p, '新建');
       await select(caption);
       await fields(['动作名称','主力部位','动作备注']);
       if (!i) {
+        assert.notDeepEqual(await saveColors(), inactive, 'Save changes appearance when a type enables it');
         await shot('dumbbell-new');
         await show('动作名称').focus();
         assert.equal(await show('动作名称').evaluate(n=>document.activeElement===n), true);
