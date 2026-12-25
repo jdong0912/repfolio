@@ -198,6 +198,8 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     const overview=screen().locator('.venue-plan-overview');
     async function overviewFit(){
       const prior=page.viewportSize();
+      const back=await screen().locator('.plan-back').boundingBox();
+      assert(back.width>=44&&back.height>=44,'back target stays usable with a short label');
       for(const w of [320,390,430]){
         await page.setViewportSize({width:w,height:844});
         const gymBox=await overview.locator('.venue-location').boundingBox();
@@ -409,7 +411,10 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
             id:'regular-item-'+i,warmup_sets:0,work_sets:2,candidates:[{id:'regular-candidate-'+i,name:'俯卧撑',use:'',type:'other',
               equipment_id:null,action_id:'solo',cable_definition_id:null}]
           }))},
-          make('mg-null-b','未指定乙',null,''),
+          {...make('mg-null-b','未指定乙',null,''),items:Array.from({length:14},(_,i)=>({
+            id:'trio-item-'+i,warmup_sets:0,work_sets:8,candidates:[{id:'trio-candidate-'+i,name:'俯卧撑',use:'',type:'other',
+              equipment_id:null,action_id:'solo',cable_definition_id:null}]
+          }))},
           {...make('mg-single','PuLL · 背','g4','测试馆'),calendar_color:'rose',future:{untouched:true}},
           {...make('mg-large','大容量长方案名'.repeat(8),'g5','合成长场馆名称'.repeat(14)),items:Array.from({length:120},(_,i)=>({
             id:'big-item-'+i,warmup_sets:0,work_sets:9999,candidates:[{id:'big-candidate-'+i,name:'俯卧撑',use:'',type:'other',
@@ -471,10 +476,14 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
         }
       }
     };
-    for(const [w,h] of [[320,568],[320,844],[390,844],[430,844]]){
+    const directorySizes=[[320,568],[320,844],[390,844],[430,844],[440,956]];
+    // The short pair and unbound trio fit side by side. The trio with a
+    // long name and all singletons must still receive full-width rows.
+    const directoryLayout=width=>({data:expected,ids:expectedGroupIds,width,across:width>=400?['g3','']:[]});
+    for(const [w,h] of directorySizes){
       await page.setViewportSize({width:w,height:h});
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-      await assertVenueGroupLayout(allGroups,{data:expected,ids:expectedGroupIds,width:w});
+      await assertVenueGroupLayout(allGroups,directoryLayout(w));
       for(const r of await allGroups.all())await toggleStyle(r,false);
       await groupShots('normal',w,h);
     }
@@ -495,10 +504,10 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.equal(await screen().locator('.venue-group-manage-row').count(),3);
     assert.equal(await group().locator('.venue-plan-row').count(),0);
     assert.equal(await screen().locator('.venue-plan-row').count(),expected.training_plans.length-3);
-    for(const [w,h] of [[320,568],[320,844],[390,844],[430,844]]){
+    for(const [w,h] of directorySizes){
       const prior=page.viewportSize();await page.setViewportSize({width:w,height:h});await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));await group().scrollIntoViewIfNeeded();
       await toggleStyle(group(),true);
-      await assertVenueGroupLayout(allGroups,{data:expected,ids:expectedGroupIds,width:w,managing:'g2'});
+      await assertVenueGroupLayout(allGroups,{...directoryLayout(w),managing:'g2'});
       await groupShots('management',w,h);
       await toggleStyle(screen().locator('.venue-gym-group[data-gym-id=g3]'),false);
       for(const r of await managed().all()){

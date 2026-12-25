@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 128" fill="none">
+  <defs>
+    <linearGradient id="glass" x2=".77" y2=".82">
+      <stop stop-color="#fff"/>
+      <stop offset=".48" stop-color="#f5f9ff"/>
+      <stop offset="1" stop-color="#ccd9ee"/>
+    </linearGradient>
+    <linearGradient id="shelf" x2=".8" y2=".6">
+      <stop stop-color="#ebf3ff"/>
+      <stop offset=".65" stop-color="#a0b6d7"/>
+      <stop offset="1" stop-color="#d6e3f7"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#a4b7d7"/>
+      <stop offset=".05" stop-color="#869fc7"/>
+      <stop offset=".44" stop-color="#d2e0f4"/>
+      <stop offset=".5" stop-color="#fff"/>
+      <stop offset=".56" stop-color="#93aacf"/>
+      <stop offset=".92" stop-color="#b2c8e9"/>
+      <stop offset=".99" stop-color="#fff"/>
+      <stop offset="1" stop-color="#93aacf"/>
+    </linearGradient>
+    <linearGradient id="ink" x2=".77" y2=".83">
+      <stop stop-color="#6a80a4"/>
+      <stop offset="1" stop-color="#a6b9d9"/>
+    </linearGradient>
+    <radialGradient id="shade">
+      <stop stop-color="#506b9e" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#506b9e" stop-opacity="0"/>
+    </radialGradient>
+    <path id="top" d="M49 39 110 12Q120 8 130 12L191 39Q203 44 191 49L130 76Q120 80 110 76L49 49Q37 44 49 39Z"/>
+    <path id="rim" d="M43 44V48Q43 51 49 53L110 80Q120 84 130 80L191 53Q197 51 197 48V44" fill="url(#edge)"/>
+    <g id="layer">
+      <use href="#rim"/>
+      <use href="#top" fill="url(#shelf)" stroke="white" stroke-width="1.2"/>
+      <ellipse cx="120" cy="44" rx="70" ry="28" fill="url(#shade)"/>
+    </g>
+  </defs>
+  <g stroke="white" stroke-width=".85" opacity=".86">
+    <path d="m12 68 144-64M84 4l144 64M12 60l144 64M84 124l144-64"/>
+    <path d="M36 24v80m168 0V24M21 64h198" stroke-dasharray="2 4"/>
+    <path d="M31 64h10m-5-5v10m163-5h10m-5-5v10"/>
+  </g>
+  <ellipse cx="120" cy="92" rx="87" ry="36" fill="url(#shade)" opacity=".53"/>
+  <use href="#layer" y="36" opacity=".8"/>
+  <use href="#layer" y="18"/>
+  <use href="#rim"/>
+  <use href="#top" fill="url(#glass)" stroke="white" stroke-width="1.4"/>
+  <!-- Repfolio's three faces, projected onto the upper sheet. -->
+  <path fill="url(#ink)" transform="matrix(.46 -.2 .46 .2 74 44)"
+    d="M15 39 29 33H33V71L19 77H15ZM41 23 55 17H59V74L45 80H41ZM67 38 81 32H85V70L71 76H67Z"/>
+</svg>
