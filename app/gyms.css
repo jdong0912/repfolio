@@ -4,6 +4,7 @@
 /* The gym toolbar scrolls normally except while reordering. Its title
    shares the tab inset, not the sticky behavior, of the other pages. */
 .gym-view-top { padding-block-start: var(--primary-title-top); }
+.gym-view:not(.is-sorting) .heading { margin-bottom: 6px; }
 .gym-view.is-sorting .gym-view-top .heading { margin-inline-end: 2px; }
 .gym-list {
   list-style: none;
@@ -13,15 +14,34 @@
 .gym-locations .gym-row {
   grid-template-columns: 84px minmax(0, 1fr) auto;
 }
-.gym-row-subtitle { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.gym-view .gym-locations .caption {
+  color: #192438;
+  font: 640 1rem/1.28 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  letter-spacing: -.018em;
+  text-wrap: pretty;
+}
+.gym-view .gym-locations .sub {
+  margin-top: 5px;
+  color: #586982;
+  font-size: .83rem;
+  line-height: 1.35;
+}
+.gym-row-subtitle { display: flex; align-items: center; gap: 10px; min-inline-size: 0; }
+.gym-row-subtitle .clip + .gym-equipment-count::before {
+  content: '';
+  inline-size: 1px;
+  block-size: 11px;
+  margin-inline-end: 6px;
+  background: #d0d8e3;
+}
+.gym-row .arrow { color: #96a4ba; }
 .gym-equipment-count {
   flex: none;
   display: inline-flex;
-  gap: 3px;
+  gap: 4px;
   align-items: center;
-  font-size: .76rem;
-  font-weight: 400;
-  color: var(--gray);
+  font-size: .79rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .gym-equipment-count svg {
@@ -37,20 +57,26 @@
 .gym-row-accessories { display: inline-flex; align-items: center; gap: 18px; }
 .gym-visit-count {
   flex: none; display: inline-flex; align-items: center; gap: 4px;
-  color: #375580; font-size: .77rem; font-weight: 600; line-height: 1;
+  color: #365378; font-size: .87rem; font-weight: 630; line-height: 1;
   letter-spacing: normal; font-variant-numeric: tabular-nums;
 }
 .gym-visit-count::before {
-  content: ''; inline-size: 1.24em; block-size: 1.24em;
+  content: ''; inline-size: 16px; block-size: 16px;
   background: url('./icon-barbell.svg') center / contain no-repeat;
 }
-.gym-visit-count > span { text-box: trim-both cap alphabetic; }
-.gym-locations .thumb img {
+.gym-visit-count > span {
+  text-box: trim-both cap alphabetic;
+  min-inline-size: 2ch;
+  text-align: end;
+}
+.gym-view .gym-locations .thumb img {
   /* Gym photos include logos with content right up to the image edges. */
   inline-size: auto;
   block-size: auto;
-  max-inline-size: 84px;
-  max-block-size: 72px;
+  max-inline-size: 80px;
+  max-block-size: 66px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #52698e12, 0 2px 5px #2436530d;
   object-fit: contain;
 }
 .gym-list li + li .row::before {
@@ -226,11 +252,36 @@
   background: #fff; border-radius: 9px; box-shadow: 0 4px 14px #1d34551f;
 }
 
-.gym-filters { margin-block: 8px 5px; }
-.gym-filter-bar {
+.gym-filters { margin-block: 6px; }
+#gyms-view .gym-filter-bar {
   --filter-columns: repeat(2, minmax(0, 1fr));
   --filter-selected-columns: var(--filter-columns);
+  position: relative;
+  isolation: isolate;
+  height: 48px;
+  padding-inline: 6px;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 66% 119%, #f8fbff, transparent 50%),
+    linear-gradient(118deg, #f6f8fb 8%, #e2e8f0 35%, #f4f7fb 48%, #c8d5e6 66%, #edf2f8 90%, #dbe3ed);
+  box-shadow: inset 0 0 0 1px #52658012, inset 0 2px 2px #ffffff9c, 0 2px 4px #34486708;
 }
+/* Keep the silver track between the two controls and below their selected faces. */
+.gym-filter-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 76% 265% at 19% -187%,
+    transparent 93%, #fff9 93.3% 93.75%, transparent 94% 96%, #fff9 96.3% 96.75%, transparent 97%);
+  mask-image: linear-gradient(90deg, transparent 33%, black 57%, transparent 76%);
+}
+#gyms-view .gym-filter-bar > div + div::before { background: #61799440; }
+#gyms-view .gym-filter-bar button:first-of-type { gap: 7px; font-weight: 600; font-size: .92rem; }
+#gyms-view .gym-filter-bar .arrow { width: 6px; height: 6px; color: #64728a; }
+#gyms-view .gym-filter-bar svg { color: #435776; }
+#gyms-view .gym-filter-bar .selected { background: white; border-radius: 13px; box-shadow: var(--lift); }
 .gym-filter-bar .reset { width: 44px; }
 .gym-filter-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gym-filter-summary button { min-height: 44px; }
