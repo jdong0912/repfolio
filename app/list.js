@@ -204,7 +204,15 @@ export function library({ current, detail, add }) {
   return mountCatalog({
     current, search: byId('search'), filters: byId('filters'), content: byId('content'),
     rows: byId('rows'), summary: byId('summary'), erase: byId('erase'), equipmentPartHeadings: true, rowCounts: true,
-    showRow: (row, media, urls) => catalogRow(row, media, urls, detail),
+    showRow(row, media, urls) {
+      const item = catalogRow(row, media, urls, detail);
+      if (row.directAction && !row.actions[0].image) item.classList.add('library-symbol');
+      const { brand, name } = row.equipment ?? {};
+      if (brand && name) {
+        item.querySelector('.title').replaceChildren(el('span', 'library-brand', brand), ' ', name);
+      }
+      return item;
+    },
   });
 }
 
