@@ -19,9 +19,9 @@ export async function gymVisitsFlow({browser, options, open, openBackup, pick, s
   const counts = async (p,expected) => {
     const seen = await p.locator('#gyms-view [data-gym-id]').evaluateAll(rows => Object.fromEntries(rows.map(row => {
       const metric = row.querySelector('.gym-visit-count');
-      return [row.dataset.gymId,[metric.textContent,metric.getAttribute('aria-label')]];
+      return [row.dataset.gymId,[metric.textContent,metric.getAttribute('aria-label'),metric.classList.contains('is-zero')]];
     })));
-    assert.deepEqual(seen,Object.fromEntries(Object.entries(expected).map(([id,n])=>[id,[String(n),'力量训练 '+n+' 天']])));
+    assert.deepEqual(seen,Object.fromEntries(Object.entries(expected).map(([id,n])=>[id,[String(n),'力量训练 '+n+' 天',n===0]])));
   };
   const source = fixture();
   source.data.gyms.push({id:'b',name:'测试馆',city:'南区'}, {id:'c',name:'长名称俱乐部 · 新城区训练中心'});

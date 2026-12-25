@@ -43,6 +43,8 @@ const app = [
   'gyms.js',
   'gym-order.js',
   'gyms.css',
+  'gym-terrain.svg',
+  'gym-pin.svg',
   'editors.js',
   'equipment-detail.js',
   'cable-catalog.js',
