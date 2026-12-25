@@ -174,3 +174,37 @@
 .venue-item-row .venue-plan-photo svg { inline-size:70%;block-size:70%; }
 .venue-item-row .venue-candidate-copy > strong { font-size:.95rem; }
 .venue-item-row .venue-or { margin-inline-start:calc(var(--venue-thumb-size) + 8px); }
+
+/* From-idea creation is transient; selected rows use the normal venue grid. */
+.venue-create-option { display:grid;grid-template-columns:18px minmax(0,1fr) 12px;gap:12px;align-items:center; }
+.venue-create-option svg { width:18px;height:18px;color:var(--gray); }
+.venue-source-choice { display:flex;align-items:center;gap:8px;justify-content:space-between; }
+.venue-source-option { display:block;min-width:0; }
+.venue-source-option small { display:block;color:var(--gray);font-size:.78rem;font-weight:450;margin-top:3px; }
+.venue-source-summary { margin:4px 0 0;text-align:end;color:var(--gray);font-size:.78rem; }
+.venue-draft-item-editor .bar-tools { align-self:flex-start; }
+.venue-draft-item-editor .bar h2 { display:block;min-width:0;overflow-wrap:anywhere;max-block-size:30dvh;overflow:auto;overscroll-behavior:contain; }
+dialog.venue-idea-draft:modal {
+  margin:auto;
+  min-height:min(100dvh,var(--visible-height,100dvh));
+  max-height:min(100dvh,var(--visible-height,100dvh));
+  border-radius:0;
+  padding-block-start:env(safe-area-inset-top);
+}
+.venue-idea-draft .bar { display:grid;grid-template-columns:44px minmax(0,1fr) 44px;column-gap:8px;text-align:center; }
+.venue-idea-draft .bar h2 { grid-column:2;grid-row:1; }
+.venue-idea-draft .bar-tools { grid-column:1;grid-row:1; }
+.venue-idea-draft .body { min-height:calc(min(100dvh,var(--visible-height,100dvh)) - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column; }
+.venue-draft-name { margin:12px 0 8px;overflow-wrap:anywhere; }
+.venue-draft-heading { border:0;margin-top:4px; }
+.venue-draft-progress { color:var(--gray);font-size:.8rem;white-space:nowrap; }
+.venue-draft-progress b { color:var(--blue);font-variant-numeric:tabular-nums; }
+.venue-draft-columns { min-height:28px;margin-top:0; }
+.venue-draft-row:has(.venue-draft-pick) { padding-block:8px; }
+.venue-draft-row .venue-reference { display:block;overflow-wrap:anywhere; }
+.venue-draft-row small.venue-reference { margin:0 0 5px; }
+.venue-draft-pick { color:var(--blue);font-size:.86rem;font-weight:550;display:block;margin-top:5px; }
+.venue-draft-footer { margin-top:auto;padding-top:18px; }
+.venue-draft-footer .primary { margin-top:0; }
+.venue-draft-remaining { color:var(--gray);font-size:.8rem;text-align:center;margin:8px 0 0; }
+.venue-idea-setup .primary:disabled,.venue-draft-footer .primary:disabled { opacity:.5; }

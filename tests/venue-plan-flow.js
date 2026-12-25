@@ -78,7 +78,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
       await page.setViewportSize(prior);
     };
     async function create(name,gym){
-      await tap('新建训练方案',screen());
+      await tap('新建训练方案',screen());await tap('从零创建',panel());
       await f('方案名称').fill(name);
       if(gym){ await tap('健身房',panel());await tap(gym,panel()); }
       await tap('创建方案',panel());await saved(page);
@@ -101,7 +101,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await page.locator('#open-gyms:enabled').tap();
     await assertCatalogFilterLayout(page,page.locator('.gym-filter-bar'),2);
     await plans();
-    await tap('新建训练方案',screen());
+    await tap('新建训练方案',screen());await tap('从零创建',panel());
     assert.equal(await f('方案名称').inputValue(),'');
     await tap('取消',panel());await saved(page);
     assert.deepEqual(await data(),source.data);
@@ -114,7 +114,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await saved(page);assert.deepEqual((await byName('无馆空方案')).items,[]);
     await goBack();
     assert.match(await screen().innerText(),/未指定健身房/);
-    await tap('新建训练方案',screen());await f('方案名称').fill('无馆空方案');
+    await tap('新建训练方案',screen());await tap('从零创建',panel());await f('方案名称').fill('无馆空方案');
     assert.match(await panel().innerText(),/同一健身房已有同名方案/);
     assert(await btn('创建方案',panel()).isEnabled());
     await tap('取消',panel());await saved(page);

@@ -2115,6 +2115,11 @@ const scenarios = {
       networkDown = false;
       if (engine === chromium) await context.setOffline(false);
     }});
+    const { venueFromIdeaFlow } = await import('./venue-from-idea-flow.js');
+    await venueFromIdeaFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,async connect(context) {
+      networkDown = false;
+      if (engine === chromium) await context.setOffline(false);
+    }});
     await horizontalFitFlow({ browser, options, open, openBackup, pick, saved });
     await cardioFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect, assertPeerOriginDisconnected,
