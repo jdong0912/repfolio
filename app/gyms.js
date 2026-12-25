@@ -1,4 +1,4 @@
-import { button, el, hint, image, sheet, confirmChange, field, input, submit } from './ui.js';
+import { button, primaryCreate, el, hint, image, sheet, confirmChange, field, input, submit } from './ui.js';
 import { check, displayVariant, linkEquipment, newId, remove, upsert } from './model.js';
 import { linkPicker } from './link-picker.js';
 import { photoField } from './photo-field.js';
@@ -359,10 +359,7 @@ export function mountGyms(container, options) {
   const heading = el('h1', '', '健身房');
   heading.id = 'gyms-heading';
   heading.tabIndex = -1;
-  const plus = el('span', '', '＋');
-  plus.setAttribute('aria-hidden', 'true');
-  const add = button(plus, () => editGym(null, current(), commit), 'gym-add');
-  add.setAttribute('aria-label', '添加健身房');
+  const add = primaryCreate('添加健身房', () => editGym(null, current(), commit));
   const sort = button(sortIcon(), () => setSorting(true), 'accent gym-order-toggle gym-order-trigger');
   sort.setAttribute('aria-label', '排序');
   const done = button('完成', () => setSorting(false), 'accent gym-order-toggle');

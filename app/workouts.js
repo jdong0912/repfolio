@@ -1,7 +1,7 @@
 import { openPlanTraining } from './plan-training.js';
 import { workoutFromPlan } from './plan-training-model.js';
 import { mountCardio } from './cardio.js';
-import { button, removeButton, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
+import { button, primaryCreate, removeButton, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
 import { mountCatalog, catalogSearch } from './list.js';
 import { catalogRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
@@ -101,8 +101,7 @@ const movementDescription = entry => {
 // A type is a creation command, not a draft or a stored field. Only a chosen
 // command may enter the existing write queue.
 function workoutTypePicker(choose, createCardio, startPlan) {
-  const trigger = button('＋', null, 'workout-create');
-  trigger.setAttribute('aria-label', '新建训练');
+  const trigger = primaryCreate('新建训练', null, 'workout-create');
   trigger.setAttribute('aria-expanded', 'false');
   const panel = el('div', 'workout-type-menu');
   panel.id = 'workout-type-menu';

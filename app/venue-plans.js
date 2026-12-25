@@ -1,7 +1,7 @@
 import { mountVenueGroupList } from './venue-group-list.js';
 import { catalogThumb } from './catalog-row.js';
 import { photoURLs } from './photos.js';
-import { button, el, input, field, hint, sheet, submit } from './ui.js';
+import { button, primaryCreate, el, input, field, hint, sheet, submit } from './ui.js';
 import { check, newId, gymTitle, catalogTypes } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { actionTarget, workoutActionKey } from './workout-model.js';
@@ -448,7 +448,7 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas,openPla
     const header=el('header','plan-header');
     const title=el('h1','',plan?.name??'计划');title.id='plans-heading';title.tabIndex=-1;
     if(!plan) {
-      const plus=button('＋',createMenu,'plan-add');plus.setAttribute('aria-label','新建训练方案');
+      const plus=primaryCreate('新建训练方案',createMenu);
       const ideas=button('思路',switchIdeas),venue=button('方案',()=>{});ideas.setAttribute('aria-pressed','false');venue.setAttribute('aria-pressed','true');
       header.append(el('div','heading',title,plus),el('div','plan-segments',ideas,venue));
       root.replaceChildren(header);

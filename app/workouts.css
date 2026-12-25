@@ -6,14 +6,8 @@
   padding-bottom: 0;
 }
 body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
-#records-view .workout-create {
-  min-height: 44px;
-  min-width: 44px;
-  font-size: 1.5rem;
-}
 .workout-type-anchor { position: relative; }
-#records-view .workout-create[aria-expanded="true"] { color: var(--blue); }
-.workout-create[aria-expanded="true"]::before { background: var(--workout-subtle); box-shadow: var(--rim); }
+.workout-create[aria-expanded="true"] > span { color: var(--blue); background: var(--workout-subtle); box-shadow: var(--rim); }
 .workout-type-menu {
   position: absolute;
   inset: calc(100% + 6px) 0 auto auto;
