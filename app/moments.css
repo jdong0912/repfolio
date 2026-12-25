@@ -124,3 +124,92 @@ dialog.moment-viewer:modal {
 .moment-slim {justify-items:center}
 .moment-slim .moment-tile {width:auto;max-width:88%;background:transparent}
 .moment-slim img {display:block;height:auto;width:auto;max-height:46svh;max-width:100%;object-fit:contain}
+
+/* Journey uses the entire page gutter for the print. The read-only timeline
+   in gym details retains its rail and compact captions. */
+.journey-body .moment-album:empty::before {
+  content: ""; display: block; width: 156px; height: clamp(260px,54svh,550px); margin: auto;
+  background: url('./journey-prints.svg') center / contain no-repeat;
+  filter: drop-shadow(0 6px 11px #25365017);
+}
+.journey-body .moment-timeline { padding: 0; }
+.journey-body .moment-entry {
+  display: grid; grid-template-columns: max-content minmax(0,1fr) 44px;
+  align-items: center; gap: 3px 14px;
+  border: 0; padding: 7px 0 28px;
+}
+.journey-body .moment-entry:last-child { padding-bottom: 0; }
+.journey-body .moment-entry::before { content: none; }
+.journey-body .moment-entry:not(.moment-unplaced) .moment-meta,
+.journey-body .moment-place { display: contents; }
+.journey-body .moment-entry:not(.moment-unplaced) time {
+  grid-column: 1; grid-row: 1 / 3;
+  display: grid; justify-items: center; gap: 3px;
+  min-width: 3.75rem; padding-right: 14px; border-right: 1px solid #d8dee6;
+  font-size: .73rem; font-weight: 550; letter-spacing: 0; line-height: 1.2; color: #586375;
+}
+.journey-body .moment-meta time span { position: absolute; clip-path: inset(50%); }
+.journey-body .moment-meta time strong {
+  grid-row: 1; color: var(--journey-accent); font-size: 2.12rem; line-height: .96;
+  letter-spacing: -.025em; font-weight: 700;
+}
+.journey-body .moment-place h3 {
+  grid-column: 2; grid-row: 1; align-self: end; margin: 0;
+  font-size: 1.22rem; line-height: 1.25; font-weight: 675; letter-spacing: -.023em; color: #151e31;
+}
+.journey-body .moment-entry:not(:has(.moment-city)) h3 { grid-row: 1 / 3; align-self: center; }
+.journey-body .moment-city {
+  grid-column: 2; grid-row: 2; align-self: start; gap: 4px;
+  font-size: .81rem; font-weight: 500; letter-spacing: 0; color: #606d80;
+}
+.journey-body .moment-city svg { width: 13px; stroke-width: 1.8; }
+.journey-body .moment-unplaced .moment-meta {
+  grid-column: 1 / -1; grid-row: 1 / 3; margin: 0;
+  font-size: 1.14rem; font-weight: 650; letter-spacing: -.015em; color: var(--journey-accent);
+}
+.journey-body .moment-tool, .journey-body .moment-play {
+  display: flex; align-items: center; justify-content: center; font-size: 0;
+}
+.journey-body .moment-tool {
+  grid-column: 3; grid-row: 1 / 3; justify-self: end; position: relative;
+  color: var(--journey-accent);
+}
+.journey-body .moment-tool::before {
+  content: ""; width: 32px; height: 32px; border-radius: 50%;
+  background: linear-gradient(164deg,#f6f8fb,#e9edf3); box-shadow: var(--rim);
+}
+.journey-body .moment-tool::after {
+  content: ""; position: absolute; width: 3.5px; height: 3.5px; border-radius: 50%;
+  background: currentColor; box-shadow: -6px 0, 6px 0;
+}
+.journey-body .moment-collage {
+  grid-column: 1 / -1; grid-row: 3; margin-top: 10px;
+  border-radius: 20px; overflow: clip;
+}
+.journey-body .moment-collage, .journey-body .moment-grid { gap: 3px; }
+.journey-body .moment-tile { border-radius: 4px; background: var(--well); }
+.journey-body .moment-tile::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0 0 .5px #091b2d15; pointer-events: none;
+}
+/* Use the original proportions before and after a lazy thumbnail loads.
+   Rounding a thumbnail to whole pixels can otherwise move the next row. */
+.journey-body .moment-n2 .moment-tile img { aspect-ratio: var(--media-ratio); object-fit: contain; }
+.journey-body .moment-grid:has(> :only-child) { justify-items: center; }
+.journey-body .moment-tile:only-child {
+  width: min(100%,calc(78svh * var(--media-ratio))); max-width: none;
+  min-width: 44px; min-height: 44px; max-height: 78svh;
+  aspect-ratio: var(--media-ratio);
+}
+.journey-body .moment-tile:only-child img { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+.journey-body :is(.moment-portrait,.moment-slim) .moment-tile { border-radius: 20px; }
+.journey-body .moment-play {
+  left: 11px; bottom: 11px; width: 30px; height: 30px;
+  background: linear-gradient(165deg,#0c142c85,#090e1bd9);
+  box-shadow: inset 0 0 0 1px #ffffff80,0 1px 5px #02143528;
+}
+.journey-body .moment-play::before {
+  content: ""; width: 10px; height: 12px; background: white;
+  clip-path: path("M0 1.4Q0 -.4 1.6 .5L9 4.9Q10.7 6 9 7.1L1.6 11.5Q0 12.4 0 10.6Z");
+  transform: translateX(1px);
+}

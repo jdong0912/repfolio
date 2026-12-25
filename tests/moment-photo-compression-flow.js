@@ -83,6 +83,11 @@ export async function photoCompressionFlow({browser,options,open,openBackup,pick
     }
     await p.setViewportSize(viewport);
     await button(p,'保存').click();await saved(p);
+    assert(await p.locator('.moment-tile').evaluateAll(tiles=>tiles.length===6 && tiles.every(tile=>{
+      const box=tile.getBoundingClientRect(), img=tile.querySelector('img');
+      return box.width>=44 && box.height>=44 && box.height<=innerHeight &&
+        getComputedStyle(img).objectFit==='contain';
+    })), 'even the one-pixel panorama and tall portrait keep visible, tappable frames');
     await button(p,'查看照片 1').click();
     const corners=await p.locator('.moment-stage img').evaluate(async image=>{
       await image.decode();const c=document.createElement('canvas');c.width=4;c.height=20;
