@@ -541,7 +541,10 @@ async function workoutScrollAndAlignment(runtime) {
       return row && row.top >= scroller.top - 1 && row.bottom <= scroller.bottom + 1;
     });
 
+    const fieldRim = (field) => field.evaluate(input =>
+      getComputedStyle(input.closest('.workout-number'), '::before').boxShadow);
     await reps.focus();
+    assert.notEqual(await fieldRim(reps), await fieldRim(weight), 'focused set input stands out from its neighbor');
     await sample(28); // Browser chrome or a physical keyboard, not the keypad.
     await add.waitFor();
     assert.equal(await marker.count(), 0, 'hardware keyboard or small toolbar change keeps normal UI');

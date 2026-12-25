@@ -10,7 +10,7 @@
   --well: #eff3f9;
   --rim: inset 0 0 0 1px #25426b0b;
   --lift: 0 1px 3px #15295012, 0 5px 16px #1e41740a;
-  --tint: linear-gradient(165deg, #386ffb, var(--blue) 72%, #2050df);
+  --tint: linear-gradient(165deg, #3268f9, var(--blue) 72%, #2050df);
   --tint-shadow: inset 0 1px 1px #ffffff66, inset 0 -1px 1px #132f921a, 0 3px 8px #225af422;
   --gray: #656c79;
   --primary-safe-top: env(safe-area-inset-top, 0px);
@@ -644,26 +644,27 @@ dialog[aria-busy='true'] {
   color: var(--blue);
   flex: none;
 }
-dialog:not(.moment-viewer) .bar-tools > button:first-child {
+:where(dialog:not(.moment-viewer)) .bar-tools > button {
   position: relative;
   isolation: isolate;
   color: #354764;
-  font-size: .88rem;
+  font-size: .9rem;
 }
-dialog:not(.moment-viewer) .bar-tools > button:first-child::before {
+:where(dialog:not(.moment-viewer)) .bar-tools > button::before {
   content: '';
   position: absolute;
   pointer-events: none;
   z-index: -1;
-  inset: 5px 0;
+  inset: 4px 0;
   border-radius: 18px;
   background: var(--well);
 }
 .bar .link-picker-done {
   color: white;
-  background: var(--blue);
-  border-radius: 22px;
   padding-inline: 12px;
+}
+.bar .link-picker-done::before {
+  background: var(--tint);
 }
 .bar .link-picker-done:disabled {
   opacity: .6;
