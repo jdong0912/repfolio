@@ -158,6 +158,32 @@ export async function gymOrderFlow({browser, options, open, openBackup, exportBa
       };
       await restore(p, file);
       await enterGyms(p);
+      if (width === 390) {
+        // Reuse the restored directory for the same portrait insets as the calendar.
+        await p.setViewportSize({ width:440, height:956 });
+        const portrait = await p.locator('.gym-view').evaluate(view => {
+          const root = document.documentElement, app = document.querySelector('#app');
+          root.style.setProperty('--primary-safe-top', '62px');
+          app.style.setProperty('--dock-bottom', '34px');
+          const dock = document.querySelector('.dock').getBoundingClientRect();
+          const filters = [...view.querySelectorAll('.gym-filter-bar button:not([hidden])')];
+          const rows = [...view.querySelectorAll('.gym-row')];
+          const hit = button => {
+            const { x, y, width, height } = button.getBoundingClientRect();
+            return width >= 44 && height >= 44 && button.contains(document.elementFromPoint(x+width/2, y+height/2));
+          };
+          const result = {
+            scroll: document.querySelector('#content').scrollTop,
+            filters: filters.filter(hit).length,
+            visible: rows.filter(row => row.getBoundingClientRect().bottom <= dock.top).length,
+          };
+          root.style.removeProperty('--primary-safe-top');
+          app.style.removeProperty('--dock-bottom');
+          return result;
+        });
+        assert.deepEqual(portrait, { scroll:0, filters:2, visible:8 });
+        await p.setViewportSize({ width, height:640 });
+      }
       await checkGymLists(p, expectedInitial);
       await enterGyms(p);
       const before = await state(p);

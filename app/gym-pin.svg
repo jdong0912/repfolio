@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56" fill="none">
+  <defs>
+    <linearGradient id="enamel" x1=".15" x2=".79" y2="1">
+      <stop stop-color="#90bdff"/>
+      <stop offset=".29" stop-color="#447dff"/>
+      <stop offset=".62" stop-color="#2358ed"/>
+      <stop offset="1" stop-color="#153aab"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#264880" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#516a9b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="32" cy="46" rx="27" ry="7" fill="url(#shadow)"/>
+  <ellipse cx="32" cy="46" rx="20" ry="5.5" stroke="white" stroke-opacity=".63"/>
+  <ellipse cx="32" cy="46" rx="12" ry="3.3" stroke="white" stroke-width="1.3"/>
+  <path d="M32 6a16 16 0 0 1 16 16c0 8.2-8.8 16.6-14.7 22a1.9 1.9 0 0 1-2.6 0C24.8 38.6 16 30.2 16 22A16 16 0 0 1 32 6Z" fill="url(#enamel)"/>
+  <path d="M17 21A15 15 0 0 1 41 10" stroke="white" stroke-opacity=".45" stroke-linecap="round"/>
+  <path d="M24 22h16m-17-2v4m18-4v4" stroke="white" stroke-width="2" stroke-linecap="round"/>
+  <path d="M26.5 17.5v9m11-9v9" stroke="white" stroke-width="3" stroke-linecap="round"/>
+</svg>

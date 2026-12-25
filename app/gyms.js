@@ -64,6 +64,7 @@ export function strengthDaysByGym(workouts = []) {
 
 function setVisitCount(badge, count) {
   badge.firstElementChild.textContent = String(count);
+  badge.classList.toggle('is-zero', count === 0);
   badge.setAttribute('aria-label', '力量训练 ' + count + ' 天');
 }
 

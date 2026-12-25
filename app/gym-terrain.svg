@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 420 100" fill="none">
+  <defs>
+    <linearGradient id="silver" x2="1" y2=".23">
+      <stop stop-color="#ecf0f6"/>
+      <stop offset=".26" stop-color="#d2dce9"/>
+      <stop offset=".42" stop-color="#f4f7fa"/>
+      <stop offset=".58" stop-color="#bccbdf"/>
+      <stop offset=".75" stop-color="#f4f7fa"/>
+      <stop offset="1" stop-color="#d9e1ec"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2=".35" y2="1">
+      <stop stop-color="#afc0d6"/>
+      <stop offset=".55" stop-color="#e8edf5"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <path id="contour" d="M-24 6C44 39 93-43 147-12S137 56 207 64 254 3 326 28 399 52 465 22"/>
+    <g id="relief">
+      <use xlink:href="#contour" stroke="#849ab8" stroke-opacity=".48" stroke-width="1.5" y="1"/>
+      <use xlink:href="#contour" stroke="white" stroke-width="1.2"/>
+    </g>
+    <g id="steps">
+      <use xlink:href="#relief" transform="translate(0 -23)"/>
+      <use xlink:href="#relief" transform="translate(0 -14)"/>
+      <use xlink:href="#relief" transform="translate(0 -6)"/>
+      <use xlink:href="#relief"/>
+      <use xlink:href="#relief" transform="translate(0 6)"/>
+      <use xlink:href="#relief" transform="translate(0 13)"/>
+      <use xlink:href="#relief" transform="translate(0 21)"/>
+      <use xlink:href="#relief" transform="translate(0 30)"/>
+      <use xlink:href="#relief" transform="translate(0 41)"/>
+      <use xlink:href="#relief" transform="translate(0 54)"/>
+      <use xlink:href="#relief" transform="translate(0 69)"/>
+    </g>
+  </defs>
+  <path fill="url(#silver)" d="M0 0H420V100H0Z"/>
+  <path d="M-24 -120H465V22C399 52 326 28 310 24S277 72 207 64 201 19 147-12 44 39-24 6Z" fill="url(#ridge)" opacity=".24"/>
+  <use xlink:href="#steps" transform="rotate(-9 210 50)" opacity=".52"/>
+</svg>

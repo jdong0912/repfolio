@@ -147,7 +147,7 @@ export function mountGymFilters(onChange) {
   }, 'accent');
   const summary = el('div', 'catalog-summary gym-filter-summary', status, clear);
   const element = el('div', 'gym-filters', bar, summary);
-  const controls = [['cities', '城市', 'gym'], ['equipment', '器械', 'type']].map(([key, label, icon]) => {
+  const controls = [['cities', '城市', 'city'], ['equipment', '器械', 'type']].map(([key, label, icon]) => {
     const caption = el('span', 'clip', label);
     const glyph = catalogFilterIcon(icon);
     const arrow = el('i', 'arrow');
