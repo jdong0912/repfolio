@@ -577,6 +577,8 @@ nav::before {
   border-radius: inherit;
   background: linear-gradient(165deg, #fffffff5, #ffffffbf);
   box-shadow: inset 0 0 0 1px #ffffffd6, 0 1px 7px #10254b14;
+  /* Cancel an in-flight WebKit slide if the motion preference changes. */
+  transition: none;
 }
 nav:has(#plans-current:not([hidden]))::before { translate: 100%; }
 nav:has(#library-current:not([hidden]))::before { translate: 200%; }
