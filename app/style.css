@@ -161,10 +161,6 @@ body {
   background: #fff0f1;
   color: inherit;
 }
-.primary.danger.erase-submit:disabled {
-  background: var(--soft);
-  color: var(--gray);
-}
 
 .dock {
   background: linear-gradient(white, var(--panel));
@@ -732,6 +728,10 @@ h4 {
   content: '✓';
   float: right;
 }
+.menu:disabled {
+  color: var(--gray);
+  font-weight: 400;
+}
 .primary {
   display: block;
   text-align: center;
@@ -775,6 +775,10 @@ form button {
   background: #b91c29;
   color: white;
 }
+.primary:disabled {
+  background: var(--soft);
+  color: var(--gray);
+}
 .field,
 legend {
   display: block;
@@ -809,6 +813,11 @@ legend {
   box-shadow: var(--lift);
   padding: 3px 8px;
   margin-inline-end: 8px;
+}
+.field input[type='file']:disabled::file-selector-button {
+  background: var(--soft);
+  color: var(--gray);
+  box-shadow: var(--rim);
 }
 /* Size the native controls to their field, independent of the localized value.
    Keep the native picker; only style the collapsed face of the control. */
@@ -1207,7 +1216,8 @@ fieldset {
   gap: 3px;
   padding: 4px;
   border-radius: 13px;
-  background: var(--soft);
+  background: var(--well);
+  box-shadow: var(--rim);
 }
 .create-type { position: relative; min-inline-size: 0; cursor: pointer; }
 .create-type span {
@@ -1222,6 +1232,7 @@ fieldset {
 }
 .create-type input:checked + span {
   background: white;
+  box-shadow: var(--lift);
   color: var(--blue);
   font-weight: 650;
 }

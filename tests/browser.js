@@ -1121,11 +1121,17 @@ async function createFlow(width = 320) {
       ['哑铃', '杠铃', '史密斯', '绳索', '器械', '其他']);
     assert.equal(await panel.locator('input[type=radio]:checked').count(), 0);
     assert.equal(await button(panel, '保存').isDisabled(), true);
+    const saveColors = () => button(panel, '保存').evaluate(node => {
+      const style = getComputedStyle(node);
+      return [style.color, style.backgroundColor, style.backgroundImage];
+    });
+    const inactive = await saveColors();
     for (const [i, caption] of ['哑铃', '杠铃', '史密斯', '其他'].entries()) {
       if (i) await click(p, '新建');
       await select(caption);
       await fields(['动作名称','主力部位','动作备注']);
       if (!i) {
+        assert.notDeepEqual(await saveColors(), inactive, 'Save changes appearance when a type enables it');
         await shot('dumbbell-new');
         await show('动作名称').focus();
         assert.equal(await show('动作名称').evaluate(n=>document.activeElement===n), true);

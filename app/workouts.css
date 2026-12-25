@@ -459,7 +459,6 @@ dialog.workout-picker:modal {
 .workout-picker-list { flex: 1; }
 .workout-picker-footer { flex: none; border-top: 1px solid var(--line); padding: 8px 0 max(8px, env(safe-area-inset-bottom)); }
 .workout-picker-footer .primary { margin: 0; }
-.workout-picker-footer .primary:disabled { opacity: .5; }
 .workout-choice + .workout-choice { position: relative; }
 .workout-choice + .workout-choice::before {
   content: '';

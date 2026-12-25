@@ -140,6 +140,7 @@
 .venue-counts .plan-section small { color:var(--gray);font-size:.78rem; }
 .venue-item-editor .menu.danger { text-align:center;font-size:.84rem;border:none; }
 .venue-gym-control { display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;text-align:start;padding:11px;background:var(--well);box-shadow:var(--rim);border-radius:12px;margin:6px 0; }
+.venue-gym-control:disabled { color:var(--gray); }
 .venue-gym-control span { min-width:0;overflow-wrap:anywhere; }
 .venue-gym-control svg { width:15px;height:15px;color:var(--gray); }
 .venue-gym-field > span small { font-size:.75rem;color:var(--gray);font-weight:450; }
@@ -216,7 +217,5 @@ dialog.venue-idea-draft:modal {
 .venue-draft-footer { margin-top:auto;padding-top:18px; }
 .venue-draft-footer .primary { margin-top:0; }
 .venue-draft-remaining { color:var(--gray);font-size:.8rem;text-align:center;margin:8px 0 0; }
-.venue-idea-setup .primary:disabled,.venue-draft-footer .primary:disabled { opacity:.5; }
 
 .venue-start-workout { box-shadow:var(--rim);margin:2px 0 8px;background:#eaf0ff;color:var(--blue); }
-.venue-start-workout:disabled { background:var(--soft);color:var(--gray);opacity:1; }
