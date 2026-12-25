@@ -40,11 +40,11 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
   let planId=null;
   const plans=()=>current().data.training_plans??[];
   const scroller=root.closest('main');
-  const detailURLs=photoURLs();
-  const groups=mountVenueGroupList({root,current,commit,refresh,openPlan:go,labelGym,location,
+  const viewURLs=photoURLs();
+  const groups=mountVenueGroupList({root,current,commit,refresh,openPlan:go,labelGym,urls:viewURLs,
     onEmpty:()=>root.append(el('div','plan-empty',el('strong','','还没有训练方案')))});
   function go(id) {groups.reset();planId=id;refresh();scroller.scrollTop=0;}
-  function suspend(){groups.reset();detailURLs.release();}
+  function suspend(){groups.reset();viewURLs.release();}
   async function change(before, apply, next) {
     await commit(data=>{
       const all=data.training_plans??=[];
@@ -284,7 +284,7 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
   // Plans keep text snapshots, not pictures. Resolve today's exact catalog
   // identity for imagery; stale candidates still display their saved label and
   // their type icon, never a same-name machine or someone else's photo.
-  function detailCandidateList(data,media,plan,candidates,directory,urls=detailURLs){
+  function detailCandidateList(data,media,plan,candidates,directory,urls=viewURLs){
     const wrap=el('div','venue-candidates');
     candidates.forEach((candidate,i)=>{
       if(i)wrap.append(el('span','venue-or','或'));
@@ -441,7 +441,7 @@ export function mountVenuePlans(root,current,commit,{refresh,switchIdeas}) {
     numberRows();p.body.append(list,live);
   }
   function render() {
-    groups.dispose();detailURLs.release();
+    groups.dispose();viewURLs.release();
     const {data,media}=current(),all=plans(), plan=all.find(p=>p.id===planId);
     if(!plan)planId=null;
     const header=el('header','plan-header');

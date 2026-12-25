@@ -33,7 +33,7 @@ function gymAvatar() {
   return svg;
 }
 
-function gymCover(src) {
+export function gymCover(src) {
   if (!src) return gymAvatar();
   const photo = image(src);
   photo.addEventListener('error', () => photo.replaceWith(gymAvatar()), { once: true });

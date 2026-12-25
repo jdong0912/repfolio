@@ -1,14 +1,64 @@
-.venue-group-heading {
-  display:flex;align-items:center;justify-content:space-between;
-  gap:8px;min-height:44px;border-bottom:1px solid var(--line);
+/* Group headers and plans share one reading column (36px avatar + 10px gap).
+   The A2 branch is purely decorative: it follows intrinsic row heights and
+   never adds a clickable layer, a persisted field, or a second scrollport. */
+.venue-gym-group {
+  --venue-avatar:36px;
+  --venue-label-start:46px;
+  --venue-spine:18px;
+  --venue-branch:#cbd2dc;
+  margin-block-start:22px;
 }
-.venue-group-heading .venue-location {font-weight:650}
+.venue-group-heading {
+  display:grid;grid-template-columns:var(--venue-avatar) minmax(0,1fr) 44px;
+  align-items:center;column-gap:10px;min-height:44px;position:relative;
+}
+.venue-group-avatar {
+  inline-size:var(--venue-avatar);block-size:var(--venue-avatar);
+  display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;
+  align-self:start;margin-block-start:4px;
+}
+.venue-group-avatar > :is(img,svg) {
+  display:block;inline-size:100%;block-size:100%;min-inline-size:0;min-block-size:0;
+}
+.venue-group-avatar > img {object-fit:contain;background:var(--soft);border-radius:9px}
+.venue-group-label {
+  min-width:0;overflow-wrap:anywhere;font-size:1.01rem;line-height:1.35;
+  font-weight:650;color:#364151;
+}
+.venue-group-heading .venue-group-toggle {align-self:start}
+.venue-gym-group:not(.is-managing) > .venue-group-heading::after,
+.venue-gym-group:not(.is-managing) > .venue-plan-row::before,
+.venue-gym-group:not(.is-managing) > .venue-plan-row::after {
+  content:'';position:absolute;inset-inline-start:var(--venue-spine);
+  background:var(--venue-branch);pointer-events:none;
+}
+.venue-gym-group:not(.is-managing) > .venue-group-heading::after {
+  inline-size:1px;inset-block:40px 0;
+}
+.venue-gym-group > .venue-plan-row {
+  padding-inline-start:var(--venue-label-start);border-bottom:0;position:relative;
+}
+.venue-gym-group:not(.is-managing) > .venue-plan-row::before {
+  inline-size:1px;inset-block:0;
+}
+.venue-gym-group:not(.is-managing) > .venue-plan-row:last-child::before {inset-block-end:50%}
+.venue-gym-group:not(.is-managing) > .venue-plan-row::after {
+  inline-size:15px;block-size:1px;inset-block-start:50%;
+}
+.venue-gym-group .venue-plan-row .plan-row-content {
+  grid-template-columns:minmax(0,1fr) fit-content(55%) 9px;
+}
+.venue-gym-group .venue-plan-row .plan-row-content > .venue-plan-stats {
+  min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;
+}
+.venue-gym-group .venue-plan-stats > span {white-space:nowrap}
+.venue-gym-group.is-managing > .venue-group-heading {border-bottom:1px solid var(--line)}
 .venue-group-toggle {min-inline-size:44px;min-block-size:44px;text-align:end;flex:none}
 .venue-group-toggle.plan-more {text-align:center}
 .venue-group-toggle:disabled {opacity:.45}
 .venue-group-management {position:relative;list-style:none;padding:0;margin:0}
 .venue-group-management .venue-group-manage-row {
-  grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;
+  grid-template-columns:44px minmax(0,1fr) 44px;gap:2px;
   min-height:51px;padding-block:3px;border-bottom:1px solid var(--line);
   scroll-margin-block:8px;
 }
@@ -17,10 +67,10 @@
   color:#b84d50;
 }
 .venue-group-delete svg {width:22px;height:22px;stroke-width:1.8;fill:none;pointer-events:none}
-.venue-group-caption {min-width:0;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:space-between;gap:7px}
+.venue-group-caption {min-width:0;overflow-wrap:anywhere;display:grid;grid-template-columns:minmax(0,1fr) fit-content(55%);align-items:center;gap:7px}
 .venue-group-caption strong {font-size:1.01rem;line-height:1.35;font-weight:650;min-width:0}
-.venue-group-caption small {color:var(--gray);font-size:.83rem;font-weight:480;white-space:nowrap}
+.venue-group-caption small {color:var(--gray);font-size:.83rem;font-weight:480;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:end}
 @media (max-width:350px) {
   .venue-group-caption {display:block}
-  .venue-group-caption small {display:block;margin-block-start:3px}
+  .venue-group-caption small {display:block;margin-block-start:3px;text-align:start}
 }
