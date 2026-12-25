@@ -41,8 +41,7 @@
   min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere;font-size:.78rem;
 }
 .venue-gym-group .venue-plan-stats > span {white-space:nowrap}
-.venue-group-toggle {min-inline-size:44px;min-block-size:44px;text-align:end;flex:none}
-.venue-group-toggle.plan-more {display:grid;place-items:center}
+.venue-group-toggle {display:grid;place-items:center;min-inline-size:44px;min-block-size:44px}
 .venue-group-toggle:disabled {opacity:.45}
 .venue-group-management {position:relative;list-style:none;padding:0;margin:0}
 .venue-group-management .venue-group-manage-row {
