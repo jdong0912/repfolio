@@ -56,6 +56,16 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
     assert.equal(await choices.first().locator('.plan-pin').count(),1);
     assert.equal(await choices.nth(1).getAttribute('aria-current'),'true');
     await tap('关闭');await saved(p);
+    // WebKit can report :focus-visible even after a touch-only round trip.
+    // Keep native focus on the switch without repainting the title.
+    const ideaSwitch=p.locator('.plan-switch');
+    const checkReturn=async()=>assert(await ideaSwitch.evaluate(n=>
+      document.activeElement===n && getComputedStyle(n).outlineStyle==='none'
+    ),'closing the picker restores focus without a ring on the idea title');
+    await checkReturn();
+    await ideaSwitch.press('Enter');await choices.first().waitFor();
+    await p.keyboard.press('Escape');await saved(p);
+    await checkReturn();
     await tap('思路操作');await tap('置顶');await saved(p);
     await tap('切换思路：合成循环，已置顶');
     assert.equal(await choices.locator('.plan-pin').count(),1);

@@ -1,5 +1,4 @@
 #plans-view { overflow-wrap:anywhere;counter-reset:plan-day; }
-#plans-view button:focus-visible { outline:2px solid var(--blue);outline-offset:-2px; }
 .plan-header .heading h1,.plan-name h2 { min-width:0; overflow-wrap:anywhere; }
 .plan-header .heading { gap:12px; }
 .plan-header .heading > :last-child { flex-shrink:0; }
