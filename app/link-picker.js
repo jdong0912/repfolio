@@ -1,14 +1,17 @@
-import { button, el, field, hint, input } from './ui.js';
+import { button, el, hint } from './ui.js';
 import { gymTitle, linkGyms, newId } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
+import { catalogSearch, catalogTools } from './list.js';
+import { catalogEntity } from './catalog-row.js';
+import { photoURLs } from './photos.js';
 
 const normalize = (value) => value.normalize('NFKC').toLowerCase().trim();
 
-export function linkPicker(panel, { title, searchLabel, options, selected, empty, save, refresh, invoker }) {
+export function linkPicker(panel, { title, searchLabel, options, selected, empty, save, refresh, invoker, media }) {
   const before = new Set(selected);
   const draft = new Set(before);
-  const search = input(searchLabel);
-  search.type = 'search';
+  const {search,erase,view}=catalogSearch(searchLabel);
+  const urls=photoURLs();
   search.name = 'filter';
   search.autocomplete = 'off';
   search.autocapitalize = 'none';
@@ -16,13 +19,13 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
   search.spellcheck = false;
   search.enterKeyHint = 'search';
   const count = hint('');
-  const choices = el('div', 'link-choices');
-  const form = el('form', 'link-picker', field(searchLabel, search), count, choices);
+  const choices = el('div', 'link-choices catalog-list');
+  const form = el('form', 'link-picker', catalogTools(view), count, choices);
   form.id = 'link-picker-' + newId();
   const done = button('完成', null, 'link-picker-done');
   done.type = 'submit';
   done.setAttribute('form', form.id);
-  const back = panel.replace(title, form, done, invoker, { backdrop: 'picker' });
+  const back = panel.replace(title, form, done, invoker, { backdrop: 'picker', onLeave:urls.release });
   const entries = options.map((item) => ({
     ...item, keywords: normalize([item.label, item.detail, item.extra].filter(Boolean).join(' ')),
   }));
@@ -34,7 +37,9 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
   function showMatches() {
     const terms = normalize(search.value).split(/\s+/);
     const rows = entries.filter((item) => terms.every((term) => item.keywords.includes(term)));
-    choices.replaceChildren(...rows.map(({ id, label, detail }) => {
+    erase.hidden=!search.value;
+    choices.replaceChildren(...rows.map(option => {
+      const {id}=option;
       const box = el('input');
       box.type = 'checkbox';
       box.name = 'selection';
@@ -45,9 +50,7 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
         else draft.delete(id);
         showCount();
       };
-      const caption = el('span', '', label);
-      if (detail) caption.append(el('small', 'link-choice-detail', detail));
-      return el('label', 'check link-choice', box, caption);
+      return el('label','check link-choice catalog-entity-row',...catalogEntity(option,media,urls),box);
     }));
     if (!rows.length) choices.append(hint(entries.length ? '没有匹配的结果。' : empty));
   }
@@ -65,6 +68,7 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
       search.blur();
     }
   };
+  erase.onclick=()=>{search.value='';showMatches();search.focus();};
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (composing || done.disabled) return;
@@ -121,12 +125,12 @@ export function equipmentGymAssociation(panel, { equipmentId, current, commitLin
   const edit = button('', () => {
     const catalog = current().data;
     const options = gymDisplayOrder(catalog)
-      .map((gym) => ({ id: gym.id, label: gym.name, detail: gym.city }));
+      .map((gym) => ({ id: gym.id, label: gym.name, detail: gym.city, gym }));
     linkPicker(panel, {
       title: '所在健身房', searchLabel: '搜索健身房或城市', options,
       selected: gymIds(catalog), empty: '还没有健身房。可先到「健身房」添加。',
       save: (selected) => commitLinks((draft) => linkGyms(draft, equipmentId, selected)),
-      refresh, invoker: edit,
+      refresh, invoker: edit, media: current().media,
     });
   }, 'accent');
   edit.className = 'association-row association-edit';

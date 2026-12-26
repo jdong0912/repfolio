@@ -17,7 +17,7 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     assert.notEqual(await checkbox.isChecked(), expected);
     // Touch the wrapping label, as on a phone, rather than issuing a mouse
     // check across a keyboard/focus-driven sheet position change.
-    await checkbox.locator('xpath=..').tap();
+    await checkbox.locator('xpath=..').locator('.caption').tap();
     assert.equal(await checkbox.isChecked(), expected);
   };
   const row = (scope, id) => scope.locator('[data-equipment-id="' + id + '"]');
@@ -80,13 +80,43 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     assert.equal(await panel(page).locator('.note, [aria-label="有备注"]').count(), 0);
 
     const search = panel(page).getByRole('searchbox');
+    const clear = () => control(panel(page), '清空搜索');
+    const assertCatalogChoices = async (id) => {
+      assert.equal(await panel(page).locator('.catalog-tools .search input').count(), 1);
+      const label = box(page, id).locator('xpath=..');
+      assert.equal(await label.locator('.thumb').count(), 1);
+      assert.equal(await label.getAttribute('class'), 'check link-choice catalog-entity-row');
+      const fit = await label.evaluate(row => {
+        const [thumb, caption, checkbox] = [...row.children].map(el => el.getBoundingClientRect());
+        return thumb.right <= caption.left && caption.right <= checkbox.left &&
+          row.scrollWidth <= row.clientWidth + 1 && row.getBoundingClientRect().height >= 44;
+      });
+      assert(fit, 'Image, title and trailing native checkbox must fit as one tap target');
+    };
+    await assertCatalogChoices('e0');
+    assert.equal(await box(page, 'e0').locator('xpath=..').locator('.library-brand').textContent(), 'A');
+    assert.equal(await clear().isVisible(), false);
     await search.tap();
     assert.equal(await search.evaluate((el) => parseInt(getComputedStyle(el).fontSize, 10)), 16);
     await page.evaluate(() => window.sampleLinkKeyboard(255));
     await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--visible-bottom') === '255px');
     await search.fill('Ａ 测试器械2');
     await toggle(page, 'e2', true);
-    await search.fill('测试器械21');
+    await clear().tap();
+    assert.equal(await search.inputValue(), '');
+    assert(await search.evaluate(node => node === document.activeElement));
+    assert.equal(await panel(page).locator(inputSelector).count(), 28);
+    assert.equal(await box(page, 'e2').isChecked(), true, 'Clear search preserves selection draft');
+    await search.evaluate(node => {
+      node.dispatchEvent(new CompositionEvent('compositionstart'));
+      node.value = '测试器械21';
+      node.dispatchEvent(new InputEvent('input', {isComposing:true}));
+    });
+    assert.equal(await panel(page).locator(inputSelector).count(), 28);
+    await search.evaluate(node => node.dispatchEvent(new CompositionEvent('compositionend')));
+    await box(page, 'e21').waitFor();
+    assert.equal(await panel(page).locator(inputSelector).count(), 1);
+
     await toggle(page, 'e21', true);
     await search.fill('徒手合成动作');
     await panel(page).getByText('没有匹配的结果。').waitFor();
@@ -136,7 +166,13 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     assert.equal(await dialogs(page).count(), 1);
     assert.equal(await box(page, 'g').isChecked(), true);
     assert.equal(await box(page, 'g2').isChecked(), true);
-    await toggle(page, 'g', false);
+    await assertCatalogChoices('g');
+    assert.equal(await box(page, 'g').locator('xpath=..').locator('.gym-avatar').count(), 1);
+    // Native keyboard behavior remains intact despite the trailing checkbox.
+    await box(page, 'g').focus();
+    await box(page, 'g').press('Space');
+    assert.equal(await box(page, 'g').isChecked(), false);
+
     await panel(page).getByRole('searchbox').fill('分区');
     await toggle(page, 'g3', true);
     await control(panel(page), '完成').tap();

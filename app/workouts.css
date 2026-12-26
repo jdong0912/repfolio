@@ -719,3 +719,11 @@ dialog.workout-picker:modal {
 .plan-training-choice input,.plan-training-gym-warning input { width:19px;height:19px;margin:0;accent-color:var(--blue);flex:none; }
 .plan-training-gym-warning { display:flex;align-items:center;gap:9px;min-height:44px;margin:0 0 10px;color:#98602d;font-size:.85rem; }
 .plan-training-progress { margin:0 0 7px;color:var(--gray);text-align:center;font-size:.81rem;font-variant-numeric:tabular-nums; }
+
+/* Preserve full-screen picker controls; align only its catalog chrome. */
+.workout-picker-search .catalog-tools { margin-bottom:6px; }
+.workout-choice + .workout-choice:has(> .library-symbol:not(.boundary))::before { inset-inline-start:61px; }
+@media(max-width:365px) {
+  .workout-choice + .workout-choice:not(:has(.boundary))::before { inset-inline-start:92px; }
+  .workout-choice + .workout-choice:has(> .library-symbol:not(.boundary))::before { inset-inline-start:61px; }
+}

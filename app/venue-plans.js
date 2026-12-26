@@ -1,11 +1,12 @@
 import { mountVenueGroupList } from './venue-group-list.js';
-import { catalogThumb } from './catalog-row.js';
+import { catalogThumb, catalogTitle, catalogEntity } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { button, primaryCreate, el, input, field, hint, sheet, submit } from './ui.js';
 import { check, newId, gymTitle, catalogTypes } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { actionTarget, workoutActionKey } from './workout-model.js';
 import { chooseMovements } from './workouts.js';
+import { catalogSearch, catalogTools } from './list.js';
 import { venuePlanCandidates, venueCandidateSnapshot, venueCandidateState, venuePlanTotals, ideaDayIssue, draftVenueIdea, completeVenueDraft } from './venue-plan-model.js';
 import { primaryIdea, planCapacity } from './plan-model.js';
 import { orderGesture, gripIcon, sortIcon } from './list-order.js';
@@ -72,21 +73,25 @@ export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkou
     p.dialog.addEventListener('cancel',e=>{e.preventDefault();cancel();});
   }
   function chooseGym(p,selected,onPick,invoker) {
-    const search=input('搜索健身房或城市');
-    Object.assign(search,{type:'search',placeholder:'搜索健身房或城市',autocomplete:'off',enterKeyHint:'search'});
-    const choices=el('div','venue-gym-options');
-    const content=el('div','',field('搜索健身房或城市',search),choices);
-    const back=p.replace('选择健身房',content,null,invoker,{backdrop:'picker'});
+    const {search,erase,view}=catalogSearch('搜索健身房或城市');
+    const urls=photoURLs();
+    const choices=el('div','venue-gym-options catalog-list');
+    const content=el('div','',catalogTools(view),choices);
+    const back=p.replace('选择健身房',content,null,invoker,{backdrop:'picker',onLeave:urls.release});
     const render=()=>{
       const s=search.value.normalize('NFKC').toLowerCase().trim();
       const gyms=gymDisplayOrder(current().data);
       const list=[{id:null,name:noGym},...gyms.filter(g=>gymTitle(g).normalize('NFKC').toLowerCase().includes(s))];
+      erase.hidden=!search.value;
       choices.replaceChildren(...list.map(g=>{
-        const row=button(g.id===null?noGym:gymTitle(g),()=>{back();onPick(g);},'menu');
+        const row=button('',()=>{back();onPick(g);},'menu catalog-entity-row catalog-single-choice');
+        row.replaceChildren(...catalogEntity({label:g.name,detail:g.city,gym:g},current().media,urls));
+        row.setAttribute('aria-label',g.id===null?noGym:gymTitle(g));
         row.setAttribute('aria-pressed',String(selected===g.id));return row;
       }));
       if(s&&list.length===1)choices.append(hint('没有匹配的健身房'));
     };
+    erase.onclick=()=>{search.value='';render();search.focus();};
     let composing=false;
     search.addEventListener('compositionstart',()=>{composing=true;});
     search.addEventListener('compositionend',()=>{composing=false;render();});
@@ -293,8 +298,8 @@ export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkou
       const match=directory.get(keyOf(candidate));
       const exact=match&&match.row.type===candidate.type?match:null;
       const thumb=catalogThumb(exact?{...exact.row,actions:[exact.action]}:{type:candidate.type,actions:[]},media,urls);
-      thumb.classList.add('venue-plan-photo');
-      const copy=el('div','venue-candidate-copy',el('strong','',name));
+      thumb.classList.add('venue-plan-photo','compact-catalog-thumb');
+      const copy=el('div','venue-candidate-copy compact-catalog',catalogTitle(name,exact?.row.equipment,'strong'));
       // Named machine or station first. Free-weight rows retain the catalog
       // action name as primary, and the type is useful only when specific.
       const secondary=use||(['dumbbell','barbell','smith'].includes(candidate.type)?catalogTypes[candidate.type]:'');

@@ -595,7 +595,7 @@ h1 {
   border-radius: 14px;
 }
 :is(#summary, .gym-filter-summary) { padding: 2px 5px 0; font-weight: 550; }
-#rows .catalog-group-heading {
+:is(#rows, .catalog-list) .catalog-group-heading {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -604,13 +604,13 @@ h1 {
   font-weight: 680;
   line-height: 20px;
 }
-#rows .catalog-group-heading::after {
+:is(#rows, .catalog-list) .catalog-group-heading::after {
   content: '';
   flex: 1;
   height: 1px;
   background: linear-gradient(90deg, #d3dbea, transparent);
 }
-#rows .catalog-group-count {
+:is(#rows, .catalog-list) .catalog-group-count {
   margin: 0;
   padding: 0 7px;
   border-radius: 9px;
@@ -621,14 +621,14 @@ h1 {
   font-weight: 600;
 }
 
-#rows .row { color: #192438; }
-#rows .row > .arrow { color: #96a4ba; }
-#rows .caption {
+:is(#rows, .catalog-list) .row { color: #192438; }
+:is(#rows, .catalog-list) .row > .arrow:not(.workout-direct-mark) { color: #96a4ba; }
+:is(#rows, .catalog-list) .caption {
   font: 640 1rem/1.25 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   letter-spacing: -.018em;
   text-wrap: pretty;
 }
-#rows .library-brand {
+:is(#rows, .catalog-list) .library-brand {
   display: block;
   margin-bottom: 2px;
   color: #536783;
@@ -637,8 +637,8 @@ h1 {
   letter-spacing: .088em;
   text-transform: uppercase;
 }
-#rows .sub { color: #53637b; line-height: 1.4; font-size: .83rem; }
-#rows .thumb {
+:is(#rows, .catalog-list) .sub { color: #53637b; line-height: 1.4; font-size: .83rem; }
+:is(#rows, .catalog-list) .thumb {
   isolation: isolate;
   border-radius: 15px;
   background:
@@ -646,25 +646,25 @@ h1 {
     linear-gradient(149deg, #f8f9fc 12%, #e7ecf4 72%, #f1f4f9);
   box-shadow: var(--rim);
 }
-#rows .thumb img {
+:is(#rows, .catalog-list) .thumb img {
   padding: 3px;
   mix-blend-mode: multiply;
   border-radius: inherit;
 }
-#rows .thumb img[src$=".svg"] { padding: 16px; }
+:is(#rows, .catalog-list) .thumb img[src$=".svg"] { padding: 16px; }
 
 /* A standalone movement with a stock glyph needs less room than a photo. */
-#rows .library-symbol {
+:is(#rows, .catalog-list) .library-symbol {
   min-height: 66px;
   gap: 13px;
   grid-template-columns: 48px minmax(0, 1fr) auto;
 }
-#rows .library-symbol::before { left: 61px; }
-#rows .library-symbol .thumb {
+:is(#rows, .catalog-list) .library-symbol::before { left: 61px; }
+:is(#rows, .catalog-list) .library-symbol .thumb {
   height: 48px;
   background: linear-gradient(130deg, #f3f6fb, #e3ebf8);
 }
-#rows .library-symbol .thumb img {
+:is(#rows, .catalog-list) .library-symbol .thumb img {
   width: 48px;
   height: 48px;
   padding: 10px;
@@ -1502,3 +1502,45 @@ fieldset {
 .calendar-rule-list li { border-bottom: 1px solid var(--line); }
 .calendar-rule-open { display: flex; gap: 12px; align-items: center; min-width: 0; min-height: 48px; text-align: start; overflow-wrap: anywhere; }
 .calendar-rule-dot { width: 20px; height: 20px; flex: none; border-radius: 6px; background: var(--strength-badge-fill); }
+
+/* One silver visual language for real directory/choice rows. Context-specific
+   choice semantics remain native, with the tap area owned by the entire row. */
+.catalog-tools-single { padding: 6px; margin-block: 6px 10px; }
+.catalog-tools-single .search { margin: 0; }
+.catalog-entity-row {
+  display: grid; width:100%; grid-template-columns: 84px minmax(0,1fr) 24px;
+  align-items:center; gap:10px; padding:6px 0; min-height:84px; text-align:start;
+}
+.catalog-entity-row.catalog-facet-row { grid-template-columns:84px minmax(0,1fr) max-content 24px; }
+.catalog-entity-row .thumb { width:84px; height:66px; }
+.catalog-entity-row .thumb img { width:84px; height:66px; object-fit:contain; }
+.catalog-entity-row .caption { min-width:0; }
+.catalog-entity-row :is(input[type=checkbox],input[type=radio]) { margin:0; justify-self:end; }
+.catalog-single-choice::after { content:'✓';visibility:hidden;color:var(--blue);justify-self:end; }
+.catalog-single-choice[aria-pressed=true]::after { visibility:visible; }
+.catalog-single-choice[aria-pressed=true] .caption { color:var(--blue); }
+:is(#rows, .catalog-list) .gym-selection-thumb {
+  background:transparent;box-shadow:none;isolation:auto;
+}
+:is(#rows, .catalog-list) .gym-selection-thumb img {
+  width:auto;height:auto;max-inline-size:80px;max-block-size:66px;
+  padding:0;mix-blend-mode:normal;border-radius:12px;
+  box-shadow:0 0 0 1px #52698e12, 0 2px 5px #2436530d;
+}
+.gym-selection-thumb .gym-avatar { inline-size:54px;block-size:54px; }
+.compact-catalog .library-brand {
+  display:block;margin-bottom:1px;color:#536783;font-size:.66rem;
+  font-weight:650;letter-spacing:.07em;text-transform:uppercase;
+}
+.compact-catalog-thumb {
+  isolation:isolate;border-radius:12px;
+  background:linear-gradient(149deg,#f8f9fc 12%,#e7ecf4 72%,#f1f4f9);
+  box-shadow:var(--rim);
+}
+.compact-catalog-thumb img { padding:2px;mix-blend-mode:multiply;border-radius:inherit; }
+@media(max-width:365px) {
+  .catalog-entity-row { grid-template-columns:60px minmax(0,1fr) 22px;gap:8px;min-height:72px; }
+  .catalog-entity-row.catalog-facet-row { grid-template-columns:60px minmax(0,1fr) max-content 22px; }
+  .catalog-entity-row .thumb,.catalog-entity-row .thumb img { width:60px;height:54px; }
+  .catalog-entity-row .gym-selection-thumb img { width:auto;height:auto;max-inline-size:60px;max-block-size:54px; }
+}

@@ -55,7 +55,11 @@ export async function venueFromIdeaFlow({browser,options,open,openBackup,pick,sa
     async function start(){await tap('新建训练方案',screen());await tap('基于思路创建',panel());}
     async function select(name,choice){
       await tap(name,panel());
-      await panel().locator('.menu').filter({hasText:choice}).first().tap();
+      if(name==='健身房'){
+        // The city now occupies its own line; the exact full gym identity
+        // remains the button's accessible name.
+        await panel().getByRole('button',{name:choice,exact:true}).tap();
+      }else await panel().locator('.menu').filter({hasText:choice}).first().tap();
     }
     async function read(){
       return page.evaluate(()=>new Promise((resolve,reject)=>{

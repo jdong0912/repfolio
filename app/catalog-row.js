@@ -18,6 +18,33 @@ function emptyGlyph() {
   return svg;
 }
 
+function gymAvatar() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('class', 'gym-avatar');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  const shapes = [
+    ['rect', { x: 1, y: 1, width: 46, height: 46, rx: 13, class: 'gym-avatar-tile' }],
+    ['path', { d: 'M12 36h24M15 36V22a9 9 0 0 1 18 0v14', class: 'gym-avatar-door' }],
+    ['path', { d: 'M18 27h12m-9-4v8m6-8v8', class: 'gym-avatar-barbell' }],
+  ];
+  for (const [tag, attrs] of shapes) {
+    const shape = document.createElementNS(ns, tag);
+    for (const [name, value] of Object.entries(attrs)) shape.setAttribute(name, value);
+    svg.append(shape);
+  }
+  return svg;
+}
+
+export function gymCover(src) {
+  if (!src) return gymAvatar();
+  const photo = image(src);
+  photo.addEventListener('error', () => photo.replaceWith(gymAvatar()), { once: true });
+  return photo;
+}
+
 export const catalogGroupHeading = (tag, label) => el(tag, 'catalog-group-heading', label);
 
 // Catalog imagery is reusable inside a non-interactive candidate row as well
@@ -64,3 +91,31 @@ export function catalogRow(row, media, urls, open, mode = null) {
   return item;
 }
 
+
+// Visual hierarchy only; retain the original full label for stale/standalone
+// identities. CSS transforms the brand, not its stored text.
+export function catalogTitle(label, equipment, tag='span') {
+  const node=el(tag,'title',label);
+  if(equipment?.brand&&equipment.name&&label===[equipment.brand,equipment.name].join(' ')) {
+    node.replaceChildren(el('span','library-brand',equipment.brand),' ',equipment.name);
+  }
+  return node;
+}
+export function catalogDisplayRow(row, media, urls, open, mode=null) {
+  const item=catalogRow(row,media,urls,open,mode);
+  const title=item.querySelector('.title');
+  title.replaceWith(catalogTitle(row.label,row.equipment));
+  if(row.directAction&&!row.actions[0].image)item.classList.add('library-symbol');
+  return item;
+}
+
+// Entity choices preserve their existing label/detail and native checkbox or
+// single-choice button. The picture is decorative and uses the same resolver.
+export function catalogEntity(option, media, urls) {
+  const {label,detail,equipment,gym}=option;
+  const thumb=equipment ? catalogThumb({equipment,type:equipment.type,actions:[]},media,urls)
+    : el('span','thumb gym-selection-thumb',gymCover(urls.get(media.get(gym?.cover_image))));
+  const caption=el('span','caption',catalogTitle(label,equipment));
+  if(detail)caption.append(el('small','sub link-choice-detail',detail));
+  return [thumb,caption];
+}

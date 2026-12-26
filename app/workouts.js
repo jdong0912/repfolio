@@ -2,8 +2,8 @@ import { openPlanTraining } from './plan-training.js';
 import { workoutFromPlan } from './plan-training-model.js';
 import { mountCardio } from './cardio.js';
 import { button, primaryCreate, removeButton, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
-import { mountCatalog, catalogSearch } from './list.js';
-import { catalogRow } from './catalog-row.js';
+import { mountCatalog, catalogSearch, catalogTools } from './list.js';
+import { catalogRow, catalogDisplayRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { historyDate as showDate, historyList, workoutNotePanels } from './action-history.js';
 import { calendarSessions, workoutCalendar } from './workout-calendar.js';
@@ -200,7 +200,7 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
   const { search, erase, view } = catalogSearch();
   const panelFilters = el('div', 'catalog-filters');
   panelFilters.setAttribute('aria-label', '筛选');
-  const rows = el('div', 'workout-picker-rows');
+  const rows = el('div', 'workout-picker-rows catalog-list');
   const summary = el('div', 'catalog-summary', el('span', '', ''), button('清空搜索和筛选'));
   const content = el('div', 'workout-picker-list', rows);
   const selected = new Map(), expanded = new Set();
@@ -213,7 +213,7 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
   }
   updateApply();
   panel.body.append(
-    el('div', 'workout-picker-search', ...(gymContext ? [el('p','venue-picker-context',gymContext)] : []), view, panelFilters, summary), content,
+    el('div', 'workout-picker-search', ...(gymContext ? [el('p','venue-picker-context',gymContext)] : []), catalogTools(view,panelFilters), summary), content,
     el('div', 'workout-picker-footer', apply)
   );
   const catalog = mountCatalog({
@@ -241,7 +241,7 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
       if (row.directAction) {
         const action = row.actions[0];
         const key = workoutActionKey(actionTarget(row, action));
-        const control = catalogRow(row, media, urls, () => {
+        const control = catalogDisplayRow(row, media, urls, () => {
           if (selected.has(key)) selected.delete(key);
           else selected.set(key, { row, action });
           updateApply();
@@ -256,7 +256,7 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
       const open = expanded.has(group);
       const section = el('div', 'workout-choice');
       const checked = row.actions.filter((a) => selected.has(workoutActionKey(actionTarget(row, a)))).length;
-      const header = catalogRow(row, media, urls, () => {
+      const header = catalogDisplayRow(row, media, urls, () => {
         if (open) expanded.delete(group);
         else expanded.add(group);
         catalog.redraw();

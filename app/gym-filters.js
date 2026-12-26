@@ -1,6 +1,8 @@
-import { button, el, field, hint, input, sheet } from './ui.js';
-import { bindCatalogSearch, catalogFilterIcon, catalogSearch } from './list.js';
+import { button, el, hint, sheet } from './ui.js';
+import { bindCatalogSearch, catalogFilterIcon, catalogSearch, catalogTools } from './list.js';
 import { title } from './model.js';
+import { catalogEntity } from './catalog-row.js';
+import { photoURLs } from './photos.js';
 
 const fold = text => (text ?? '').normalize('NFKC').trim().toLowerCase();
 const cityKey = gym => fold(gym.city);
@@ -62,7 +64,7 @@ function facetCounts(data, ordered, selection, key) {
   return { counts, total: scoped.length };
 }
 
-function chooseFilter({ label, searchable, options, selected, invoker, apply, counts, total }) {
+function chooseFilter({ label, searchable, options, selected, invoker, apply, counts, total, equipmentById, media }) {
   const p = sheet('选择' + label, '取消', 'picker');
   p.dialog.classList.add('gym-filter-picker');
   const draft = new Set(selected);
@@ -75,10 +77,13 @@ function chooseFilter({ label, searchable, options, selected, invoker, apply, co
   const count = el('p', 'gym-filter-pick-count');
   count.setAttribute('role', 'status');
   function showCount() { count.textContent = '已选 ' + draft.size + ' 项'; }
-  const rows = el('div', 'link-choices');
+  const rows = el('div', 'link-choices'+(searchable?' catalog-list':''));
   rows.setAttribute('role', 'group');
   rows.setAttribute('aria-label', label + '选项');
-  const search = searchable ? input('搜索品牌、器械或型号', '', 'input') : null;
+  const searchUI=searchable?catalogSearch('搜索品牌、器械或型号'):null;
+  const search=searchUI?.search;
+  const urls=searchable ? photoURLs() : null;
+  if (urls) p.dialog.addEventListener('close', urls.release, { once:true });
   if (search) {
     search.type = 'search';
     search.autocomplete = 'off';
@@ -89,13 +94,14 @@ function chooseFilter({ label, searchable, options, selected, invoker, apply, co
   }
   const all = el('span', 'facet-count', '全部' + label + ' ' + total);
   p.body.append(el('div', 'link-picker gym-filter-picker-body',
-    ...(search ? [field('搜索品牌、器械或型号', search)] : []), prompt,
+    ...(search ? [catalogTools(searchUI.view)] : []), prompt,
     el('div', 'gym-filter-count-line', count, all), rows));
 
   const entries = options.map(option => ({...option, keywords:fold([option.label, option.detail].filter(Boolean).join(' '))}));
   function updateChoices() {
     const terms = fold(search?.value).split(/\s+/);
     const hits = entries.filter(entry => terms.every(term => entry.keywords.includes(term)));
+    if(searchUI)searchUI.erase.hidden=!search.value;
     rows.replaceChildren(...hits.map(({id, label, detail}) => {
       const box = el('input');
       box.type = 'checkbox';
@@ -106,17 +112,20 @@ function chooseFilter({ label, searchable, options, selected, invoker, apply, co
         else draft.delete(id);
         showCount();
       };
-      const caption = el('span', '', label);
-      if (detail) caption.append(el('small', 'link-choice-detail', detail));
       const matches = counts.get(id) ?? 0;
       const number = el('span', 'facet-count', String(matches));
       number.setAttribute('aria-hidden', 'true');
       box.setAttribute('aria-description', matches + ' 家健身房');
+      if(searchable)return el('label','check link-choice catalog-entity-row catalog-facet-row',
+        ...catalogEntity({label,detail,equipment:equipmentById.get(id)},media,urls),number,box);
+      const caption = el('span', '', label);
+      if (detail) caption.append(el('small', 'link-choice-detail', detail));
       return el('label', 'check link-choice', box, caption, number);
     }));
     if (!hits.length) rows.append(hint(entries.length ? '没有匹配的器械。' : '动作库里还没有可选器械。'));
   }
   if (search) {
+    searchUI.erase.onclick=()=>{search.value='';updateChoices();search.focus();};
     let composing = false;
     search.addEventListener('compositionstart', () => { composing = true; });
     search.addEventListener('compositionend', () => { composing = false; updateChoices(); });
@@ -134,7 +143,7 @@ function chooseFilter({ label, searchable, options, selected, invoker, apply, co
 
 export function mountGymFilters(onChange) {
   let options = {cities:[], equipment:[]};
-  let latestData, latestOrder = [];
+  let latestData, latestMedia, latestOrder = [];
   const selection = {name:'', cities:new Set(), equipment:new Set()};
   const {search, erase, view} = catalogSearch('搜索健身房名称');
   search.autocapitalize = 'none';
@@ -176,6 +185,8 @@ export function mountGymFilters(onChange) {
     const open = button('', () => chooseFilter({
       label, searchable:key === 'equipment', options:options[key], selected:selection[key], invoker:open,
       ...facetCounts(latestData, latestOrder, selection, key),
+      equipmentById:key === 'equipment' ? new Map(latestData.equipment.map(item=>[item.id,item])) : null,
+      media:latestMedia,
       apply:next => { selection[key] = next; refresh(); onChange(); },
     }));
     open.setAttribute('aria-haspopup', 'dialog');
@@ -205,8 +216,8 @@ export function mountGymFilters(onChange) {
 
   return {
     element,
-    refresh(data, ordered) {
-      latestData = data;
+    refresh(data, ordered, media) {
+      latestData = data; latestMedia=media;
       latestOrder = ordered;
       if (!ordered.length) reset();
       options = gymFilterOptions(data);
