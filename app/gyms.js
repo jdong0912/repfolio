@@ -5,40 +5,14 @@ import { photoField } from './photo-field.js';
 import { photoURLs } from './photos.js';
 import { genericCableStation } from './cable-catalog.js';
 import { query } from './query.js';
-import { catalogRow } from './catalog-row.js';
+import { catalogDisplayRow, gymCover } from './catalog-row.js';
+export { gymCover } from './catalog-row.js';
 import { orderGesture, sortIcon, gripIcon } from './list-order.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { calendarSessions, dateLabel, groupWorkoutDates, workoutRecordRow } from './workout-calendar.js';
 import { mountGymFilters } from './gym-filters.js';
 import { catalogFilterIcon } from './list.js';
 import { momentTimeline } from './moments.js';
-
-function gymAvatar() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 48 48');
-  svg.setAttribute('class', 'gym-avatar');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const shapes = [
-    ['rect', { x: 1, y: 1, width: 46, height: 46, rx: 13, class: 'gym-avatar-tile' }],
-    ['path', { d: 'M12 36h24M15 36V22a9 9 0 0 1 18 0v14', class: 'gym-avatar-door' }],
-    ['path', { d: 'M18 27h12m-9-4v8m6-8v8', class: 'gym-avatar-barbell' }],
-  ];
-  for (const [tag, attrs] of shapes) {
-    const shape = document.createElementNS(ns, tag);
-    for (const [name, value] of Object.entries(attrs)) shape.setAttribute(name, value);
-    svg.append(shape);
-  }
-  return svg;
-}
-
-export function gymCover(src) {
-  if (!src) return gymAvatar();
-  const photo = image(src);
-  photo.addEventListener('error', () => photo.replaceWith(gymAvatar()), { once: true });
-  return photo;
-}
 
 export function moveGymBefore(data, id, beforeId) {
   const ids = gymDisplayOrder(data).map(gym => gym.id);
@@ -233,7 +207,7 @@ function gymDetail(id, options, resume) {
     const byGym = new Set(catalog.gym_equipment.filter((link) => link.gym_id === id)
       .map((link) => link.equipment_id));
     const options = query(catalog).filter((row) => row.equipment && row.equipment.id !== genericCableStation.id).map((row) => ({
-      id: row.equipment.id,
+      id: row.equipment.id, equipment: row.equipment,
       label: row.label,
       detail: row.equipment.model,
       extra: row.actions.map((action) => displayVariant(action.variant)).join(' '),
@@ -242,7 +216,7 @@ function gymDetail(id, options, resume) {
       title: '选择器械', searchLabel: '搜索品牌、器械或型号', options,
       selected: byGym, empty: '动作库还没有器械。可先到「动作库」添加。',
       save: (selected) => commitLinks((draft) => linkEquipment(draft, id, selected)),
-      refresh: renderEquipment, invoker: manage,
+      refresh: renderEquipment, invoker: manage, media:current().media,
     });
   }, 'accent');
   manage.setAttribute('aria-label', '管理器械');
@@ -251,8 +225,8 @@ function gymDetail(id, options, resume) {
     const equipment = linkedEquipment(next.data, id);
     equipmentHeading.textContent = '场馆器械 · ' + equipment.length;
     if (equipment.length) {
-      const list = gymList('gym-list gym-equipment');
-      for (const row of equipment) list.append(el('li', '', catalogRow(row, next.media, urls, openEquipment)));
+      const list = gymList('gym-list gym-equipment catalog-list');
+      for (const row of equipment) list.append(el('li', '', catalogDisplayRow(row, next.media, urls, openEquipment)));
       equipmentBody.replaceChildren(list);
     } else {
       equipmentBody.replaceChildren(hint('还没有关联器械。'));
@@ -489,7 +463,7 @@ export function mountGyms(container, options) {
     if (gyms.length < 2) sorting = false;
     const equipmentByGym = sorting ? null : linkedRowCounts(data);
     panel.classList.toggle('is-sorting', sorting);
-    filters.refresh(data, gyms);
+    filters.refresh(data, gyms, media);
     add.hidden = sorting;
     done.hidden = !sorting;
     done.disabled = saving;

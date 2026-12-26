@@ -1,5 +1,5 @@
 import { button, el, hint, sheet } from './ui.js';
-import { catalogThumb } from './catalog-row.js';
+import { catalogThumb, catalogTitle } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
@@ -65,10 +65,11 @@ export function openPlanTraining({current,plan=null,create,enter}) {
         const radio=el('input');
         Object.assign(radio,{type:'radio',name:'plan-training-'+item.id,value:candidate.id,
           disabled:!available,checked:defaultId===candidate.id});
-        const text=el('span','plan-training-copy',el('strong','',name));
+        const text=el('span','plan-training-copy compact-catalog',catalogTitle(name,match?.row.equipment,'strong'));
         if(use)text.append(el('small','',use));
         if(status)text.append(el('small','venue-unavailable',status));
         const thumb=catalogThumb(match?.row??{type:candidate.type},media,urls);
+        thumb.classList.add('compact-catalog-thumb');
         const label=el('label','plan-training-choice',thumb,text,radio);
         label.classList.toggle('is-selected',radio.checked);
         label.classList.toggle('is-unavailable',!available);

@@ -83,7 +83,21 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     async function create(name,gym){
       await tap('新建训练方案',screen());await tap('从零创建',panel());
       await f('方案名称').fill(name);
-      if(gym){ await tap('健身房',panel());await tap(gym,panel()); }
+      if(gym){
+        await tap('健身房',panel());
+        const search = panel().getByRole('searchbox',{name:'搜索健身房或城市',exact:true});
+        assert.equal(await panel().locator('.catalog-tools .search').count(),1);
+        assert.equal(await btn('未指定健身房',panel()).getAttribute('aria-pressed'),'true');
+        assert.equal(await btn(gym,panel()).locator('.thumb').count(),1);
+        const count=await panel().locator('.catalog-single-choice').count();
+        await search.fill('没有匹配的合成场馆');
+        assert.equal(await panel().locator('.catalog-single-choice').count(),1);
+        await tap('清空搜索',panel());
+        assert.equal(await search.inputValue(),'');
+        assert.equal(await panel().locator('.catalog-single-choice').count(),count);
+        await fit();
+        await tap(gym,panel());
+      }
       await tap('创建方案',panel());await saved(page);
     }
     const goBack=async()=>{
@@ -134,6 +148,9 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.equal(await row().filter({hasText:'Generic Cable Station'}).count(),0,'generic cable station not tied to gym');
     const facets=()=>panel().locator('.catalog-filters');
     await assertCatalogFilterLayout(page,facets(),3);await shot('bound-three-facets');
+    assert.equal(await panel().locator('.catalog-tools .catalog-filters').count(),1);
+    assert.equal(await panel().locator('.catalog-list [data-equipment-id="e0"] .library-brand').count(),1);
+
     await tap('品牌',facets());await assertWorkoutPickerScrollRail(page,panel(),{options:true});await tap(longBrand,panel());
     assert.equal(await row().count(),1);assert.equal(await row().first().getAttribute('data-equipment-id'),'e3');
     await assertCatalogFilterLayout(page,facets(),3,{selectedLongBrand:true});await shot('selected-long-brand');

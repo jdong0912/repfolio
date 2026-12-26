@@ -2,7 +2,7 @@ import { el, button, sheet } from './ui.js';
 import { query } from './query.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { catalogTypes, catalogTypeOrder, parts, gymTitle } from './model.js';
-import { catalogGroupHeading, catalogRow } from './catalog-row.js';
+import { catalogGroupHeading, catalogDisplayRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
 const paths = {
@@ -186,13 +186,7 @@ export function library({ current, detail, add }) {
     current, search: byId('search'), filters: byId('filters'), content: byId('content'),
     rows: byId('rows'), summary: byId('summary'), erase: byId('erase'), equipmentPartHeadings: true, rowCounts: true,
     showRow(row, media, urls) {
-      const item = catalogRow(row, media, urls, detail);
-      if (row.directAction && !row.actions[0].image) item.classList.add('library-symbol');
-      const { brand, name } = row.equipment ?? {};
-      if (brand && name) {
-        item.querySelector('.title').replaceChildren(el('span', 'library-brand', brand), ' ', name);
-      }
-      return item;
+      return catalogDisplayRow(row, media, urls, detail);
     },
   });
 }
@@ -228,4 +222,10 @@ export function catalogSearch(placeholder = '搜索品牌、器械或动作') {
   erase.setAttribute('aria-label', '清空搜索');
   const svg = catalogFilterIcon('search');
   return { search, erase, view: el('search', 'search', svg, search, erase) };
+}
+
+export function catalogTools(view, filters = null) {
+  const tool=el('div','catalog-tools'+(filters?'':' catalog-tools-single'),view);
+  if(filters)tool.append(filters);
+  return tool;
 }

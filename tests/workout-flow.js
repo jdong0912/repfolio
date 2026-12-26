@@ -69,6 +69,9 @@ export async function workoutFlow({
 
     await click(p, '添加动作');
     await assertCatalogFilterLayout(p,p.locator('dialog[open] .catalog-filters'),4);
+    assert.equal(await p.locator('dialog[open] .catalog-tools .catalog-filters').count(),1);
+    assert.equal(await p.locator('dialog[open] .catalog-list .row[data-equipment-id="e0"] .library-brand').textContent(),'A');
+
     await exerciseWorkoutPickerScrollRail(p,p.locator('dialog.workout-picker[open]'),browser.browserType().name());
     await click(p, '部位');
     await assertWorkoutPickerScrollRail(p,p.locator('dialog.workout-picker[open]'),{options:true});

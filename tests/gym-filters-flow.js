@@ -221,10 +221,24 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       await trigger('器械').tap();
       await modal(p).getByText('全部器械 3',{exact:true}).waitFor();
       await expectCount('Prime Row RX-100',2); await expectCount('Arsenal Press P-201',2);
+      assert.equal(await modal(p).locator('.catalog-tools .search').count(),1);
+      const equipmentChoice = check('Prime Row RX-100');
+      assert.equal(await equipmentChoice.locator('.library-brand').textContent(),'Prime');
+      assert.equal(await equipmentChoice.locator('.thumb img').count(),1);
+      assert(await equipmentChoice.evaluate(row => {
+        const [image, caption, number, checkbox] = [...row.children].map(el=>el.getBoundingClientRect());
+        return image.right<=caption.left && caption.right<=number.left && number.right<=checkbox.left &&
+          row.scrollWidth<=row.clientWidth+1;
+      }),'320/390px equipment facet choice must preserve count and checkbox');
+
       await expectCount('Prime Row RX-200',0); await expectCount('Prime Cable Station CS-300',0);
       await search().fill('ＰＲＩＭＥ ＲＸ－１００');
-      await check('Prime Row RX-100').tap();
+      await check('Prime Row RX-100').locator('.caption').tap();
       assert.equal(await modal(p).getByRole('checkbox',{name:'Prime Row RX-200',exact:true}).count(),0);
+      await btn(modal(p),'清空搜索').tap();
+      assert.equal(await search().inputValue(),'');
+      assert.equal(await check('Prime Row RX-100').locator('input').isChecked(),true);
+
       await search().fill('arsenal press');
       await check('Arsenal Press P-201').tap();
       await modal(p).getByText('已选 2 项',{exact:true}).waitFor();
