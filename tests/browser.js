@@ -1567,7 +1567,7 @@ async function gymTabFlow() {
     await saved(p);
     await goGyms();
     await p.getByRole('heading', { name: '健身房', exact: true }).waitFor();
-    assert.equal(await p.locator('#gyms-view').getByRole('searchbox').count(), 0);
+    assert.equal(await p.locator('#gyms-view').getByRole('searchbox', { name: '搜索健身房名称', exact: true }).isVisible(), true);
     assert.equal(await p.locator('#gyms-view').getByRole('button', { name: '备份与恢复', exact: true }).count(), 0);
 
     const linked = () => p.locator('[data-gym-id="g"]');

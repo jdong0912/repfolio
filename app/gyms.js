@@ -375,25 +375,26 @@ export function mountGyms(container, options) {
   const top = el('div', 'gym-view-top', el('div', 'heading', heading, controls), instructions, problem, live);
   const list = gymList('gym-list gym-locations');
   const empty = el('div', 'gym-empty', el('h2', '', '还没有健身房'), hint('添加一家健身房开始。'));
-  const noMatches = el('div', 'gym-empty', el('h2', '', '没有匹配的健身房'), hint('试试减少筛选条件。'));
+  const suggestion = hint('');
+  const noMatches = el('div', 'gym-empty', el('h2', '', '没有匹配的健身房'), suggestion);
   const filters = mountGymFilters(() => {
-    render();
+    display();
     scroller.scrollTop = 0;
   });
   const panel = el('section', 'gym-view', top, filters.element, list, empty, noMatches);
   container.append(panel);
   const urls = photoURLs();
   const scroller = document.getElementById('content');
+  const rows = new Map();
   let renderedWorkouts;
   function refreshVisits() {
-    // Workout saves deliberately bypass the catalog's full render. Only update
-    // the visible counts: leave focus, scrolling and an active reorder alone.
+    // Include rows temporarily filtered out, without disturbing focus or order.
     const {workouts} = current().data;
     if (container.hidden || workouts === renderedWorkouts) return;
     renderedWorkouts = workouts;
     const days = strengthDaysByGym(workouts);
-    for (const item of list.querySelectorAll('[data-gym-id]')) {
-      setVisitCount(item.querySelector('.gym-visit-count'), days.get(item.dataset.gymId)?.size ?? 0);
+    for (const [id, item] of rows) {
+      setVisitCount(item.querySelector('.gym-visit-count'), days.get(id)?.size ?? 0);
     }
   }
   let sorting = false, saving = false, gesture = null, announcement = 0;
@@ -466,6 +467,17 @@ export function mountGyms(container, options) {
     sheetView.body.append(up, down);
   }
 
+  // Keep the existing rows and cover URLs while typing or changing filters.
+  function display() {
+    const visible = filters.select();
+    filters.show(visible.length, sorting || !rows.size);
+    sort.hidden = sorting || filters.active || rows.size < 2;
+    list.hidden = visible.length === 0;
+    noMatches.hidden = !rows.size || visible.length > 0;
+    if (!noMatches.hidden) suggestion.textContent = filters.emptyHint;
+    list.replaceChildren(...visible.map(gym => rows.get(gym.id)));
+  }
+
   function render() {
     const { data, media } = current();
     urls.release();
@@ -477,18 +489,15 @@ export function mountGyms(container, options) {
     if (gyms.length < 2) sorting = false;
     const equipmentByGym = sorting ? null : linkedRowCounts(data);
     panel.classList.toggle('is-sorting', sorting);
-    const visible = filters.select(data, gyms);
-    filters.show(visible.length, sorting || !gyms.length);
+    filters.refresh(data, gyms);
     add.hidden = sorting;
-    sort.hidden = sorting || filters.active || gyms.length < 2;
     done.hidden = !sorting;
     done.disabled = saving;
     instructions.hidden = !sorting;
-    list.hidden = visible.length === 0;
     empty.hidden = gyms.length > 0;
-    noMatches.hidden = !gyms.length || visible.length > 0;
 
-    list.replaceChildren(...visible.map(gym => {
+    rows.clear();
+    for (const gym of gyms) {
       const src = urls.get(media.get(gym.cover_image));
       const thumb = el('span', 'thumb', gymCover(src));
       const caption = el('span', 'caption', el('span', 'title', gym.name));
@@ -514,15 +523,17 @@ export function mountGyms(container, options) {
           event.preventDefault();
           nudge(item, grip, event.key === 'ArrowUp' ? -1 : 1);
         });
-        return item;
+        rows.set(gym.id, item);
+        continue;
       }
       const row = button('', () => gymDetail(gym.id, options), 'row gym-row');
       row.dataset.gymId = gym.id;
       const arrow = el('span', 'arrow');
       arrow.setAttribute('aria-hidden', 'true');
       row.append(thumb, caption, el('span', 'gym-row-accessories', metric, arrow));
-      return el('li', '', row);
-    }));
+      rows.set(gym.id, el('li', '', row));
+    }
+    display();
     if (sorting) gesture = orderGesture({
       list, header:top, scroller, place, announce, grip:'.gym-sort-grip', enabled:() => !saving,
     });

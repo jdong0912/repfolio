@@ -29,8 +29,7 @@ export function mountCatalog({
   groupHeadingTag = 'h2', equipmentPartHeadings = false, rowCounts = false, scope = null, showGymFilter = true,
 }) {
   const urls = photoURLs();
-  let value = {},
-    composing = false;
+  let value = {};
 
   function clear() {
     search.value = '';
@@ -154,29 +153,11 @@ export function mountCatalog({
       rows.append(showRow(row, media, urls));
     }
   }
-  function searchChanged() {
+  bindCatalogSearch(search, erase, () => {
     value.text = search.value.trim();
     display();
     content.scrollTop = 0;
-  }
-  search.addEventListener('compositionstart', () => {
-    composing = true;
   });
-  search.addEventListener('compositionend', () => {
-    composing = false;
-    searchChanged();
-  });
-  search.oninput = (e) => {
-    if (!composing && !e.isComposing) searchChanged();
-  };
-  search.onkeydown = (e) => {
-    if (e.key === 'Enter' && !composing && !e.isComposing && e.keyCode !== 229) search.blur();
-  };
-  erase.onclick = () => {
-    search.value = '';
-    searchChanged();
-    search.focus();
-  };
   summary.lastElementChild.onclick = clear;
   search.disabled = false;
   render();
@@ -216,10 +197,30 @@ export function library({ current, detail, add }) {
   });
 }
 
-export function catalogSearch() {
+export function bindCatalogSearch(search, erase, searchChanged) {
+  let composing = false;
+  search.addEventListener('compositionstart', () => { composing = true; });
+  search.addEventListener('compositionend', () => {
+    composing = false;
+    searchChanged();
+  });
+  search.oninput = (e) => {
+    if (!composing && !e.isComposing) searchChanged();
+  };
+  search.onkeydown = (e) => {
+    if (e.key === 'Enter' && !composing && !e.isComposing && e.keyCode !== 229) search.blur();
+  };
+  erase.onclick = () => {
+    search.value = '';
+    searchChanged();
+    search.focus();
+  };
+}
+
+export function catalogSearch(placeholder = '搜索品牌、器械或动作') {
   const search = el('input');
   search.type = 'search';
-  search.placeholder = '搜索品牌、器械或动作';
+  search.placeholder = placeholder;
   search.setAttribute('aria-label', search.placeholder);
   search.enterKeyHint = 'search';
   search.autocomplete = 'off';

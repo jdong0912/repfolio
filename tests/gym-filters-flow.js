@@ -89,7 +89,7 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
         {id:'g', name:'Lake Gym',city:'Austin',cover_image:'media/gym-logo.png'},
         {id:'g2',name:'Riverside Gym',city:'Boston',cover_image:'media/gym-landscape.png'},
         {id:'g3',name:'North Gym',city:'austin'},
-        {id:'g4',name:'Quiet Gym'},
+        {id:'g4',name:'安静 Quiet Gym'},
         {id:'g5',name:'East Gym International Training Center West Wing Long Name',city:'Chicago metropolitan area extended very long city name'},
         {id:'g6',name:'No linked equipment',city:'Denver'},
       ];
@@ -150,6 +150,7 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       const check = (text) => modal(p).getByRole('checkbox',{name:text,exact:true}).locator('xpath=..');
       const done = async () => { await btn(modal(p),'完成').tap(); await modal(p).waitFor({state:'detached'}); };
       const search = () => modal(p).getByRole('searchbox',{name:'搜索品牌、器械或型号',exact:true});
+      const nameSearch = p.getByRole('searchbox',{name:'搜索健身房名称',exact:true});
       assert.equal(await p.locator('.gym-filter-summary').isVisible(),false);
       const geometry = await group(p).evaluate(bar => {
         const bounds = bar.getBoundingClientRect();
@@ -162,6 +163,36 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
         assert.equal(await check(name).locator('.facet-count').textContent(),String(n));
         assert.equal(await check(name).locator('input').getAttribute('aria-description'),n+' 家健身房');
       };
+      if (width === 390) {
+        await nameSearch.fill('gym');
+        await eq(p,['g3','g5','g','g4','g2']);
+        assert.equal(await btn(p,'排序').isVisible(),false);
+        await nameSearch.evaluate(input => {
+          input.dispatchEvent(new CompositionEvent('compositionstart'));
+          input.value = 'an';
+          input.dispatchEvent(new InputEvent('input'));
+          input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+        });
+        assert(await nameSearch.evaluate(input => input === document.activeElement));
+        await eq(p,['g3','g5','g','g4','g2']);
+        await nameSearch.evaluate(input => {
+          input.value = '安静';
+          input.dispatchEvent(new CompositionEvent('compositionend'));
+        });
+        await eq(p,['g4']);
+        await nameSearch.press('Enter');
+        assert(await nameSearch.evaluate(input => input !== document.activeElement));
+        await trigger('城市').tap();
+        await modal(p).getByText('全部城市 1',{exact:true}).waitFor();
+        await expectCount('Austin',0); await expectCount('未填写城市',1);
+        await btn(modal(p),'取消').tap();
+        await nameSearch.fill('Prime');
+        await eq(p,[]);
+        await p.getByText('试试只输入馆名中的几个字。',{exact:true}).waitFor();
+        await btn(p,'全部清除').tap();
+        assert.equal(await nameSearch.inputValue(),'');
+        assert(await btn(p,'排序').isVisible());
+      }
       await trigger('城市').tap();
       await modal(p).getByText('全部城市 6',{exact:true}).waitFor();
       await expectCount('Austin',2); await expectCount('Boston',1); await expectCount('Denver',1);
@@ -172,6 +203,21 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       await eq(p,['g3','g','g2']);
       assert.equal(await btn(p,'排序').isVisible(),false);
 
+      if (width === 390) {
+        await nameSearch.fill('  ＬＡＫＥ  ');
+        await eq(p,['g']);
+        await trigger('器械').tap();
+        await modal(p).getByText('全部器械 1',{exact:true}).waitFor();
+        await expectCount('Prime Row RX-100',1);
+        await btn(modal(p),'取消').tap();
+        await nameSearch.fill('Austin');
+        await eq(p,[]);
+        await p.getByRole('heading',{name:'没有匹配的健身房'}).waitFor();
+        await p.getByText('试试其他馆名，或减少筛选条件。',{exact:true}).waitFor();
+        await btn(p,'清空搜索').tap();
+        assert(await nameSearch.evaluate(input => input === document.activeElement));
+        await eq(p,['g3','g','g2']);
+      }
       await trigger('器械').tap();
       await modal(p).getByText('全部器械 3',{exact:true}).waitFor();
       await expectCount('Prime Row RX-100',2); await expectCount('Arsenal Press P-201',2);
@@ -224,7 +270,10 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       await p.locator('.gym-row[data-gym-id="g2"]').tap();
       await checkGymPhoto(p,modal(p).locator('.gym-cover img'),{width:960,height:540,maxHeight:245});
       await btn(modal(p),'关闭').tap();
+      await nameSearch.fill('north');
+      await eq(p,[]);
       await btn(p,'全部清除').tap();
+      assert.equal(await nameSearch.inputValue(),'');
       await eq(p,seed.data.gym_order.ids);
       assert.deepEqual(await state(p),baseline,'filter interactions never write storage');
 
@@ -243,6 +292,7 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       await btn(p,'全部清除').tap();
       await btn(p,'排序').tap();
       assert.equal(await group(p).isVisible(),false);
+      assert.equal(await nameSearch.isVisible(),false);
       for (const [id,w,h] of coverCases) {
         const image = p.locator('.gym-sort-item[data-gym-id="' + id + '"] .thumb img');
         await checkGymPhoto(p,image,{width:w,height:h,maxWidth:84,maxHeight:72});
@@ -263,7 +313,7 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       await p.reload(); await openGym(p);
       await eq(p,custom);
       assert.equal(await p.locator('.gym-filter-summary').isVisible(),false);
-      console.log('Gym city/equipment filters on ' + browser.browserType().name() + ' ' + width + ': compose, exact inventory, search, empty, cancel, clear, order and reload passed');
+      console.log('Gym name, city and equipment filters on ' + browser.browserType().name() + ' ' + width + ': compose, exact inventory, search, empty, cancel, clear, order and reload passed');
     } finally { await ctx.close(); }
   }
 }

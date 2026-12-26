@@ -2,6 +2,28 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { gymFilterOptions, matchingGyms } from '../app/gym-filters.js';
 
+test('gym search matches only the normalized name and preserves display order and facet constraints', () => {
+  const gyms = [
+    {id:'b', name:'力量 Gym', city:'West'},
+    {id:'c', name:'Lake', city:'Gym', notes:'力量'},
+    {id:'a', name:'力量 ＧＹＭ', city:'East'},
+  ];
+  const data = {gyms, equipment:[{id:'p', name:'Press'}],
+    gym_equipment:[{gym_id:'c',equipment_id:'p'}, {gym_id:'a',equipment_id:'p'}]};
+  const original = structuredClone(data);
+  const find = (name, cities = [], gear = []) =>
+    matchingGyms(data, gyms, new Set(cities), new Set(gear), name).map(gym => gym.id);
+  assert.deepEqual(find('　 '), ['b','c','a']);
+  assert.deepEqual(find('  Ｇｙ '), ['b','a']);
+  assert.deepEqual(find('力量'), ['b','a']);
+  assert.deepEqual(find('West'), []);
+  assert.deepEqual(find('Press'), []);
+  assert.deepEqual(find('.*'), []);
+  assert.deepEqual(find('量 gym', ['west','east'], ['p']), ['a']);
+  assert.deepEqual(find('力量', ['west'], ['p']), []);
+  assert.deepEqual(data, original);
+});
+
 test('gym filters group normalized cities and match exact machine IDs and all selected equipment', () => {
   const gyms = [{id:'b', city:'Boston'}, {id:'a2', city:' austin '}, {id:'none'}, {id:'a', city:'Austin'}];
   const data = {gyms,

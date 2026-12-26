@@ -1,5 +1,5 @@
 import { button, el, field, hint, input, sheet } from './ui.js';
-import { catalogFilterIcon } from './list.js';
+import { bindCatalogSearch, catalogFilterIcon, catalogSearch } from './list.js';
 import { title } from './model.js';
 
 const fold = text => (text ?? '').normalize('NFKC').trim().toLowerCase();
@@ -22,8 +22,9 @@ export function gymFilterOptions(data) {
   };
 }
 
-export function matchingGyms(data, ordered, cities, equipment) {
-  if (!cities.size && !equipment.size) return ordered;
+export function matchingGyms(data, ordered, cities, equipment, name = '') {
+  const term = fold(name);
+  if (!term && !cities.size && !equipment.size) return ordered;
   const matches = new Map();
   if (equipment.size) {
     for (const link of data.gym_equipment) {
@@ -32,16 +33,16 @@ export function matchingGyms(data, ordered, cities, equipment) {
       matches.get(link.gym_id).add(link.equipment_id);
     }
   }
-  return ordered.filter(gym => (!cities.size || cities.has(cityKey(gym))) &&
+  return ordered.filter(gym => (!term || fold(gym.name).includes(term)) &&
+    (!cities.size || cities.has(cityKey(gym))) &&
     (!equipment.size || matches.get(gym.id)?.size === equipment.size));
 }
 
-// Counts replace this facet with a single candidate, retaining the other
-// committed facet. They don't predict toggles of the current draft set.
+// Counts keep the name search and the other committed facet.
 function facetCounts(data, ordered, selection, key) {
   const scoped = matchingGyms(data, ordered,
     key === 'cities' ? new Set() : selection.cities,
-    key === 'equipment' ? new Set() : selection.equipment);
+    key === 'equipment' ? new Set() : selection.equipment, selection.name);
   const counts = new Map();
   if (key === 'cities') {
     for (const gym of scoped) {
@@ -134,19 +135,39 @@ function chooseFilter({ label, searchable, options, selected, invoker, apply, co
 export function mountGymFilters(onChange) {
   let options = {cities:[], equipment:[]};
   let latestData, latestOrder = [];
-  let selection = {cities:new Set(), equipment:new Set()};
+  const selection = {name:'', cities:new Set(), equipment:new Set()};
+  const {search, erase, view} = catalogSearch('搜索健身房名称');
+  search.autocapitalize = 'none';
+  search.setAttribute('autocorrect', 'off');
+  search.spellcheck = false;
+  erase.hidden = true;
+  bindCatalogSearch(search, erase, () => {
+    erase.hidden = !search.value;
+    const name = fold(search.value);
+    if (selection.name === name) return;
+    selection.name = name;
+    onChange();
+  });
+  function reset() {
+    search.value = '';
+    selection.name = '';
+    erase.hidden = true;
+    selection.cities.clear();
+    selection.equipment.clear();
+  }
   const bar = el('div', 'catalog-filters gym-filter-bar');
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', '筛选健身房');
   const status = el('span');
   status.setAttribute('role', 'status');
   const clear = button('全部清除', () => {
-    selection = {cities:new Set(), equipment:new Set()};
+    reset();
+    for (const control of controls) control.refresh();
     onChange();
     controls[0].open.focus({preventScroll:true});
   }, 'accent');
   const summary = el('div', 'catalog-summary gym-filter-summary', status, clear);
-  const element = el('div', 'gym-filters', bar, summary);
+  const element = el('div', 'gym-filters', el('div', 'catalog-tools', view, bar), summary);
   const controls = [['cities', '城市', 'gym'], ['equipment', '器械', 'type']].map(([key, label, icon]) => {
     const caption = el('span', 'clip', label);
     const glyph = catalogFilterIcon(icon);
@@ -155,43 +176,51 @@ export function mountGymFilters(onChange) {
     const open = button('', () => chooseFilter({
       label, searchable:key === 'equipment', options:options[key], selected:selection[key], invoker:open,
       ...facetCounts(latestData, latestOrder, selection, key),
-      apply:next => { selection[key] = next; onChange(); },
+      apply:next => { selection[key] = next; refresh(); onChange(); },
     }));
     open.setAttribute('aria-haspopup', 'dialog');
     open.append(glyph, caption, arrow);
     const remove = button('×', () => {
       selection[key].clear();
+      refresh();
       onChange();
       open.focus({preventScroll:true});
     }, 'reset');
     remove.setAttribute('aria-label', '清除' + label);
     const pill = el('div', '', open, remove);
     bar.append(pill);
-    return {key, label, caption, glyph, arrow, open, remove, pill};
+    function refresh() {
+      const names = options[key].filter(({id}) => selection[key].has(id));
+      selection[key] = new Set(names.map(({id}) => id));
+      const size = names.length;
+      caption.textContent = size === 0 ? label : size === 1 ? names[0].label : label + ' · ' + size;
+      open.setAttribute('aria-label', size === 0 ? label : size === 1 ? label + '，' + names[0].label : label + '，已选 ' + size + ' 项');
+      glyph.toggleAttribute('hidden', size > 0);
+      arrow.hidden = size > 0;
+      remove.hidden = size === 0;
+      pill.classList.toggle('selected', size > 0);
+    }
+    return {open, refresh};
   });
 
   return {
     element,
-    select(data, ordered) {
+    refresh(data, ordered) {
       latestData = data;
       latestOrder = ordered;
-      if (!ordered.length) selection = {cities:new Set(), equipment:new Set()};
+      if (!ordered.length) reset();
       options = gymFilterOptions(data);
-      for (const control of controls) {
-        const {key, label, caption, glyph, arrow, open, remove, pill} = control;
-        const names = options[key].filter(({id}) => selection[key].has(id));
-        selection[key] = new Set(names.map(({id}) => id));
-        const size = names.length;
-        caption.textContent = size === 0 ? label : size === 1 ? names[0].label : label + ' · ' + size;
-        open.setAttribute('aria-label', size === 0 ? label : size === 1 ? label + '，' + names[0].label : label + '，已选 ' + size + ' 项');
-        glyph.toggleAttribute('hidden', size > 0);
-        arrow.hidden = size > 0;
-        remove.hidden = size === 0;
-        pill.classList.toggle('selected', size > 0);
-      }
-      return matchingGyms(data, ordered, selection.cities, selection.equipment);
+      for (const control of controls) control.refresh();
     },
-    get active() { return selection.cities.size + selection.equipment.size > 0; },
+    select() {
+      return matchingGyms(latestData, latestOrder, selection.cities, selection.equipment, selection.name);
+    },
+    get active() { return !!selection.name || selection.cities.size + selection.equipment.size > 0; },
+    get emptyHint() {
+      if (!selection.name) return '试试减少筛选条件。';
+      return selection.cities.size || selection.equipment.size
+        ? '试试其他馆名，或减少筛选条件。' : '试试只输入馆名中的几个字。';
+    },
     show(count, hidden) {
       element.hidden = hidden;
       summary.hidden = !this.active;
