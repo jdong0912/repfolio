@@ -908,6 +908,42 @@ dialog[aria-busy='true'] {
 .link-choice + .link-choice {
   border-block-start: 1px solid var(--line);
 }
+/* Only the faceted equipment linker reserves the existing sheet height.
+   Its native visible-viewport max-height still handles the keyboard/safe area.
+   Keep the toolbar and counters out of the ordinary list scrollport. */
+dialog.equipment-link-sheet:modal {
+  height: 90vh;
+  height: 90dvh;
+  display: flex;
+  flex-direction: column;
+}
+.equipment-link-sheet > :is(.bar, .error),
+.equipment-link-sheet .link-picker > :is(.catalog-tools, .catalog-summary) {
+  flex: none;
+}
+.equipment-link-sheet > .body,
+.equipment-link-sheet .link-picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.equipment-link-sheet .link-choices {
+  flex: 1;
+  /* On an unusually short keyboard/rotated viewport allow the enclosing
+     dialog to scroll rather than collapsing the results to zero height. */
+  min-height: 64px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-inline-end: calc(-1 * max(20px, env(safe-area-inset-right)));
+  padding-inline-end: max(20px, env(safe-area-inset-right));
+}
+.equipment-picker-summary {
+  min-height: 40px;
+  gap: 6px;
+  font-weight: 550;
+  flex-wrap: wrap;
+}
 .link-choice-detail {
   display: block;
   color: var(--gray);

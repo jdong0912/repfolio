@@ -60,6 +60,41 @@ test('Pec Deck matches the selected primary muscle through active uses, not the 
   assert.equal(data.equipment[0].default_action_id, 'fly');
 });
 
+test('equipment link picker finds models and active uses, composes facets, and counts unique machines', () => {
+  const {data,media}=fixture();
+  data.equipment[0].model='AX-42';
+  data.equipment[1].model='AX-42';
+  data.actions.push(
+    {id:'wide',equipment_id:'e0',variant:'宽握',muscle_tags:['back']},
+    {id:'retired',equipment_id:'e0',variant:'停用动作',muscle_tags:['back'],archived:true},
+    {id:'free',equipment_id:null,type:'other',name:'徒手合成动作',muscle_tags:['back']},
+  );
+  const generic=genericCableStation.id;
+  data.gym_equipment.push({gym_id:'g',equipment_id:generic});
+  validate(data,media);
+  const rows=(filters={})=>query(data,{...filters,equipmentPicker:true});
+  const ids=(filters)=>rows(filters).map(row=>row.equipment.id);
+  assert.equal(rows().length,5);
+  assert.equal(rows().filter(row=>row.equipment.id==='e0').length,1);
+  assert.equal(rows({type:'equipment'}).length,4);
+  assert.deepEqual(ids({type:'cable'}),[generic]);
+  assert.deepEqual(ids({text:'ａｘ－４２'}),['e0','e1']);
+  const filters={part:'back',gym:'g',brand:'A',type:'equipment',text:'对握 AX-42'};
+  assert.deepEqual(rows(filters).map(row=>[row.equipment.id,row.actions.map(a=>a.id)]),[['e0',['b']]]);
+  assert.deepEqual(ids({...filters,text:'AX-42 正握'}),[]);
+  assert.deepEqual(ids({text:'宽握 对握',brand:'A'}),['e0']);
+  assert.deepEqual(ids({text:'停用动作'}),[]);
+  assert.deepEqual(ids({text:'徒手合成动作'}),[]);
+  assert.deepEqual(ids({text:'面拉',type:'cable',part:'shoulders',gym:'g'}),[generic]);
+  assert.equal(rows({text:'面拉',type:'cable'})[0].actions.length,1);
+  assert.deepEqual(ids({gym:'missing'}),[]);
+  // Opt-in only: existing action library/plan/workout query semantics unchanged.
+  assert.equal(query(data,{text:'AX-42'}).length,0);
+  assert.equal(query(data,{text:'徒手合成动作'})[0].equipment,null);
+  assert.equal(query(data,{text:'Ａ 测试器械0'}).length,0);
+  assert.deepEqual(query(data,{part:'back',text:'对握',brand:'A',gym:'g'}).map(row=>[row.equipment.id,row.actions.map(a=>a.id)]),[['e0',['b']]]);
+});
+
 test('identity, associations, cascading delete and unknown fields', () => {
   const { data, media } = fixture();
   upsert(data.equipment, { id: 'e0', name: '测试器械1', brand: 'B' });

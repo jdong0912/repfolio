@@ -1,7 +1,21 @@
-import { catalogTypes, catalogTypeOrder, parts, title } from './model.js';
+import { catalogTypes, catalogTypeOrder, displayVariant, parts, title } from './model.js';
 import { cableDirectory, cableUses, catalogEquipment, isCableStation } from './cable-catalog.js';
 
 const normalize = (value) => value.trim().normalize('NFC').toLowerCase();
+const foldEquipment = value => value.normalize('NFKC').trim().toLowerCase();
+
+// Preserve the equipment link picker's multi-word search, including its model
+// field. Narrow to the matching uses when possible so the row explains the hit.
+function equipmentSearch(equipment, label, candidates, terms) {
+  const name = foldEquipment([label, equipment.model].filter(Boolean).join(' '));
+  const uses = candidates.map(action => foldEquipment(displayVariant(action.variant)));
+  const matches = candidates.filter((_, index) =>
+    terms.every(term => (name + ' ' + uses[index]).includes(term)));
+  if (matches.length) return matches;
+  // Historically terms could span multiple uses of one machine.
+  const all = name + ' ' + uses.join(' ');
+  return terms.every(term => all.includes(term)) ? candidates : [];
+}
 const order = Object.keys(parts);
 const brandKey = (brand) => brand?.trim().normalize('NFKC').toLowerCase() || '';
 
@@ -16,9 +30,10 @@ function compareRows(a, b) {
 
 // Filter at action granularity first. A machine appears once with all matching variants.
 // Pick the earliest remaining primary part and keep input order for ties.
-export function query(data, { text = '', part = '', gym = '', brand = '', type = '', scope = null } = {}) {
+export function query(data, { text = '', part = '', gym = '', brand = '', type = '', scope = null, equipmentPicker = false } = {}) {
   const needle = normalize(text);
   const categoryNeedle = needle.replace(/\s+/g, '');
+  const equipmentTerms = equipmentPicker ? foldEquipment(text).split(/\s+/).filter(Boolean) : null;
   const inGym = new Set(
     data.gym_equipment.filter((l) => l.gym_id === gym).map((l) => l.equipment_id)
   );
@@ -44,6 +59,7 @@ export function query(data, { text = '', part = '', gym = '', brand = '', type =
     } else add(equipment, byMachine.get(equipment.id) || []);
   }
   function add(equipment, candidates) {
+    if (equipmentPicker && !equipment) return;
     if (scope) candidates = candidates.filter(action => scope(equipment, action));
     if (!candidates.length) return;
     const label = equipment ? title(equipment) : candidates[0].name;
@@ -51,7 +67,7 @@ export function query(data, { text = '', part = '', gym = '', brand = '', type =
     if (type && rowType !== type) return;
     const group = catalogTypes[rowType];
     const categoryMatch = normalize(catalogTypes[rowType]).replace(/\s+/g, '').includes(categoryNeedle);
-    const actions = categoryMatch ? candidates : candidates.filter((a) =>
+    const actions = categoryMatch ? candidates : equipmentPicker ? equipmentSearch(equipment, label, candidates, equipmentTerms) : candidates.filter((a) =>
       normalize([label, a.variant].filter(Boolean).join(' ')).includes(needle)
     );
     if (!actions.length) return;
