@@ -417,8 +417,18 @@ export async function momentsFlow({browser,options,open,openBackup,pick,saved,ex
       await btn(restored,'确认导入').click();await saved(restored);await btn(restored,'历程').click();await btn(restored,'瞬间').click();
       assert.deepEqual((await snapshot(restored)).data,backup.snapshot.data);
     } finally {await fresh.close();}
-    await btn(p,'历程').click();await btn(p,'瞬间').click();await btn(p,'编辑这个瞬间').click();await btn(p,'删除这个瞬间').click();
-    await btn(p,'取消').click();assert.equal((await snapshot(p)).paths.length,8);
+    await btn(p,'历程').click();await btn(p,'瞬间').click();await btn(p,'编辑这个瞬间').click();
+    const beforeDelete=await snapshot(p), removeMoment=btn(p,'删除这个瞬间');
+    const deleteStyle=await removeMoment.evaluate(n=>{
+      const s=getComputedStyle(n),r=n.getBoundingClientRect(),body=n.parentElement.getBoundingClientRect();
+      return {align:s.textAlign,color:s.color,background:s.backgroundColor,gradient:s.backgroundImage,border:s.borderBottomWidth,
+        height:r.height,fullWidth:Math.abs(r.width-body.width)<1};
+    });
+    assert.deepEqual(deleteStyle,{align:'center',color:'rgb(185, 28, 41)',background:'rgba(0, 0, 0, 0)',
+      gradient:'none',border:'0px',height:52,fullWidth:true},'centered delete text retains the full row target');
+    await removeMoment.click();
+    await btn(p,'取消').click();assert.deepEqual(await snapshot(p),beforeDelete,'cancelled deletion preserves revision and media references');
+    assert.equal((await snapshot(p)).paths.length,8);
     await btn(p,'删除这个瞬间').click();await btn(p,'删除瞬间').click();await saved(p);
     console.log('Moment creation/edits/gallery/complete ZIP',engine,'verified video:',ext);
     state=await snapshot(p);assert(!state.data.moments);assert.equal(state.paths.length,0);

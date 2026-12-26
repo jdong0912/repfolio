@@ -390,7 +390,7 @@ function editor(current, commit, original = null) {
   });
   if(original) p.body.append(button('删除这个瞬间',()=>confirmChange('这组照片和视频将从瞬间移除，其他记录不受影响','删除瞬间',async()=>{
     await commit(d=>deleteMoment(d,original)); document.querySelector('dialog[open]:last-of-type')?.close();p.dialog.close();
-  }),'menu danger'));
+  }),'menu danger moment-delete'));
   p.dialog.addEventListener('close',()=>{urls.release();files.clear();},{once:true});draw();
 }
 function collage(items, tile) {
@@ -444,10 +444,10 @@ export function momentTimeline(current, commit, { groups: selection = null, read
   const groups=[...(selection??(readOnly?[]:data.moments??[]))].sort((a,b)=>b.date.localeCompare(a.date)); // Stable insertion order on ties.
   const list=el('div','moment-timeline');
   for(const group of groups) {
-    // Keep the full date in reading order. Journey lifts the day above
-    // the month only when there is a venue to set alongside it.
+    // Keep the full date in reading order. Both timelines lift the day
+    // above the month when there is a venue to set alongside it.
     const date=group.date.replaceAll('-','.');
-    const time=editable && group.gym_name
+    const time=group.gym_name
       ? el('time','',date.slice(0,7),el('span','','.'),el('strong','',date.slice(8)))
       : el('time','',date);
     time.dateTime=group.date;
@@ -459,7 +459,7 @@ export function momentTimeline(current, commit, { groups: selection = null, read
       const img=el('img');img.loading='lazy';img.decoding='async';img.width=item.width;img.height=item.height;img.alt='';
       img.src=urls.get(media.get(item.thumb));
       const b=action(img,'查看'+(isVideoMoment(item)?'视频':'照片')+' '+(index+1),()=>viewer(group,index,current),'moment-tile');
-      if(editable) b.style.setProperty('--media-ratio', item.width / item.height);
+      b.style.setProperty('--media-ratio', item.width / item.height);
       if(isVideoMoment(item)) b.append(el('span','moment-play','▶'));
       return b;
     });

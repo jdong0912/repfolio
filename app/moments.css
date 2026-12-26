@@ -1,30 +1,117 @@
-.moment-album { margin-block: 32px 20px; color: #171a21 }
-.moment-heading,.moment-meta,.moment-place,.moment-controls,.moment-edit-row {display:flex;align-items:center;justify-content:space-between;gap:8px}
+/* The timeline is one shared component in Journey and gym detail.
+   Context-specific wrappers own only outer spacing and entry actions. */
+.moment-album {
+  --moment-accent: #354966;
+  margin-block: 32px 20px; color: #171a21; font-variant-numeric: tabular-nums;
+}
+.moment-heading,.moment-meta,.moment-controls,.moment-edit-row {display:flex;align-items:center;justify-content:space-between;gap:8px}
 .moment-heading { margin-bottom:10px }
 .moment-heading h2 {font-size:1.25rem;font-weight:670;letter-spacing:-.035em}
 .moment-add,.moment-tool {display:grid;place-items:center;min-width:44px;min-height:44px;background:none;border:0;color:#626c7d;padding:0}
 .moment-add {font-size:1.5rem;font-weight:400;color:#264c9f}
-.moment-timeline {padding-left:4px}
-.moment-entry {position:relative;padding:6px 0 28px 18px;border-left:1px solid #dee1e7;min-width:0}
-.moment-entry:last-child {border-left-color:transparent;padding-bottom:0}
-.moment-entry::before {content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:#5676bf;box-shadow:0 0 0 3px #e4edff;left:-3px;top:12px}
-.moment-meta time {flex:none}
-.moment-meta {min-height:17px;color:#646d7b;font-size:.75rem;line-height:1.35;letter-spacing:.012em}
-.moment-city {display:inline-flex;align-items:center;gap:3px;min-width:0;overflow-wrap:anywhere}
-.moment-city svg {width:12px;height:14px;stroke:currentColor;fill:none;stroke-width:1.3}
-.moment-place {margin:0 0 4px;min-height:44px}
-.moment-place h3 {font-size:1.02rem;line-height:1.35;letter-spacing:-.02em;font-weight:640;min-width:0;overflow-wrap:anywhere}
-.moment-place .moment-tool {flex:none;letter-spacing:.09em;font-weight:600;color:#737e90}
-.moment-collage,.moment-grid {display:grid;gap:6px;min-width:0}
-.moment-tile {position:relative;display:block;width:100%;min-width:0;min-height:0;overflow:hidden;padding:0;border:0;border-radius:13px;background:var(--soft)}
-.moment-tile img {display:block;width:100%;height:100%;object-fit:cover}
-.moment-n1 .moment-tile img,.moment-pair-stack .moment-tile img {height:auto;max-height:65svh;object-fit:contain}
-.moment-n2 {grid-template-columns:1.06fr 1fr;align-items:start}
-.moment-n2:not(.moment-pair-stack) img {height:auto}
-.moment-pair-stack {grid-template-columns:1fr}
-.moment-n3 {grid-template-columns:1.42fr 1fr;grid-template-rows:1fr 1fr;aspect-ratio:1.46}
-.moment-n3 .moment-tile:first-child {grid-row:span 2}
-.moment-play {position:absolute;left:8px;bottom:8px;color:white;background:#141820a3;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;font-size:10px}
+
+.moment-entry {
+  position: relative; min-width: 0;
+  display: grid; grid-template-columns: max-content minmax(0,1fr);
+  align-items: center; gap: 3px 14px; padding: 7px 0 28px;
+}
+/* The edit track exists only when the timeline actually exposes that action. */
+.moment-entry:has(.moment-tool) { grid-template-columns: max-content minmax(0,1fr) 44px; }
+.moment-entry:last-child { padding-bottom: 0; }
+.moment-entry:not(.moment-unplaced) .moment-meta,
+.moment-place { display: contents; }
+.moment-meta time { flex: none; }
+.moment-meta { min-height: 17px; color: #646d7b; font-size: .75rem; line-height: 1.35; letter-spacing: .012em; }
+.moment-entry:not(.moment-unplaced) time {
+  grid-column: 1; grid-row: 1 / 3;
+  display: grid; justify-items: center; gap: 3px;
+  min-width: 3.75rem; padding-inline-end: 14px; border-inline-end: 1px solid #d8dee6;
+  font-size: .73rem; font-weight: 550; letter-spacing: 0; line-height: 1.2; color: #586375;
+}
+.moment-meta time span { position: absolute; clip-path: inset(50%); }
+.moment-meta time strong {
+  grid-row: 1; color: var(--moment-accent); font-size: 2.12rem; line-height: .96;
+  letter-spacing: -.025em; font-weight: 700;
+}
+.moment-place h3 {
+  grid-column: 2; grid-row: 1; align-self: end; margin: 0;
+  font-size: 1.22rem; line-height: 1.25; font-weight: 675; letter-spacing: -.023em; color: #151e31;
+  min-width: 0; overflow-wrap: anywhere;
+}
+.moment-entry:not(:has(.moment-city)) h3 { grid-row: 1 / 3; align-self: center; }
+.moment-city {
+  grid-column: 2; grid-row: 2; align-self: start; gap: 4px;
+  display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere;
+  font-size: .81rem; font-weight: 500; letter-spacing: 0; color: #606d80;
+}
+.moment-city svg { width: 13px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+.moment-unplaced .moment-meta {
+  grid-column: 1 / -1; grid-row: 1 / 3; margin: 0; min-height: 44px;
+  font-size: 1.14rem; font-weight: 650; letter-spacing: -.015em; color: var(--moment-accent);
+}
+.moment-album .moment-tool, .moment-play {
+  display: flex; align-items: center; justify-content: center; font-size: 0;
+}
+.moment-album .moment-tool {
+  grid-column: 3; grid-row: 1 / 3; justify-self: end; position: relative;
+  color: var(--moment-accent); flex: none;
+}
+.moment-album .moment-tool::before {
+  content: ""; width: 32px; height: 32px; border-radius: 50%;
+  background: linear-gradient(164deg,#f6f8fb,#e9edf3); box-shadow: var(--rim);
+}
+.moment-album .moment-tool::after {
+  content: ""; position: absolute; width: 3.5px; height: 3.5px; border-radius: 50%;
+  background: currentColor; box-shadow: -6px 0, 6px 0;
+}
+
+.moment-collage {
+  grid-column: 1 / -1; grid-row: 3; margin-top: 10px;
+  border-radius: 20px; overflow: clip;
+}
+.moment-collage,.moment-grid { display: grid; gap: 3px; min-width: 0; }
+.moment-tile {
+  position: relative; display: block; width: 100%; min-width: 0; min-height: 0;
+  overflow: hidden; padding: 0; border: 0; border-radius: 4px; background: var(--well);
+}
+.moment-tile::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  box-shadow: inset 0 0 0 .5px #091b2d15; pointer-events: none;
+}
+.moment-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Use original proportions before and after a lazy thumbnail loads.
+   Rounding a thumbnail to whole pixels can otherwise move the next row. */
+.moment-n2 { grid-template-columns: 1.06fr 1fr; align-items: start; }
+.moment-n2 .moment-tile img { height: auto; aspect-ratio: var(--media-ratio); object-fit: contain; }
+.moment-n3 { grid-template-columns: 1.42fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 1.46; }
+.moment-n3 .moment-tile:first-child { grid-row: span 2; }
+/* A single print keeps its natural proportions and remains fully tappable. */
+.moment-grid:has(> :only-child) { justify-items: center; }
+.moment-tile:only-child {
+  width: min(100%,calc(78svh * var(--media-ratio)));
+  min-width: 44px; min-height: 44px; max-height: 78svh; aspect-ratio: var(--media-ratio);
+}
+.moment-tile:only-child img { object-fit: contain; }
+:is(.moment-portrait,.moment-slim) .moment-tile { border-radius: 20px; }
+.moment-play {
+  position: absolute; left: 11px; bottom: 11px; width: 30px; height: 30px;
+  color: white; border-radius: 50%;
+  background: linear-gradient(165deg,#0c142c85,#090e1bd9);
+  box-shadow: inset 0 0 0 1px #ffffff80,0 1px 5px #02143528;
+}
+.moment-play::before {
+  content: ""; width: 10px; height: 12px; background: white;
+  clip-path: path("M0 1.4Q0 -.4 1.6 .5L9 4.9Q10.7 6 9 7.1L1.6 11.5Q0 12.4 0 10.6Z");
+  transform: translateX(1px);
+}
+
+/* Journey's whole-page empty state is distinct from a scoped gym hint. */
+.journey-body .moment-album:empty::before {
+  content: ""; display: block; width: 156px; height: clamp(260px,54svh,550px); margin: auto;
+  background: url('./journey-prints.svg') center / contain no-repeat;
+  filter: drop-shadow(0 6px 11px #25365017);
+}
+
 /* Labels and native controls share tracks. Stack rather than squeezing the
    localized date or letting a long selected venue widen the sheet. */
 .moment-edit-fields {
@@ -57,6 +144,7 @@
 .moment-edit-row button:disabled {opacity:.22}
 .moment-pick {text-align:left;color:#315bba;background:transparent;min-height:44px;padding:0}
 .moment-limits {font-size:.73rem;color:#697382;margin:0 0 12px}
+.moment-editor .moment-delete { text-align: center; border-bottom: 0; }
 dialog.moment-viewer:modal {
   inset:var(--visible-top,0px) 0 auto;max-width:none;width:100%;
   height:100%;height:var(--visible-height,100dvh);max-height:100%;
@@ -112,104 +200,3 @@ dialog.moment-viewer:modal {
 .moment-play-error,.moment-manual-play {position:relative;background:#15191ed9;color:white;padding:8px 12px;border-radius:10px;max-width:100%;text-align:center}
 .moment-video-fallback {position:relative;display:grid;justify-items:center;gap:8px;max-width:100%;pointer-events:none}
 .moment-manual-play {min-height:44px;min-width:44px;pointer-events:auto}
-.moment-portrait {justify-items:start}
-.moment-portrait .moment-tile {width:auto;max-width:90%;background:transparent}
-.moment-portrait img {display:block;height:auto;width:auto;max-height:57svh;max-width:100%;object-fit:contain}
-.moment-portrait:nth-child(even) {justify-items:end}
-.moment-unplaced .moment-meta {margin-bottom:4px;min-height:44px}
-.moment-unplaced .moment-tool {flex:none}
-.moment-unplaced::before {top:26px}
-
-/* A very tall phone shot reads like an inset print, not a half-empty spread. */
-.moment-slim {justify-items:center}
-.moment-slim .moment-tile {width:auto;max-width:88%;background:transparent}
-.moment-slim img {display:block;height:auto;width:auto;max-height:46svh;max-width:100%;object-fit:contain}
-
-/* Journey uses the entire page gutter for the print. The read-only timeline
-   in gym details retains its rail and compact captions. */
-.journey-body .moment-album:empty::before {
-  content: ""; display: block; width: 156px; height: clamp(260px,54svh,550px); margin: auto;
-  background: url('./journey-prints.svg') center / contain no-repeat;
-  filter: drop-shadow(0 6px 11px #25365017);
-}
-.journey-body .moment-timeline { padding: 0; }
-.journey-body .moment-entry {
-  display: grid; grid-template-columns: max-content minmax(0,1fr) 44px;
-  align-items: center; gap: 3px 14px;
-  border: 0; padding: 7px 0 28px;
-}
-.journey-body .moment-entry:last-child { padding-bottom: 0; }
-.journey-body .moment-entry::before { content: none; }
-.journey-body .moment-entry:not(.moment-unplaced) .moment-meta,
-.journey-body .moment-place { display: contents; }
-.journey-body .moment-entry:not(.moment-unplaced) time {
-  grid-column: 1; grid-row: 1 / 3;
-  display: grid; justify-items: center; gap: 3px;
-  min-width: 3.75rem; padding-right: 14px; border-right: 1px solid #d8dee6;
-  font-size: .73rem; font-weight: 550; letter-spacing: 0; line-height: 1.2; color: #586375;
-}
-.journey-body .moment-meta time span { position: absolute; clip-path: inset(50%); }
-.journey-body .moment-meta time strong {
-  grid-row: 1; color: var(--journey-accent); font-size: 2.12rem; line-height: .96;
-  letter-spacing: -.025em; font-weight: 700;
-}
-.journey-body .moment-place h3 {
-  grid-column: 2; grid-row: 1; align-self: end; margin: 0;
-  font-size: 1.22rem; line-height: 1.25; font-weight: 675; letter-spacing: -.023em; color: #151e31;
-}
-.journey-body .moment-entry:not(:has(.moment-city)) h3 { grid-row: 1 / 3; align-self: center; }
-.journey-body .moment-city {
-  grid-column: 2; grid-row: 2; align-self: start; gap: 4px;
-  font-size: .81rem; font-weight: 500; letter-spacing: 0; color: #606d80;
-}
-.journey-body .moment-city svg { width: 13px; stroke-width: 1.8; }
-.journey-body .moment-unplaced .moment-meta {
-  grid-column: 1 / -1; grid-row: 1 / 3; margin: 0;
-  font-size: 1.14rem; font-weight: 650; letter-spacing: -.015em; color: var(--journey-accent);
-}
-.journey-body .moment-tool, .journey-body .moment-play {
-  display: flex; align-items: center; justify-content: center; font-size: 0;
-}
-.journey-body .moment-tool {
-  grid-column: 3; grid-row: 1 / 3; justify-self: end; position: relative;
-  color: var(--journey-accent);
-}
-.journey-body .moment-tool::before {
-  content: ""; width: 32px; height: 32px; border-radius: 50%;
-  background: linear-gradient(164deg,#f6f8fb,#e9edf3); box-shadow: var(--rim);
-}
-.journey-body .moment-tool::after {
-  content: ""; position: absolute; width: 3.5px; height: 3.5px; border-radius: 50%;
-  background: currentColor; box-shadow: -6px 0, 6px 0;
-}
-.journey-body .moment-collage {
-  grid-column: 1 / -1; grid-row: 3; margin-top: 10px;
-  border-radius: 20px; overflow: clip;
-}
-.journey-body .moment-collage, .journey-body .moment-grid { gap: 3px; }
-.journey-body .moment-tile { border-radius: 4px; background: var(--well); }
-.journey-body .moment-tile::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit;
-  box-shadow: inset 0 0 0 .5px #091b2d15; pointer-events: none;
-}
-/* Use the original proportions before and after a lazy thumbnail loads.
-   Rounding a thumbnail to whole pixels can otherwise move the next row. */
-.journey-body .moment-n2 .moment-tile img { aspect-ratio: var(--media-ratio); object-fit: contain; }
-.journey-body .moment-grid:has(> :only-child) { justify-items: center; }
-.journey-body .moment-tile:only-child {
-  width: min(100%,calc(78svh * var(--media-ratio))); max-width: none;
-  min-width: 44px; min-height: 44px; max-height: 78svh;
-  aspect-ratio: var(--media-ratio);
-}
-.journey-body .moment-tile:only-child img { width: 100%; height: 100%; max-height: none; object-fit: contain; }
-.journey-body :is(.moment-portrait,.moment-slim) .moment-tile { border-radius: 20px; }
-.journey-body .moment-play {
-  left: 11px; bottom: 11px; width: 30px; height: 30px;
-  background: linear-gradient(165deg,#0c142c85,#090e1bd9);
-  box-shadow: inset 0 0 0 1px #ffffff80,0 1px 5px #02143528;
-}
-.journey-body .moment-play::before {
-  content: ""; width: 10px; height: 12px; background: white;
-  clip-path: path("M0 1.4Q0 -.4 1.6 .5L9 4.9Q10.7 6 9 7.1L1.6 11.5Q0 12.4 0 10.6Z");
-  transform: translateX(1px);
-}

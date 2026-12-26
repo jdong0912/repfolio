@@ -21,25 +21,32 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
       x.fillStyle='#ecd6a2';x.fillRect(18,25,80,100);
       const images=[c.toDataURL('image/png').split(',')[1],c.toDataURL('image/jpeg').split(',')[1]];
       c.width=128;c.height=72;x.fillStyle='#284c77';x.fillRect(0,0,128,72);x.fillStyle='#ecd6a2';x.fillRect(10,12,42,45);
-      return [...images,c.toDataURL('image/jpeg').split(',')[1]];
+      const video=c.toDataURL('image/jpeg').split(',')[1];
+      c.width=60;c.height=320;x.fillStyle='#284c77';x.fillRect(0,0,60,320);
+      x.fillStyle='#ecd6a2';x.fillRect(9,30,40,180);
+      return [...images,video,c.toDataURL('image/png').split(',')[1],c.toDataURL('image/jpeg').split(',')[1]];
     });
     const photo=new Blob([Buffer.from(bits[0],'base64')],{type:'image/png'});
     const thumb=new Blob([Buffer.from(bits[1],'base64')],{type:'image/jpeg'});
     const videoThumb=new Blob([Buffer.from(bits[2],'base64')],{type:'image/jpeg'});
+    const portrait=new Blob([Buffer.from(bits[3],'base64')],{type:'image/png'});
+    const portraitThumb=new Blob([Buffer.from(bits[4],'base64')],{type:'image/jpeg'});
     const ext=engine==='chromium'?'webm':'mp4';
     const moving=new Blob([await readFile(new URL('./synthetic-story-motion.'+ext,import.meta.url))],{type:'video/'+ext});
     let n=0;
-    const item=video=>{
+    const item=(video,tall=false)=>{
       const key='moment-'+(++n),path='moments/'+key+'.'+(video?ext:'png'),preview='moments/'+key+'-preview.jpg';
-      seed.media.set(path,video?moving:photo);seed.media.set(preview,video?videoThumb:thumb);
-      return {path,thumb:preview,width:video?128:240,height:video?72:160};
+      seed.media.set(path,video?moving:tall?portrait:photo);seed.media.set(preview,video?videoThumb:tall?portraitThumb:thumb);
+      return {path,thumb:preview,width:video?128:tall?60:240,height:video?72:tall?320:160};
     };
     const group=(id,gym_id,date,gym_name,items,city='')=>({id,gym_id,date,gym_name,city,items});
     // Same displayed name with different stable IDs (including a deleted venue),
     // historical gym name, unplaced group and two media in one group.
+    const historyName='历史馆名 · '+'很长的健身房名称'.repeat(5);
+    const historyCity='历史地点 · '+'很长的地点名称'.repeat(6);
     seed.data.moments=[
-      group('a-old','g','2028-01-03','历史馆名',[item(false)],'北区'),
-      group('other','b','2028-01-04','测试馆',[item(false)],'南区'),
+      group('a-old','g','2028-01-03',historyName,[item(false,true)],historyCity),
+      group('other','b','2028-01-04','测试馆',[item(false)]),
       group('deleted','deleted','2028-01-09','测试馆',[item(false)],'北区'),
       group('unplaced',null,'2028-01-05','',[item(false)]),
       group('a-new','g','2028-01-07','测试馆',[item(false),item(true)],'北区'),
@@ -109,6 +116,25 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     globalURLs=await global.locator('.moment-tile img').evaluateAll(ns=>ns.map(n=>n.getAttribute('src')));
     assert.equal(globalURLs.length,6);assert(await active(globalURLs));
     assert(globalURLs.every(u=>!firstURLs.includes(u)),'new moment tab owns new URLs, old released once');
+    // Compare the actual rendered styling rather than assuming that two
+    // call sites of momentTimeline necessarily have the same CSS/markup.
+    const visual=album=>album.locator('.moment-entry').filter({has:p.locator('time[datetime="2028-01-07"]')}).evaluate(entry=>{
+      const q=s=>entry.querySelector(s), props=(s,keys)=>{
+        const node=q(s);if(!node)return null;
+        const css=getComputedStyle(node);return keys.map(k=>css[k]);
+      };
+      return {date:q('time').textContent,day:q('time strong')?.textContent,
+        dateStyle:props('time',['fontSize','fontWeight','borderInlineEndWidth','fontVariantNumeric']),
+        dayStyle:props('time strong',['fontSize','fontWeight','color']),
+        title:props('.moment-place h3',['fontSize','fontWeight','color','lineHeight']),
+        city:props('.moment-city',['fontSize','fontWeight','color']),
+        collage:props('.moment-collage',['borderRadius','gap']),band:props('.moment-grid',['gap']),
+        tile:props('.moment-tile',['borderRadius','backgroundColor']),
+        play:props('.moment-play',['width','height','backgroundImage']),
+        ratios:[...entry.querySelectorAll('.moment-tile')].map(n=>n.style.getPropertyValue('--media-ratio'))};
+    });
+    const sharedVisual=await visual(global);
+    assert.equal(sharedVisual.day,'07');
     await btn('健身房').tap();
     const detail=p.locator('dialog.gym-detail[open]'), gallery=detail.locator('.gym-moments');
     const openGym=async(id,count)=>{
@@ -177,15 +203,29 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     await entry.tap();await gallery.waitFor();await noEditors();
     assert.deepEqual(await dates(),['2028-01-07','2028-01-03']);
     assert.equal(await gallery.locator('.moment-tile').count(),3,'N counts groups, not files');
-    assert.equal(await gallery.getByText('历史馆名',{exact:true}).count(),1,'preserve historical venue snapshot');
+    assert.equal(await gallery.getByText(historyName,{exact:true}).count(),1,'preserve historical venue snapshot');
     let scoped=await galleryUrls();
     assert.equal(scoped.length,3);assert(scoped.every(u=>!globalURLs.includes(u)));assert(await active(scoped));assert(await active(globalURLs));
-    for(const width of [320,390,430]){
+    assert.deepEqual(await visual(gallery),sharedVisual,'gym and Journey must render the same date, title, collage and play styles');
+    for(const width of [320,390,430,440]){
       await p.setViewportSize({width,height:844});
       await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
       assert(await gallery.evaluate(n=>n.scrollWidth<=n.clientWidth+1&&[...n.querySelectorAll('.moment-tile')].every(x=>{const a=x.getBoundingClientRect(),b=n.getBoundingClientRect();return a.width>0&&a.left>=b.left-1&&a.right<=b.right+1})));
       const pair=await gallery.locator('.moment-n2 .moment-tile').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().toJSON()));
       assert(pair.length===2&&Math.abs(pair[0].top-pair[1].top)<1&&Math.abs(pair[0].bottom-pair[1].bottom)<1,'same shared collage geometry');
+      const layouts=await gallery.locator('.moment-entry').evaluateAll(entries=>entries.map(e=>{
+        const box=n=>n.getBoundingClientRect(), r=box(e),date=box(e.querySelector('time')),name=box(e.querySelector('.moment-place h3')),
+          city=box(e.querySelector('.moment-city')),collage=box(e.querySelector('.moment-collage'));
+        return {columns:getComputedStyle(e).gridTemplateColumns.split(' ').length,
+          fullWidth:Math.abs(r.right-name.right)<1&&Math.abs(r.left-collage.left)<1&&Math.abs(r.width-collage.width)<1,
+          noOverlap:date.right<name.left&&Math.max(date.bottom,name.bottom,city.bottom)<=collage.top,
+          date:e.querySelector('time').textContent,datetime:e.querySelector('time').dateTime};
+      }));
+      assert(layouts.every(r=>r.columns===2&&r.fullWidth&&r.noOverlap&&r.date===r.datetime.replaceAll('-','.')),
+        'read-only headers omit the edit track; text and collage fit at '+width+': '+JSON.stringify(layouts));
+      const tall=await gallery.locator('.moment-slim .moment-tile').boundingBox();
+      assert(tall&&tall.height>844*.46&&tall.height<=844*.78+1&&Math.abs(tall.width/tall.height-60/320)<.005,
+        'gym uses the same centered uncropped tall-print cap as Journey');
       if(process.env.GYM_MOMENT_SCREENSHOTS)await detail.screenshot({path:process.env.GYM_MOMENT_SCREENSHOTS+'/'+engine+'-timeline-'+width+'.png'});
     }
     await gallery.locator('.moment-entry').first().getByRole('button',{name:'查看照片 1',exact:true}).tap();
@@ -232,6 +272,11 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
     // Same name does not leak groups or deleted/unplaced snapshots. One-group backdrop return.
     await openGym('b',1);await btn('瞬间 · 1',detail).tap();await gallery.waitFor();
     assert.deepEqual(await dates(),['2028-01-04']);await noEditors();scoped=await galleryUrls();
+    assert.equal(await gallery.locator('.moment-city').count(),0);
+    assert(await gallery.locator('.moment-entry').evaluate(e=>{
+      const t=e.querySelector('time').getBoundingClientRect(),name=e.querySelector('h3').getBoundingClientRect();
+      return Math.abs((t.top+t.bottom-name.top-name.bottom)/2)<1&&Math.abs(name.right-e.getBoundingClientRect().right)<1;
+    }),'venue without a city centers its title beside the date without editor space');
     const box=await detail.boundingBox();
     assert(box.y>5,'short gallery leaves a backdrop region');
     await p.touchscreen.tap(Math.round(box.x+box.width/2),Math.max(1,Math.round(box.y/2)));
