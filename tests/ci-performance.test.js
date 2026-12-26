@@ -14,7 +14,7 @@ const job = (name, start, end) => ({
 const sample = (total, testSeconds = 30) => ({
   total, queue: 2, build: 15, gate: 4, longest: testSeconds, minutes: 27,
   browsers: Array.from({ length: 12 }, (_, i) => ({
-    name: 'webkit_group_' + i, test: i ? 20 : testSeconds, wait: 2, setup: 40, finish: 2,
+    name: 'webkit_group_' + i, layout: 'v1', test: i ? 20 : testSeconds, wait: 2, setup: 40, finish: 2,
   })),
 });
 
@@ -28,7 +28,7 @@ test('separate elapsed, queue, setup, coverage, finish and per-job rounded usage
   ];
   assert.deepEqual(measure(run, jobs), {
     total: 140, queue: 3, build: 11, gate: 4, longest: 49, minutes: 5,
-    browsers: [{ name: 'webkit_gyms', wait: 11, setup: 35, test: 49, finish: 20 }],
+    browsers: [{ name: 'webkit_gyms', layout: 'v1', wait: 11, setup: 35, test: 49, finish: 20 }],
   });
   assert.equal(measure({ ...run, run_attempt: 2 }, jobs).total, 137);
 });
@@ -83,4 +83,20 @@ test('warn on repeated slow jobs and material same-job regressions with enough s
   assert.match(report(run, sample(125, 40), prior).markdown, /Check regression/);
   assert.doesNotMatch(report(run, sample(125, 39), prior).markdown, /Check regression/);
   assert.doesNotMatch(report(run, sample(125, 49), prior.slice(0, 4)).markdown, /Check regression/);
+});
+
+test('changed browser layout resets only individual job comparisons, not the overall trend', () => {
+  const old = Array.from({ length: 10 }, () => sample(200, 65));
+  const current = sample(190, 85);
+  current.browsers.forEach(b => { b.layout = 'v2'; });
+  const result = report(run, current, old);
+  assert.match(result.markdown, /Rolling 10 PR median \| 200 /);
+  assert.match(result.markdown, /webkit_group_0 \| v2 \| 2 \| 40 \| 85 \| — \| —/);
+  assert.doesNotMatch(result.markdown, /Rebalance webkit_group_0|Check regression in webkit_group_0/);
+  const one = measure(run, [{ ...job('webkit_gyms', 20, 110), steps: [
+    job('Install locked test dependencies (browser layout v2)', 30, 40),
+    job('Verify offline startup, upgrades and recovery with synthetic data', 42, 108),
+  ] }]);
+  assert.equal(one.browsers[0].layout, 'v2');
+  assert.equal(one.browsers[0].test, 66);
 });
