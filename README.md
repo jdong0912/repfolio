@@ -15,11 +15,11 @@ Import initializes an empty library only. No merge, partial recovery, conflict c
 
 **Every developer must preserve this contract.** Historical backup restoration through the real import UI is an automated release gate in Chromium and WebKit. Keep immutable synthetic backups from released exporters and extend migration coverage as formats evolve. Never replace a historical fixture with output from the code under test.
 
-The personal-use [project-wide UI scope](docs/engineering-agreement.md#project-wide-ui-scope-personal-use) applies to every screen.
-
 Read the [engineering agreement](docs/engineering-agreement.md) and the [portable ZIP and migration contract](docs/action-library.md#portable-zip-contract) before changing storage, export, import or schemas.
 
 ## Development and review
+
+For UI work, follow the [雾银 design and review guidance](docs/engineering-agreement.md#project-wide-ui-scope-personal-use). The primary target is **iPhone 18 Pro Max in portrait**. See [strength training](docs/workout-logging.md), [cardio](docs/cardio-logging.md), [the action library](docs/action-library.md#library-entry-points) and [gyms](docs/gyms.md) for behavior to preserve.
 
 Read the [engineering agreement](docs/engineering-agreement.md) and [CI performance and test policy](docs/ci-performance.md) before changing Repfolio. Full PR checks target **4 minutes**, with timing alerts treated as diagnostic signals, not proof of a PR regression. Use the [PR checklist](.github/pull_request_template.md) and review the [CI performance reports](https://github.com/jdong0912/repfolio/actions/workflows/ci-performance.yml) alongside the correctness checks.
 
