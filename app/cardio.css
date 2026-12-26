@@ -12,7 +12,30 @@
   white-space: nowrap;
 }
 .cardio-page { padding: .45rem 0 1.5rem; }
-.cardio-page h1 { margin: .65rem 0 1.25rem; letter-spacing: -.03em; }
+/* Echo the calendar tracks with a cooler teal edge for cardio only. */
+.cardio-page h1 {
+  position: relative;
+  isolation: isolate;
+  margin: 4px 0 14px;
+  padding: 9px 16px;
+  border-radius: 20px;
+  color: #1b2b3d;
+  background: radial-gradient(ellipse at 83% 114%, #b4d2d4, transparent 48%), var(--silver);
+  box-shadow: var(--silver-rim);
+  font-size: 1.72rem;
+  letter-spacing: -.03em;
+}
+.cardio-page h1::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: repeating-radial-gradient(ellipse 78% 240% at 118% 220%,
+    #49697938 0 .7px, #ffffffd6 1px 2px, transparent 2.4px 8px);
+  mask-image: linear-gradient(108deg, transparent 49%, black 85%, #0004);
+}
 .cardio-page h1:focus { outline: none; }
 .cardio-row {
   width: 100%;
@@ -24,8 +47,13 @@
   text-align: left;
   border-radius: 0;
   background: transparent;
-  border-bottom: 1px solid var(--line);
+  font-weight: 630;
+  color: #1c2a3e;
 }
+.cardio-row + .cardio-row {
+  border-top: 1px solid var(--line);
+}
+.cardio-list > .hint { font-size: .96rem; color: var(--secondary-ink); }
 .cardio-row-label, .cardio-history-title, .cardio-facts {
   display: flex; align-items: center; gap: .75rem; min-width: 0;
 }
@@ -40,13 +68,19 @@
   flex: none;
 }
 .cardio-glyph svg { display: block; }
-.cardio-list .arrow { flex: none; }
+.cardio-list .cardio-glyph {
+  background: linear-gradient(140deg, #f0f8f8, #dceceb);
+  box-shadow: var(--rim);
+}
+.cardio-list .arrow { flex: none; color: #96a4ba; }
+.cardio-history-title time, .cardio-facts time { font-variant-numeric: tabular-nums; }
 .cardio-history-title, .cardio-facts { flex-wrap: wrap; gap: .35rem .55rem; }
 .cardio-history-copy { min-inline-size: 0; }
 .cardio-history-copy small {
   display: block;
   margin-top: .2rem;
-  color: var(--gray);
+  color: var(--secondary-ink);
+  font-weight: 450;
   font-variant-numeric: tabular-nums;
 }
 .cardio-tag {
@@ -54,27 +88,34 @@
   border-radius: .38rem;
   font-size: .8rem;
   color: #28675f;
-  background: #e6f5f0;
+  background: #e7f3f1;
+  font-weight: 550;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 /* Keep the form column independent of native controls’ intrinsic inline size. */
-.cardio-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+.cardio-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .7rem; }
 .cardio-form .field { margin: 0; }
 .cardio-form input, .cardio-form select { min-width: 0; width: 100%; font-size: max(1rem, 1em); }
 .cardio-duration { padding: 0; border: 0; margin: 0; min-width: 0; }
 .cardio-duration legend { margin-bottom: .4rem; }
 .cardio-duration-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
-.cardio-duration-inputs label { color: var(--gray); }
+.cardio-duration-inputs label { color: var(--secondary-ink); font-size: .82rem; }
+.cardio-duration-inputs input {
+  color: #1e3446;
+  background: #eaf3f4;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
 .cardio-error { margin: 0; }
 .cardio-error:empty { display: none; }
 .cardio-submit { margin-top: .25rem; }
 .cardio-metrics {
   margin: .8rem 0 1.2rem;
   padding-inline: 14px;
-  background: var(--panel);
+  background: linear-gradient(#eaf2f5, #f6f8fb 88px);
   border-radius: 18px;
-  box-shadow: var(--rim);
+  box-shadow: var(--silver-rim);
 }
 .cardio-metrics dt { color: #53627b; }
 .cardio-metrics > div:last-child { border-bottom: 0; }
@@ -87,7 +128,13 @@
   border-bottom: 1px solid var(--line);
 }
 .cardio-metrics dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.cardio-delete { min-height: 44px; padding-inline: 0; }
+.cardio-metrics > div:first-child dd {
+  color: #205e60;
+  font-size: 1.55rem;
+  line-height: 1.25;
+  letter-spacing: -.03em;
+}
+.cardio-delete { min-height: 44px; padding-inline: 0; font-size: .9rem; }
 .cardio-history-copy .cardio-history-metrics {
   display: flex;
   flex-wrap: wrap;
@@ -97,4 +144,5 @@
 .cardio-history-metrics > span {
   white-space: nowrap;
 }
-.cardio-history-metrics > span + span::before { content: "·"; padding-right: .4rem; }
+.cardio-history-metrics > span:first-child { color: #296563; font-weight: 650; }
+.cardio-history-metrics > span + span::before { content: "·"; padding-right: .4rem; color: #8594a8; }

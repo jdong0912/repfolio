@@ -109,10 +109,16 @@
   display: grid; justify-items: center; gap: 6px; padding: 6px 0;
   color: var(--gray); font-size: .78rem;
 }
-.workout-color-choice[aria-pressed="true"] { color: inherit; font-weight: 650; }
+.workout-color-choice[aria-pressed="true"] {
+  color: #243550;
+  font-weight: 650;
+  border-radius: 14px;
+  background: var(--silver);
+  box-shadow: var(--silver-rim);
+}
 .workout-color-sample {
   display: grid; place-items: center; width: 48px; height: 29px; border-radius: 8px;
-  background: var(--strength-badge-fill); color: #394867;
+  background: var(--strength-badge-fill); color: #394867; box-shadow: var(--rim);
 }
 .workout-color-sample svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 .workout-day-session {

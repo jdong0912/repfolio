@@ -60,6 +60,14 @@ export async function catalogHistoryFlow({browser,options,open,openBackup,pick,s
       await btn('展开备注').tap(); await btn('收起备注').tap();
       const boxes=await dialog.locator('.workout-history-set').evaluateAll(ns=>ns.map(n=>{const b=n.getBoundingClientRect();return [Math.round(b.left),Math.round(b.width),n.scrollWidth-n.clientWidth]}));
       assert.deepEqual(boxes[0],boxes[3]); assert.deepEqual(boxes[0],boxes[4]); assert(boxes.every(b=>b[2]<=1));
+      const row = await dialog.locator('.workout-history-set').evaluateAll(cells => cells.slice(0, 3).map(cell => ({
+        height: cell.getBoundingClientRect().height,
+        bottom: cell.querySelector('.history-result').getBoundingClientRect().bottom,
+        fill: getComputedStyle(cell).backgroundColor,
+      })));
+      assert(row.every(cell => cell.height === row[0].height && Math.abs(cell.bottom - row[0].bottom) < 1),
+        'the warm-up label keeps all three results aligned');
+      assert.notEqual(row[0].fill, row[1].fill, 'warm-up and working sets are visually distinct');
       assert.equal(await dialog.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
       if(process.env.REPFOLIO_HISTORY_SCREENSHOTS) await p.screenshot({path:process.env.REPFOLIO_HISTORY_SCREENSHOTS+'/history-'+browser.browserType().name()+'-'+width+'.png'});
       await back(); assert(Math.abs(await dialog.evaluate(n=>n.scrollTop)-priorScroll)<2);
@@ -127,6 +135,10 @@ export async function catalogHistoryFlow({browser,options,open,openBackup,pick,s
       assert.equal(await edit.evaluate(n=>n===document.activeElement),true);
       await edit.tap();
       await dialog.getByLabel('用法名称').fill('仅测试草稿'); assert.equal(await dialog.locator('.history-action-link').count(),0);
+      const [cancel, save] = await dialog.locator('.inline-equipment-footer button').evaluateAll(buttons =>
+        buttons.map(button => button.getBoundingClientRect().toJSON()));
+      assert(Math.abs(cancel.width - save.width) < 1 && cancel.right < save.left && cancel.top === save.top &&
+        cancel.height >= 44 && save.height >= 44, 'inline actions share a row and keep separate touch targets');
       await btn('取消').tap();
       assert.equal(await edit.evaluate(n=>n===document.activeElement),true);
       await btn('关闭').tap();
