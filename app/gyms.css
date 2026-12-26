@@ -95,16 +95,12 @@
     height: .66px;
   }
 }
-.gym-empty {
-  margin: 48px 0;
-  text-align: center;
-}
-.gym-empty h2 {
-  font-size: 1.18rem;
-  margin-bottom: 8px;
-}
 .gym-cover {
-  margin-bottom: 12px;
+  margin-bottom: 4px;
+  padding-block: 8px;
+  border-radius: 20px;
+  background: var(--silver);
+  box-shadow: var(--silver-rim);
 }
 .gym-locations .thumb .gym-avatar {
   inline-size: 54px;
@@ -140,15 +136,25 @@
 }
 .gym-editor .preview {
   margin-block: 10px 4px;
-}
-.gym-cover img {
+  background: var(--panel);
   border-radius: 15px;
+  padding-block: 8px;
+}
+.gym-cover img,
+.gym-editor .preview img {
   display: block;
   inline-size: auto;
   block-size: auto;
   max-inline-size: 100%;
-  max-block-size: 245px;
   object-fit: contain;
+}
+.gym-cover img {
+  border-radius: 15px;
+  max-block-size: 245px;
+}
+.gym-editor .preview img {
+  border-radius: 10px;
+  max-block-size: 96px;
 }
 /* The sheet supplies the gutter. Keep detail actions on the text rail,
    without changing other menus or the thumbnail column of inventory rows. */
@@ -167,7 +173,11 @@
   align-items: center;
   gap: 12px;
 }
-.gym-identity .hint { margin-block: 0; }
+.gym-identity .hint {
+  margin-block: 0;
+  color: var(--secondary-ink);
+  font-weight: 550;
+}
 .gym-detail-heading h3,
 .gym-note-header h3 {
   margin: 0;
@@ -188,7 +198,8 @@
   text-align: right;
 }
 .gym-detail-danger {
-  margin-top: 22px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
 }
 
 .gym-notes { padding-block: 4px; }
@@ -197,6 +208,8 @@
 .gym-identity-entry[inert] { opacity: .55; }
 .gym-note-text {
   margin: 0;
+  color: #485771;
+  font-variant-numeric: tabular-nums;
   font-size: .94rem;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -288,5 +301,13 @@
   border-block-start: 0;
 }
 .gym-moments .moment-album { margin-block: 12px 0; }
-.gym-history section + section { margin-block-start: 18px; }
-.gym-history .workout-day-heading { font-size: .92rem; margin: 12px 0 2px; }
+.gym-history .workout-day-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 2px;
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+  color: #344964;
+}
+.gym-history .workout-record:last-child { border-bottom: 0; }

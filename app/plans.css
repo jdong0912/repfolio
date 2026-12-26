@@ -219,12 +219,20 @@
   .plan-capacity-ring ~ .plan-totals .plan-metric { gap:4px; }
   .plan-capacity-ring ~ .plan-totals .plan-measure b { font-size:1rem; }
 }
-.plan-empty { padding:44px 6px;text-align:center;color:var(--gray); }
-.plan-empty::before {
+.plan-empty, .plan-training-picker .workout-picker-list > .hint:only-child {
+  padding: 44px 6px;
+  text-align: center;
+  color: var(--gray);
+}
+.plan-empty::before, .plan-training-picker .workout-picker-list > .hint:only-child::before {
   content:'';display:block;height:123px;margin-bottom:16px;
   background:url('./plan-layers.svg') center / contain no-repeat,radial-gradient(ellipse closest-side,#dfe7f3,transparent);
 }
-.plan-empty strong { color:#28364a;font-size:1.05rem; }
+.plan-empty strong, .plan-training-picker .workout-picker-list > .hint:only-child {
+  color: #28364a;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
 .plan-two { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
 /* Labels and controls have separate tracks so the remove tool centers on the inputs. */
 .plan-direction { padding:8px 0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 44px;gap:6px 7px; }
@@ -257,7 +265,7 @@
 .venue-counts { border-top:1px solid var(--line); }
 .venue-counts .plan-section { border:0; }
 .venue-counts .plan-section small { color:var(--gray);font-size:.78rem; }
-.venue-item-editor .menu.danger { text-align:center;font-size:.84rem;border:none; }
+.venue-item-editor .menu.danger { font-size:.84rem; }
 .venue-gym-control { display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;text-align:start;padding:11px;background:var(--well);box-shadow:var(--rim);border-radius:12px;margin:6px 0; }
 .venue-gym-control:disabled { color:var(--gray); }
 .venue-gym-control span { min-width:0;overflow-wrap:anywhere; }

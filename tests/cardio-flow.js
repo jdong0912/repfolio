@@ -156,6 +156,13 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     await title(p, 'HIIT');
     await p.locator('.cardio-metrics dd').filter({ hasText: /^152 bpm$/ }).waitFor();
     assert.deepEqual(await p.locator('.cardio-metrics dd').allTextContents(), ['14:57', '152 bpm']);
+    const [duration, heartRate] = await p.locator('.cardio-metrics dd').evaluateAll(values => values.map(value => ({
+      size: parseFloat(getComputedStyle(value).fontSize),
+      right: value.getBoundingClientRect().right,
+      fits: value.scrollWidth <= value.clientWidth + 1,
+    })));
+    assert(duration.size > heartRate.size && Math.abs(duration.right - heartRate.right) < 1 &&
+      duration.fits && heartRate.fits, 'duration leads the aligned metric column without clipping');
     await click(p, '‹ 训练');
     await click(p, '新建训练');
     await click(p, '有氧');

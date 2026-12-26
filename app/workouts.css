@@ -591,19 +591,59 @@ dialog.workout-picker:modal {
 .workout-note { color: #48546a; white-space: pre-wrap; line-height: 1.55; font-size: .88rem; }
 .workout-history-item { padding-block: 9px; }
 .workout-history-item + .workout-history-item { border-top: 1px solid var(--line); }
-.workout-history-heading, .workout-history-set { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-.workout-history-heading { margin-bottom: 6px; font-size: .8rem; }
-.workout-gym-badge { color: var(--gray); background: var(--soft); border-radius: 6px; padding: 3px 7px; font-size: .72rem; }
-.workout-history-sets { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: 4px; }
-.workout-history-set { border-radius: 8px; background: var(--soft); padding: 6px 8px; font-size: .8rem; }
-.workout-history-set > small:not(.warmup) { color: var(--gray); }
+.workout-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+}
+.workout-history-heading b { flex: none; color: #293c56; }
+.workout-gym-badge {
+  min-width: 0;
+  color: var(--secondary-ink);
+  text-align: end;
+  font-size: .78rem;
+}
 
-/* Identical tracks across sessions; empty tracks remain space, never fake sets. */
-.action-history-list .workout-history-sets { grid-template-columns: repeat(3,minmax(0,1fr)); gap:5px; list-style:none; margin:0; padding:0; align-items:end; }
-.action-history-list .workout-history-set { min-inline-size:0; display:grid; align-content:end; justify-content:stretch; gap:1px; min-block-size:32px; padding:6px 7px; border-radius:8px; background:var(--well); }
-.action-history-list .history-result { font-variant-numeric:tabular-nums; font-size:.78rem; line-height:1.25; font-weight:660; overflow-wrap:anywhere; }
-.history-unit,.history-times { font-size:.88em; color:#566275; font-weight:500; }
-.action-history-list .workout-history-set small.warmup { justify-self:start; padding:0; background:transparent; font-size:.62rem; color:#80551d; line-height:1.1; }
+/* Identical tracks across sessions. Keep the results on the same baseline
+   even when the warm-up label adds a second line to one cell. */
+.workout-history-sets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.workout-history-set {
+  display: grid;
+  align-content: end;
+  gap: 2px;
+  min-block-size: 32px;
+  padding: 7px;
+  border-radius: 9px;
+  background: var(--well);
+}
+.workout-history-set:has(.warmup) { background: #fbf2e3; }
+.history-result {
+  font-variant-numeric: tabular-nums;
+  font-size: .84rem;
+  line-height: 1.25;
+  font-weight: 660;
+  overflow-wrap: anywhere;
+}
+.history-unit, .history-times { font-size: .88em; color: #566275; font-weight: 500; }
+.workout-history-set small.warmup {
+  justify-self: start;
+  padding: 0;
+  background: transparent;
+  font-size: .67rem;
+  color: #80551d;
+  line-height: 1.1;
+}
 .history-action-link {
   inline-size: 100%; min-block-size: 44px; display: flex;
   gap: 8px; align-items: center;
@@ -620,10 +660,26 @@ dialog.workout-picker:modal {
 .history-use-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .history-use-guide { font-size: .7rem; font-weight: 450; color: var(--gray); }
 .standalone-history-link,.history-note-toggle { min-block-size:44px; padding:0; color:var(--blue); font-size:.84rem; }
-.catalog-action-history .history-identity { padding:16px 0; display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:10px; }
-.history-identity img { width:44px; height:44px; object-fit:contain; }
+/* Both history entry points use a compact identity above the notes. */
+.catalog-action-history .history-identity,
+.workout-details .body > .row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: var(--silver);
+  box-shadow: var(--silver-rim);
+  isolation: isolate;
+}
+.history-identity img { width: 52px; height: 45px; object-fit: contain; }
+.history-identity img, .workout-details .thumb img { mix-blend-mode: multiply; }
+.history-identity img[src$='.svg'], .workout-details .thumb img[src$='.svg'] { padding: 5px; }
+.history-identity + .workout-detail-section,
+.workout-details .row + .workout-detail-section { border-top: 0; }
 .catalog-action-history .history-identity h3 { margin:0 0 3px; font-size:1.2rem; overflow-wrap:anywhere; }
-.history-identity span,.history-section-title>small { color:var(--gray); font-size:.8rem; }
+.history-identity span,.history-section-title>small { color:var(--secondary-ink); font-size:.82rem; }
 .history-section-title { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
 .catalog-action-history .workout-detail-section h3 { margin:0 0 6px; }
 .catalog-action-history .workout-note { margin:0; overflow-wrap:anywhere; }
@@ -696,16 +752,36 @@ dialog.workout-picker:modal {
 /* Shared plan launch preview. Native radio groups keep one choice per item
    and use the same full-height sheet/scroll ownership as the action picker. */
 .plan-training-frame { display:flex;flex-direction:column;flex:1;min-height:0; }
-.plan-training-context { padding:4px 0 10px; }
+.plan-training-context {
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border-radius: 17px;
+  background: url('./plan-traces.svg') right center / auto 100% no-repeat, var(--silver);
+  box-shadow: var(--silver-rim);
+}
 .plan-training-context > strong { font-size:1.18rem;overflow-wrap:anywhere; }
 .plan-training-context .plan-meta { margin:3px 0 0;overflow-wrap:anywhere; }
-.plan-training-gym { margin:16px 0 4px;color:var(--gray);font-size:.83rem;overflow-wrap:anywhere; }
+.plan-training-gym {
+  margin: 12px 0 2px;
+  overflow-wrap: anywhere;
+}
+.plan-training-gym:first-child { margin-top: 0; }
 .plan-training-plan:disabled { opacity:.55; }
 .plan-training-plan .plan-row-content > strong { min-width:0;overflow-wrap:anywhere; }
 .plan-training-plan .plan-row-content > small { max-width:none;overflow-wrap:anywhere; }
 .plan-training-item { border:0;border-bottom:1px solid var(--line);padding:4px 0 10px;margin:0 0 13px;min-inline-size:0; }
-.plan-training-item legend { width:100%;padding:4px 0;color:var(--gray);display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:.83rem;font-weight:600; }
-.plan-training-item legend small { font-weight:450;white-space:nowrap; }
+.plan-training-item legend {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  color: #344964;
+  font-size: .86rem;
+  font-weight: 650;
+}
+.plan-training-item legend small { color: var(--secondary-ink); font-size: .79rem; font-weight: 450; white-space: nowrap; }
 .plan-training-choice { cursor:pointer;display:grid;grid-template-columns:52px minmax(0,1fr) 23px;align-items:center;gap:8px;min-height:54px;padding:4px 6px;border-radius:9px; }
 .plan-training-choice.is-selected { background:#edf2ff; }
 .plan-training-choice.is-unavailable { opacity:.55;cursor:default; }
