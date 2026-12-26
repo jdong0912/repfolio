@@ -113,7 +113,7 @@ jobs:
           actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum -- | sha256sum | cut -d' ' -f1)
           [[ "$actual" == "$EXPECTED_DIGEST" ]] || { echo 'Release candidate content mismatch.'; exit 1; }
       # The reporting workflow reads this marker from job metadata only.
-      - name: Install locked test dependencies (browser layout v2)
+      - name: Install locked test dependencies (browser layout v3)
         run: npm ci --ignore-scripts
       - name: Verify offline startup, upgrades and recovery with synthetic data
         id: coverage

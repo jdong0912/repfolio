@@ -94,9 +94,9 @@ test('changed browser layout resets only individual job comparisons, not the ove
   assert.match(result.markdown, /webkit_group_0 \| v2 \| 2 \| 40 \| 85 \| — \| —/);
   assert.doesNotMatch(result.markdown, /Rebalance webkit_group_0|Check regression in webkit_group_0/);
   const one = measure(run, [{ ...job('webkit_gyms', 20, 110), steps: [
-    job('Install locked test dependencies (browser layout v2)', 30, 40),
+    job('Install locked test dependencies (browser layout v3)', 30, 40),
     job('Verify offline startup, upgrades and recovery with synthetic data', 42, 108),
   ] }]);
-  assert.equal(one.browsers[0].layout, 'v2');
+  assert.equal(one.browsers[0].layout, 'v3');
   assert.equal(one.browsers[0].test, 66);
 });

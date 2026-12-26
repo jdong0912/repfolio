@@ -53,8 +53,8 @@ const chromium = {
 };
 const webkit = {
   library: [[...local.library, 'planTrainingFlow', 'photoCompressionFlow', 'createFlow320']],
-  gyms: [['momentsFlow', 'gymVisitsFlow']],
-  inventory: [[...local.gymInventory]],
+  gyms: [['momentsFlow']],
+  inventory: [[...local.gymInventory, 'gymVisitsFlow']],
   offline: [[...local.offline, 'capacityOverviewFlow', 'largeBackupFlow', 'primaryHeadingsFlow']],
   cable: [[...local.cable, 'listEditAlignment']],
   workout: [['workoutFlow', 'gymOnlyShortcut', 'gymOnlyStorageEdit', 'gymTabFlow',
