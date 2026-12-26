@@ -74,12 +74,20 @@ export async function photoCompressionFlow({browser,options,open,openBackup,pick
     await choose([files[0]]);await p.locator('.moment-edit-row').nth(5).waitFor();
     const draftSizes=await sizes();assert.equal(draftSizes.length,6);
     const viewport=p.viewportSize();
-    for(const width of [320,390,430]) {
-      await p.setViewportSize({width,height:viewport.height});
+    for(const width of [320,390,430,440]) {
+      await p.setViewportSize({width,height:width===440?956:viewport.height});
       assert(await p.locator('.moment-edit-row').first().evaluate(row=>{
         const rect=n=>n.getBoundingClientRect(),pic=rect(row.querySelector('img')),cap=rect(row.querySelector('figcaption')),end=rect(row.lastElementChild);
         return cap.top>=pic.bottom && Math.abs((cap.left+cap.right)-(pic.left+pic.right))<2 && end.right<=rect(row).right+1;
       }),'caption stays under its own photo and controls fit');
+      assert(await p.locator('.moment-edit-row').evaluateAll(rows => rows.length === 6 && rows.every(row => {
+        const { right } = row.getBoundingClientRect();
+        const label = row.querySelector('span').getBoundingClientRect();
+        const targets = [...row.querySelectorAll('button')].map(button => button.getBoundingClientRect());
+        return targets.length === 3 && targets.every((box, i) =>
+          box.width >= 44 && box.height >= 44 && box.right <= right + 1 &&
+          (targets[i - 1] ?? label).right < box.left);
+      })), 'move and remove symbols keep separate touch targets on every media row');
     }
     await p.setViewportSize(viewport);
     await button(p,'保存').click();await saved(p);
@@ -90,7 +98,11 @@ export async function photoCompressionFlow({browser,options,open,openBackup,pick
     })), 'even the one-pixel panorama and tall portrait keep visible, tappable frames');
     await button(p,'查看照片 1').click();
     const corners=await p.locator('.moment-stage img').evaluate(async image=>{
-      await image.decode();const c=document.createElement('canvas');c.width=4;c.height=20;
+      await image.decode();
+      // Decoding can settle before the viewer paints. Allow one frame to
+      // present the decoded photo, then sample once at each resolution.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const c=document.createElement('canvas');c.width=4;c.height=20;
       const ctx=c.getContext('2d');ctx.drawImage(image,0,0,4,20);
       const pixel=(x,y)=>[...ctx.getImageData(x,y,1,1).data];
       const scaled=[pixel(2,3),pixel(2,17)];
@@ -104,6 +116,7 @@ export async function photoCompressionFlow({browser,options,open,openBackup,pick
     assert.deepEqual(corners.size,[320,2560]);
     for(const [top,bottom] of [corners.scaled,corners.native]){
       assert(top[0]>top[2]+100 && bottom[2]>bottom[0]+100,'upright corner colors '+JSON.stringify(corners));
+      assert(top[3]===255 && bottom[3]===255,'opaque JPEG samples '+JSON.stringify(corners));
     }
     await button(p,'关闭').click();await saved(p);
     const first=await exportBackup(p),{items}=first.snapshot.data.moments[0];
