@@ -26,35 +26,39 @@ import { catalogHistoryFlow } from './catalog-history-flow.js';
 import { workoutMiniFlow } from './workout-mini-flow.js';
 import { pack, unpack } from '../app/archive.js';
 import { empty, version } from '../app/model.js';
-import { groups, groupsForBatch, groupsForShard } from './browser-groups.js';
+import { groups, scenarioNames, lanesForBatch, scenariosForShard, scenariosForLane, runTimedScenario } from './browser-groups.js';
 
 const engineName = process.env.ENGINE ?? 'chromium';
 assert(['chromium', 'webkit'].includes(engineName), 'Unknown browser engine');
 const engine = engineName === 'webkit' ? webkit : chromium;
 const batch = process.env.REPFOLIO_BROWSER_BATCH;
 const shard = process.env.REPFOLIO_WEBKIT_SHARD;
+const lane = process.env.REPFOLIO_BROWSER_LANE;
 assert(batch === undefined || shard === undefined, 'Cannot narrow a browser batch to one group');
-async function runGroup(name) {
+assert(lane === undefined || batch !== undefined, 'Lane requires a browser batch');
+
+async function runChild(name, env) {
   const child = spawn(process.execPath, [fileURLToPath(import.meta.url)], {
     stdio: 'inherit',
-    env: { ...process.env, REPFOLIO_BROWSER_BATCH: undefined, REPFOLIO_WEBKIT_SHARD: name },
+    env: { ...process.env, ...env },
   });
   const [code, signal] = await once(child, 'close');
   if (code !== 0) throw new Error(engineName + ' ' + name + ' failed: ' + (signal || code));
 }
 
-if (batch !== undefined) {
+if (batch !== undefined && lane === undefined) {
   // Reap all children before propagating any launch error, signal or failure.
-  const results = await Promise.allSettled(groupsForBatch(engineName, batch).map(runGroup));
+  const results = await Promise.allSettled(lanesForBatch(engineName, batch).map((_, i) =>
+    runChild(batch + ' lane ' + i, { REPFOLIO_BROWSER_LANE: String(i) })));
   for (const result of results) if (result.status === 'rejected') throw result.reason;
   process.exit(0);
 }
-if (engine === webkit && shard === undefined) {
+if (engine === webkit && batch === undefined && shard === undefined) {
   // Keep local runs sequential, with fresh processes for disconnected cold starts.
-  for (const name of groups) await runGroup(name);
+  for (const name of groups) await runChild(name, { REPFOLIO_WEBKIT_SHARD: name });
   process.exit(0);
 }
-const selected = groupsForShard(shard);
+const selected = batch === undefined ? scenariosForShard(shard) : scenariosForLane(engineName, batch, lane);
 const browser = await engine.launch({ executablePath: process.env.BROWSER_PATH || undefined });
 const mime = {
   js: 'text/javascript',
@@ -2014,40 +2018,80 @@ async function equipmentUsesFlow() {
 }
 
 const scenarios = {
-  async library() {
+  async photoDecodeFallback() {
     await photoDecodeFallback();
+  },
+  async currentCatalogOffline() {
     await currentCatalogOffline();
     networkDown = false;
+  },
+  async historicalRestore() {
     await historicalRestore();
+  },
+  async currentLibraryTab() {
     await currentLibraryTab();
+  },
+  async muscleFilterFlow() {
     await muscleFilterFlow();
+  },
+  async freeWeightFlow() {
     await freeWeightFlow({ browser, options, open, openBackup, exportBackup, pick, saved });
+  },
+  async dialogInitialFocus() {
     await dialogInitialFocus();
+  },
+  async scrollIsolation() {
     await scrollIsolation();
+  },
+  async eraseLibrary() {
     await eraseLibrary();
   },
-  async gymSetup() {
+  async capacityOverviewFlow() {
     const { capacityOverviewFlow } = await import('./capacity-overview-flow.js');
     await capacityOverviewFlow({browser,options,open,openBackup,pick,saved});
+  },
+  async largeBackupFlow() {
     const { largeBackupFlow } = await import('./large-backup-flow.js');
     await largeBackupFlow({browser,options,open,openBackup,saved});
+  },
+  async momentsFlow() {
     const { momentsFlow } = await import('./moments-flow.js');
     await momentsFlow({browser, options, open, openBackup, pick, saved, exportBackup});
+  },
+  async photoCompressionFlow() {
     const { photoCompressionFlow } = await import('./moment-photo-compression-flow.js');
     await photoCompressionFlow({browser, options, open, openBackup, pick, saved, exportBackup});
+  },
+  async primaryHeadingsFlow() {
     const { primaryHeadingsFlow } = await import('./primary-headings-flow.js');
     await primaryHeadingsFlow({browser, options, open, openBackup, pick, saved, catalogRevision});
+  },
+  async gymVisitsFlow() {
     const { gymVisitsFlow } = await import('./gym-visits-flow.js');
     await gymVisitsFlow({browser, options, open, openBackup, pick, saved, exportBackup});
+  },
+  async gymOnlyShortcut() {
     await gymOnlyShortcut();
+  },
+  async gymOnlyStorageEdit() {
     await gymOnlyStorageEdit();
+  },
+  async gymTabFlow() {
     await gymTabFlow();
+  },
+  async createFlow320() {
     await createFlow(320);
+  },
+  async createFlow390() {
     await createFlow(390);
+  },
+  async equipmentUsesFlow() {
     await equipmentUsesFlow();
+  },
+  async equipmentPhotosFlow() {
     await equipmentPhotosFlow();
   },
-  async gymInventory() {
+  async gymMomentsFlow() {
     const { gymMomentsFlow } = await import('./gym-moments-flow.js');
     await gymMomentsFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,
       async connect(context) {
@@ -2055,6 +2099,8 @@ const scenarios = {
         if (engine === chromium) await context.setOffline(false);
       },
     });
+  },
+  async gymSessionHistoryFlow() {
     const { gymSessionHistoryFlow } = await import('./gym-session-history-flow.js');
     await gymSessionHistoryFlow({browser, options, open, openBackup, pick, saved, disconnect,
       async connect(context) {
@@ -2062,9 +2108,15 @@ const scenarios = {
         if (engine === chromium) await context.setOffline(false);
       },
     });
+  },
+  async conflictsAndSeed() {
     await conflictsAndSeed();
+  },
+  async gymFiltersFlow() {
     const { gymFiltersFlow } = await import('./gym-filters-flow.js');
     await gymFiltersFlow({browser, options, open, openBackup, pick, saved});
+  },
+  async gymNotesFlow() {
     const { gymNotesFlow } = await import('./gym-notes-flow.js');
     await gymNotesFlow({ browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {
@@ -2072,6 +2124,8 @@ const scenarios = {
         if (engine === chromium) await context.setOffline(false);
       },
     });
+  },
+  async gymOrderFlow() {
     const { gymOrderFlow } = await import('./gym-order-flow.js');
     await gymOrderFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
@@ -2081,9 +2135,11 @@ const scenarios = {
       },
     });
   },
-  async offline() {
+  async backupFreshnessFlow() {
     const { backupFreshnessFlow } = await import('./backup-freshness-flow.js');
     await backupFreshnessFlow({browser, options, open, openBackup, pick, saved});
+  },
+  async storageRecoveryFlow() {
     await storageRecoveryFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {
@@ -2091,8 +2147,14 @@ const scenarios = {
         if (engine === chromium) await context.setOffline(false);
       },
     });
+  },
+  async lifecycle() {
     await lifecycle();
+  },
+  async mobileViewportFlow() {
     await mobileViewportFlow(browser, options, open);
+  },
+  async gymLinkFlow() {
     await gymLinkFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {
@@ -2101,11 +2163,15 @@ const scenarios = {
       },
     });
   },
-  async cable() {
+  async inboxBrowserFlow() {
     const { inboxBrowserFlow } = await import('./inbox-browser-flow.js');
     await inboxBrowserFlow({browser,options,open,openBackup,exportBackup,pick,saved,setInboxEndpoint:handler=>{inboxTestEndpoint=handler;}});
+  },
+  async actionImageFlow() {
     const { actionImageFlow } = await import('./action-image-flow.js');
     await actionImageFlow({ browser, options, base, open, openBackup, exportBackup, pick, saved });
+  },
+  async cableFlow() {
     await cableFlow({
       browser, options, base, open, openBackup, exportBackup, pick, saved, persistedCatalogVersion, disconnect,
       async connect(context) {
@@ -2114,35 +2180,49 @@ const scenarios = {
       },
     });
   },
-  async workoutUI() {
+  async catalogHistoryFlow() {
     await catalogHistoryFlow({browser,options,open,openBackup,exportBackup,saved,pick});
+  },
+  async workoutMiniFlow() {
     await workoutMiniFlow({browser, options, open, openBackup, exportBackup, pick, saved, catalogRevision, disconnect,
       async connect(context) {
         networkDown = false;
         if (engine === chromium) await context.setOffline(false);
       },
     });
+  },
+  async workoutMovementLabelFlow() {
     await workoutMovementLabelFlow({ browser, options, open, openBackup, exportBackup, saved, pick, disconnect,
       async connect(context) {
         networkDown = false;
         if (engine === chromium) await context.setOffline(false);
       },
     });
+  },
+  async overlayFlow() {
     const { overlayFlow } = await import('./overlay-flow.js');
     await overlayFlow({ browser, options, open, openBackup, saved, pick });
+  },
+  async workoutOrphanFlow() {
     await workoutOrphanFlow({ browser, options, open, openBackup, exportBackup, saved, pick });
     console.log('history-only movement: restore, display, isolation, and round trip passed');
   },
-  async workoutData() {
+  async planTrainingFlow() {
     const {planTrainingFlow}=await import('./plan-training-flow.js');
     await planTrainingFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,async connect(context) {
       networkDown=false;
       if(engine===chromium)await context.setOffline(false);
     }});
+  },
+  async listEditAlignment() {
     const {listEditAlignment}=await import('./list-edit-alignment.js');
     await listEditAlignment({browser,options,open,openBackup,pick,saved});
+  },
+  async dayOrderFlow() {
     const { dayOrderFlow } = await import('./day-order-flow.js');
     await dayOrderFlow({browser, options, open, openBackup, exportBackup, pick, saved});
+  },
+  async workoutFlow() {
     await workoutFlow({
       assertPeerOriginDisconnected, catalogRevision, browser, options, open, openBackup, exportBackup, pick, saved, disconnect,
       async connect(context) {
@@ -2151,23 +2231,31 @@ const scenarios = {
       },
     });
   },
-  async cardio() {
+  async planFlow() {
     const { planFlow } = await import('./plan-flow.js');
     await planFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,async connect(context) {
       networkDown = false;
       if (engine === chromium) await context.setOffline(false);
     }});
+  },
+  async venuePlanFlow() {
     const { venuePlanFlow } = await import('./venue-plan-flow.js');
     await venuePlanFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,async connect(context) {
       networkDown = false;
       if (engine === chromium) await context.setOffline(false);
     }});
+  },
+  async venueFromIdeaFlow() {
     const { venueFromIdeaFlow } = await import('./venue-from-idea-flow.js');
     await venueFromIdeaFlow({browser,options,open,openBackup,pick,saved,exportBackup,disconnect,async connect(context) {
       networkDown = false;
       if (engine === chromium) await context.setOffline(false);
     }});
+  },
+  async horizontalFitFlow() {
     await horizontalFitFlow({ browser, options, open, openBackup, pick, saved });
+  },
+  async cardioFlow() {
     await cardioFlow({
       browser, options, open, openBackup, exportBackup, pick, saved, disconnect, assertPeerOriginDisconnected,
       async connect(context) {
@@ -2180,12 +2268,12 @@ const scenarios = {
 
 try {
   // A stale batch name must never produce a green run with no matching flow.
-  assert.deepEqual(Object.keys(scenarios), groups);
-  for (const name of selected) await scenarios[name]();
+  assert.deepEqual(Object.keys(scenarios), scenarioNames);
+  for (const name of selected) await runTimedScenario(engineName, name, scenarios[name]);
   assert.deepEqual(failures, []);
   console.log(
     'PASS',
-    engine.name(), shard || 'full suite'
+    engine.name(), batch === undefined ? (shard || 'full suite') : batch + ' lane ' + lane
   );
 } finally {
   try {

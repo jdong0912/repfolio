@@ -24,8 +24,11 @@ export function measure(run, jobs) {
   const build = active.find(job => job.name === 'build');
   const browsers = active.filter(job => /^(chromium|webkit)_[a-z_]+$/.test(job.name)).map(job => {
     const step = job.steps?.find(s => s.name === coverage && s.conclusion !== 'skipped');
+    const marker = job.steps?.map(s => s.name.match(/^Install locked test dependencies \(browser layout (v\d+)\)$/))
+      .find(Boolean);
     return {
       name: job.name,
+      layout: marker?.[1] ?? 'v1',
       wait: seconds(build?.completed_at, job.started_at),
       setup: seconds(job.started_at, step?.started_at),
       test: duration(step),
@@ -105,13 +108,13 @@ export function report(run, current, prior = []) {
   }
 
   lines.push('', '### Browser jobs', '',
-    '| Job | Wait after build | Setup | Test | Prior test median | Change | Finish |',
-    '| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+    '| Job | Layout | Wait after build | Setup | Test | Prior same-layout test median | Change | Finish |',
+    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |');
   const byTime = [...current.browsers].sort((a, b) => b.test - a.test);
   for (const b of byTime) {
-    const history = prior.map(row => row.browsers.find(job => job.name === b.name)?.test);
+    const history = prior.flatMap(row => row.browsers.filter(job => job.name === b.name && job.layout === b.layout).map(job => job.test));
     const base = median(history);
-    lines.push('| ' + [b.name, b.wait, b.setup, b.test, base, delta(b.test, base), b.finish].map(show).join(' | ') + ' |');
+    lines.push('| ' + [b.name, b.layout, b.wait, b.setup, b.test, base, delta(b.test, base), b.finish].map(show).join(' | ') + ' |');
     if (include && b.test >= 60 && history.slice(0, 4).filter(t => t >= 60).length >= 2)
       warnings.push('Rebalance ' + b.name + ' — at least 60s in three recent PRs.');
     if (include && history.filter(Number.isFinite).length >= 5 &&
@@ -121,7 +124,7 @@ export function report(run, current, prior = []) {
   if (current.browsers.length !== 12 || current.browsers.some(b => b.test == null) ||
       [current.total, current.build, current.gate, current.minutes].includes(null))
     warnings.push('Incomplete timings or changed job layout. Inspect the source checks before comparing.');
-  lines.push('', 'Finish includes cleanup and status reporting. Jobs overlap. Runner minutes round each job up separately.');
+  lines.push('', 'Same-job baselines compare the layout marker in job metadata; whole-run trends retain all eligible PRs. Finish includes cleanup and status reporting. Jobs overlap. Runner minutes round each job up separately.');
   if (warnings.length) lines.push('', '### Attention', '', ...warnings.map(w => '- ' + w));
   return { markdown: lines.join('\n') + '\n', warnings };
 }
