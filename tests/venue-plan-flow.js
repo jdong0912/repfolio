@@ -499,7 +499,42 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     const nextCover=await assertVenueAvatarBytes(page,group(),source.media.get('media/gym-cover.png'));assert.notEqual(nextCover,cover);
     assert.deepEqual(await read(),managementRead,'group render/resize/tab return must not create a revision');
     await shot('group-normal');
-    await tap('管理',group());await assertVenueAvatarReleased(page,nextCover);
+    // Track the actual connected nodes (including neutral avatars) through
+    // edit-mode transitions. Matching URL strings alone cannot prove that
+    // an image was never detached and forced to decode again.
+    async function toggleKeepingAvatars(name,scope) {
+      await page.waitForFunction(()=>[...document.querySelectorAll('#plans-view .venue-group-avatar img')]
+        .every(n=>n.complete&&n.naturalWidth>0));
+      await page.evaluate(()=>{
+        const root=document.querySelector('#plans-view');
+        const nodes=[...root.querySelectorAll('.venue-group-avatar > *')];
+        const urls=nodes.map(n=>n.getAttribute('src'));
+        const trace=window.__venueAvatarURLTrace;
+        const baseline=trace.revoked.length;
+        const touched=[];
+        const inspect=records=>{
+          for(const r of records) {
+            if(r.type==='attributes'&&nodes.includes(r.target))touched.push('src');
+            if(r.type==='childList'&&[...r.removedNodes].some(old=>nodes.some(n=>old.contains(n))))touched.push('detach');
+          }
+        };
+        const observer=new MutationObserver(inspect);
+        observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
+        window.__venueStableAvatars=()=>{
+          inspect(observer.takeRecords());observer.disconnect();
+          const after=[...root.querySelectorAll('.venue-group-avatar > *')];
+          return {same:after.length===nodes.length&&after.every((n,i)=>n===nodes[i]&&n.isConnected&&
+            n.getAttribute('src')===urls[i]&&(n.tagName!=='IMG'||(n.complete&&n.naturalWidth>0&&trace.blobs.has(urls[i])))),
+            touched,revoked:trace.revoked.slice(baseline).filter(u=>urls.includes(u))};
+        };
+      });
+      await tap(name,scope);
+      const result=await page.evaluate(()=>{const result=window.__venueStableAvatars();delete window.__venueStableAvatars;return result;});
+      assert.deepEqual(result,{same:true,touched:[],revoked:[]},'management must keep every avatar connected and decoded');
+    }
+    await toggleKeepingAvatars('管理',group());
+    assert.equal(await group().locator('.venue-group-avatar img').getAttribute('src'),nextCover);
+    assert.deepEqual(await read(),managementRead,'entering management must not write');
     assert.deepEqual(await order(),['mg-a','mg-b','mg-c']);
     assert.equal(await screen().locator('.venue-group-manage-row').count(),3);
     assert.equal(await group().locator('.venue-plan-row').count(),0);
@@ -542,20 +577,22 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await deleteA().tap();assert.match(await panel().innerText(),/测试排序 甲/);await tap('取消',panel());await saved(page);
     assert.deepEqual(await data(),expected);assert.deepEqual(await order(),['mg-c','mg-b','mg-a']);
     await deleteA().tap();await tap('删除方案',panel());await saved(page);
+    await assertVenueAvatarReleased(page,nextCover);
+    await assertVenueAvatarBytes(page,group(),source.media.get('media/gym-cover.png'));
     expected.training_plans=expected.training_plans.filter(p=>p.id!=='mg-a');
     assert.deepEqual(await data(),expected);assert.deepEqual(await order(),['mg-c','mg-b']);
     // First genuine press after touch drag must work even when it exits the
     // managing group's lifetime, opens another group, or leaves the Plan tab.
     // No retries: the first touch is the actual user gesture under test.
     await dragGroup('mg-b','mg-c');await expectGroupOrder(['mg-b','mg-c']);
-    await tap('完成',group());assert.equal(await managed().count(),0);
+    await toggleKeepingAvatars('完成',group());assert.equal(await managed().count(),0);
     await toggleStyle(group(),false);
     assert.deepEqual(await group().locator('.venue-plan-row strong').allTextContents(),['排序长名称'.repeat(12),'测试排序 丙']);
     await tap('管理',group());await dragGroup('mg-c','mg-b');await expectGroupOrder(['mg-c','mg-b']);
     const otherGroup=screen().locator('.venue-gym-group[data-gym-id=g3]');
-    await tap('管理',otherGroup);
+    await toggleKeepingAvatars('管理',otherGroup);
     assert.equal(await managed().count(),0);assert.equal(await otherGroup.locator('.venue-group-manage-row').count(),2);
-    await tap('完成',otherGroup);await tap('管理',group());
+    await toggleKeepingAvatars('完成',otherGroup);await tap('管理',group());
     await dragGroup('mg-b','mg-c');await expectGroupOrder(['mg-b','mg-c']);
     await page.locator('#open-library:enabled').tap();await page.locator('#library-view').waitFor({state:'visible'});
     await plans();
@@ -565,7 +602,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await tap('完成',group());
     // An unbound group also supports isolated management, not just named gyms.
     const unbound=screen().locator('.venue-gym-group[data-gym-id=""]');
-    await tap('管理',unbound);
+    await toggleKeepingAvatars('管理',unbound);
     const nullRows=unbound.locator('.venue-group-manage-row');
     assert.equal(await nullRows.count(),3);assert.equal(await group().locator('.venue-group-manage-row').count(),0);
     await unbound.locator('.venue-group-manage-row[data-id=mg-null-b] .gym-sort-grip').press('ArrowUp');
@@ -575,7 +612,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await page.waitForFunction(ids=>JSON.stringify([...document.querySelectorAll('.venue-group-manage-row')].map(r=>r.dataset.id))===JSON.stringify(ids),nullOrder.map(p=>p.id));
     await page.waitForFunction(()=>document.querySelector('.venue-group-management').getAttribute('aria-busy')==='false');
     assert.deepEqual(await data(),expected);
-    await tap('完成',unbound);
+    await toggleKeepingAvatars('完成',unbound);
     // The real More → calendar rule editor is the only write path here.
     // Changes are immediately projected by name, never persisted on plans.
     // The injected unknown calendar_color field is intentionally ignored as
