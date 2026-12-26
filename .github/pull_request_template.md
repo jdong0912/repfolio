@@ -5,7 +5,7 @@
 ## Tests
 - [ ] GitHub Actions checks passed
 - [ ] Affected user path tested, or reason it could not be tested
-- [ ] Any needed iPhone check is described (or N/A)
+- [ ] WebKit [portrait comparisons](https://github.com/jdong0912/repfolio/blob/main/docs/engineering-agreement.md#project-wide-ui-scope-personal-use) for visual changes and targeted iPhone checks for device-specific changes (or N/A)
 
 ## CI performance
 - [Test policy and budgets](https://github.com/jdong0912/repfolio/blob/main/docs/ci-performance.md) · [Reports](https://github.com/jdong0912/repfolio/actions/workflows/ci-performance.yml)
