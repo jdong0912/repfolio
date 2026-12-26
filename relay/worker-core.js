@@ -3,7 +3,7 @@ import {validatePng} from './png.js';
 
 export const TTL_MS = 3 * 86400_000;
 export const MAX_PENDING = 8;
-export const MAX_TOTAL = 48;
+export const MAX_TOTAL = 256;
 const MAX_BODY = 540 * 1024;
 const tokenPattern = /^[a-f0-9]{64}$/;
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;

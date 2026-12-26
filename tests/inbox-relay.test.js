@@ -87,9 +87,14 @@ test('expiry, idempotent exact retry, conflicting ID, acknowledgement and hard q
   assert.equal(posts.filter(r=>r.status===201).length,MAX_PENDING); assert.equal(posts.filter(r=>r.status===429).length,2);
   const {items}=await (await call(env,'GET')).json(); assert.equal(items.length,MAX_PENDING);
   // Acknowledged tombstones also capped across the TTL window.
+  assert.equal(MAX_PENDING,8); assert.equal(MAX_TOTAL,256); assert.equal(TTL_MS,72*60*60*1000);
   for(const row of items) assert.equal((await acknowledge(env,row.id)).status,204);
   for(let i=MAX_PENDING+1;i<MAX_TOTAL;i++) {const next=candidate(); assert.equal((await call(env,'POST',undefined,next)).status,201); assert.equal((await acknowledge(env,next.id)).status,204);}
+  assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM inbox WHERE payload IS NULL').get().n,256);
   assert.equal((await call(env,'POST',undefined,candidate())).status,429);
+  const fullRetry=await call(env,'POST',undefined,item);
+  assert.equal(fullRetry.status,200); assert.equal((await fullRetry.json()).acknowledged,true);
+  assert.equal((await call(env,'POST',undefined,{...item,name:'Conflicting at quota'})).status,409);
   const reuse={...item,name:'Reused after TTL'};
   assert.equal((await call(env,'POST',undefined,reuse,{},now+TTL_MS)).status,201);
   assert.equal((await call(env,'DELETE',path,undefined,ack,now+TTL_MS)).status,412);
