@@ -1,6 +1,6 @@
 # CI performance and test policy
 
-Aim to finish a full PR run in **2 minutes 30 seconds**, including time spent waiting for runners. Keep the [production data safeguards](engineering-agreement.md#non-destructive-updates-in-production) and [historical restore contract](../README.md) intact on every change.
+Aim to finish a full PR run in **4 minutes**, including time spent waiting for runners. Keep the [production data safeguards](engineering-agreement.md#non-destructive-updates-in-production) and [historical restore contract](../README.md) intact on every change.
 
 ## Before adding a test
 
@@ -25,20 +25,22 @@ For example, test training volume arithmetic across dozens of cases in Node. Use
 
 | Metric | Target | Investigate at |
 | --- | ---: | ---: |
-| Full PR elapsed time | ≤ 150 s | 180 s |
-| Median of the latest 10 eligible PR runs | ≤ 135 s | 150 s |
-| Browser test step, per job | ≤ 50 s | 60 s |
+| Full PR elapsed time | ≤ 240 s | 300 s |
+| Median of the latest 10 eligible PR runs | ≤ 225 s | 240 s |
+| Browser test step, per job | ≤ 110 s | 130 s |
 | Build and unit-test job | ≤ 20 s | 30 s |
-| Estimated Linux runner minutes per source run | ≤ 30 | 35 |
+| Estimated Linux runner minutes per source run | ≤ 32 | 36 |
+
+Calibrated after #166: the preceding eligible PRs had a 215 s median (177–226 s); [the v3 layout's first green PR](https://github.com/jdong0912/repfolio/actions/runs/51912878476) took 216 s, with a 97 s longest browser step (previous median 143.5 s) and 29 estimated runner minutes. The [subsequent main verification](https://github.com/jdong0912/repfolio/actions/runs/51913332705) took 177 s. The new values provide normal runner variation headroom rather than promising a faster run. Continue measuring natural PRs; no extra runs solely to collect timing samples.
 
 **Correctness is mandatory.** A missing, skipped, cancelled or failing required check, or any missing or mismatched artifact digest, must block release. The intentional skipped deploy on a PR is expected. The [existing release procedure](engineering-agreement.md#work-and-review) still requires independent review and a manual publish from a merged PR on main.
 
-**Timing is advisory in Actions and actionable in review.** A target miss emits a warning. Investigate any alert-level reading or three misses of 150 s in the last five eligible runs. Never use the target as a kill timeout. The PR author records the cause, affected jobs and next step before merge. Fix reproducible regressions attributable to the change before merging. For infrastructure delays, keep the measured time and link the evidence. Never rerun solely to erase a slow sample.
+**Timing is diagnostic, not a correctness gate.** An isolated target miss is normal variation unless there is evidence to the contrary. An alert-level reading, three misses of 240 s in the last five eligible runs, or a material same-layout job regression warrants a brief review of the existing run metadata and the actual change. These are signals to triage, not a presumption that the PR caused a slowdown. If runtime, tests, build inputs and workflow are unchanged, note that fact; if the logs show queue/setup/cleanup delays or an existing slow baseline, record that evidence. Neither case requires reruns, full baseline comparisons or ablation experiments. If the changed code or test has a credible causal link to a material slowdown, use the cheapest targeted reproduction needed to establish it and fix any attributable reproducible regression before merging. Otherwise record the observed signal (cause unknown if appropriate) and continue; sustained baseline drift belongs in a separate CI improvement task. Never use the target as a kill timeout or rerun solely to erase a slow sample.
 
 1. Check the source run summary for the slowest browser jobs. Follow **CI performance** and match the source run ID and attempt to see the completed report.
-2. Compare test time to the same job's prior median. A step at least 10 seconds and 20% slower than its median triggers an early warning once five prior samples exist. Check initial queueing, wait after build, container setup and finish time separately. Compare like-for-like runner images and test layouts. Reproduce a suspected slowdown on the affected batch and its base revision.
-3. Remove redundant setup and duplicate coverage first. Move pure combinations down to Node tests. Rebalance a job hitting 60 s in three of five runs across independent scenario boundaries. Review runner cost and queue contention before increasing fan-out. Explain any change to a budget in the PR with measured before/after evidence.
-4. In the PR template record the new failure mode, test layer, affected jobs, observed impact and report link. For a timing-neutral change state why. Reviewers check the actual diff for coverage loss and unexplained regressions.
+2. Compare test time to the same job's prior median. A step at least 10 seconds and 20% slower than its median triggers an early warning once five prior samples exist. Check initial queueing, wait after build, container setup and finish time separately. Compare like-for-like runner images and test layouts. Only run a targeted base/candidate comparison if the metadata and changed inputs support a plausible change-induced regression that needs confirmation.
+3. Remove redundant setup and duplicate coverage first. Move pure combinations down to Node tests. Consider rebalancing a job exceeding 110 s in three of five same-layout runs across independent scenario boundaries, in a dedicated CI task rather than unrelated PRs. Review runner cost and queue contention before increasing fan-out. Explain any change to a budget in the PR with measured before/after evidence.
+4. In the PR template record the new failure mode, test layer, affected jobs, observed impact and report link. For a timing-neutral change state why. Reviewers check the actual diff for coverage loss and attributable regressions. A timing-neutral PR needs no dedicated timing experiment.
 
 ## Local reproduction and changes to the roster
 

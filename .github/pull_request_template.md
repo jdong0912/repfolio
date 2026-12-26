@@ -10,8 +10,8 @@
 ## CI performance
 - [Test policy and budgets](https://github.com/jdong0912/repfolio/blob/main/docs/ci-performance.md) · [Reports](https://github.com/jdong0912/repfolio/actions/workflows/ci-performance.yml)
 - What regression is covered, at which test layer? If no test changed, explain why.
-- Source run link, elapsed time (target ≤150 s), slowest browser step (≤50 s), estimated runner minutes (≤30) and affected jobs compared with baseline:
-- [ ] Checked alerts and recent trends. Explained any slowdown and resolved reproducible regressions without weakening coverage.
+- Source run link, elapsed time, slowest browser step, estimated runner minutes and affected jobs compared with baseline (see current policy; no separate timing run required):
+- [ ] Reviewed timing alerts, if any. Distinguished infrastructure/known baseline variation from evidence of a change-induced regression; resolved attributable reproducible regressions without weakening coverage.
 
 ## Data and export (if changed)
 - [ ] Schema, file names, IDs/links, and media representation have been considered or updated
