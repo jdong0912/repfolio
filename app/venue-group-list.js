@@ -62,17 +62,25 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
     for(const plan of all){if(!byGym.has(plan.gym_id))byGym.set(plan.gym_id,[]);byGym.get(plan.gym_id).push(plan);}
     if(active&&!byGym.has(groupId))reset();
     const ids=[...gymIds,...[...byGym.keys()].filter(id=>id!==null&&!gymIds.includes(id)),null];
+    const redraw=new Map();
     for(const id of ids) {
       const group=byGym.get(id);if(!group)continue;
-      const managing=active&&groupId===id;
       const section=el('section','venue-gym-group');
       section.dataset.gymId=id??'';
-      const toggle=button(managing?'完成':listEditIcon(),()=>{
+      const toggle=button('',()=>{
         if(saving)return;
         const scroll=scroller?.scrollTop;
-        active=!managing;groupId=active?id:null;refresh();
+        const previous=active?redraw.get(groupId):null;
+        const managing=active&&groupId===id;
+        dispose();
+        active=!managing;groupId=active?id:null;
+        // Changing mode only changes the plan rows, not the directory or
+        // its decoded covers. Refresh the previous group first when
+        // switching directly to another group's management controls.
+        if(previous&&previous!==redraw.get(id))previous();
+        redraw.get(id)();
         if(scroller&&scroll!==undefined)scroller.scrollTop=scroll;
-      },(managing?'plan-link':'plan-more')+' venue-group-toggle');
+      },'venue-group-toggle');
       // Only resolve the currently associated gym. A missing or unbound
       // gym uses the same neutral avatar as the gym library, not a snapshot
       // or similarly named venue's photo. The view owns these photo URLs.
@@ -81,100 +89,112 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
       avatar.setAttribute('aria-hidden','true');
       const groupLabel=el('strong','venue-group-label',labelGym(data,group[0]));
       groupLabel.id='venue-group-label-'+(id===null?'unbound':'gym-'+id);
-      toggle.setAttribute('aria-label',managing?'完成':'管理');
       toggle.setAttribute('aria-describedby',groupLabel.id);
       const heading=el('div','venue-group-heading',avatar,groupLabel,toggle);
       section.append(heading);root.append(section);
-      if(!managing) {
-        // A short pair or trio can share a line. Longer directories, titles
-        // and counts get a full row each, with no clamping or abbreviation.
-        let compact=group.length===2 || group.length===3;
-        for(const p of group){
-          const {working}=venuePlanTotals(p);
-          if(p.name.length>12 || p.items.length>=100 || working>=1000)compact=false;
-          const content=el('div','plan-row-content',planName(p,data.calendar_color_rules??[]),planStats(p,working),el('span','plan-chevron','›'));
-          const row=button(content,()=>{if(!saving){reset();openPlan(p.id);}},'plan-row venue-plan-row');
-          row.dataset.id=p.id;section.append(row);
-        }
-        if(compact)section.classList.add('venue-options');
-        continue;
-      }
-      section.classList.add('is-managing');
-      const list=el('ol','gym-locations venue-group-management');
-      const problem=el('p','gym-order-problem');problem.hidden=true;problem.setAttribute('role','status');
-      const live=el('span','gym-order-live');live.setAttribute('role','status');
-      section.append(list,problem,live);
-      let before=structuredClone(group);
-      const order=()=>[...list.children].map(r=>r.dataset.id);
-      const announce=t=>{live.textContent=t;};
-      const busy=value=>{
-        saving=value;
-        for(const node of root.querySelectorAll('.venue-group-toggle,.venue-group-delete,.venue-group-manage-row .gym-sort-grip'))node.disabled=value;
-        list.setAttribute('aria-busy',String(value));
-      };
-      const moveNode=(row,next)=>typeof list.moveBefore==='function'?list.moveBefore(row,next):list.insertBefore(row,next);
-      async function place(row,next,handle,focus) {
-        if(saving||!section.isConnected||row.nextElementSibling===next)return;
-        const previous=row.nextElementSibling;
-        busy(true);problem.hidden=true;
-        moveNode(row,next);
-        try{
-          const nextOrder=order();
-          await commit(draft=>reorderVenueGroup(draft,id,before,nextOrder));
-          before=structuredClone(groupFor(current().data,id));
-          if(section.isConnected)announce('第 '+(nextOrder.indexOf(row.dataset.id)+1)+' 项');
-        }catch(error){
-          if(section.isConnected){moveNode(row,previous);problem.textContent='排序未保存，原顺序已保留。'+error.message;problem.hidden=false;}
-        }finally{
-          busy(false);
-          if(section.isConnected&&focus){handle.focus({preventScroll:true});row.scrollIntoView({block:'nearest'});}
-        }
-      }
-      // Captured touch drags can suppress the following genuine tap's
-      // compatibility click. Apply the same one-gesture repair as the existing
-      // plan sorting sheet, bound to this mounted management session.
-      repairListeners=new AbortController();
-      const signal=repairListeners.signal;
-      let touchGrip=false;
-      list.addEventListener('pointerdown',e=>{if(e.isPrimary)touchGrip=e.pointerType==='touch';},{signal});
-      const armTap=postDragTap(root.closest('#app')??root,{
-        active:()=>active&&groupId===id&&section.isConnected&&!root.hidden,
-        busy:()=>saving,signal,oneShot:true
-      });
-      gesture=orderGesture({list,header:root.querySelector('header')??heading,scroller:scroller??root,
-        place:(...args)=>{if(touchGrip)armTap();place(...args);},announce,grip:'.gym-sort-grip',singleTouch:true,enabled:()=>!saving&&section.isConnected});
-      const localGesture=gesture;
-      for(const plan of group){
-        const erase=button(removeIcon(),()=>{
-          if(saving)return;
-          const confirm=sheet('确认删除方案');
-          confirm.body.append(el('p','copy','将删除「'+plan.name+'」及其全部训练项，不会更改动作库或训练记录'),
-            button('删除方案',()=>confirm.run(async()=>{
-              await commit(draft=>removePlan(draft,id,plan));
-              confirm.dialog.close();
-              if(!groupFor(current().data,id).length)reset();
-              refresh();
-            }),'danger primary'));
-        },'venue-group-delete');
-        erase.setAttribute('aria-label','删除「'+plan.name+'」');
-        const caption=el('div','venue-group-caption',el('strong','',plan.name),planStats(plan));
-        const row=el('li','gym-sort-item venue-group-manage-row',erase,caption);row.dataset.id=plan.id;
-        function nudge(delta) {
-          const sibling=delta<0?row.previousElementSibling:row.nextElementSibling;
-          if(sibling)place(row,delta<0?sibling:sibling.nextElementSibling,grip,true);
-        }
-        const grip=button(gripIcon(),()=>{
-          if(saving||localGesture.takeClick())return;
-          const menu=sheet('移动方案','取消','menu');
-          for(const [delta,label,sibling] of [[-1,'向上移',row.previousElementSibling],[1,'向下移',row.nextElementSibling]]){
-            const choice=button(label,()=>{menu.dialog.close();nudge(delta);},'menu');
-            choice.disabled=!sibling;menu.body.append(choice);
+      function renderRows(group=groupFor(current().data,id)) {
+        const {data}=current();
+        const managing=active&&groupId===id;
+        toggle.replaceChildren(managing?'完成':listEditIcon());
+        toggle.classList.toggle('plan-link',managing);
+        toggle.classList.toggle('plan-more',!managing);
+        toggle.setAttribute('aria-label',managing?'完成':'管理');
+        section.classList.remove('venue-options','is-managing');
+        // Leave the existing heading and its image connected throughout.
+        while(section.lastChild!==heading)section.lastChild.remove();
+        if(!managing) {
+          // A short pair or trio can share a line. Longer directories, titles
+          // and counts get a full row each, with no clamping or abbreviation.
+          let compact=group.length===2 || group.length===3;
+          for(const p of group){
+            const {working}=venuePlanTotals(p);
+            if(p.name.length>12 || p.items.length>=100 || working>=1000)compact=false;
+            const content=el('div','plan-row-content',planName(p,data.calendar_color_rules??[]),planStats(p,working),el('span','plan-chevron','›'));
+            const row=button(content,()=>{if(!saving){reset();openPlan(p.id);}},'plan-row venue-plan-row');
+            row.dataset.id=p.id;section.append(row);
           }
-        },'gym-sort-grip');
-        grip.setAttribute('aria-label','调整「'+plan.name+'」的顺序');
-        grip.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();nudge(e.key==='ArrowUp'?-1:1);}};
-        row.append(grip);list.append(row);
+          if(compact)section.classList.add('venue-options');
+          return;
+        }
+        section.classList.add('is-managing');
+        const list=el('ol','gym-locations venue-group-management');
+        const problem=el('p','gym-order-problem');problem.hidden=true;problem.setAttribute('role','status');
+        const live=el('span','gym-order-live');live.setAttribute('role','status');
+        section.append(list,problem,live);
+        let before=structuredClone(group);
+        const order=()=>[...list.children].map(r=>r.dataset.id);
+        const announce=t=>{live.textContent=t;};
+        const busy=value=>{
+          saving=value;
+          for(const node of root.querySelectorAll('.venue-group-toggle,.venue-group-delete,.venue-group-manage-row .gym-sort-grip'))node.disabled=value;
+          list.setAttribute('aria-busy',String(value));
+        };
+        const moveNode=(row,next)=>typeof list.moveBefore==='function'?list.moveBefore(row,next):list.insertBefore(row,next);
+        async function place(row,next,handle,focus) {
+          if(saving||!section.isConnected||row.nextElementSibling===next)return;
+          const previous=row.nextElementSibling;
+          busy(true);problem.hidden=true;
+          moveNode(row,next);
+          try{
+            const nextOrder=order();
+            await commit(draft=>reorderVenueGroup(draft,id,before,nextOrder));
+            before=structuredClone(groupFor(current().data,id));
+            if(section.isConnected)announce('第 '+(nextOrder.indexOf(row.dataset.id)+1)+' 项');
+          }catch(error){
+            if(section.isConnected){moveNode(row,previous);problem.textContent='排序未保存，原顺序已保留。'+error.message;problem.hidden=false;}
+          }finally{
+            busy(false);
+            if(section.isConnected&&focus){handle.focus({preventScroll:true});row.scrollIntoView({block:'nearest'});}
+          }
+        }
+        // Captured touch drags can suppress the following genuine tap's
+        // compatibility click. Apply the same one-gesture repair as the existing
+        // plan sorting sheet, bound to this mounted management session.
+        repairListeners=new AbortController();
+        const signal=repairListeners.signal;
+        let touchGrip=false;
+        list.addEventListener('pointerdown',e=>{if(e.isPrimary)touchGrip=e.pointerType==='touch';},{signal});
+        const armTap=postDragTap(root.closest('#app')??root,{
+          active:()=>active&&groupId===id&&section.isConnected&&!root.hidden,
+          busy:()=>saving,signal,oneShot:true
+        });
+        gesture=orderGesture({list,header:root.querySelector('header')??heading,scroller:scroller??root,
+          place:(...args)=>{if(touchGrip)armTap();place(...args);},announce,grip:'.gym-sort-grip',singleTouch:true,enabled:()=>!saving&&section.isConnected});
+        const localGesture=gesture;
+        for(const plan of group){
+          const erase=button(removeIcon(),()=>{
+            if(saving)return;
+            const confirm=sheet('确认删除方案');
+            confirm.body.append(el('p','copy','将删除「'+plan.name+'」及其全部训练项，不会更改动作库或训练记录'),
+              button('删除方案',()=>confirm.run(async()=>{
+                await commit(draft=>removePlan(draft,id,plan));
+                confirm.dialog.close();
+                if(!groupFor(current().data,id).length)reset();
+                refresh();
+              }),'danger primary'));
+          },'venue-group-delete');
+          erase.setAttribute('aria-label','删除「'+plan.name+'」');
+          const caption=el('div','venue-group-caption',el('strong','',plan.name),planStats(plan));
+          const row=el('li','gym-sort-item venue-group-manage-row',erase,caption);row.dataset.id=plan.id;
+          function nudge(delta) {
+            const sibling=delta<0?row.previousElementSibling:row.nextElementSibling;
+            if(sibling)place(row,delta<0?sibling:sibling.nextElementSibling,grip,true);
+          }
+          const grip=button(gripIcon(),()=>{
+            if(saving||localGesture.takeClick())return;
+            const menu=sheet('移动方案','取消','menu');
+            for(const [delta,label,sibling] of [[-1,'向上移',row.previousElementSibling],[1,'向下移',row.nextElementSibling]]){
+              const choice=button(label,()=>{menu.dialog.close();nudge(delta);},'menu');
+              choice.disabled=!sibling;menu.body.append(choice);
+            }
+          },'gym-sort-grip');
+          grip.setAttribute('aria-label','调整「'+plan.name+'」的顺序');
+          grip.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();nudge(e.key==='ArrowUp'?-1:1);}};
+          row.append(grip);list.append(row);
+        }
       }
+      redraw.set(id,renderRows);
+      renderRows(group);
     }
   }
   return {render,reset,dispose};
