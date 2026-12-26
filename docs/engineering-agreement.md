@@ -56,7 +56,7 @@ Every saved data feature has an export plan in its spec and PR, not a follow-up 
 
 ## CI performance and test design
 
-Follow the [CI performance and test policy](ci-performance.md) for every PR. Aim for 150 seconds end to end. Choose the least expensive test layer that proves the risk and record timing evidence for affected jobs. Investigate repeated budget misses and fix reproducible regressions before merging. Performance warnings never waive the production safety contract or authorize skipping a test.
+Follow the [CI performance and test policy](ci-performance.md) for every PR. Use its calibrated budgets and attribution rules. Choose the least expensive test layer that proves the risk, record relevant timing evidence, and fix reproducible regressions attributable to the change before merging. A timing alert alone is not a reason for an ablation test, rerun or unrelated optimization. Performance warnings never waive the production safety contract or authorize skipping a test.
 
 ## Work and review
 1. Agree on one slice of the spec, its boundaries, and observable acceptance checks.

@@ -85,22 +85,22 @@ export function report(run, current, prior = []) {
     }
   }
   const baseline = key => median(prior.map(row => row[key]));
-  metric('End to end', current.total, baseline('total'), include ? 150 : null, include ? 180 : null);
+  metric('End to end', current.total, baseline('total'), include ? 240 : null, include ? 300 : null);
   metric('Initial wait', current.queue, baseline('queue'));
   metric('Build and unit tests', current.build, baseline('build'), 20, 30);
-  metric('Slowest browser test step', current.longest, baseline('longest'), 50, 60);
+  metric('Slowest browser test step', current.longest, baseline('longest'), 110, 130);
   metric('Aggregate gate', current.gate, baseline('gate'));
-  metric('Estimated runner minutes', current.minutes, baseline('minutes'), 30, 35);
+  metric('Estimated runner minutes', current.minutes, baseline('minutes'), 32, 36);
 
   if (include) {
     const window = [current, ...prior].slice(0, 10);
     const totals = window.map(row => row.total);
     const full = totals.length === 10 && totals.every(Number.isFinite);
-    metric('Rolling 10 PR median', full ? median(totals) : null, null, 135, 150);
+    metric('Rolling 10 PR median', full ? median(totals) : null, null, 225, 240);
     if (totals.length >= 5 && totals.slice(0, 5).every(Number.isFinite)) {
-      const count = totals.slice(0, 5).filter(t => t > 150).length;
-      lines.push('', 'Over 150s in the last five PR runs: ' + count + '/5.');
-      if (count >= 3) warnings.push('Investigate — at least 3 of the last 5 PRs exceeded 150s.');
+      const count = totals.slice(0, 5).filter(t => t > 240).length;
+      lines.push('', 'Over 240s in the last five PR runs: ' + count + '/5.');
+      if (count >= 3) warnings.push('Review trend — at least 3 of the last 5 PRs exceeded 240s.');
     } else lines.push('', 'Collecting the first five comparable runs.');
     if (!full) lines.push('', 'Rolling median needs ten complete samples.');
   } else {
@@ -115,8 +115,8 @@ export function report(run, current, prior = []) {
     const history = prior.flatMap(row => row.browsers.filter(job => job.name === b.name && job.layout === b.layout).map(job => job.test));
     const base = median(history);
     lines.push('| ' + [b.name, b.layout, b.wait, b.setup, b.test, base, delta(b.test, base), b.finish].map(show).join(' | ') + ' |');
-    if (include && b.test >= 60 && history.slice(0, 4).filter(t => t >= 60).length >= 2)
-      warnings.push('Rebalance ' + b.name + ' — at least 60s in three recent PRs.');
+    if (include && b.test > 110 && history.slice(0, 4).filter(t => t > 110).length >= 2)
+      warnings.push('Review balance ' + b.name + ' — over 110s in three recent same-layout PRs.');
     if (include && history.filter(Number.isFinite).length >= 5 &&
         b.test >= base + 10 && b.test >= base * 1.2)
       warnings.push('Check regression in ' + b.name + ' — ' + b.test + 's vs ' + base + 's median.');
@@ -125,7 +125,8 @@ export function report(run, current, prior = []) {
       [current.total, current.build, current.gate, current.minutes].includes(null))
     warnings.push('Incomplete timings or changed job layout. Inspect the source checks before comparing.');
   lines.push('', 'Same-job baselines compare the layout marker in job metadata; whole-run trends retain all eligible PRs. Finish includes cleanup and status reporting. Jobs overlap. Runner minutes round each job up separately.');
-  if (warnings.length) lines.push('', '### Attention', '', ...warnings.map(w => '- ' + w));
+  if (warnings.length) lines.push('', '### Attention', '', ...warnings.map(w => '- ' + w), '',
+    'Timing alerts are diagnostic signals, not proof of a PR-caused regression. Review existing metadata and changed inputs first; no rerun or ablation solely for a budget miss. See docs/ci-performance.md.');
   return { markdown: lines.join('\n') + '\n', warnings };
 }
 

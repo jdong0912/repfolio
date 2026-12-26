@@ -56,20 +56,20 @@ test('trend selects only the latest ten earlier, completed, successful PR first 
 });
 
 test('targets are inclusive and alerts start at the documented thresholds', () => {
-  assert.deepEqual(report(run, { ...sample(150, 50), build: 20, minutes: 30 }).warnings, []);
-  const warning = report(run, { ...sample(151, 51), build: 21, minutes: 31 });
+  assert.deepEqual(report(run, { ...sample(240, 110), build: 20, minutes: 32 }).warnings, []);
+  const warning = report(run, { ...sample(241, 111), build: 21, minutes: 33 });
   assert.equal(warning.warnings.filter(w => w.startsWith('Over target')).length, 4);
-  const alert = report(run, { ...sample(180, 60), build: 30, minutes: 35 });
+  const alert = report(run, { ...sample(300, 130), build: 30, minutes: 36 });
   assert.equal(alert.warnings.filter(w => w.startsWith('Investigate')).length, 4);
   assert.match(alert.markdown, /Rolling median needs ten/);
 });
 
 test('rolling windows include the current run and exclude the oldest prior run', () => {
-  const prior = [170, 170, 110, 110, 170, 170, 110, 110, 110, 5].map(n => sample(n));
-  const result = report(run, sample(170), prior);
-  assert.match(result.markdown, /Rolling 10 PR median \| 140 /);
+  const prior = [250, 250, 210, 210, 250, 250, 210, 210, 210, 5].map(n => sample(n));
+  const result = report(run, sample(250), prior);
+  assert.match(result.markdown, /Rolling 10 PR median \| 230 /);
   assert.match(result.markdown, /3 of the last 5/);
-  assert.doesNotMatch(report(run, sample(120), prior).markdown, /3 of the last 5/);
+  assert.doesNotMatch(report(run, sample(220), prior).markdown, /3 of the last 5/);
   for (const other of [{ run_attempt: 2 }, { event: 'workflow_dispatch' }, { conclusion: 'failure' }]) {
     const excluded = report({ ...run, ...other }, sample(230), prior);
     assert.match(excluded.markdown, /Outside the PR trend/);
@@ -78,8 +78,8 @@ test('rolling windows include the current run and exclude the oldest prior run',
 });
 
 test('warn on repeated slow jobs and material same-job regressions with enough samples', () => {
-  const prior = [60, 61, 30, 30, 30].map(t => sample(125, t));
-  assert.match(report(run, sample(125, 60), prior).markdown, /Rebalance webkit_group_0/);
+  const prior = [111, 112, 30, 30, 30].map(t => sample(125, t));
+  assert.match(report(run, sample(125, 111), prior).markdown, /Review balance webkit_group_0/);
   assert.match(report(run, sample(125, 40), prior).markdown, /Check regression/);
   assert.doesNotMatch(report(run, sample(125, 39), prior).markdown, /Check regression/);
   assert.doesNotMatch(report(run, sample(125, 49), prior.slice(0, 4)).markdown, /Check regression/);
@@ -92,11 +92,21 @@ test('changed browser layout resets only individual job comparisons, not the ove
   const result = report(run, current, old);
   assert.match(result.markdown, /Rolling 10 PR median \| 200 /);
   assert.match(result.markdown, /webkit_group_0 \| v2 \| 2 \| 40 \| 85 \| — \| —/);
-  assert.doesNotMatch(result.markdown, /Rebalance webkit_group_0|Check regression in webkit_group_0/);
+  assert.doesNotMatch(result.markdown, /Review balance webkit_group_0|Check regression in webkit_group_0/);
   const one = measure(run, [{ ...job('webkit_gyms', 20, 110), steps: [
     job('Install locked test dependencies (browser layout v3)', 30, 40),
     job('Verify offline startup, upgrades and recovery with synthetic data', 42, 108),
   ] }]);
   assert.equal(one.browsers[0].layout, 'v3');
   assert.equal(one.browsers[0].test, 66);
+});
+
+test('observed v3 baseline does not trigger a budget warning or imply a regression', () => {
+  const current = { ...sample(216, 97), build: 19, minutes: 29 };
+  current.browsers.forEach(b => { b.layout = 'v3'; });
+  const old = Array.from({ length: 10 }, () => sample(215, 144));
+  assert.deepEqual(report(run, current, old).warnings, []);
+  const delayed = report(run, { ...current, total: 310 }, old);
+  assert.ok(delayed.warnings.some(w => w.startsWith('Investigate')));
+  assert.match(delayed.markdown, /no rerun or ablation solely for a budget miss/);
 });

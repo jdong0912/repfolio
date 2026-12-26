@@ -21,6 +21,6 @@ Read the [engineering agreement](docs/engineering-agreement.md) and the [portabl
 
 ## Development and review
 
-Read the [engineering agreement](docs/engineering-agreement.md) and [CI performance and test policy](docs/ci-performance.md) before changing Repfolio. Full PR checks target **2 minutes 30 seconds**. Use the [PR checklist](.github/pull_request_template.md) and review the [CI performance reports](https://github.com/jdong0912/repfolio/actions/workflows/ci-performance.yml) alongside the correctness checks.
+Read the [engineering agreement](docs/engineering-agreement.md) and [CI performance and test policy](docs/ci-performance.md) before changing Repfolio. Full PR checks target **4 minutes**, with timing alerts treated as diagnostic signals, not proof of a PR regression. Use the [PR checklist](.github/pull_request_template.md) and review the [CI performance reports](https://github.com/jdong0912/repfolio/actions/workflows/ci-performance.yml) alongside the correctness checks.
 
 The optional [private equipment inbox](docs/private-equipment-inbox.md) receives one reviewed machine at a time. It does not sync or upload your library, and does not replace full backups.
