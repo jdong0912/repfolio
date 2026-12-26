@@ -514,7 +514,9 @@ export async function workoutCalendarFlow({
       await selectWorkoutDate(p, twinDate);
       const twins = day(p, twinDate).locator('.workout-day-session');
       const fills = () => twins.evaluateAll(nodes => nodes.map(n => getComputedStyle(n).backgroundColor));
+      let openedTwin;
       const openColors = async index => {
+        openedTwin = index;
         await p.locator('.workout-record').nth(index).tap();
         await btn(p, '训练选项').tap();
         await btn(p, '日历颜色').tap();
@@ -522,7 +524,9 @@ export async function workoutCalendarFlow({
       const act = async label => {
         await btn(p, label).tap();
         await p.locator('dialog[open]').waitFor({ state:'hidden' });
+        const mark = await p.locator('.workout-title h1').evaluate(h => getComputedStyle(h, '::before').backgroundColor);
         await btn(p, '返回训练记录').tap();
+        assert.equal(mark, (await fills())[openedTwin], 'detail color matches the selected day immediately after ' + label);
       };
       assert.deepEqual(await fills(), Array(2).fill('rgb(167, 188, 250)'));
       await openColors(0);
