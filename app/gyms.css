@@ -4,7 +4,6 @@
 /* The gym toolbar scrolls normally except while reordering. Its title
    shares the tab inset, not the sticky behavior, of the other pages. */
 .gym-view-top { padding-block-start: var(--primary-title-top); }
-.gym-view:not(.is-sorting) .heading { margin-bottom: 6px; }
 .gym-view.is-sorting .gym-view-top .heading { margin-inline-end: 2px; }
 .gym-list {
   list-style: none;
@@ -252,19 +251,12 @@
   background: #fff; border-radius: 9px; box-shadow: 0 4px 14px #1d34551f;
 }
 
-.gym-filters { margin-block: 6px; }
+.gym-filters { margin-bottom: 6px; }
 #gyms-view .gym-filter-bar {
   --filter-columns: repeat(2, minmax(0, 1fr));
   --filter-selected-columns: var(--filter-columns);
   position: relative;
   isolation: isolate;
-  height: 48px;
-  padding-inline: 6px;
-  border-radius: 18px;
-  background:
-    radial-gradient(ellipse at 66% 119%, #f8fbff, transparent 50%),
-    linear-gradient(118deg, #f6f8fb 8%, #e2e8f0 35%, #f4f7fb 48%, #c8d5e6 66%, #edf2f8 90%, #dbe3ed);
-  box-shadow: inset 0 0 0 1px #52658012, inset 0 2px 2px #ffffff9c, 0 2px 4px #34486708;
 }
 /* Keep the silver track between the two controls and below their selected faces. */
 .gym-filter-bar::before {
@@ -277,13 +269,9 @@
     transparent 93%, #fff9 93.3% 93.75%, transparent 94% 96%, #fff9 96.3% 96.75%, transparent 97%);
   mask-image: linear-gradient(90deg, transparent 33%, black 57%, transparent 76%);
 }
-#gyms-view .gym-filter-bar > div + div::before { background: #61799440; }
 #gyms-view .gym-filter-bar button:first-of-type { gap: 7px; font-weight: 600; font-size: .92rem; }
-#gyms-view .gym-filter-bar .arrow { width: 6px; height: 6px; color: #64728a; }
-#gyms-view .gym-filter-bar svg { color: #435776; }
-#gyms-view .gym-filter-bar .selected { background: white; border-radius: 13px; box-shadow: var(--lift); }
-.gym-filter-bar .reset { width: 44px; }
-.gym-filter-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#gyms-view :is(.reset, .catalog-erase) { width: 44px; min-height: 44px; }
+.gym-filter-summary { gap: 8px; }
 .gym-filter-summary button { min-height: 44px; }
 .gym-filter-picker-body .hint { margin-block: 9px; }
 .gym-filter-count-line { display: flex; align-items: baseline; gap: 10px; }
