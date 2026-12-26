@@ -18,6 +18,7 @@ Repfolio is a personal training journal. Keep live catalog entries, plans and re
 
 - **雾银 hierarchy.** Use dark text on light surfaces, blue for actions and selection, and silver to group controls or highlight a summary. Start with `--silver`, `--silver-rim` and `--secondary-ink` on `.page` and `dialog` in [style.css](../app/style.css). Keep list rows and set tables compact with light dividers. Preserve local accents such as the calendar tracks and cardio teal.
 - **Reuse by role.** Change shared styles when the same adjustment belongs in every use. Keep page-specific accents local. The four main create buttons share `.primary-create` (38 px disc inside a 44 px target). Reuse [catalog rows and thumbnails](../app/catalog-row.js) for equipment choices. Keep attribute menus compact with their counts and selection marks.
+- **Buttons and messages.** Center the label on a standalone action button. Align list options with neighboring rows. Omit the final period in short prompts and status messages such as `已保存到本机`. Use normal punctuation in explanations and warnings.
 - **Preserve context.** Let long names wrap or truncate before they crowd values, units or controls. Align changing numbers. Reserve space for photos at their natural proportions. Keep active inputs and unaffected images mounted when updating nearby controls.
 - **Check actual renders.** Compare before and after in WebKit at the portrait target with the same content, scroll position and state. Follow shared elements into details, sheets and pickers. For example, check the [瞬间 timeline](../app/moments.js) in 历程 and in 健身房, where the timeline is read-only. Sample relevant states such as empty, filtered, selected, expanded and editing.
 
@@ -49,7 +50,8 @@ Follow the shared focus styles. Do not add focus rings to buttons, button-styled
 ## Data safeguards
 
 - Keep the app local-first and offline-capable. Discuss any new account, sync, analytics or upload behavior with the owner first. Saving backups to Files or iCloud Drive is user initiated.
-- Use synthetic data for fixtures, tests and shared examples. Keep private records, backups, media, screenshots and links out of Git, PRs, CI, test artifacts, logs, builds, previews and third-party services. For an owner-requested private visual review, use an isolated local copy and restrict any report to the owner. Leave originals untouched.
+- Use synthetic data for fixtures, tests and shared examples. Keep private records, backups, media, screenshots and links out of Git, PRs, CI, test artifacts, logs, builds and previews.
+- For an owner-requested visual review, keep real data in an isolated local copy and leave originals untouched. The only permitted upload is the final report to the owner's private Google Drive with explicit authorization. Verify owner-only access.
 - Keep the production origin stable. Test offline operation, upgrades and recovery separately. Rolling back the application does not roll back data.
 
 ## Export is a product contract
@@ -68,7 +70,7 @@ Follow the [CI performance and test policy](ci-performance.md) for every PR. Aim
 1. Agree on one slice of the spec, its boundaries, and observable acceptance checks.
 2. Work on a branch and open a PR. Include what changed, how it was tested, and what could not be verified. Use synthetic fixtures.
 3. Run GitHub Actions on every PR. Check the actual diff for correctness, privacy, unexpected scope, regressions, and usability. Automated lint/test checks are not a substitute for reading the diff. Give data migrations, permissions, and production workflow changes a separate risk and recovery pass.
-4. Do not merge with failing checks, unexplained skips, or known blocking defects. Product decisions and targeted device checks go to Junjie; routine PR mechanics and test failures should not.
-5. Publish only with manual approval from a merged PR on main. PR jobs cannot deploy. Test the release again and deploy that exact artifact, with deployment secrets confined to the publish step. Use no paid or third-party AI review service without separate approval.
+4. Do not merge with failing checks, unexplained skips, or known blocking defects. Refer product decisions and necessary device checks to Junjie. After independent review, proceed with merge or publication only as authorized for each action. Existing authorization needs no reconfirmation.
+5. To publish, manually run the release workflow with `publish` enabled on the merged PR commit at the tip of `main`. PR jobs cannot deploy. Test the release again and deploy that exact artifact, with deployment secrets confined to the publish step. Use no paid or third-party AI review service without separate approval.
 
-The automated baseline covers workflow lint, domain rules, migrations, backup integrity, historical restoration, and mobile browser workflows in Chromium and WebKit, including offline reopening. Before release, check affected device behavior on a real iPhone, including installed launch, keyboard dismissal, offline reopening, storage and saving or choosing a backup in Files.
+Use WebKit for routine visual review. Require a physical iPhone check only when a change affects device-specific behavior, such as keyboard dismissal, installed launch, offline reopening, storage or the Files picker. Check only the affected paths before release. Documentation alone needs no device check.
