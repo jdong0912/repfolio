@@ -37,7 +37,9 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
   const back = panel.replace(title, form, done, invoker, { backdrop: 'picker', onLeave:() => {
     urls.release();
     catalog?.release();
+    if (equipmentCatalog) panel.dialog.classList.remove('equipment-link-sheet');
   } });
+  if (equipmentCatalog) panel.dialog.classList.add('equipment-link-sheet');
   const entries = (options ?? []).map((item) => ({
     ...item, keywords: normalize([item.label, item.detail, item.extra].filter(Boolean).join(' ')),
   }));
@@ -109,7 +111,7 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
   showCount();
   if (equipmentCatalog) {
     catalog = mountCatalog({
-      current: equipmentCatalog, search, erase, filters, content:panel.dialog, rows:choices, summary,
+      current: equipmentCatalog, search, erase, filters, content:choices, rows:choices, summary,
       groupHeadingTag:'h3', equipmentPartHeadings:true, rowCounts:true, equipmentPicker:true,
       showRow(row, media, urls) {
         return choice({
