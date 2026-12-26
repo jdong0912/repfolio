@@ -90,13 +90,16 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
         await scroller(p).evaluate(n=>{n.scrollTop=409;});
       }
       await p.waitForFunction(()=>document.getElementById('content').scrollTop>350);
-      let before=await scroll(p);
-      for (let i=0;i<24;i++) {
+      // A single equal pair can catch a pause between compositor wheel/touch
+      // updates. Require a quiet interval rather than sampling during momentum.
+      let before=await scroll(p), stable=0;
+      for (let i=0;i<24 && stable<3;i++) {
         await p.waitForTimeout(90);
         const next=await scroll(p);
-        if (next===before) break;
+        stable=next===before?stable+1:0;
         before=next;
       }
+      assert(stable>=3,'trusted scrolling settled before tapping Back');
       const lastScroll=await scroll(p);
       assert(lastScroll>350);
       const header=await p.locator('.workout-running-toolbar').boundingBox();
@@ -106,10 +109,27 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
         await p.locator('#message:empty').waitFor({state:'attached'});
         await p.screenshot({path:process.env.REPFOLIO_MINI_SCREENSHOTS+'/mini-detail-'+browser.browserType().name()+'-'+width+'.png'});
       }
-      await p.evaluate(()=>document.addEventListener('click', event => {
-        if (event.target.closest('.workout-back')) window.testExitScroll = document.getElementById('content').scrollTop;
-      }, {capture:true,once:true}));
-      await back.tap();
+      await p.evaluate(()=>document.addEventListener('click', function captureBack(event) {
+        if (!event.target.closest('.workout-back')) return;
+        window.testExitScroll = document.getElementById('content').scrollTop;
+        window.testExitTrusted = event.isTrusted;
+        document.removeEventListener('click',captureBack,true);
+      }, {capture:true}));
+      if (!mobile) {
+        // Locator.tap may scroll into view before dispatch, even for an already
+        // visible sticky descendant. Hit its actual viewport location using a
+        // trusted touch packet; do not allow Playwright to move the scroller.
+        const point=await back.evaluate(n=>{
+          const r=n.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+          return {x,y,hit:document.elementFromPoint(x,y)?.closest('.workout-back')===n,
+            scroll:document.getElementById('content').scrollTop};
+        });
+        assert(point.hit,'sticky Back owns its visible viewport center: '+JSON.stringify(point));
+        assert(Math.abs(point.scroll-lastScroll)<=8,'scroll stayed settled before trusted Back input: '+JSON.stringify({point,lastScroll}));
+        await p.touchscreen.tap(point.x,point.y);
+      } else {
+        await back.tap();
+      }
       await resume(name).waitFor();
       assert.equal(await miniTime.textContent(),'52:03');
       await btn(p,'计划').tap();
@@ -180,9 +200,12 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
       await resume(name).tap();
       await opened(p,name);
       await mini.waitFor({state:'hidden'});
-      const restored=await scroll(p), atTap=await p.evaluate(()=>window.testExitScroll);
-      assert(Math.abs(atTap-lastScroll)<=8,'tapping the sticky Back does not scroll up to the original header');
-      assert(Math.abs(restored-atTap)<=2,'shortcut restores the exact scroll offset last used by the workout');
+      const restored=await scroll(p), {atTap,trusted}=await p.evaluate(()=>({atTap:window.testExitScroll,trusted:window.testExitTrusted}));
+      const offsets=JSON.stringify({width,mobile,lastScroll,atTap,restored,trusted});
+      console.log('sticky Back offsets:',offsets);
+      assert(trusted && Number.isFinite(atTap),'a trusted click hit the sticky Back: '+offsets);
+      assert(Math.abs(atTap-lastScroll)<=8,'tapping the sticky Back does not scroll up to the original header: '+offsets);
+      assert(Math.abs(restored-atTap)<=2,'shortcut restores the exact scroll offset last used by the workout: '+offsets);
       assert.equal(await mainAction.getAttribute('aria-expanded'),'true','shortcut remembers expanded actions');
       assert.equal(await title.evaluate(n=>n===document.activeElement),true,'focus follows the resumed workout');
       assert.equal(await catalogRevision(p),committed,'browse, ticking and resume do not write workouts');
