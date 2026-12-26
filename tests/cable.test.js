@@ -7,9 +7,12 @@ import Ajv from 'ajv';
 import { unzipSync } from 'fflate';
 import { pack, unpack } from '../app/archive.js';
 import { cableBuiltins, cableDirectory, cableNoteScopes, cableUses, catalogEquipment, genericCableStation } from '../app/cable-catalog.js';
-import { addCableDefinition, canImport, empty, linkGyms, remove, setCableNotes, setCableStationNotes, validate, version } from '../app/model.js';
+import { addCableDefinition, canImport, empty, linkEquipment, linkGyms, remove, setCableNotes, setCableStationNotes, validate, version } from '../app/model.js';
 import { schema } from '../app/schema.js';
 import { query } from '../app/query.js';
+import { linkedEquipment } from '../app/gyms.js';
+import { venuePlanCandidates, venueCandidateSnapshot, venueCandidateState } from '../app/venue-plan-model.js';
+import { planTrainingChoices, workoutFromPlan } from '../app/plan-training-model.js';
 
 const gym = { id: 'gym', name: '测试馆' };
 const fixture = () => ({
@@ -100,6 +103,67 @@ test('query projects a shared directory without materializing actions; notes are
   assert.equal(data.cable_metadata.length, 1);
   assert.equal(cableDirectory(data).length, 22);
   assert.deepEqual(data.gym_equipment, []);
+});
+
+test('generic gym links use the catalog namespace without materializing a station or altering history', async () => {
+  const { data, media } = fixture();
+  const id = genericCableStation.id;
+  data.gyms.push({ id: 'other-gym', name: '第二馆' }, { id: 'unlinked', name: '无绳索馆' });
+  data.actions.push({ id:'free', equipment_id:null, type:'other', name:'俯卧撑', muscle_tags:['chest'] });
+  const equipment = structuredClone(data.equipment);
+  linkEquipment(data, 'gym', new Set(['a', id]));
+  const link = data.gym_equipment.find(row => row.equipment_id === id);
+  link.extension = { keep: true };
+  linkGyms(data, id, new Set(['gym', 'other-gym']));
+  assert.equal(data.gym_equipment.find(row => row.gym_id === 'gym' && row.equipment_id === id), link);
+  assert.deepEqual(data.equipment, equipment);
+  assert.deepEqual(query(data, { gym:'gym', type:'cable' }).map(row => row.equipment.id), ['a', id]);
+  assert.deepEqual(linkedEquipment(data, 'other-gym').map(row => row.equipment.id), [id]);
+  assert.deepEqual(linkedEquipment(data, 'unlinked'), []);
+  assert.equal(query(data, { type:'cable', gym:'other-gym', brand:'X' }).length, 0);
+  const choice = [...venuePlanCandidates(data, 'gym').values()].find(({row,action}) =>
+    row.equipment?.id === id && action.cable_definition_id === 'cable-face-pull');
+  assert(choice);
+  assert(![...venuePlanCandidates(data, 'unlinked').values()].some(({row})=>row.equipment?.id === id));
+  const candidate = venueCandidateSnapshot(choice.row, choice.action);
+  const plan = {id:'plan', name:'合成方案', gym_id:'gym', gym_name:gym.name,
+    items:[{id:'item', warmup_sets:0, work_sets:2, candidates:[candidate]}]};
+  data.training_plans = [plan];
+  assert.equal(venueCandidateState(data, plan, candidate).status, '');
+  assert.equal(planTrainingChoices(data, plan).items[0].defaultId, candidate.id);
+  const workout = workoutFromPlan(data, plan, new Map([['item', {id:candidate.id, outside:false}]]));
+  assert.equal(workout.actions[0].equipment_id, id);
+  assert.equal(workout.actions[0].cable_definition_id, 'cable-face-pull');
+  data.workouts = [workout];
+  setCableNotes(data, 'cable-face-pull', '通用备注');
+  assert.throws(() => setCableStationNotes(data, id, 'cable-face-pull', '本器械备注'));
+  validate(data, media);
+  assert(new Ajv().validate(schema, data));
+  const restored = await unpack(await pack({data,media}), async()=>{});
+  assert.deepEqual(restored.data,data);
+  for (const invalid of ['missing','free']) {
+    assert.throws(() => linkEquipment(data, 'gym', new Set([invalid])));
+    assert.throws(() => linkGyms(data, invalid, new Set(['gym'])));
+    const bad=structuredClone(data);
+    bad.gym_equipment.push({gym_id:'gym',equipment_id:invalid});
+    assert.throws(() => validate(bad,media));
+  }
+  assert.throws(() => linkGyms(data,id,new Set(['missing'])));
+  const duplicate=structuredClone(data);
+  duplicate.gym_equipment.push(structuredClone(link));
+  assert.throws(() => validate(duplicate,media), /重复/);
+  const before = structuredClone(data);
+  assert.throws(() => remove(data,'equipment',id), /内置/);
+  assert.deepEqual(data,before);
+  linkEquipment(data,'gym',new Set(['a']));
+  assert.equal(venueCandidateState(data,plan,candidate).status,'不再属于本馆');
+  assert.equal(planTrainingChoices(data,plan).items[0].defaultId,null);
+  assert.deepEqual(data.training_plans,before.training_plans);
+  assert.deepEqual(data.workouts,before.workouts);
+  remove(data,'gyms','other-gym');
+  assert.deepEqual(data.gym_equipment,[{gym_id:'gym',equipment_id:'a'}]);
+  assert.deepEqual(data.equipment,equipment);
+  validate(data,media);
 });
 
 test('old ZIP versions are explicitly rejected while v8 full backup round trips', async () => {

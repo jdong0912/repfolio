@@ -3,7 +3,6 @@ import { check, displayVariant, linkEquipment, newId, remove, upsert } from './m
 import { linkPicker } from './link-picker.js';
 import { photoField } from './photo-field.js';
 import { photoURLs } from './photos.js';
-import { genericCableStation } from './cable-catalog.js';
 import { query } from './query.js';
 import { catalogDisplayRow, gymCover } from './catalog-row.js';
 export { gymCover } from './catalog-row.js';
@@ -206,7 +205,7 @@ function gymDetail(id, options, resume) {
     const catalog = current().data;
     const byGym = new Set(catalog.gym_equipment.filter((link) => link.gym_id === id)
       .map((link) => link.equipment_id));
-    const options = query(catalog).filter((row) => row.equipment && row.equipment.id !== genericCableStation.id).map((row) => ({
+    const options = query(catalog).filter((row) => row.equipment).map((row) => ({
       id: row.equipment.id, equipment: row.equipment,
       label: row.label,
       detail: row.equipment.model,

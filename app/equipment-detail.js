@@ -167,7 +167,7 @@ export function equipmentDetail(panel, { id, current, commit, actionFields, equi
     }
     const secondary = el('div', 'equipment-secondary');
     if (!mode) {
-      if (renderGyms && eq.id !== genericCableStation.id) secondary.append(renderGyms({ equipment: eq, data }));
+      if (renderGyms) secondary.append(renderGyms({ equipment: eq, data }));
       if (eq.brand || eq.model) {
         const metaTitle = el('summary', 'equipment-meta-summary', el('span', '', '器械资料'));
         if (eq.model) metaTitle.append(el('span', 'equipment-model-summary', eq.model));

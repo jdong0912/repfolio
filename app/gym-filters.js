@@ -1,6 +1,7 @@
 import { button, el, hint, sheet } from './ui.js';
 import { bindCatalogSearch, catalogFilterIcon, catalogSearch, catalogTools } from './list.js';
 import { title } from './model.js';
+import { catalogEquipment } from './cable-catalog.js';
 import { catalogEntity } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
@@ -18,9 +19,8 @@ export function gymFilterOptions(data) {
   }
   return {
     cities:[...cities.values()].sort((a, b) => Number(!a.id) - Number(!b.id) || byName(a, b)),
-    // Catalog equipment records are entities that can be linked to a gym.
-    // Standalone actions and the built-in generic cable station are not entities.
-    equipment:data.equipment.map(item => ({id:item.id, label:title(item), detail:item.model})).sort(byName),
+    // The same catalog equipment universe as gym links, including built-ins.
+    equipment:catalogEquipment(data).map(item => ({id:item.id, label:title(item), detail:item.model})).sort(byName),
   };
 }
 
@@ -185,7 +185,7 @@ export function mountGymFilters(onChange) {
     const open = button('', () => chooseFilter({
       label, searchable:key === 'equipment', options:options[key], selected:selection[key], invoker:open,
       ...facetCounts(latestData, latestOrder, selection, key),
-      equipmentById:key === 'equipment' ? new Map(latestData.equipment.map(item=>[item.id,item])) : null,
+      equipmentById:key === 'equipment' ? new Map(catalogEquipment(latestData).map(item=>[item.id,item])) : null,
       media:latestMedia,
       apply:next => { selection[key] = next; refresh(); onChange(); },
     }));

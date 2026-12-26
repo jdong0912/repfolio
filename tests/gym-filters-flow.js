@@ -1,3 +1,4 @@
+import { genericCableStation } from '../app/cable-catalog.js';
 import assert from 'node:assert/strict';
 import { fixture } from './fixture.js';
 import { pack } from '../app/archive.js';
@@ -105,6 +106,7 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
         {gym_id:'g',equipment_id:'e0'},{gym_id:'g',equipment_id:'e1'},
         {gym_id:'g2',equipment_id:'e0'},{gym_id:'g3',equipment_id:'e1'},
         {gym_id:'g5',equipment_id:'e2'},{gym_id:'g4',equipment_id:'cable-a'},
+        {gym_id:'g4',equipment_id:genericCableStation.id},
       ];
       seed.data.workouts = ['2028-01-01','2028-01-01','2028-01-02'].map((date,i) =>
         Object.assign(createWorkout(new Date(100 + i)), {date, gym_id:'g', gym_name:'Lake Gym'}));
@@ -115,7 +117,7 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       const baseline = await state(p);
       await eq(p,seed.data.gym_order.ids);
       const gymRow = id=>p.locator('.gym-row[data-gym-id="'+id+'"]');
-      for(const [id,n] of [['g',2],['g2',1],['g3',1],['g4',1],['g5',1]]) {
+      for(const [id,n] of [['g',2],['g2',1],['g3',1],['g4',2],['g5',1]]) {
         assert.equal(await gymRow(id).getByRole('img',{name:'已关联器械 '+n+' 项',exact:true}).count(),1);
       }
       assert.equal(await gymRow('g6').locator('.gym-equipment-count').count(),0);
@@ -297,6 +299,13 @@ export async function gymFiltersFlow({browser,options,open,openBackup,pick,saved
       await check('未填写城市').tap(); await done();
       await eq(p,['g4']);
       await btn(group(p),'清除城市').tap();
+      await trigger('器械').tap();
+      await search().fill('generic cable');
+      await expectCount('Generic Cable Station',1);
+      assert.equal(await check('Generic Cable Station').locator('.thumb img').count(),1);
+      await check('Generic Cable Station').locator('.caption').tap();
+      await done(); await eq(p,['g4']);
+      await btn(p,'全部清除').tap();
       await trigger('器械').tap();
       await search().fill('俯卧撑');
       await modal(p).getByText('没有匹配的器械。',{exact:true}).waitFor();

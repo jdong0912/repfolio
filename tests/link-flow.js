@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
+import { genericCableStation } from '../app/cable-catalog.js';
 
 export async function gymLinkFlow({ browser, options, open, openBackup, exportBackup, pick, saved, disconnect, connect }) {
   const context = await testDevice(browser, options);
   let restoreContext;
+  const generic = genericCableStation.id;
   const inputSelector = 'input[name=selection]';
   const dialogs = (page) => page.locator('dialog[open]');
   const panel = (page) => dialogs(page).last();
@@ -74,7 +76,7 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     assert.equal(await dialogs(page).count(), 1);
     assert.equal(await panel(page).getAttribute('data-link-fixture'), 'same-sheet');
     assert.equal(await page.locator('.dock').isVisible(), false);
-    assert.equal(await panel(page).locator(inputSelector).count(), 28);
+    assert.equal(await panel(page).locator(inputSelector).count(), 29);
     assert.equal(await box(page, 'e0').isChecked(), true);
     assert.equal(await box(page, 'free').count(), 0);
     assert.equal(await panel(page).locator('.note, [aria-label="有备注"]').count(), 0);
@@ -105,14 +107,14 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await clear().tap();
     assert.equal(await search.inputValue(), '');
     assert(await search.evaluate(node => node === document.activeElement));
-    assert.equal(await panel(page).locator(inputSelector).count(), 28);
+    assert.equal(await panel(page).locator(inputSelector).count(), 29);
     assert.equal(await box(page, 'e2').isChecked(), true, 'Clear search preserves selection draft');
     await search.evaluate(node => {
       node.dispatchEvent(new CompositionEvent('compositionstart'));
       node.value = '测试器械21';
       node.dispatchEvent(new InputEvent('input', {isComposing:true}));
     });
-    assert.equal(await panel(page).locator(inputSelector).count(), 28);
+    assert.equal(await panel(page).locator(inputSelector).count(), 29);
     await search.evaluate(node => node.dispatchEvent(new CompositionEvent('compositionend')));
     await box(page, 'e21').waitFor();
     assert.equal(await panel(page).locator(inputSelector).count(), 1);
@@ -147,9 +149,12 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await toggle(page, 'e2', true);
     await panel(page).getByRole('searchbox').fill('测试器械21');
     await toggle(page, 'e21', true);
+    await panel(page).getByRole('searchbox').fill('Generic Cable Station');
+    await assertCatalogChoices(generic);
+    await toggle(page, generic, true);
     await control(panel(page), '完成').tap();
     await heading(page, '测试馆').waitFor();
-    assert.deepEqual((await ids(panel(page))).sort(), ['e2', 'e21']);
+    assert.deepEqual((await ids(panel(page))).sort(), ['e2', 'e21', generic]);
     assert.equal(await revisions(page), rev + 1, 'One Done writes both adds and unlink as a single edit');
     await close(page);
     await page.waitForFunction(() => {
@@ -159,7 +164,18 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     });
     await toLibrary(page);
     await chooseGym(page, '测试馆 · 北区');
-    assert.deepEqual((await ids(page.locator('#rows'))).sort(), ['e2', 'e21']);
+    assert.deepEqual((await ids(page.locator('#rows'))).sort(), ['e2', 'e21', generic]);
+    await row(page.locator('#rows'), generic).tap();
+    assert.equal(await control(panel(page), '编辑器械').count(), 0);
+    assert.equal(await control(panel(page), '删除器械').count(), 0);
+    await control(panel(page), '编辑所在健身房').tap();
+    assert.equal(await box(page, 'g').isChecked(), true);
+    assert.equal(await box(page, 'g2').isChecked(), false);
+    await toggle(page, 'g2', true);
+    await control(panel(page), '完成').tap();
+    await heading(page, 'Generic Cable Station').waitFor();
+    await panel(page).getByText('等 2 家', { exact: true }).waitFor();
+    await close(page);
     await row(page.locator('#rows'), 'e2').tap();
     await control(panel(page), '编辑所在健身房').tap();
     await heading(page, '所在健身房').waitFor();
@@ -183,13 +199,17 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     assert.equal(await panel(page).locator('.association-value').getAttribute('title'),
       '第三测试馆 · 分区、第二测试馆 · 市区');
     await close(page);
-    assert.deepEqual(await ids(page.locator('#rows')), ['e21']);
+    assert.deepEqual(await ids(page.locator('#rows')), ['e21', generic]);
     await showGym(page, 'g3');
     assert.deepEqual(await ids(panel(page)), ['e2']);
     await close(page);
     await showGym(page, 'g2');
-    assert.deepEqual((await ids(panel(page))).sort(), ['e0', 'e2']);
+    assert.deepEqual((await ids(panel(page))).sort(), ['e0', 'e2', generic]);
     assert.equal(await row(panel(page), 'e0').locator('.sub').textContent(), '正握 / 对握');
+    await row(panel(page), generic).tap();
+    await heading(page, 'Generic Cable Station').waitFor();
+    assert.equal(await control(panel(page), '编辑所在健身房').count(), 0);
+    await close(page);
     await close(page);
 
     // Independent in-memory snapshot in the same browser storage; stale links must lose the CAS.
@@ -227,6 +247,8 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     assert.deepEqual(exported.snapshot.data.gym_equipment, [
       seed.data.gym_equipment[1], seed.data.gym_equipment[2],
       { gym_id: 'g', equipment_id: 'e21' },
+      { gym_id: 'g', equipment_id: generic },
+      { equipment_id: generic, gym_id: 'g2' },
       { equipment_id: 'e2', gym_id: 'g3' },
     ]);
     for (const key of ['equipment', 'actions', 'gyms', 'future']) {
@@ -261,7 +283,8 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await control(machine, '确认删除器械').tap();
     await saved(restored);
     const afterDeletes = (await exportBackup(restored)).snapshot.data;
-    assert.deepEqual(afterDeletes.gym_equipment, [seed.data.gym_equipment[1], seed.data.gym_equipment[2]]);
+    assert.deepEqual(afterDeletes.gym_equipment, [seed.data.gym_equipment[1], seed.data.gym_equipment[2],
+      {gym_id:'g',equipment_id:generic},{equipment_id:generic,gym_id:'g2'}]);
     assert.equal(afterDeletes.actions.find((action) => action.id === 'b').notes, '另一个动作');
     assert.equal(afterDeletes.actions.some((action) => action.id === 'free'), true);
   } finally {
