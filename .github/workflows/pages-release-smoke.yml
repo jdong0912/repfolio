@@ -193,7 +193,7 @@ jobs:
         run: |
           {
             echo '### Browser test time'
-            echo "Target per job: 50s. [Full CI performance reports]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/ci-performance.yml) appear after completion. Look for run $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT."
+            echo "Timings are diagnostic, not correctness gates. See the [CI performance policy]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/ci-performance.md#budgets-and-review-decisions) for current budgets and attribution rules. [Full CI performance reports]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/ci-performance.yml) appear after completion. Look for run $GITHUB_RUN_ID, attempt $GITHUB_RUN_ATTEMPT."
             echo
             echo '| Job | Result | Test seconds |'
             echo '| --- | --- | ---: |'
