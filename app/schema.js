@@ -168,7 +168,7 @@ actions 中 equipment_id=null 代表独立动作，必须有 name 和 type；
 type 为 dumbbell（哑铃）、barbell（杠铃）、smith（史密斯）或 other（其他），
 不记录品牌、型号或变式。所有动作各有一个 muscle_tags 主力部位、可选 notes 和独立的 image。
 archived 仅用于停用的器械用法，仍保留 ID 和备注。
-gyms 为健身房，gym_equipment 关联健身房与实体器械，不关联独立动作。
+gyms 为健身房，gym_equipment 关联健身房与动作库器械（含内置 Generic Cable Station，ID 为 equipment-cable-station-unbranded），不关联独立动作。内置站不写入 equipment 表，关联仅表示场馆具备通用绳索，不代表同一台实体器械。
 data/catalog.json 可含 gym_order（version=1，ids 是个人排序后的场馆 ID）。
 未设置时按城市和名称排序；本字段只进入私人完整备份，不进入初始资源包。
 记录 ID 稳定且在对应表内唯一。image、cover_image 为 media/ 下原图的相对路径。

@@ -1,6 +1,6 @@
 import { momentPaths, momentPath, validateMoments } from './moment-model.js';
 import { validatePlans, emptyPlanPreference } from './plan-model.js';
-import { cableBuiltins, cableDirectory, cableOriginalBuiltins, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
+import { cableBuiltins, cableDirectory, cableOriginalBuiltins, catalogEquipment, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
 import { validateCardio } from './cardio-model.js';
 import { validWorkoutDate, validateWorkouts, workoutImages } from './workout-model.js';
 
@@ -313,9 +313,10 @@ export function validate(data, media) {
     }
   }
   check(covered.size === data.equipment.filter((e) => !isCableStation(e)).length, '每台器械至少需要一个动作');
+  const catalogIds = new Set(catalogEquipment(data).map(row => row.id));
   const pairs = new Set();
   for (const link of data.gym_equipment) {
-    check(isRecord(link) && gyms.has(link.gym_id) && equipment.has(link.equipment_id));
+    check(isRecord(link) && gyms.has(link.gym_id) && catalogIds.has(link.equipment_id));
     const key = link.gym_id + ':' + link.equipment_id;
     check(!pairs.has(key), '健身房关联重复');
     pairs.add(key);
@@ -346,8 +347,9 @@ export function upsert(items, row) {
 }
 
 function setLinks(data, anchor, id, other, selected) {
-  const primary = anchor === 'gym_id' ? data.gyms : data.equipment;
-  const targets = anchor === 'gym_id' ? data.equipment : data.gyms;
+  const equipment = catalogEquipment(data);
+  const primary = anchor === 'gym_id' ? data.gyms : equipment;
+  const targets = anchor === 'gym_id' ? equipment : data.gyms;
   const validTargets = new Set(targets.map((row) => row.id));
   check(primary.some((row) => row.id === id) && [...selected].every((target) => validTargets.has(target)));
   const kept = new Set();
@@ -382,6 +384,7 @@ export function remove(data, kind, id) {
     }
     data.gym_equipment = data.gym_equipment.filter((g) => g.gym_id !== id);
   } else if (kind === 'equipment') {
+    check(id !== genericCableStation.id, '通用绳索站由应用内置');
     data.equipment = data.equipment.filter((e) => e.id !== id);
     data.actions = data.actions.filter((a) => a.equipment_id !== id);
     data.gym_equipment = data.gym_equipment.filter((g) => g.equipment_id !== id);

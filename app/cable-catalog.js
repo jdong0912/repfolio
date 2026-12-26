@@ -58,7 +58,7 @@ export function cableDirectory(data) {
 }
 
 // Never infer ownership from labels, brands or gym links. The virtual Generic
-// station represents no particular installation and has no settings of its own.
+// station represents no particular installation and has no station-specific notes.
 export function cableNoteScopes(data, stationId, definitionId) {
   const station = data.cable_station_notes?.find(n =>
     n.equipment_id === stationId && n.definition_id === definitionId);
