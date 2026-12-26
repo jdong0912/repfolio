@@ -6,7 +6,7 @@ import { fixture } from './fixture.js';
 import { genericCableStation } from '../app/cable-catalog.js';
 
 export async function gymLinkFlow({ browser, options, open, openBackup, exportBackup, pick, saved, disconnect, connect }) {
-  const context = await testDevice(browser, options);
+  const context = await testDevice(browser, {...options, viewport:{width:440,height:956}});
   let restoreContext;
   const generic = genericCableStation.id;
   const inputSelector = 'input[name=selection]';
@@ -56,6 +56,7 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     });
     const page = await open(context);
     const seed = fixture(28);
+    seed.data.equipment[2].model = 'RX-22';
     seed.data.gyms.push(
       { id: 'g2', name: '第二测试馆', city: '市区', extension: 42 },
       { id: 'g3', name: '第三测试馆', city: '分区' }
@@ -98,6 +99,78 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await assertCatalogChoices('e0');
     assert.equal(await box(page, 'e0').locator('xpath=..').locator('.library-brand').textContent(), 'A');
     assert.equal(await clear().isVisible(), false);
+    const filters = () => panel(page).locator('.catalog-filters');
+    const filter = name => control(filters(), name);
+    const summary = () => panel(page).locator('.equipment-picker-summary');
+    const expectCounts = async (results, selected) => {
+      assert.equal(await panel(page).locator(inputSelector).count(), results);
+      assert.equal(await summary().first().locator('span').first().textContent(), results + ' 项');
+      await summary().getByText('已选 ' + selected + ' 项', {exact:true}).waitFor();
+    };
+    const choose = async (name, count) => {
+      const option = control(panel(page),name);
+      assert.equal(await option.getAttribute('aria-description'),count+' 项');
+      await option.tap();
+      await heading(page,'选择器械').waitFor();
+    };
+    await expectCounts(29,1);
+    const groupCounts=await panel(page).locator('.catalog-group-count').allTextContents();
+    assert.equal(groupCounts.reduce((sum,count)=>sum+Number(count),0),29);
+    assert.equal(await filters().locator('> div').count(),4);
+    // Narrow and target widths: filters, image/title, checkbox and result/selection labels fit.
+    for (const width of [320,440]) {
+      await page.setViewportSize({width,height:width===440?956:700});
+      await assertCatalogChoices('e0');
+      const fit = await filters().evaluate(bar=>{
+        const bounds=bar.getBoundingClientRect();
+        return [...bar.children].every(cell=> {
+          const r=cell.getBoundingClientRect();
+          return r.left>=bounds.left-1 && r.right<=bounds.right+1 && cell.scrollWidth<=cell.clientWidth+1;
+        });
+      });
+      assert(fit, 'Four filters must stay in their strip at narrow and target widths');
+      assert(await summary().evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+    }
+    await filter('类型').tap();
+    assert.equal(await control(panel(page),'全部类型').getAttribute('aria-description'),'29 项');
+    assert.equal(await control(panel(page),'器械').getAttribute('aria-description'),'28 项');
+    assert.equal(await control(panel(page),'哑铃').count(),0);
+    assert.equal(await control(panel(page),'杠铃').count(),0);
+    assert.equal(await control(panel(page),'史密斯').count(),0);
+    assert.equal(await control(panel(page),'其他').count(),0);
+    await choose('绳索',1);
+    await expectCounts(1,1);
+    await toggle(page,generic,true);
+    await filter('部位').tap();
+    await choose('肩',1);
+    await expectCounts(1,2);
+    await filter('健身房').tap();
+    await choose('第二测试馆 · 市区',0);
+    await expectCounts(0,2);
+    await panel(page).getByRole('heading',{name:'没有匹配的器械'}).waitFor();
+    await control(filters(),'清除健身房').tap();
+    await expectCounts(1,2);
+    await control(filters(),'清除类型').tap();
+    await expectCounts(8,2);
+    await filter('品牌').tap();
+    assert.equal(await control(panel(page),'A').getAttribute('aria-description'),'0 项');
+    await choose('B',7);
+    await expectCounts(7,2);
+    await control(summary(),'清空搜索和筛选').tap();
+    await expectCounts(29,2);
+    assert(await box(page,generic).isChecked(), 'Hidden selections survive across every facet and reset');
+    await toggle(page,generic,false);
+    await search.fill('ＲＸ－２２');
+    await expectCounts(1,1);
+    assert.equal(await box(page,'e2').count(),1);
+    await search.fill('测试器械0 对握');
+    await expectCounts(1,1);
+    assert.equal(await box(page,'e0').locator('xpath=..').locator('.sub').textContent(),'X · 对握');
+    await search.fill('面拉');
+    await expectCounts(1,1);
+    assert.match(await box(page,generic).locator('xpath=..').locator('.sub').textContent(),/面拉/);
+    await clear().tap();
+    await expectCounts(29,1);
     await search.tap();
     assert.equal(await search.evaluate((el) => parseInt(getComputedStyle(el).fontSize, 10)), 16);
     await page.evaluate(() => window.sampleLinkKeyboard(255));
@@ -121,7 +194,7 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
 
     await toggle(page, 'e21', true);
     await search.fill('徒手合成动作');
-    await panel(page).getByText('没有匹配的结果。').waitFor();
+    await panel(page).getByRole('heading',{name:'没有匹配的器械'}).waitFor();
     await panel(page).getByText('已选 3 项').waitFor();
     await search.press('Enter');
     await page.waitForFunction(() => !document.documentElement.style.getPropertyValue('--visible-bottom'));
@@ -149,7 +222,9 @@ export async function gymLinkFlow({ browser, options, open, openBackup, exportBa
     await toggle(page, 'e2', true);
     await panel(page).getByRole('searchbox').fill('测试器械21');
     await toggle(page, 'e21', true);
-    await panel(page).getByRole('searchbox').fill('Generic Cable Station');
+    await panel(page).getByRole('searchbox').fill('');
+    await filter('类型').tap();
+    await choose('绳索',1);
     await assertCatalogChoices(generic);
     await toggle(page, generic, true);
     await control(panel(page), '完成').tap();

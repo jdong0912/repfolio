@@ -908,6 +908,12 @@ dialog[aria-busy='true'] {
 .link-choice + .link-choice {
   border-block-start: 1px solid var(--line);
 }
+.equipment-picker-summary {
+  min-height: 40px;
+  gap: 6px;
+  font-weight: 550;
+  flex-wrap: wrap;
+}
 .link-choice-detail {
   display: block;
   color: var(--gray);

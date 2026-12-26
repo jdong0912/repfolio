@@ -1,13 +1,13 @@
 import { button, el, hint } from './ui.js';
 import { gymTitle, linkGyms, newId } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
-import { catalogSearch, catalogTools } from './list.js';
-import { catalogEntity } from './catalog-row.js';
+import { catalogSearch, catalogTools, mountCatalog } from './list.js';
+import { catalogEntity, catalogUsesLabel } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
 const normalize = (value) => value.normalize('NFKC').toLowerCase().trim();
 
-export function linkPicker(panel, { title, searchLabel, options, selected, empty, save, refresh, invoker, media }) {
+export function linkPicker(panel, { title, searchLabel, options, selected, empty, save, refresh, invoker, media, equipmentCatalog = null }) {
   const before = new Set(selected);
   const draft = new Set(before);
   const {search,erase,view}=catalogSearch(searchLabel);
@@ -18,15 +18,27 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
   search.setAttribute('autocorrect', 'off');
   search.spellcheck = false;
   search.enterKeyHint = 'search';
-  const count = hint('');
+  const count = equipmentCatalog ? el('span') : hint('');
+  const filters = equipmentCatalog ? el('div','catalog-filters') : null;
+  const summary = equipmentCatalog ? el('div','catalog-summary equipment-picker-summary',
+    el('span'), count, button('清空搜索和筛选')) : null;
   const choices = el('div', 'link-choices catalog-list');
-  const form = el('form', 'link-picker', catalogTools(view), count, choices);
+  const form = el('form', 'link-picker', catalogTools(view, filters), summary || count, choices);
+  if (equipmentCatalog) {
+    filters.setAttribute('aria-label', '筛选');
+    summary.firstElementChild.setAttribute('role', 'status');
+    count.setAttribute('role', 'status');
+  }
   form.id = 'link-picker-' + newId();
   const done = button('完成', null, 'link-picker-done');
   done.type = 'submit';
   done.setAttribute('form', form.id);
-  const back = panel.replace(title, form, done, invoker, { backdrop: 'picker', onLeave:urls.release });
-  const entries = options.map((item) => ({
+  let catalog;
+  const back = panel.replace(title, form, done, invoker, { backdrop: 'picker', onLeave:() => {
+    urls.release();
+    catalog?.release();
+  } });
+  const entries = (options ?? []).map((item) => ({
     ...item, keywords: normalize([item.label, item.detail, item.extra].filter(Boolean).join(' ')),
   }));
   let composing = false;
@@ -34,41 +46,44 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
   function showCount() {
     count.textContent = '已选 ' + draft.size + ' 项';
   }
+  function choice(option, media, urls) {
+    const {id}=option;
+    const box = el('input');
+    box.type = 'checkbox';
+    box.name = 'selection';
+    box.value = id;
+    box.checked = draft.has(id);
+    box.onchange = () => {
+      if (box.checked) draft.add(id);
+      else draft.delete(id);
+      showCount();
+    };
+    return el('label','check link-choice catalog-entity-row',...catalogEntity(option,media,urls),box);
+  }
   function showMatches() {
     const terms = normalize(search.value).split(/\s+/);
     const rows = entries.filter((item) => terms.every((term) => item.keywords.includes(term)));
     erase.hidden=!search.value;
-    choices.replaceChildren(...rows.map(option => {
-      const {id}=option;
-      const box = el('input');
-      box.type = 'checkbox';
-      box.name = 'selection';
-      box.value = id;
-      box.checked = draft.has(id);
-      box.onchange = () => {
-        if (box.checked) draft.add(id);
-        else draft.delete(id);
-        showCount();
-      };
-      return el('label','check link-choice catalog-entity-row',...catalogEntity(option,media,urls),box);
-    }));
+    choices.replaceChildren(...rows.map(option => choice(option, media, urls)));
     if (!rows.length) choices.append(hint(entries.length ? '没有匹配的结果。' : empty));
   }
   search.addEventListener('compositionstart', () => { composing = true; });
   search.addEventListener('compositionend', () => {
     composing = false;
-    showMatches();
+    if (!equipmentCatalog) showMatches();
   });
-  search.oninput = (event) => {
-    if (!composing && !event.isComposing) showMatches();
-  };
-  search.onkeydown = (event) => {
-    if (event.key === 'Enter' && !composing && !event.isComposing && event.keyCode !== 229) {
-      event.preventDefault();
-      search.blur();
-    }
-  };
-  erase.onclick=()=>{search.value='';showMatches();search.focus();};
+  if (!equipmentCatalog) {
+    search.oninput = (event) => {
+      if (!composing && !event.isComposing) showMatches();
+    };
+    search.onkeydown = (event) => {
+      if (event.key === 'Enter' && !composing && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        search.blur();
+      }
+    };
+    erase.onclick=()=>{search.value='';showMatches();search.focus();};
+  }
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (composing || done.disabled) return;
@@ -92,7 +107,18 @@ export function linkPicker(panel, { title, searchLabel, options, selected, empty
     }
   };
   showCount();
-  showMatches();
+  if (equipmentCatalog) {
+    catalog = mountCatalog({
+      current: equipmentCatalog, search, erase, filters, content:panel.dialog, rows:choices, summary,
+      groupHeadingTag:'h3', equipmentPartHeadings:true, rowCounts:true, equipmentPicker:true,
+      showRow(row, media, urls) {
+        return choice({
+          id:row.equipment.id, equipment:row.equipment, label:row.label,
+          detail:[row.equipment.model, catalogUsesLabel(row)].filter(Boolean).join(' · '),
+        }, media, urls);
+      },
+    });
+  } else showMatches();
 }
 
 export function equipmentGymAssociation(panel, { equipmentId, current, commitLinks, editable }) {

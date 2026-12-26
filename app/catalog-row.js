@@ -54,17 +54,20 @@ export function catalogThumb(row, media, urls) {
   return el('span', 'thumb', src ? image(src) : emptyGlyph());
 }
 
+// A list caption describes matching uses, not other uses of a multi-action machine.
+export function catalogUsesLabel(row) {
+  const variants = row.actions.map((action) => displayVariant(action.variant)).filter(Boolean);
+  return isCableStation(row.equipment) && variants.length > 3
+    ? variants.slice(0, 2).join(' / ') + ' 等 ' + variants.length + ' 个用法' : variants.join(' / ');
+}
+
 // Catalog rows show the equipment image, regardless of which use matched the filters.
 export function catalogRow(row, media, urls, open, mode = null) {
   const { equipment, actions, label } = row;
   const text = el('span', 'title', label);
   const caption = el('span', 'caption', text);
-  const variants = actions.map((a) => displayVariant(a.variant)).filter(Boolean);
-  if (variants.length && !row.directAction) {
-    const subtitle = isCableStation(equipment) && variants.length > 3
-      ? variants.slice(0, 2).join(' / ') + ' 等 ' + variants.length + ' 个用法' : variants.join(' / ');
-    caption.append(el('span', 'sub', subtitle));
-  }
+  const subtitle = catalogUsesLabel(row);
+  if (subtitle && !row.directAction) caption.append(el('span', 'sub', subtitle));
   const item = button(
     catalogThumb(row, media, urls),
     () => open(row),

@@ -1,7 +1,7 @@
 import { el, button, sheet } from './ui.js';
 import { query } from './query.js';
 import { gymDisplayOrder } from './gym-order.js';
-import { catalogTypes, catalogTypeOrder, parts, gymTitle } from './model.js';
+import { catalogTypes, catalogTypeOrder, equipmentTypes, parts, gymTitle } from './model.js';
 import { catalogGroupHeading, catalogDisplayRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 
@@ -26,10 +26,11 @@ export function catalogFilterIcon(name) {
 // One catalog browser drives both library inspection and workout selection.
 export function mountCatalog({
   current, search, filters, content, rows, summary, erase, showRow, selectOptions,
-  groupHeadingTag = 'h2', equipmentPartHeadings = false, rowCounts = false, scope = null, showGymFilter = true,
+  groupHeadingTag = 'h2', equipmentPartHeadings = false, rowCounts = false, scope = null, showGymFilter = true, equipmentPicker = false,
 }) {
   const urls = photoURLs();
   let value = {};
+  const matchingRows = (data, filters = value) => query(data, { ...filters, scope, equipmentPicker });
 
   function clear() {
     search.value = '';
@@ -38,7 +39,9 @@ export function mountCatalog({
   }
   function options(key) {
     const data = current().data;
-    if (key === 'type') return catalogTypeOrder.map(type => [type, catalogTypes[type]]);
+    if (key === 'type') return catalogTypeOrder
+      .filter(type => !equipmentPicker || equipmentTypes.includes(type))
+      .map(type => [type, catalogTypes[type]]);
     if (key === 'part') return Object.entries(parts);
     if (key === 'gym') return gymDisplayOrder(data).map((g) => [g.id, gymTitle(g)]);
     return [...new Set(data.equipment.map((e) => e.brand).filter(Boolean))]
@@ -50,6 +53,7 @@ export function mountCatalog({
     function pick(next) {
       value[key] = next;
       render();
+      if (equipmentPicker) filters.querySelector('[data-picker-facet=' + key + ']')?.focus({preventScroll:true});
     }
     if (selectOptions) {
       selectOptions(label, choices, value[key] || '', pick);
@@ -64,7 +68,7 @@ export function mountCatalog({
         item.replaceChildren(el('span', 'facet-label', name));
         // Only types partition the list. The other “all” choices just clear their filter.
         if (id || key === 'type') {
-          const count = query(current().data, { ...value, [key]: id, scope }).length;
+          const count = matchingRows(current().data, { ...value, [key]: id }).length;
           item.setAttribute('aria-description', count + ' 项');
           const number = el('span', 'facet-count', String(count));
           number.setAttribute('aria-hidden', 'true');
@@ -88,12 +92,14 @@ export function mountCatalog({
       const box = el('div', name ? 'selected' : '');
       const open = button(el('span', 'clip', name || label), () => select(key, label));
       open.setAttribute('aria-label', name ? label + '，' + name : label);
+      if (equipmentPicker) open.dataset.pickerFacet = key;
       if (name) {
         const remove = button(
           '×',
           () => {
             value[key] = '';
             render();
+            if (equipmentPicker) filters.querySelector('[data-picker-facet=' + key + ']')?.focus({preventScroll:true});
           },
           'reset'
         );
@@ -114,9 +120,11 @@ export function mountCatalog({
   }
   function display() {
     const { data, media } = current();
-    const result = query(data, { ...value, scope });
+    const result = matchingRows(data);
     const count = rowCounts ? result.length : result.reduce((n, r) => n + r.actions.length, 0);
-    summary.hidden = !Object.values(value).some(Boolean);
+    const filtered = Object.values(value).some(Boolean);
+    summary.hidden = !equipmentPicker && !filtered;
+    if (equipmentPicker) summary.lastElementChild.hidden = !filtered;
     summary.firstElementChild.textContent = count + (rowCounts ? ' 项' : ' 个动作');
     erase.hidden = !search.value;
     rows.replaceChildren();
@@ -125,7 +133,7 @@ export function mountCatalog({
         el(
           'section',
           'empty',
-          el('h2', '', '没有匹配的动作'),
+          el('h2', '', equipmentPicker ? '没有匹配的器械' : '没有匹配的动作'),
           button('清空搜索和筛选', clear, 'accent')
         )
       );
@@ -157,7 +165,7 @@ export function mountCatalog({
     value.text = search.value.trim();
     display();
     content.scrollTop = 0;
-  });
+  }, { preventSubmit: equipmentPicker });
   summary.lastElementChild.onclick = clear;
   search.disabled = false;
   render();
@@ -191,7 +199,7 @@ export function library({ current, detail, add }) {
   });
 }
 
-export function bindCatalogSearch(search, erase, searchChanged) {
+export function bindCatalogSearch(search, erase, searchChanged, { preventSubmit = false } = {}) {
   let composing = false;
   search.addEventListener('compositionstart', () => { composing = true; });
   search.addEventListener('compositionend', () => {
@@ -202,7 +210,10 @@ export function bindCatalogSearch(search, erase, searchChanged) {
     if (!composing && !e.isComposing) searchChanged();
   };
   search.onkeydown = (e) => {
-    if (e.key === 'Enter' && !composing && !e.isComposing && e.keyCode !== 229) search.blur();
+    if (e.key === 'Enter' && !composing && !e.isComposing && e.keyCode !== 229) {
+      if (preventSubmit) e.preventDefault();
+      search.blur();
+    }
   };
   erase.onclick = () => {
     search.value = '';

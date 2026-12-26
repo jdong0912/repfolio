@@ -1,5 +1,5 @@
 import { button, primaryCreate, el, hint, image, sheet, confirmChange, field, input, submit } from './ui.js';
-import { check, displayVariant, linkEquipment, newId, remove, upsert } from './model.js';
+import { check, linkEquipment, newId, remove, upsert } from './model.js';
 import { linkPicker } from './link-picker.js';
 import { photoField } from './photo-field.js';
 import { photoURLs } from './photos.js';
@@ -205,17 +205,11 @@ function gymDetail(id, options, resume) {
     const catalog = current().data;
     const byGym = new Set(catalog.gym_equipment.filter((link) => link.gym_id === id)
       .map((link) => link.equipment_id));
-    const options = query(catalog).filter((row) => row.equipment).map((row) => ({
-      id: row.equipment.id, equipment: row.equipment,
-      label: row.label,
-      detail: row.equipment.model,
-      extra: row.actions.map((action) => displayVariant(action.variant)).join(' '),
-    }));
     linkPicker(p, {
-      title: '选择器械', searchLabel: '搜索品牌、器械或型号', options,
-      selected: byGym, empty: '动作库还没有器械。可先到「动作库」添加。',
+      title: '选择器械', searchLabel: '搜索品牌、器械、型号或动作',
+      selected: byGym, equipmentCatalog: current,
       save: (selected) => commitLinks((draft) => linkEquipment(draft, id, selected)),
-      refresh: renderEquipment, invoker: manage, media:current().media,
+      refresh: renderEquipment, invoker: manage,
     });
   }, 'accent');
   manage.setAttribute('aria-label', '管理器械');
