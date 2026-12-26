@@ -118,23 +118,46 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
       assert.deepEqual(await p.locator('nav > :visible').allTextContents(),['训练','计划','动作库','健身房','历程','更多']);
       await btn(p,'动作库').tap();
       await resume(name).waitFor();
-      await p.clock.setFixedTime(new Date(stamp.getTime()+17000));
+      const libraryTime=new Date(stamp.getTime()+17000);
+      await p.clock.setFixedTime(libraryTime);
       await p.waitForFunction(()=>document.querySelector('.workout-mini-time').textContent==='52:20');
-      const fit=await mini.evaluate((bar)=>{
+      const measure=()=>mini.evaluate((bar)=>{
         const a=bar.getBoundingClientRect(), nav=bar.nextElementSibling.getBoundingClientRect();
         const contents=document.querySelector('#content').getBoundingClientRect();
         const title=bar.querySelector('.workout-mini-title');
-        const time=bar.querySelector('.workout-mini-time').getBoundingClientRect();
+        const clock=bar.querySelector('.workout-mini-time'), time=clock.getBoundingClientRect();
+        const arrow=bar.querySelector('svg').getBoundingClientRect();
         return {gap:nav.top-a.bottom,height:a.height,left:a.left,right:a.right,viewWidth:innerWidth,viewHeight:innerHeight,
           navBottom:nav.bottom, bodyBottom:contents.bottom,barTop:a.top, trimmed:title.scrollWidth>title.clientWidth,
+          clockFits:clock.scrollWidth<=clock.clientWidth && time.right<arrow.left && arrow.right<=a.right,
           textRight:title.getBoundingClientRect().right,timeLeft:time.left};
       });
+      const fit=await measure();
       assert(fit.height>=44 && fit.gap>=6 && fit.left>=0 && fit.right<=fit.viewWidth && fit.navBottom<fit.viewHeight);
       assert(fit.bodyBottom<=fit.barTop && fit.textRight<fit.timeLeft);
+      assert(fit.clockFits,'the elapsed value clears the return arrow');
       if(width===320) assert(fit.trimmed,'a long title ellipsizes before the elapsed value');
       if (process.env.REPFOLIO_MINI_SCREENSHOTS) {
         await p.locator('#message:empty').waitFor({state:'attached'});
         await p.screenshot({path:process.env.REPFOLIO_MINI_SCREENSHOTS+'/mini-library-'+browser.browserType().name()+'-'+width+'.png'});
+      }
+      if (width===320) {
+        // Reuse the long title at the design width, including the extra hour digit.
+        await p.setViewportSize({width:440,height:956});
+        await p.clock.setFixedTime(new Date(stamp.getTime()+3600000-fresh.elapsed_ms));
+        await p.waitForFunction(()=>document.querySelector('.workout-mini-time').textContent==='1:00:00');
+        const hour=await measure();
+        assert.equal(hour.left,hour.viewWidth-hour.right);
+        assert.equal(hour.right-hour.left,326);
+        assert.equal(hour.height,46);
+        assert.equal(hour.gap,8);
+        assert(hour.trimmed && hour.textRight<hour.timeLeft && hour.clockFits);
+        await p.keyboard.press('Tab');
+        await mini.focus();
+        assert(await mini.evaluate(n=>n.matches(':focus-visible') && getComputedStyle(n).outlineStyle==='none'),
+          'keyboard focus follows the shared button styling');
+        await p.clock.setFixedTime(libraryTime);
+        await p.setViewportSize({width,height});
       }
       const search=p.locator('#search');
       await search.focus();
