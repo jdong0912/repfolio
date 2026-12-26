@@ -718,26 +718,30 @@ dialog.workout-picker:modal {
   min-block-size: var(--workout-mini-height);
   margin: 0 auto var(--workout-mini-gap);
   padding-inline: 14px 12px;
-  border: 1px solid #e6ebf5;
+  border: 1px solid #e4e9f1;
   border-radius: 17px;
-  background: linear-gradient(115deg, #edf3ff, #f8faff);
+  background-color: #eff4fb;
+  background-image: linear-gradient(142deg in oklab, #deecfc, #fafcff 32%, #dfe7f2 61%, #fbfdff 92%, #dbe8fa);
   color: #1d273b;
-  box-shadow: 0 2px 8px #2436540b;
+  /* Keep the glass rim inside the button and the original shadow above the tabs. */
+  box-shadow: 0 2px 8px #2436540b, inset 0 0 1px 1px #fff,
+    inset 0 1px 2px #fff, inset 0 -4px 6px #445a7d20;
   text-align: start;
 }
 .workout-mini[hidden] { display: none; }
 .workout-mini:active { background: #edf2ff; }
-.workout-mini:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .workout-mini-dot {
-  inline-size: 7px; block-size: 7px; border-radius: 50%;
-  background: var(--blue); box-shadow: 0 0 0 3px #e4ecff;
+  inline-size: 8px; block-size: 8px; border-radius: 50%;
+  background-color: var(--blue);
+  background-image: radial-gradient(circle at 35% 20% in oklab, #96c4ff, var(--blue) 62%, #154ad1);
+  box-shadow: 0 0 0 4px #225af415;
 }
 .workout-mini-title {
   min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-weight: 640; font-size: .88rem;
 }
-.workout-mini-time { font-size: .81rem; font-weight: 650; color: #48566f; font-variant-numeric: tabular-nums; }
-.workout-mini svg { inline-size: 12px; block-size: 12px; color: #67748a; }
+.workout-mini-time { font-size: .875rem; font-weight: 650; color: #344965; font-variant-numeric: tabular-nums; }
+.workout-mini svg { inline-size: 12px; block-size: 12px; color: #5b6d87; stroke-width: 2.25; }
 #app:has(.workout-create[aria-expanded="true"]) .workout-mini { display: none; }
 :root:not([data-soft-keyboard]) #app:has(.workout-mini:not([hidden])):not(:has(.workout-create[aria-expanded="true"])) #message:not(:empty) {
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 70px + var(--workout-mini-height) + var(--workout-mini-gap));
