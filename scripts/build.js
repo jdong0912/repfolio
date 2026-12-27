@@ -1,6 +1,10 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
+// Both HIIT editions use the same URLs. Only one enters the app or its offline cache.
+const character = process.env.REPFOLIO_HIIT_CHARACTER ?? 'kou';
+if (!['kou', 'dang'].includes(character)) throw new Error('Expected HIIT character kou or dang');
+
 // Explicit allowlist: the runtime has no catalog inputs and cannot pick up local backups.
 const app = [
   'index.html',
@@ -97,7 +101,8 @@ function emit(name, contents) {
   writeFileSync('dist/' + name, contents);
 }
 for (const name of app) {
-  const source = readFileSync('app/' + name, 'utf8');
+  const folder = name.startsWith('hiit-') && name.endsWith('.svg') ? 'art/hiit/' + character + '/' : 'app/';
+  const source = readFileSync(folder + name, 'utf8');
   emit(name, name === 'zip-store.js' ? source.replace("from 'fflate'", "from './zip.js'") : source);
 }
 emit('zip.js', readFileSync('node_modules/fflate/esm/browser.js'));

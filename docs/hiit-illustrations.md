@@ -1,74 +1,84 @@
-# Repfolio HIIT illustrations
+# HIIT illustrations
 
-The HIIT directory has one ceramic robot with a bright blue shell. The drawing carries the exercise cue. The silver tile, rim, label, chevron and hit area belong to the existing catalog row.
+Repfolio has two independent sets of 17 illustrations. **Kou** (阿扣) is the default build. **Dang** (小铛) is the alternative. Both editions use the same exercise IDs, registry keys and asset URLs. The build ships one set. There is no per-user choice to store or migrate.
 
-<img src="../app/hiit-sprint.svg" width="150" alt="Sprint"> <img src="../app/hiit-ski-erg.svg" width="150" alt="SkiErg"> <img src="../app/hiit-kettlebell-russian-twist.svg" width="150" alt="Kettlebell Russian twist"> <img src="../app/hiit-wall-ball.svg" width="150" alt="Wall ball throw">
+## Model sheets
 
-## Draw for the list
+### A · Kou
 
-- Compose on a transparent 240 × 240 canvas. Five drawing units equal one CSS pixel in the 48 × 48 tile. The 15 px corner radius maps to a 75-unit radius on the canvas. Leave about 4 units or more between all paint and the curved edge, including toes, rails and the ends of shadows.
-- Let the long dimension span roughly 190–220 units. Use the silhouette and its centre of mass to balance the square. A horizontal plank needs open space above the back. A machine needs clear gaps in its frame.
-- Pick the instant that distinguishes this exercise from its closest neighbour. Block the head, hips, contact points and prop first. Check how the grip bears the load. Match the soles to the ground, pedals or footplates. Keep the load or landing surface clear of the face.
-- Prefer a three-quarter view with profile equipment. Most poses face right. Turn the helmet independently to follow the effort. A full figure is about four to five helmet heights tall. At unit scale the helmet spans about 63 units, the torso spans 68 units from shoulders to hips, and the upper and lower limbs use 41/38 and 56/54 units before foreshortening.
-- Paint the far side first, then the shell, then the near action. Change the order for a hand crossing a handle or a foot behind a wheel. The two mint eyes, single visible ear disc and white boot treads are the recognition cues. The ear disc repeats the three asymmetric faces of Repfolio's [Silver Ink mark](../scripts/icons.py). When the head faces left, counter the reflection on the ear disc so the mark still reads in the original direction. Keep the surface free of text, facial features beyond the visor and third-party branding.
-- Keep the kettlebell handle open around the hand. Use a broad orange panel, dark grip panels and four short stitches for a medicine ball. Rotate the complete ball with its seams and mark. Narrow crossing seams can read as a basketball.
-- Use one pair of tapered strokes for speed, a curve for a swing and an arrow only where direction matters. Reserve the smaller, lower-contrast earlier pose for the two phases of the burpee. Use shallow, nested blue-grey ellipses under contacts. Omit extra scenes, labels, blurred glows and borders around the artwork.
+<img src="../art/hiit/kou.svg" width="880" alt="Kou from the front, at three quarters, in profile, from behind, thinking and greeting">
 
-## Light and colour
+Kou listens with one hinge tilted down. Keep the wide tin lid, folded handle, two round side hinges and slightly off-centre smile. The front model is 744 units high, about **3.34 head heights**. The head including the hinges and tab measures about 379 × 223. Preserve the gap between a raised glove and the nearest hinge. Keep the cream service hatch low on the blue-grey body. Round boots have a separate cuff.
 
-Use rounded, overlapping shells with the main highlight near the upper left of each part. The near-side forearms, helmet and shins stay light. Keep the strong dark values on the visor and the equipment. The [editable palettes](../scripts/hiit_icons.py) define the exact stops. Character gradients use a local radial centre of 32% × 19% and radius of 92%. Equipment uses a linear gradient to 65% × 100%.
+### C · Dang
 
-| Paint | Role | Selected stops |
-| --- | --- | --- |
-| `ceramic` · `mist` | Near white armour and cooler far armour | `#FFFFFF` · `#E3F4FF` · `#96C7F4` |
-| `coat` · `lower` | Chest, upper arms, legs and shoes | `#89EFFF` · `#47C6FF` · `#1771DF` |
-| `glass` · `signal` | Curved inset visor and two vertical light capsules | `#0C2C5D` · `#091D43` · `#65FFF1` |
-| `port` · mint | Connectors, wrist and ankle bands | `#1664F9` · `#52EDD8` |
-| Ink · `alloy` | Handles, machine structure and fan blades | `#101F3F` · `#94B5D7` · `#294263` |
-| `lake` · `ball` | Kettlebells and medicine balls respectively | `#08C7C2` · `#FF7025` |
-| Sky · azure | Direction and secondary trails | `#408DFF` · `#72CCFF` |
+<img src="../art/hiit/dang.svg" width="880" alt="Dang from the front, at three quarters, in profile, from behind, shy and saluting">
+
+Dang wears the expression in the eyes and the tilt of the bell. The round face sits inside the rim. Keep the face free of a mouth and brows. One lever pivots at the crown. Let it lag the head turn. The front model is 697 units high, about **2.45 head heights**. The head including the lever measures about 327 × 284. Preserve the concertina neck, short shins and domed boots. Open up the knee angle where the cuff would hide the joint.
+
+These measurements describe the standing turnarounds. In a pose, foreshorten individual limb segments and set the contacts again for each build. Never stretch the finished drawing to fit the tile. The two six-view sheets are editable SVGs. The [character source](../scripts/hiit/characters.mjs) also produces a single view through `studio('dang', { model: true }).modelSheet('greet')`. Choose `front`, `turn`, `profile`, `back`, `think` or `greet`. Create a fresh studio for each file.
+
+## Paint and scale
+
+| Surface | Base | Light | Shadow |
+| --- | --- | --- | --- |
+| Kou · mist blue | `#86949D` | `#ABB6BC` | `#606C74` |
+| Kou · tin face | `#D1D1CF` | `#DDDDDA` | `#A2A3A4` |
+| Dang · fired clay | `#A48A80` | `#C3ABA0` | `#765F59` |
+| Dang · oat collar | `#CCBFB1` | `#DED5CA` | `#A99A8D` |
+| Limbs · putty | `#D2C7BB` | `#E0D7CB` | `#A79B91` |
+| Cast iron · jade | `#548982` | `#91B4AA` | `#345E5A` |
+| Medicine ball · leather | `#B67F54` | `#D7AC7D` | `#865942` |
+
+- Draw rounded, closed forms against transparency. Give each shell a small upper-left highlight and one lower shadow. Use warm carbon `#292727` for the contour and `#201F1F` for the eyes. Reserve dark solids for the eyes, joints, grips and soles.
+- The three offset chest vents echo Repfolio's [silver mark](../scripts/icons.py). Repeat them once on a cast bell, wooden box or stitched ball. Keep the handle aperture open. Use broad leather panels and short stitches on a medicine ball. Omit lettering and brands.
+- Give each motion one dominant direction. Use a short pair of tapered strokes for speed. When direction changes the reading, use a curved arrow in muted teal `#527F82`. Keep earlier phases in the quiet blue-grey range reserved for the burpee. Use shallow contact ellipses. Leave an airborne foot visibly clear of its shadow.
+- The 1000-unit square maps to **48 × 48 CSS px**, with a 15 px corner radius in the list. The corner radius in drawing space is 312.5. Allow about 20 units or more to the *curved* edge at the closest extremity, including speed marks and cast shadows. Keep the long side around 830–960 units. Give the large fan more air and let a long plank use the full width.
+- At DPR 3 the drawing spans **144 × 144 device pixels**. The main stroke grows from 3.25 model units on the reference sheet to 8.15 on the exercise, before the scene scale. Enlarge the eye ovals for the list. Hide fine screw slots. Keep the existing tile, rim, text, chevron and hit target in the app.
 
 ## Pose index
 
-| Asset | Stable key | Keep visible at 48 px |
-| --- | --- | --- |
-| <img src="../app/hiit-rower.svg" width="64" alt="划船机"> | `rower` | Long horizontal rail, low sliding seat, feet braced, cable to the front drum. |
-| <img src="../app/hiit-ski-erg.svg" width="64" alt="滑雪机"> | `ski-erg` | Tall tower, two high pulleys and two cables pulled down with a hip hinge. |
-| <img src="../app/hiit-bike.svg" width="64" alt="单车"> | `bike` | Torso low over a fixed loop handlebar, small solid flywheel. |
-| <img src="../app/hiit-assault-bike.svg" width="64" alt="Assault Bike"> | `assault-bike` | More upright, one arm pushing and one pulling, large exposed fan and wind curl. |
-| <img src="../app/hiit-sprint.svg" width="64" alt="冲刺"> | `sprint` | Drive knee high, opposite arm forward, rear leg extended, straight speed marks. |
-| <img src="../app/hiit-kettlebell-swing.svg" width="64" alt="壶铃摇摆"> | `kettlebell-swing` | Two hands reaching forward at chest height, bell travelling up from between the legs. |
-| <img src="../app/hiit-burpee-broad-jump.svg" width="64" alt="Burpee 跳远"> | `burpee-broad-jump` | Low push-up silhouette, then both feet travelling forward together into clear space. |
-| <img src="../app/hiit-ladder-drill.svg" width="64" alt="Ladder Drill"> | `ladder-drill` | Alternating foot heights inside a receding flat ladder. |
-| <img src="../app/hiit-wall-ball.svg" width="64" alt="药球投掷"> | `wall-ball` | Orange ball leaving raised hands for a high target. |
-| <img src="../app/hiit-single-arm-kettlebell-sit-up.svg" width="64" alt="壶铃单手仰卧起坐"> | `single-arm-kettlebell-sit-up` | Feet planted, trunk rising from the floor, one arm holding the bell high. |
-| <img src="../app/hiit-kettlebell-plank-pull-through.svg" width="64" alt="壶铃 Plank Pull-through"> | `kettlebell-plank-pull-through` | One hand planted, straight legs spread, bell drawn diagonally across the body. |
-| <img src="../app/hiit-kettlebell-russian-twist.svg" width="64" alt="壶铃俄罗斯转体"> | `kettlebell-russian-twist` | Both feet up, torso turned away from the knees, bell low beside one hip. |
-| <img src="../app/hiit-skater-jump.svg" width="64" alt="Skater Jump"> | `skater-jump` | One bent support leg, the other crossing behind, long lateral sweep. |
-| <img src="../app/hiit-farmers-walk.svg" width="64" alt="农夫行走"> | `farmers-walk` | Two dumbbells at the sides, heel strike with the trailing foot lifted. |
-| <img src="../app/hiit-box-jump.svg" width="64" alt="Box Jump"> | `box-jump` | Tucked knees, daylight beneath both shoes, visible top face of the raised box. |
-| <img src="../app/hiit-weighted-lunge.svg" width="64" alt="负重箭步蹲"> | `weighted-lunge` | Two shoulder-height dumbbells, front shin upright, rear knee near the ground. |
-| <img src="../app/hiit-medicine-ball-slam.svg" width="64" alt="药球砸地"> | `medicine-ball-slam` | Hip hinge, both arms driving down, orange ball at ground contact with impact ticks. |
+| Kou | Dang | Stable key | Decisive instant |
+| --- | --- | --- | --- |
+| <img src="../art/hiit/kou/hiit-rower.svg" width="64" alt="划船机"> | <img src="../art/hiit/dang/hiit-rower.svg" width="64" alt="划船机"> | `rower` | Keep the low seat on a long rail. Run a taut handle cable to the drum and brace the boots against the footplate. |
+| <img src="../art/hiit/kou/hiit-ski-erg.svg" width="64" alt="滑雪机"> | <img src="../art/hiit/dang/hiit-ski-erg.svg" width="64" alt="滑雪机"> | `ski-erg` | Hinge forward beneath two high pulleys. Separate the grips, keep the cables taut and leave the base fan clear. |
+| <img src="../art/hiit/kou/hiit-bike.svg" width="64" alt="单车"> | <img src="../art/hiit/dang/hiit-bike.svg" width="64" alt="单车"> | `bike` | Lean low over a fixed loop handlebar. Show a small solid flywheel and feet on opposite pedals. |
+| <img src="../art/hiit/kou/hiit-assault-bike.svg" width="64" alt="Assault Bike"> | <img src="../art/hiit/dang/hiit-assault-bike.svg" width="64" alt="Assault Bike"> | `assault-bike` | Sit taller. Stagger both push–pull handles, expose the large bladed fan and leave air above the wheel. |
+| <img src="../art/hiit/kou/hiit-sprint.svg" width="64" alt="冲刺"> | <img src="../art/hiit/dang/hiit-sprint.svg" width="64" alt="冲刺"> | `sprint` | Lift the driving knee, swing the opposite arm forward and leave daylight under both boots. |
+| <img src="../art/hiit/kou/hiit-kettlebell-swing.svg" width="64" alt="壶铃摇摆"> | <img src="../art/hiit/dang/hiit-kettlebell-swing.svg" width="64" alt="壶铃摇摆"> | `kettlebell-swing` | At the top of the swing the hips extend and both hands hold one bell out at chest height. |
+| <img src="../art/hiit/kou/hiit-burpee-broad-jump.svg" width="64" alt="Burpee 跳远"> | <img src="../art/hiit/dang/hiit-burpee-broad-jump.svg" width="64" alt="Burpee 跳远"> | `burpee-broad-jump` | A smaller, muted push-up precedes the main two-foot jump. Carry the feet forward across open ground. |
+| <img src="../art/hiit/kou/hiit-ladder-drill.svg" width="64" alt="Ladder Drill"> | <img src="../art/hiit/dang/hiit-ladder-drill.svg" width="64" alt="Ladder Drill"> | `ladder-drill` | Place the near foot between rungs. Lift the other knee above the receding flat ladder. |
+| <img src="../art/hiit/kou/hiit-wall-ball.svg" width="64" alt="药球投掷"> | <img src="../art/hiit/dang/hiit-wall-ball.svg" width="64" alt="药球投掷"> | `wall-ball` | The stitched ball has just left both hands and is still climbing toward a high target. |
+| <img src="../art/hiit/kou/hiit-single-arm-kettlebell-sit-up.svg" width="64" alt="壶铃单手仰卧起坐"> | <img src="../art/hiit/dang/hiit-single-arm-kettlebell-sit-up.svg" width="64" alt="壶铃单手仰卧起坐"> | `single-arm-kettlebell-sit-up` | Anchor both boots, roll the trunk up and stack the bell over one shoulder. Extend the free arm. |
+| <img src="../art/hiit/kou/hiit-kettlebell-plank-pull-through.svg" width="64" alt="壶铃 Plank Pull-through"> | <img src="../art/hiit/dang/hiit-kettlebell-plank-pull-through.svg" width="64" alt="壶铃 Plank Pull-through"> | `kettlebell-plank-pull-through` | Support on a palm and two separated toes. Reach below the chest and drag the bell across the floor. |
+| <img src="../art/hiit/kou/hiit-kettlebell-russian-twist.svg" width="64" alt="壶铃俄罗斯转体"> | <img src="../art/hiit/dang/hiit-kettlebell-russian-twist.svg" width="64" alt="壶铃俄罗斯转体"> | `kettlebell-russian-twist` | Balance on the seat with both heels up. Rotate away from the knees and bring the bell low beside one hip. |
+| <img src="../art/hiit/kou/hiit-skater-jump.svg" width="64" alt="Skater Jump"> | <img src="../art/hiit/dang/hiit-skater-jump.svg" width="64" alt="Skater Jump"> | `skater-jump` | Land on one bent leg, cross the free leg behind and sweep the arms across the body. |
+| <img src="../art/hiit/kou/hiit-farmers-walk.svg" width="64" alt="农夫行走"> | <img src="../art/hiit/dang/hiit-farmers-walk.svg" width="64" alt="农夫行走"> | `farmers-walk` | Keep one dumbbell down by each side, arms long and shoulders level. Show a stride and the lifted trailing foot. |
+| <img src="../art/hiit/kou/hiit-box-jump.svg" width="64" alt="Box Jump"> | <img src="../art/hiit/dang/hiit-box-jump.svg" width="64" alt="Box Jump"> | `box-jump` | Tuck both knees. Leave room between the soles and the top plane of the slotted wooden box. |
+| <img src="../art/hiit/kou/hiit-weighted-lunge.svg" width="64" alt="负重箭步蹲"> | <img src="../art/hiit/dang/hiit-weighted-lunge.svg" width="64" alt="负重箭步蹲"> | `weighted-lunge` | Rest the bar across the upper back. Keep the front shin upright and the back knee just off the floor. |
+| <img src="../art/hiit/kou/hiit-medicine-ball-slam.svg" width="64" alt="药球砸地"> | <img src="../art/hiit/dang/hiit-medicine-ball-slam.svg" width="64" alt="药球砸地"> | `medicine-ball-slam` | Hinge at the hip and drive the ball down with both arms. Set the bottom seam on the impact shadow. |
 
-## Edit and ship
+## Draw the next pose
 
-1. Edit [scripts/hiit_icons.py](../scripts/hiit_icons.py) with Python 3.8+ and the standard library. Each `draw_*` function is an independent, back-to-front composition. The SVG files also expose editable groups including `profile`, `shell`, `thigh` and `forearm`. Port vector-editor path changes back to the drawing function before regenerating.
-2. Position `body(shoulders, hips, head, angle, scale)`, `leg(hip, knee, ankle, shoe_angle)` and `arm(shoulder, elbow, wrist)` using projected joints. Coordinates increase right and down. Angles are clockwise degrees. Set `far=True` to cool a limb, `extended=True` for open fingers or `grip=False` to paint a separate hand over a handle. A final `save(key, transform(...))` adjusts the optical fit of the entire scene.
-3. For new artwork add a drawing function and call it from `main()`. Match the trusted preset key in [hiit-model.js](../app/hiit-model.js), explicitly list `hiit-<key>.svg` in [build.js](../scripts/build.js) and extend the key fixtures. Adding a new preset to existing directories is a separate [data contract](action-library.md). Artwork changes alone require no record edits or revision changes.
-4. Use only local paths, basic shapes, groups and internal gradient references. Omit scripts, event handlers, external links, fonts, embedded images, filters and user content. Paths are constructed exclusively from bundled preset keys. A stored photo wins. An unmatched key retains `/icon-hiit.svg`.
-5. Regenerate and check the versioned SVGs. The normal build ships them directly through the existing precache and cache versioning. Keep illustration-only padding in [hiit.css](../app/hiit.css).
+1. Block in the supports, endpoints of the load and direction of travel. Check the pose at 48 px next to its closest neighbour. Use three-quarter faces and profile machines so the action stays clear.
+2. Start from a related scene such as [sprint](../scripts/hiit/track.mjs) or [the swing](../scripts/hiit/bells.mjs). The [actor](../scripts/hiit/actor.mjs) takes a collar centre `top`, clockwise torso angle `lean`, shoulder and hip projection factors `spread` and `hipSpread`, a head centre `headAt` and an independent head angle `angle`. Positive x points right and positive y points down. Set `face.look` to shift both eyes together. Adjust the lever with `face.lever`.
+3. Paint the far arm and leg, chest, head, then the near action. Reorder these layers where limbs pass behind props. Each leg runs from hip through knee to `[soleX, soleY, rotation, facing, scale]`. Each arm runs from shoulder through elbow to the grip centre. Draw through the palm with `beforeHand` or use `hideHand` and close the glove after drawing a shared handle. Use [shared props](../scripts/hiit/props.mjs) for direction, shadows, weights and colour.
+4. Register the plate in the relevant drawing module and include it in [the library](../scripts/hiit/library.mjs). Tune each role's `[x, y, scale]` in [framing](../scripts/hiit/framing.mjs). The transform scales first, then translates the whole composition. Keep paths, ellipses, named groups and solid local paint only. Copy vector-editor changes back into the authoring module before regenerating.
+5. Match the trusted `icon_key` in [the registry](../app/hiit-model.js). For a new key, explicitly list `hiit-<key>.svg` in [the build](../scripts/build.js) and extend the key fixtures. A new preset has a separate [data contract](action-library.md). Artwork alone leaves preset revisions, names, personal photos and historical exports intact. A personal photo wins. An unmatched key uses `/icon-hiit.svg`.
+
+## Rebuild and verify
+
+The drawing tools use Node's standard library. The app build reads committed SVGs, hashes their bytes into the worker revision and precaches all 17 URLs. Only illustrations receive zero padding in [the HIIT view](../app/hiit.css).
 
 ```sh
-python3 scripts/hiit_icons.py
-python3 scripts/hiit_icons.py --check
+node scripts/hiit/export.mjs
+node scripts/hiit/export.mjs --check
+REPFOLIO_HIIT_CHARACTER=dang npm run build
+npm test
 npm run build
 npm test
-npm run test:browser
-ENGINE=webkit npm run test:browser
 ```
 
-## Review a change
+Use the [browser gates](ci-performance.md#local-reproduction-and-changes-to-the-roster) and a clean synthetic library at 440 × 956 CSS px, DPR 3. Compare WebKit top, end and search views with main at identical scroll positions. Inspect the actual 48 px render before zooming. Check 66 px rows, photo priority, unknown-key fallback and a cold offline restart in both engines.
 
-Use an isolated synthetic library at 440 × 956 CSS px, DPR 3. Compare the same WebKit list positions and search state against the base revision. Inspect the 48 px render before zooming in. Confirm 66 px rows, undisturbed labels, photo priority, unknown-key fallback and decoded icons after a cold offline restart in both engines.
-
-For recognition tests, crop the 144 × 144 device pixels directly from unobstructed list rows. Shuffle the crops, hide the name, key, filename and neighbours, and allow repeated answers. Record the exact prompt or choices, scorer, misses and any resampling. Keep automated scores separate from human observations. Never use personal photos, records or backups.
+For recognition checks, take the unobstructed 144 × 144 device pixels directly from list screenshots. Shuffle the crops and hide names, keys, filenames and neighbours. Allow repeated answers. Record the prompt, choices, misses and any resampling. Keep automated results separate from human observations. Exclude personal data, photos and backups from reviews and logs.

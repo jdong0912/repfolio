@@ -1,0 +1,1208 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3240" height="880" viewBox="0 0 3240 880" stroke-linejoin="round" stroke-linecap="round">
+  <g id="front" transform="translate(0 0)">
+    <g id="front-leg-far">
+      <g transform="translate(320 631) rotate(-17.9) scale(0.95 0.68)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(341 696) rotate(-12.45) scale(0.95 0.79)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="341" cy="696" rx="24.22" ry="24.22" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(341 696) scale(0.93 0.93)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+      </g>
+      <g transform="translate(361 821) scale(0.95 0.95)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="front-leg-near">
+      <g transform="translate(220 630) rotate(16.29) scale(0.96 0.68)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(201 695) rotate(9.01) scale(0.96 0.83)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="201" cy="695" rx="24.48" ry="24.48" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(201 695) scale(0.94 0.94)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+      <g transform="translate(184 824) scale(-0.96 0.96)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="front-upper-body" transform="translate(0 28)">
+      <g id="front-arm-far">
+        <ellipse cx="351" cy="429" rx="28" ry="28" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <ellipse cx="351" cy="429" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(351 429) rotate(-28.2) scale(0.92 0.78)">
+          <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+          <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+        </g>
+        <ellipse cx="388" cy="498" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(388 498) scale(0.88 0.88)">
+          <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+          <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+        </g>
+        <g transform="translate(388 498) rotate(-16.62) scale(1.03 0.7)">
+          <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+          <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+        </g>
+        <g transform="translate(388 498) rotate(-16.62) scale(1.03 0.7)">
+          <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+          <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+        </g>
+        <g transform="translate(408 565) rotate(-6) scale(-0.86 0.86)">
+          <path d="M-22-1Q-3-13 16-4C37 7 49 40 40 54Q28 67 17 47C12 67 32 74 20 86Q11 95-1 88C-15 92-30 84-34 77C-58 59-48 16-22-1Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-44 32Q-41 66-22 71Q-7 85 18 81L21 82Q14 94-1 86Q-17 90-33 75Q-47 66-44 32M17 40Q32 57 41 45C39 65 24 60 17 47Z" fill="#A79B91"/>
+          <path d="M17 48Q16 42 18 34 M0 88Q-11 79-12 63 M-24 81Q-31 75-32 61" fill="none" stroke="#292727" stroke-width="2.4"/>
+          <g transform="translate(-23 15) rotate(-55)">
+            <ellipse cx="0" cy="0" rx="10" ry="3" fill="#E0D7CB"/>
+          </g>
+        </g>
+      </g>
+      <g id="front-chassis" transform="translate(270 409)">
+        <path d="M-99 74Q12 54 98 73C113 99 117 135 110 157C95 233-10 253-74 209Q-133 167-99 74Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-97 82C-116 142-108 200-23 213Q57 229 96 186C50 259-164 246-97 82Z" fill="#765F59"/>
+        <path d="M-71 10C-48-12 41-14 68 9Q89 32 98 73Q22 56-99 74Q-84 27-71 10Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-50 2Q-28-9 45-1Q18 26-50 2" fill="#A99A8D"/>
+        <ellipse cx="-67" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-71.25 88.3q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="-67" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-71.25 185.29q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="67" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M62.75 88.3q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="67" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M62.75 185.29q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g id="front-chest-vents" transform="translate(26 37) rotate(-22) scale(0.99 0.99)">
+          <path d="M-14 -5V11" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+          <path d="M-14 -7V9" fill="none" stroke="#201F1F" stroke-width="6"/>
+          <path d="M0 -11V13" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+          <path d="M0 -13V11" fill="none" stroke="#201F1F" stroke-width="6"/>
+          <path d="M14 -6V10" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+          <path d="M14 -8V8" fill="none" stroke="#201F1F" stroke-width="6"/>
+        </g>
+      </g>
+      <g id="front-arm-near">
+        <ellipse cx="189" cy="429" rx="28" ry="28" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <ellipse cx="189" cy="429" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(189 429) rotate(28.2) scale(0.92 0.78)">
+          <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+          <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+        </g>
+        <ellipse cx="152" cy="498" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(152 498) scale(0.88 0.88)">
+          <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+          <g transform="translate(-10 -12) rotate(-32)">
+            <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+          </g>
+        </g>
+        <g transform="translate(152 498) rotate(16.62) scale(1.03 0.7)">
+          <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+          <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+        </g>
+        <g transform="translate(152 498) rotate(16.62) scale(1.03 0.7)">
+          <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+          <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+        </g>
+        <g transform="translate(132 565) rotate(6) scale(0.86 0.86)">
+          <path d="M-22-1Q-3-13 16-4C37 7 49 40 40 54Q28 67 17 47C12 67 32 74 20 86Q11 95-1 88C-15 92-30 84-34 77C-58 59-48 16-22-1Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-44 32Q-41 66-22 71Q-7 85 18 81L21 82Q14 94-1 86Q-17 90-33 75Q-47 66-44 32M17 40Q32 57 41 45C39 65 24 60 17 47Z" fill="#A79B91"/>
+          <path d="M17 48Q16 42 18 34 M0 88Q-11 79-12 63 M-24 81Q-31 75-32 61" fill="none" stroke="#292727" stroke-width="2.4"/>
+          <g transform="translate(-23 15) rotate(-55)">
+            <ellipse cx="0" cy="0" rx="10" ry="3" fill="#E0D7CB"/>
+          </g>
+        </g>
+      </g>
+      <g id="front-neck" transform="translate(268 404)">
+        <g transform="translate(0 0)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+        <g transform="translate(0 -15)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+        <g transform="translate(0 -30)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+      </g>
+      <g id="front-head" transform="translate(270 288)">
+        <g id="front-top-lever" transform="translate(0 -124)">
+          <path d="M-8 2L-8-30L7-31L9 2Z" fill="#504A45" stroke="#292727" stroke-width="3.25"/>
+          <ellipse cx="0" cy="3" rx="22" ry="7" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+          <g id="front-signal" transform="translate(-1 -30) rotate(-10)">
+            <path d="M10-13C31-11 59-19 73-19C95-19 98 14 76 15Q44 13 15 14C-9 25-23 12-19-5Q-13-24 10-13Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+            <path d="M-17 5C-3 23 6 9 18 9Q45 10 75 8Q83 8 87-3Q90 15 72 13Q45 11 15 12C0 22-14 16-17 5" fill="#A99A8D"/>
+            <ellipse cx="-2" cy="1" rx="7.2" ry="7.2" fill="#E2D7CB" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-7.18 1.36q3.24 7.2 10.01 0.86" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+        </g>
+        <g id="front-lining" transform="translate(0 0)">
+          <path d="M-163 40C-159-19 162-28 163 40C163 99-163 99-163 40Z" fill="#765F59" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-154 51C-112 0 110-12 157 48C165-18-149-27-154 51" fill="#504A45"/>
+        </g>
+        <g id="front-chin-shell" transform="translate(0 0)">
+          <path d="M-107-18C-127 4-126 59-98 78C-68 98 29 101 77 86C119 72 131 19 101-19Z" fill="#DED5CA" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-117 25Q-102 90-16 88Q57 95 96 73C83 93 3 101-74 86Q-115 75-117 25Z" fill="#A99A8D"/>
+          <path d="M-119 32Q-81 2 3 2Q90 0 119 29L112-18H-106Z" fill="#A99A8D"/>
+          <g id="front-features" transform="translate(0 43)">
+            <ellipse cx="-41" cy="0" rx="8.2" ry="17.4" fill="#201F1F"/>
+            <ellipse cx="41" cy="0" rx="8.2" ry="17.4" fill="#201F1F"/>
+          </g>
+        </g>
+        <g id="front-crown" transform="translate(0 0)">
+          <path d="M-163 41C-166 13-136 7-119-51C-87-146 70-147 116-54C142-2 167 13 163 41C119 -32-116 -33-163 41Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-149 20Q-130-3-116-43Q-95-114-11-119Q-83-109-102-51Q-112-13-149 20" fill="#90766E"/>
+          <g transform="translate(-51 -84) rotate(-36)">
+            <ellipse cx="0" cy="0" rx="28" ry="8.8" fill="#C3ABA0"/>
+          </g>
+          <g transform="translate(-104 -25) rotate(29)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+          <g transform="translate(104 -25) rotate(-35)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+          <path d="M160 35C117 -38-115 -38-159 35" fill="none" stroke="#765F59" stroke-width="3.8"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="turn" transform="translate(540 0)">
+    <g id="turn-leg-far">
+      <g transform="translate(313 631) rotate(-17.9) scale(0.95 0.68)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(334 696) rotate(-12.45) scale(0.95 0.79)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="334" cy="696" rx="24.22" ry="24.22" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(334 696) scale(0.93 0.93)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+      </g>
+      <g transform="translate(354 821) scale(0.95 0.95)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="turn-leg-near">
+      <g transform="translate(213 630) rotate(16.29) scale(0.96 0.68)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(194 695) rotate(9.01) scale(0.96 0.83)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="194" cy="695" rx="24.48" ry="24.48" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(194 695) scale(0.94 0.94)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+      <g transform="translate(177 824) scale(-0.96 0.96)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="turn-upper-body" transform="translate(0 28)">
+      <g id="turn-arm-far">
+        <ellipse cx="343" cy="428" rx="28" ry="28" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <ellipse cx="343" cy="428" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(343 428) rotate(-70.07) scale(0.92 0.97)">
+          <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+          <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+        </g>
+        <ellipse cx="434" cy="461" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(434 461) scale(0.88 0.88)">
+          <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+          <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+        </g>
+        <g transform="translate(434 461) rotate(24.26) scale(1.03 0.78)">
+          <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+          <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+        </g>
+        <g transform="translate(434 461) rotate(24.26) scale(1.03 0.78)">
+          <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+          <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+        </g>
+        <g transform="translate(402 532) rotate(33) scale(-0.86 0.86)">
+          <path d="M-23-3Q-5-16 14-9C39-5 47 22 33 35Q33 57 9 54Q0 61-18 53C-40 49-46 19-23-3Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-35 27Q-21 54 0 42Q27 51 35 26L31 36C31 49 17 55 9 52Q-22 65-35 27" fill="#A79B91"/>
+          <path d="M29 11Q20 29 33 35 M-26 42Q-13 49-16 33 M-3 52Q-12 45-9 39" fill="none" stroke="#292727" stroke-width="2.4"/>
+          <g transform="translate(-13 4) rotate(-32)">
+            <ellipse cx="0" cy="0" rx="10" ry="3.8" fill="#E0D7CB"/>
+          </g>
+        </g>
+      </g>
+      <g id="turn-chassis" transform="translate(263 409) rotate(-3)">
+        <path d="M-99 74Q12 54 98 73C113 99 117 135 110 157C95 233-10 253-74 209Q-133 167-99 74Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-97 82C-116 142-108 200-23 213Q57 229 96 186C50 259-164 246-97 82Z" fill="#765F59"/>
+        <path d="M-71 10C-48-12 41-14 68 9Q89 32 98 73Q22 56-99 74Q-84 27-71 10Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-50 2Q-28-9 45-1Q18 26-50 2" fill="#A99A8D"/>
+        <path d="M-67 73C-91 130-82 187-48 219" fill="none" stroke="#765F59" stroke-width="2.3"/>
+        <ellipse cx="-47" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-51.25 88.3q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="-47" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-51.25 185.29q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="80" cy="88" rx="4.72" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M76.6 88.3q2.12 5.9 6.56 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="80" cy="185" rx="4.72" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M76.6 185.29q2.12 5.9 6.56 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g id="turn-chest-vents" transform="translate(45 37) rotate(-22) scale(0.99 0.99)">
+          <path d="M-14 -5V11" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+          <path d="M-14 -7V9" fill="none" stroke="#201F1F" stroke-width="6"/>
+          <path d="M0 -11V13" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+          <path d="M0 -13V11" fill="none" stroke="#201F1F" stroke-width="6"/>
+          <path d="M14 -6V10" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+          <path d="M14 -8V8" fill="none" stroke="#201F1F" stroke-width="6"/>
+        </g>
+      </g>
+      <g id="turn-arm-near">
+        <ellipse cx="185" cy="433" rx="28" ry="28" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <ellipse cx="185" cy="433" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(185 433) rotate(72.65) scale(0.92 1.01)">
+          <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+          <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+        </g>
+        <ellipse cx="89" cy="463" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(89 463) scale(0.88 0.88)">
+          <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+          <g transform="translate(-10 -12) rotate(-32)">
+            <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+          </g>
+        </g>
+        <g transform="translate(89 463) rotate(-32.81) scale(1.03 0.9)">
+          <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+          <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+        </g>
+        <g transform="translate(89 463) rotate(-32.81) scale(1.03 0.9)">
+          <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+          <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+        </g>
+        <g transform="translate(138 539) rotate(-37) scale(0.86 0.86)">
+          <path d="M-23-3Q-5-16 14-9C39-5 47 22 33 35Q33 57 9 54Q0 61-18 53C-40 49-46 19-23-3Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-35 27Q-21 54 0 42Q27 51 35 26L31 36C31 49 17 55 9 52Q-22 65-35 27" fill="#A79B91"/>
+          <path d="M29 11Q20 29 33 35 M-26 42Q-13 49-16 33 M-3 52Q-12 45-9 39" fill="none" stroke="#292727" stroke-width="2.4"/>
+          <g transform="translate(-13 4) rotate(-32)">
+            <ellipse cx="0" cy="0" rx="10" ry="3.8" fill="#E0D7CB"/>
+          </g>
+        </g>
+      </g>
+      <g id="turn-neck" transform="translate(268 404) rotate(-4)">
+        <g transform="translate(0 0)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+        <g transform="translate(0 -15)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+        <g transform="translate(0 -30)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+      </g>
+      <g id="turn-head" transform="translate(271 288) rotate(-10)">
+        <g id="turn-top-lever" transform="translate(0 -124)">
+          <path d="M-8 2L-8-30L7-31L9 2Z" fill="#504A45" stroke="#292727" stroke-width="3.25"/>
+          <ellipse cx="0" cy="3" rx="22" ry="7" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+          <g id="turn-signal" transform="translate(-1 -30) rotate(-10)">
+            <path d="M10-13C31-11 59-19 73-19C95-19 98 14 76 15Q44 13 15 14C-9 25-23 12-19-5Q-13-24 10-13Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+            <path d="M-17 5C-3 23 6 9 18 9Q45 10 75 8Q83 8 87-3Q90 15 72 13Q45 11 15 12C0 22-14 16-17 5" fill="#A99A8D"/>
+            <ellipse cx="-2" cy="1" rx="7.2" ry="7.2" fill="#E2D7CB" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-7.18 1.36q3.24 7.2 10.01 0.86" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+        </g>
+        <g id="turn-lining" transform="translate(0 0)">
+          <path d="M-163 40C-159-19 162-28 163 40C163 99-163 99-163 40Z" fill="#765F59" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-154 51C-112 0 110-12 157 48C165-18-149-27-154 51" fill="#504A45"/>
+        </g>
+        <g id="turn-chin-shell" transform="translate(0 0)">
+          <path d="M-107-18C-127 4-126 59-98 78C-68 98 29 101 77 86C119 72 131 19 101-19Z" fill="#DED5CA" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-117 25Q-102 90-16 88Q57 95 96 73C83 93 3 101-74 86Q-115 75-117 25Z" fill="#A99A8D"/>
+          <g id="turn-cheek">
+            <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94C-78 89-95 51-72-14Z" fill="#CCBFB1"/>
+            <path d="M-14 94C-78 89-95 51-72-14" fill="none" stroke="#292727" stroke-width="2.1"/>
+            <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94" fill="none" stroke="#292727" stroke-width="3.3"/>
+          </g>
+          <path d="M-119 32Q-81 2 3 2Q90 0 119 29L112-18H-106Z" fill="#A99A8D"/>
+          <g id="turn-features" transform="translate(23 43)">
+            <ellipse cx="-41" cy="0" rx="8.2" ry="17.4" fill="#201F1F"/>
+            <ellipse cx="41" cy="0" rx="8.2" ry="17.4" fill="#201F1F"/>
+          </g>
+        </g>
+        <g id="turn-crown" transform="translate(0 0)">
+          <path d="M-163 41C-166 13-136 7-119-51C-87-146 70-147 116-54C142-2 167 13 163 41C119 -32-116 -33-163 41Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-149 20Q-130-3-116-43Q-95-114-11-119Q-83-109-102-51Q-112-13-149 20" fill="#90766E"/>
+          <g transform="translate(-51 -84) rotate(-36)">
+            <ellipse cx="0" cy="0" rx="28" ry="8.8" fill="#C3ABA0"/>
+          </g>
+          <path d="M-98-18Q-91-90-27-115" fill="none" stroke="#765F59" stroke-width="2"/>
+          <g transform="translate(-104 -25) rotate(29)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+          <g transform="translate(104 -25) rotate(-35)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+          <path d="M160 35C117 -38-115 -38-159 35" fill="none" stroke="#765F59" stroke-width="3.8"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="profile" transform="translate(1080 0)">
+    <g id="profile-leg-far">
+      <g transform="translate(282 631) rotate(-17.1) scale(0.95 0.68)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(302 696) rotate(-1.49) scale(0.95 0.77)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="302" cy="696" rx="24.22" ry="24.22" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(302 696) scale(0.93 0.93)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+      </g>
+      <g transform="translate(305 821) scale(0.95 0.95)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="profile-leg-near">
+      <g transform="translate(260 630) rotate(11.31) scale(0.96 0.66)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(247 695) rotate(9.69) scale(0.96 0.83)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="247" cy="695" rx="24.48" ry="24.48" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(247 695) scale(0.94 0.94)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+      <g transform="translate(231 824) scale(0.96 0.96)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="profile-upper-body" transform="translate(0 28)">
+      <g id="profile-chassis" transform="translate(270 409) scale(0.95 1)">
+        <path d="M-99 74Q12 54 98 73C113 99 117 135 110 157C95 233-10 253-74 209Q-133 167-99 74Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-97 82C-116 142-108 200-23 213Q57 229 96 186C50 259-164 246-97 82Z" fill="#765F59"/>
+        <path d="M-71 10C-48-12 41-14 68 9Q89 32 98 73Q22 56-99 74Q-84 27-71 10Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-50 2Q-28-9 45-1Q18 26-50 2" fill="#A99A8D"/>
+        <ellipse cx="68" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M63.75 88.3q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="68" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M63.75 185.29q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g id="profile-chest-vents" transform="translate(51 37) rotate(-22) scale(0.99 0.99)">
+          <path d="M-14 -5V11" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+          <path d="M-14 -7V9" fill="none" stroke="#201F1F" stroke-width="6"/>
+          <path d="M0 -11V13" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+          <path d="M0 -13V11" fill="none" stroke="#201F1F" stroke-width="6"/>
+          <path d="M14 -6V10" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+          <path d="M14 -8V8" fill="none" stroke="#201F1F" stroke-width="6"/>
+        </g>
+      </g>
+      <g id="profile-arm-near">
+        <ellipse cx="252" cy="429" rx="28" ry="28" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <ellipse cx="252" cy="429" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(252 429) rotate(4.97) scale(0.92 0.69)">
+          <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+          <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+        </g>
+        <ellipse cx="246" cy="498" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(246 498) scale(0.88 0.88)">
+          <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+          <g transform="translate(-10 -12) rotate(-32)">
+            <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+          </g>
+        </g>
+        <g transform="translate(246 498) rotate(-1.71) scale(1.03 0.67)">
+          <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+          <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+        </g>
+        <g transform="translate(246 498) rotate(-1.71) scale(1.03 0.67)">
+          <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+          <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+        </g>
+        <g transform="translate(248 565) rotate(6) scale(0.86 0.86)">
+          <path d="M-22-1Q-3-13 16-4C37 7 49 40 40 54Q28 67 17 47C12 67 32 74 20 86Q11 95-1 88C-15 92-30 84-34 77C-58 59-48 16-22-1Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-44 32Q-41 66-22 71Q-7 85 18 81L21 82Q14 94-1 86Q-17 90-33 75Q-47 66-44 32M17 40Q32 57 41 45C39 65 24 60 17 47Z" fill="#A79B91"/>
+          <path d="M17 48Q16 42 18 34 M0 88Q-11 79-12 63 M-24 81Q-31 75-32 61" fill="none" stroke="#292727" stroke-width="2.4"/>
+          <g transform="translate(-23 15) rotate(-55)">
+            <ellipse cx="0" cy="0" rx="10" ry="3" fill="#E0D7CB"/>
+          </g>
+        </g>
+      </g>
+      <g id="profile-neck" transform="translate(268 404)">
+        <g transform="translate(0 0)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+        <g transform="translate(0 -15)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+        <g transform="translate(0 -30)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+      </g>
+      <g id="profile-head" transform="translate(281 288)">
+        <g id="profile-top-lever" transform="translate(0 -124) scale(0.65 1)">
+          <path d="M-8 2L-8-30L7-31L9 2Z" fill="#504A45" stroke="#292727" stroke-width="3.25"/>
+          <ellipse cx="0" cy="3" rx="22" ry="7" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+          <g id="profile-signal" transform="translate(-1 -30) rotate(-10)">
+            <path d="M10-13C31-11 59-19 73-19C95-19 98 14 76 15Q44 13 15 14C-9 25-23 12-19-5Q-13-24 10-13Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+            <path d="M-17 5C-3 23 6 9 18 9Q45 10 75 8Q83 8 87-3Q90 15 72 13Q45 11 15 12C0 22-14 16-17 5" fill="#A99A8D"/>
+            <ellipse cx="-2" cy="1" rx="7.2" ry="7.2" fill="#E2D7CB" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-7.18 1.36q3.24 7.2 10.01 0.86" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+        </g>
+        <g id="profile-lining" transform="translate(0 0) scale(0.93 1)">
+          <path d="M-163 40C-159-19 162-28 163 40C163 99-163 99-163 40Z" fill="#765F59" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-154 51C-112 0 110-12 157 48C165-18-149-27-154 51" fill="#504A45"/>
+        </g>
+        <g id="profile-chin-shell" transform="translate(5 0) scale(0.94 1)">
+          <path d="M-107-18C-127 4-126 59-98 78C-68 98 29 101 77 86C119 72 131 19 101-19Z" fill="#DED5CA" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-117 25Q-102 90-16 88Q57 95 96 73C83 93 3 101-74 86Q-115 75-117 25Z" fill="#A99A8D"/>
+          <g id="profile-cheek">
+            <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94L71 86Q8 87 28 23Q32 14 44-10Z" fill="#CCBFB1"/>
+            <path d="M71 86Q8 87 28 23Q32 14 44-10" fill="none" stroke="#292727" stroke-width="2.1"/>
+            <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94" fill="none" stroke="#292727" stroke-width="3.3"/>
+            <path d="M-46 88Q-83 66-59-5" fill="none" stroke="#A99A8D" stroke-width="2.8"/>
+            <ellipse cx="-43" cy="49" rx="7" ry="7" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-48.04 49.35q3.15 7 9.73 0.84" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+          <path d="M-119 32Q-81 2 3 2Q90 0 119 29L112-18H-106Z" fill="#A99A8D"/>
+          <g id="profile-features" transform="translate(77 43)">
+            <ellipse cx="0" cy="0" rx="8.2" ry="17.4" fill="#201F1F"/>
+          </g>
+        </g>
+        <g id="profile-crown" transform="translate(0 0) scale(0.93 1)">
+          <path d="M-163 41C-166 13-136 7-119-51C-87-146 70-147 116-54C142-2 167 13 163 41C119 -32-116 -33-163 41Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-149 20Q-130-3-116-43Q-95-114-11-119Q-83-109-102-51Q-112-13-149 20" fill="#90766E"/>
+          <g transform="translate(-51 -84) rotate(-36)">
+            <ellipse cx="0" cy="0" rx="28" ry="8.8" fill="#C3ABA0"/>
+          </g>
+          <path d="M-28-19Q-40-84-8-117" fill="none" stroke="#765F59" stroke-width="2.2"/>
+          <g transform="translate(-70 -25) rotate(29)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+          <g transform="translate(90 -25) rotate(-35)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+          <path d="M160 35C117 -38-115 -38-159 35" fill="none" stroke="#765F59" stroke-width="3.8"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="back" transform="translate(1620 0)">
+    <g id="back-leg-far">
+      <g transform="translate(320 631) rotate(-17.9) scale(0.95 0.68)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(341 696) rotate(-12.45) scale(0.95 0.79)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="341" cy="696" rx="24.22" ry="24.22" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(341 696) scale(0.93 0.93)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+      </g>
+      <g transform="translate(361 821) scale(0.95 0.95)">
+        <path d="M-50-14L-40-94Q-25-107 26-101Q38-100 43-92L51-50Q69-44 71-17Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-53-17L-48-57Q-35-71 2-68L47-74Q54-54 65-50Q75-42 72-17Q11 1-53-17Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-51-18L-46-53Q-43-13 38-24L68-29L69-16Z" fill="#90766E"/>
+        <path d="M-12-80Q-1-76 11-81L13-45Q0-42-11-45Z" fill="#90766E" stroke="#292727" stroke-width="2.6"/>
+        <ellipse cx="0" cy="-58" rx="5" ry="5" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-3.6 -57.75q2.25 5 6.95 0.6" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <path d="M45-72Q36-52 47-18" fill="none" stroke="#765F59" stroke-width="2.4"/>
+        <path d="M-55-23Q-16-15 73-21L76-5Q27 2-55-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.25"/>
+      </g>
+    </g>
+    <g id="back-leg-near">
+      <g transform="translate(220 630) rotate(16.29) scale(0.96 0.68)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(201 695) rotate(9.01) scale(0.96 0.83)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="201" cy="695" rx="24.48" ry="24.48" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(201 695) scale(0.94 0.94)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+      <g transform="translate(184 824) scale(-0.96 0.96)">
+        <path d="M-50-14L-40-94Q-25-107 26-101Q38-100 43-92L51-50Q69-44 71-17Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-53-17L-48-57Q-35-71 2-68L47-74Q54-54 65-50Q75-42 72-17Q11 1-53-17Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-51-18L-46-53Q-43-13 38-24L68-29L69-16Z" fill="#90766E"/>
+        <path d="M-12-80Q-1-76 11-81L13-45Q0-42-11-45Z" fill="#90766E" stroke="#292727" stroke-width="2.6"/>
+        <ellipse cx="0" cy="-58" rx="5" ry="5" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-3.6 -57.75q2.25 5 6.95 0.6" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <path d="M45-72Q36-52 47-18" fill="none" stroke="#765F59" stroke-width="2.4"/>
+        <path d="M-55-23Q-16-15 73-21L76-5Q27 2-55-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.25"/>
+      </g>
+    </g>
+    <g id="back-upper-body" transform="translate(0 28)">
+      <g id="back-arm-far">
+        <ellipse cx="351" cy="429" rx="28" ry="28" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <ellipse cx="351" cy="429" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(351 429) rotate(-28.2) scale(0.92 0.78)">
+          <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+          <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+        </g>
+        <ellipse cx="388" cy="498" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(388 498) scale(0.88 0.88)">
+          <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+          <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+        </g>
+        <g transform="translate(388 498) rotate(-16.62) scale(1.03 0.7)">
+          <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+          <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+        </g>
+        <g transform="translate(388 498) rotate(-16.62) scale(1.03 0.7)">
+          <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+          <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+        </g>
+        <g transform="translate(408 565) rotate(-6) scale(-0.86 0.86)">
+          <path d="M-22-1Q-3-13 16-4C37 7 49 40 40 54Q28 67 17 47C12 67 32 74 20 86Q11 95-1 88C-15 92-30 84-34 77C-58 59-48 16-22-1Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-44 32Q-41 66-22 71Q-7 85 18 81L21 82Q14 94-1 86Q-17 90-33 75Q-47 66-44 32M17 40Q32 57 41 45C39 65 24 60 17 47Z" fill="#A79B91"/>
+          <path d="M17 48Q16 42 18 34 M0 88Q-11 79-12 63 M-24 81Q-31 75-32 61" fill="none" stroke="#292727" stroke-width="2.4"/>
+          <g transform="translate(-23 15) rotate(-55)">
+            <ellipse cx="0" cy="0" rx="10" ry="3" fill="#E0D7CB"/>
+          </g>
+        </g>
+      </g>
+      <g id="back-chassis" transform="translate(270 409)">
+        <path d="M-99 74Q12 54 98 73C113 99 117 135 110 157C95 233-10 253-74 209Q-133 167-99 74Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-97 82C-116 142-108 200-23 213Q57 229 96 186C50 259-164 246-97 82Z" fill="#765F59"/>
+        <path d="M-71 10C-48-12 41-14 68 9Q89 32 98 73Q22 56-99 74Q-84 27-71 10Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-50 2Q-28-9 45-1Q18 26-50 2" fill="#A99A8D"/>
+        <ellipse cx="-67" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-71.25 88.3q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="-67" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-71.25 185.29q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="67" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M62.75 88.3q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="67" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M62.75 185.29q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <ellipse cx="0" cy="130" rx="48" ry="46" fill="#90766E" stroke="#292727" stroke-width="2.7"/>
+        <path d="M-24 118H24" fill="none" stroke="#3F3D3B" stroke-width="4.4"/>
+        <path d="M-24 130H24" fill="none" stroke="#3F3D3B" stroke-width="4.4"/>
+        <path d="M-24 142H24" fill="none" stroke="#3F3D3B" stroke-width="4.4"/>
+      </g>
+      <g id="back-arm-near">
+        <ellipse cx="189" cy="429" rx="28" ry="28" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <ellipse cx="189" cy="429" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(189 429) rotate(28.2) scale(0.92 0.78)">
+          <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+          <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+        </g>
+        <ellipse cx="152" cy="498" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g transform="translate(152 498) scale(0.88 0.88)">
+          <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+          <g transform="translate(-10 -12) rotate(-32)">
+            <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+          </g>
+        </g>
+        <g transform="translate(152 498) rotate(16.62) scale(1.03 0.7)">
+          <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+          <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+        </g>
+        <g transform="translate(152 498) rotate(16.62) scale(1.03 0.7)">
+          <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+          <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+        </g>
+        <g transform="translate(132 565) rotate(6) scale(0.86 0.86)">
+          <path d="M-22-1Q-3-13 16-4C37 7 49 40 40 54Q28 67 17 47C12 67 32 74 20 86Q11 95-1 88C-15 92-30 84-34 77C-58 59-48 16-22-1Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-44 32Q-41 66-22 71Q-7 85 18 81L21 82Q14 94-1 86Q-17 90-33 75Q-47 66-44 32M17 40Q32 57 41 45C39 65 24 60 17 47Z" fill="#A79B91"/>
+          <path d="M17 48Q16 42 18 34 M0 88Q-11 79-12 63 M-24 81Q-31 75-32 61" fill="none" stroke="#292727" stroke-width="2.4"/>
+          <g transform="translate(-23 15) rotate(-55)">
+            <ellipse cx="0" cy="0" rx="10" ry="3" fill="#E0D7CB"/>
+          </g>
+        </g>
+      </g>
+      <g id="back-neck" transform="translate(268 404)">
+        <g transform="translate(0 0)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+        <g transform="translate(0 -15)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+        <g transform="translate(0 -30)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+        </g>
+      </g>
+      <g id="back-head" transform="translate(270 288)">
+        <g id="back-top-lever" transform="translate(0 -124) scale(-1 1)">
+          <path d="M-8 2L-8-30L7-31L9 2Z" fill="#504A45" stroke="#292727" stroke-width="3.25"/>
+          <ellipse cx="0" cy="3" rx="22" ry="7" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+          <g id="back-signal" transform="translate(-1 -30) rotate(-10)">
+            <path d="M10-13C31-11 59-19 73-19C95-19 98 14 76 15Q44 13 15 14C-9 25-23 12-19-5Q-13-24 10-13Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+            <path d="M-17 5C-3 23 6 9 18 9Q45 10 75 8Q83 8 87-3Q90 15 72 13Q45 11 15 12C0 22-14 16-17 5" fill="#A99A8D"/>
+            <ellipse cx="-2" cy="1" rx="7.2" ry="7.2" fill="#E2D7CB" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-7.18 1.36q3.24 7.2 10.01 0.86" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+        </g>
+        <g id="back-lining" transform="translate(0 0)">
+          <path d="M-163 40C-159-19 162-28 163 40C163 99-163 99-163 40Z" fill="#765F59" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-154 51C-112 0 110-12 157 48C165-18-149-27-154 51" fill="#504A45"/>
+        </g>
+        <g id="back-chin-shell" transform="translate(0 0)">
+          <path d="M-107-18C-127 4-126 59-98 78C-68 98 29 101 77 86C119 72 131 19 101-19Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-117 25Q-102 90-16 88Q57 95 96 73C83 93 3 101-74 86Q-115 75-117 25Z" fill="#A99A8D"/>
+          <path d="M-71-4Q-80 33-57 81M70-4Q80 33 57 81" fill="none" stroke="#A99A8D" stroke-width="2.4"/>
+          <ellipse cx="-44" cy="53" rx="6" ry="6" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+          <path d="M-48.32 53.3q2.7 6 8.34 0.72" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          <ellipse cx="44" cy="53" rx="6" ry="6" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+          <path d="M39.68 53.3q2.7 6 8.34 0.72" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          <path d="M-119 32Q-81 2 3 2Q90 0 119 29L112-18H-106Z" fill="#A99A8D"/>
+        </g>
+        <g id="back-crown" transform="translate(0 0)">
+          <path d="M-163 41C-166 13-136 7-119-51C-87-146 70-147 116-54C142-2 167 13 163 41C119 -32-116 -33-163 41Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-149 20Q-130-3-116-43Q-95-114-11-119Q-83-109-102-51Q-112-13-149 20" fill="#90766E"/>
+          <g transform="translate(-51 -84) rotate(-36)">
+            <ellipse cx="0" cy="0" rx="28" ry="8.8" fill="#C3ABA0"/>
+          </g>
+          <path d="M0-15V-118" fill="none" stroke="#765F59" stroke-width="2.5"/>
+          <g transform="translate(-104 -25) rotate(29)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+          <g transform="translate(104 -25) rotate(-35)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+            <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+          </g>
+          <path d="M160 35C117 -38-115 -38-159 35" fill="none" stroke="#765F59" stroke-width="3.8"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="think" transform="translate(2160 0)">
+    <g id="think-leg-far">
+      <g transform="translate(307 645) rotate(2.77) scale(0.98 0.62)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(304 707) rotate(-17.04) scale(0.98 0.65)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="304" cy="707" rx="24.99" ry="24.99" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(304 707) scale(0.96 0.96)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+      </g>
+      <g transform="translate(327 822) scale(0.98 0.98)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="think-leg-near">
+      <g transform="translate(234 645) rotate(-1.85) scale(0.98 0.62)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(236 707) rotate(17.04) scale(0.98 0.65)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="236" cy="707" rx="24.99" ry="24.99" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(236 707) scale(0.96 0.96)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+      <g transform="translate(213 824) scale(-0.98 0.98)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="think-chassis" transform="translate(270 447)">
+      <path d="M-99 74Q12 54 98 73C113 99 117 135 110 157C95 233-10 253-74 209Q-133 167-99 74Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+      <path d="M-97 82C-116 142-108 200-23 213Q57 229 96 186C50 259-164 246-97 82Z" fill="#765F59"/>
+      <path d="M-71 10C-48-12 41-14 68 9Q89 32 98 73Q22 56-99 74Q-84 27-71 10Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+      <path d="M-50 2Q-28-9 45-1Q18 26-50 2" fill="#A99A8D"/>
+      <ellipse cx="-67" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+      <path d="M-71.25 88.3q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+      <ellipse cx="-67" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+      <path d="M-71.25 185.29q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+      <ellipse cx="67" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+      <path d="M62.75 88.3q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+      <ellipse cx="67" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+      <path d="M62.75 185.29q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+      <g id="think-chest-vents" transform="translate(26 37) rotate(-22) scale(0.99 0.99)">
+        <path d="M-14 -5V11" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+        <path d="M-14 -7V9" fill="none" stroke="#201F1F" stroke-width="6"/>
+        <path d="M0 -11V13" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+        <path d="M0 -13V11" fill="none" stroke="#201F1F" stroke-width="6"/>
+        <path d="M14 -6V10" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+        <path d="M14 -8V8" fill="none" stroke="#201F1F" stroke-width="6"/>
+      </g>
+    </g>
+    <g id="think-arm-near">
+      <ellipse cx="191" cy="470" rx="28" ry="28" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+      <ellipse cx="191" cy="470" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(191 470) rotate(1.61) scale(0.92 0.71)">
+        <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+        <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="189" cy="541" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(189 541) scale(0.88 0.88)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+      <g transform="translate(189 541) rotate(-28.2) scale(1.03 0.78)">
+        <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+        <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+      </g>
+      <g transform="translate(189 541) rotate(-28.2) scale(1.03 0.78)">
+        <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+        <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+      </g>
+      <g transform="translate(226 610) rotate(-23) scale(0.86 0.86)">
+        <path d="M-23-3Q-5-16 14-9C39-5 47 22 33 35Q33 57 9 54Q0 61-18 53C-40 49-46 19-23-3Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-35 27Q-21 54 0 42Q27 51 35 26L31 36C31 49 17 55 9 52Q-22 65-35 27" fill="#A79B91"/>
+        <path d="M29 11Q20 29 33 35 M-26 42Q-13 49-16 33 M-3 52Q-12 45-9 39" fill="none" stroke="#292727" stroke-width="2.4"/>
+        <g transform="translate(-13 4) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="10" ry="3.8" fill="#E0D7CB"/>
+        </g>
+      </g>
+    </g>
+    <g id="think-arm-far">
+      <ellipse cx="349" cy="470" rx="28" ry="28" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+      <ellipse cx="349" cy="470" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(349 470) rotate(-1.61) scale(0.92 0.71)">
+        <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+        <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="351" cy="541" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(351 541) scale(0.88 0.88)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+      </g>
+      <g transform="translate(351 541) rotate(28.2) scale(1.03 0.78)">
+        <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+        <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+      </g>
+      <g transform="translate(351 541) rotate(28.2) scale(1.03 0.78)">
+        <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+        <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+      </g>
+      <g transform="translate(314 610) rotate(23) scale(-0.86 0.86)">
+        <path d="M-23-3Q-5-16 14-9C39-5 47 22 33 35Q33 57 9 54Q0 61-18 53C-40 49-46 19-23-3Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-35 27Q-21 54 0 42Q27 51 35 26L31 36C31 49 17 55 9 52Q-22 65-35 27" fill="#A79B91"/>
+        <path d="M29 11Q20 29 33 35 M-26 42Q-13 49-16 33 M-3 52Q-12 45-9 39" fill="none" stroke="#292727" stroke-width="2.4"/>
+        <g transform="translate(-13 4) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="10" ry="3.8" fill="#E0D7CB"/>
+        </g>
+      </g>
+    </g>
+    <g id="think-neck" transform="translate(270 444)">
+      <g transform="translate(0 0)">
+        <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+        <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+      </g>
+      <g transform="translate(0 -15)">
+        <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+        <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+      </g>
+      <g transform="translate(0 -30)">
+        <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+        <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+      </g>
+    </g>
+    <g id="think-head" transform="translate(270 337) rotate(-1)">
+      <g id="think-top-lever" transform="translate(0 -124)">
+        <path d="M-8 2L-8-30L7-31L9 2Z" fill="#504A45" stroke="#292727" stroke-width="3.25"/>
+        <ellipse cx="0" cy="3" rx="22" ry="7" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g id="think-signal" transform="translate(-1 -30) rotate(7)">
+          <path d="M10-13C31-11 59-19 73-19C95-19 98 14 76 15Q44 13 15 14C-9 25-23 12-19-5Q-13-24 10-13Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-17 5C-3 23 6 9 18 9Q45 10 75 8Q83 8 87-3Q90 15 72 13Q45 11 15 12C0 22-14 16-17 5" fill="#A99A8D"/>
+          <ellipse cx="-2" cy="1" rx="7.2" ry="7.2" fill="#E2D7CB" stroke="#292727" stroke-width="2.25"/>
+          <path d="M-7.18 1.36q3.24 7.2 10.01 0.86" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        </g>
+      </g>
+      <g id="think-lining" transform="translate(0 0)">
+        <path d="M-163 40C-159-19 162-28 163 40C163 99-163 99-163 40Z" fill="#765F59" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-154 51C-112 0 110-12 157 48C165-18-149-27-154 51" fill="#504A45"/>
+      </g>
+      <g id="think-chin-shell" transform="translate(0 0)">
+        <path d="M-107-18C-127 4-126 59-98 78C-68 98 29 101 77 86C119 72 131 19 101-19Z" fill="#DED5CA" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-117 25Q-102 90-16 88Q57 95 96 73C83 93 3 101-74 86Q-115 75-117 25Z" fill="#A99A8D"/>
+        <path d="M-118 29Q-1 5 119 29Q113-20 101-22L-104-28Z" fill="#A99A8D"/>
+        <g id="think-features" transform="translate(0 57)">
+          <ellipse cx="-41" cy="0" rx="8.2" ry="17.4" fill="#201F1F"/>
+          <ellipse cx="41" cy="0" rx="8.2" ry="17.4" fill="#201F1F"/>
+        </g>
+      </g>
+      <g id="think-crown" transform="translate(0 0)">
+        <path d="M-163 41C-166 13-136 7-119-51C-87-146 70-147 116-54C142-2 167 13 163 41C119 -14-116 -15-163 41Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-149 20Q-130-3-116-43Q-95-114-11-119Q-83-109-102-51Q-112-13-149 20" fill="#90766E"/>
+        <g transform="translate(-51 -84) rotate(-36)">
+          <ellipse cx="0" cy="0" rx="28" ry="8.8" fill="#C3ABA0"/>
+        </g>
+        <g transform="translate(-104 -25) rotate(29)">
+          <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+          <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        </g>
+        <g transform="translate(104 -25) rotate(-35)">
+          <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+          <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        </g>
+        <path d="M160 35C117 -20-115 -20-159 35" fill="none" stroke="#765F59" stroke-width="3.8"/>
+      </g>
+    </g>
+  </g>
+  <g id="greet" transform="translate(2700 0)">
+    <g id="greet-leg-far">
+      <g transform="translate(325 628) rotate(-26.57) scale(0.95 0.72)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(357 692) rotate(-5.79) scale(0.95 0.69)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="357" cy="692" rx="24.35" ry="24.35" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(357 692) scale(0.94 0.94)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+      </g>
+      <g transform="translate(366 824) scale(0.95 0.95)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="greet-leg-near">
+      <g transform="translate(233 620) rotate(20.46) scale(0.99 0.72)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+      <g transform="translate(208 687) rotate(17.39) scale(0.97 0.87)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="208" cy="687" rx="24.5" ry="24.5" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(208 687) scale(0.94 0.94)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+      <g transform="translate(170 810) rotate(-9) scale(-0.96 0.96)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+        <path d="M-33.87 -72.66q2.42 6.8 7.47 0.82" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="3.3"/>
+      </g>
+    </g>
+    <g id="greet-arm-far">
+      <ellipse cx="363" cy="443" rx="29" ry="29" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(363 443) rotate(-42.18) scale(1 0.86)">
+        <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+        <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="421" cy="507" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(421 507) scale(0.88 0.88)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <path d="M-8-24C11-22 14 19-8 24" fill="none" stroke="#3F3D3B" stroke-width="2.4"/>
+      </g>
+      <g transform="translate(421 507) rotate(41.52) scale(1 0.81)">
+        <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+        <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+      </g>
+      <g transform="translate(421 507) rotate(41.52) scale(1 0.81)">
+        <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+        <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+      </g>
+      <g transform="translate(367 568) rotate(36) scale(-0.86 0.86)">
+        <path d="M-23-3Q-5-16 14-9C39-5 47 22 33 35Q33 57 9 54Q0 61-18 53C-40 49-46 19-23-3Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-35 27Q-21 54 0 42Q27 51 35 26L31 36C31 49 17 55 9 52Q-22 65-35 27" fill="#A79B91"/>
+        <path d="M29 11Q20 29 33 35 M-26 42Q-13 49-16 33 M-3 52Q-12 45-9 39" fill="none" stroke="#292727" stroke-width="2.4"/>
+        <g transform="translate(-13 4) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="10" ry="3.8" fill="#E0D7CB"/>
+        </g>
+      </g>
+    </g>
+    <g id="greet-chassis" transform="translate(268 429) rotate(-8)">
+      <path d="M-99 74Q12 54 98 73C113 99 117 135 110 157C95 233-10 253-74 209Q-133 167-99 74Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+      <path d="M-97 82C-116 142-108 200-23 213Q57 229 96 186C50 259-164 246-97 82Z" fill="#765F59"/>
+      <path d="M-71 10C-48-12 41-14 68 9Q89 32 98 73Q22 56-99 74Q-84 27-71 10Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+      <path d="M-50 2Q-28-9 45-1Q18 26-50 2" fill="#A99A8D"/>
+      <path d="M-67 73C-91 130-82 187-48 219" fill="none" stroke="#765F59" stroke-width="2.3"/>
+      <ellipse cx="-47" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+      <path d="M-51.25 88.3q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+      <ellipse cx="-47" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+      <path d="M-51.25 185.29q2.66 5.9 8.2 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+      <ellipse cx="80" cy="88" rx="4.72" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+      <path d="M76.6 88.3q2.12 5.9 6.56 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+      <ellipse cx="80" cy="185" rx="4.72" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="2.25"/>
+      <path d="M76.6 185.29q2.12 5.9 6.56 0.71" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+      <g id="greet-chest-vents" transform="translate(45 37) rotate(-22) scale(0.99 0.99)">
+        <path d="M-14 -5V11" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+        <path d="M-14 -7V9" fill="none" stroke="#201F1F" stroke-width="6"/>
+        <path d="M0 -11V13" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+        <path d="M0 -13V11" fill="none" stroke="#201F1F" stroke-width="6"/>
+        <path d="M14 -6V10" fill="none" stroke="#E0D7CB" stroke-width="5.7"/>
+        <path d="M14 -8V8" fill="none" stroke="#201F1F" stroke-width="6"/>
+      </g>
+    </g>
+    <g id="greet-neck" transform="translate(270 429) rotate(-8)">
+      <g transform="translate(0 0)">
+        <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+        <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+      </g>
+      <g transform="translate(0 -15)">
+        <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+        <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+      </g>
+      <g transform="translate(0 -30)">
+        <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="3"/>
+        <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="2.3"/>
+      </g>
+    </g>
+    <g id="greet-head" transform="translate(273 305) rotate(-14)">
+      <g id="greet-top-lever" transform="translate(0 -124)">
+        <path d="M-8 2L-8-30L7-31L9 2Z" fill="#504A45" stroke="#292727" stroke-width="3.25"/>
+        <ellipse cx="0" cy="3" rx="22" ry="7" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+        <g id="greet-signal" transform="translate(-1 -30) rotate(-24)">
+          <path d="M10-13C31-11 59-19 73-19C95-19 98 14 76 15Q44 13 15 14C-9 25-23 12-19-5Q-13-24 10-13Z" fill="#CCBFB1" stroke="#292727" stroke-width="3.25"/>
+          <path d="M-17 5C-3 23 6 9 18 9Q45 10 75 8Q83 8 87-3Q90 15 72 13Q45 11 15 12C0 22-14 16-17 5" fill="#A99A8D"/>
+          <ellipse cx="-2" cy="1" rx="7.2" ry="7.2" fill="#E2D7CB" stroke="#292727" stroke-width="2.25"/>
+          <path d="M-7.18 1.36q3.24 7.2 10.01 0.86" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        </g>
+      </g>
+      <g id="greet-lining" transform="translate(0 0)">
+        <path d="M-163 40C-159-19 162-28 163 40C163 99-163 99-163 40Z" fill="#765F59" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-154 51C-112 0 110-12 157 48C165-18-149-27-154 51" fill="#504A45"/>
+      </g>
+      <g id="greet-chin-shell" transform="translate(0 0)">
+        <path d="M-107-18C-127 4-126 59-98 78C-68 98 29 101 77 86C119 72 131 19 101-19Z" fill="#DED5CA" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-117 25Q-102 90-16 88Q57 95 96 73C83 93 3 101-74 86Q-115 75-117 25Z" fill="#A99A8D"/>
+        <g id="greet-cheek">
+          <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94C-78 89-95 51-72-14Z" fill="#CCBFB1"/>
+          <path d="M-14 94C-78 89-95 51-72-14" fill="none" stroke="#292727" stroke-width="2.1"/>
+          <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94" fill="none" stroke="#292727" stroke-width="3.3"/>
+        </g>
+        <path d="M-119 32Q-81 2 3 2Q90 0 119 29L112-18H-106Z" fill="#A99A8D"/>
+        <g id="greet-features" transform="translate(23 38)">
+          <ellipse cx="-41" cy="0" rx="8.2" ry="17.4" fill="#201F1F"/>
+          <ellipse cx="41" cy="0" rx="8.2" ry="17.4" fill="#201F1F"/>
+        </g>
+      </g>
+      <g id="greet-crown" transform="translate(0 0)">
+        <path d="M-163 41C-166 13-136 7-119-51C-87-146 70-147 116-54C142-2 167 13 163 41C119 -32-116 -33-163 41Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-149 20Q-130-3-116-43Q-95-114-11-119Q-83-109-102-51Q-112-13-149 20" fill="#90766E"/>
+        <g transform="translate(-51 -84) rotate(-36)">
+          <ellipse cx="0" cy="0" rx="28" ry="8.8" fill="#C3ABA0"/>
+        </g>
+        <path d="M-98-18Q-91-90-27-115" fill="none" stroke="#765F59" stroke-width="2"/>
+        <g transform="translate(-104 -25) rotate(29)">
+          <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+          <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        </g>
+        <g transform="translate(104 -25) rotate(-35)">
+          <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="2.25"/>
+          <path d="M-4.42 0.42q2.76 8.3 8.54 1" fill="none" stroke="#A79B91" stroke-width="1.7"/>
+        </g>
+        <path d="M160 35C117 -38-115 -38-159 35" fill="none" stroke="#765F59" stroke-width="3.8"/>
+      </g>
+    </g>
+    <g id="greet-arm-near">
+      <ellipse cx="195" cy="468" rx="29" ry="29" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+      <ellipse cx="195" cy="468" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(195 468) rotate(65.1) scale(0.95 0.93)">
+        <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+        <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+      </g>
+      <ellipse cx="111" cy="507" rx="24" ry="24" fill="#595552" stroke="#292727" stroke-width="3.25"/>
+      <g transform="translate(111 507) scale(0.92 0.92)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+      <g transform="translate(111 507) rotate(172.36) scale(1.07 0.83)">
+        <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="3.25"/>
+        <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+        <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+      </g>
+      <g transform="translate(111 507) rotate(172.36) scale(1.07 0.83)">
+        <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="2.3"/>
+        <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="3"/>
+      </g>
+      <g id="greet-tip-the-brim" transform="translate(100 425) rotate(-9)">
+        <path d="M-22-4C-32-24-10-69 35-70C60-70 76-60 69-48Q64-41 40-48C55-41 55-23 44-16C42-5 29-3 17-1Q-2 11-22-4Z" fill="#D2C7BB" stroke="#292727" stroke-width="3.25"/>
+        <path d="M-22-21Q-1 6 14-13Q35-8 50-30Q48-10 23-6Q-19 17-22-21M21-48Q35-56 50-52Q61-47 68-55Q67-41 42-51Q31-54 21-48" fill="#A79B91"/>
+        <path d="M41-48Q34-52 23-47M44-16Q32-14 32-31M17-1Q25-8 20-19" fill="none" stroke="#292727" stroke-width="2.8"/>
+        <g transform="translate(-1 -37) rotate(-49)">
+          <ellipse cx="0" cy="0" rx="12" ry="4" fill="#E0D7CB"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

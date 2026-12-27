@@ -1,0 +1,20 @@
+// Final optical registration [x, y, magnification] on a 1000-unit square.
+export const framing = {
+  rower: { kou: [54, 89, 1.07], dang: [44, 65, 1.14] },
+  'ski-erg': { kou: [32, 159, 0.9], dang: [30, 187, 0.93] },
+  bike: { kou: [57, -3, 1.11], dang: [81, 94, 1.06] },
+  'assault-bike': { kou: [62, 56, 1.01], dang: [71, 112, 1.01] },
+  sprint: { kou: [68, -11, 1.33], dang: [37, 58, 1.31] },
+  'kettlebell-swing': { kou: [87, 40, 1.19], dang: [72, 144, 1.19] },
+  'burpee-broad-jump': { kou: [158, 47, 1.03], dang: [177, 101, 0.99] },
+  'ladder-drill': { kou: [151, 1, 1.07], dang: [138, 98, 1.08] },
+  'wall-ball': { kou: [112, 69, 0.97], dang: [78, 71, 1.03] },
+  'single-arm-kettlebell-sit-up': { kou: [111, 52, 1.15], dang: [107, 12, 1.24] },
+  'kettlebell-plank-pull-through': { kou: [56, 11, 1.17], dang: [108, 49, 1.16] },
+  'kettlebell-russian-twist': { kou: [22, -1, 1.32], dang: [45, 11, 1.33] },
+  'skater-jump': { kou: [-1, -24, 1.31], dang: [14, 72, 1.28] },
+  'farmers-walk': { kou: [72, 16, 1.23], dang: [71, 119, 1.23] },
+  'box-jump': { kou: [113, 56, 1.01], dang: [133, 106, 0.98] },
+  'weighted-lunge': { kou: [151, 75, 1.2], dang: [132, 140, 1.25] },
+  'medicine-ball-slam': { kou: [21, 26, 1.14], dang: [20, 92, 1.14] },
+};
