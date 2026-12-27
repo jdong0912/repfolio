@@ -12,7 +12,7 @@ const read = file => unpack(file, async () => {});
 const bytes = blob => blob.arrayBuffer();
 const photo = new Blob([readFileSync('tests/capacity-preview.jpg')], {type: 'image/jpeg'});
 const names = ['划船机','滑雪机','单车','Assault Bike','冲刺','壶铃摇摆','Burpee 跳远','Ladder Drill','Wall Ball',
-  '单手壶铃仰卧起坐','壶铃 Plank Pull-through','壶铃俄罗斯转体','Skater Jump'];
+  '壶铃单手仰卧起坐','壶铃 Plank Pull-through','壶铃俄罗斯转体','Skater Jump'];
 
 test('initial HIIT projection has permanent identities and no private writes; normalized substring search and tie sort', () => {
   const data = empty();

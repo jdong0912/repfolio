@@ -1,8 +1,7 @@
 /* HIIT is a flat, single-name directory, not an equipment catalog. It uses
    the same toolbar, compact symbol thumbnails and row spacing as the library. */
 #hiit-view header { padding-bottom: 6px; }
-#hiit-view .heading { margin-bottom: 5px; }
-#hiit-view .catalog-tools-single { margin-block: 0; }
+#hiit-view .catalog-tools-single { margin-block: 8px 0; }
 #hiit-view .hiit-exercise-row.has-photo .thumb img {
   padding: 2px;
   object-fit: contain;

@@ -14,8 +14,44 @@ export function mountHiit(root, current, commit) {
   const rows = el('div', 'catalog-list hiit-exercise-list');
   rows.id = 'hiit-rows';
   root.querySelector('.heading').append(add);
-  root.querySelector('header').append(catalogTools(view));
+  const header = root.querySelector('header');
+  header.classList.add('plan-header');
+  const toolbar = catalogTools(view);
+  const sections = el('div', 'plan-segments');
+  sections.setAttribute('role', 'group');
+  sections.setAttribute('aria-label', 'HIIT 内容');
+  const scrolled = new Map();
+  let mode = 'exercises';
+  const switches = [
+    ['exercises', '动作', 'M4 5h2m3 0h11M4 12h2m3 0h11M4 19h2m3 0h11'],
+    ['wod', 'WoD', 'M9 5H6v16h12V5h-3M9 3h6v4H9zM9 12h6m-6 4h6'],
+  ].map(([key, title, path]) => {
+    const control = button(title, () => switchMode(key));
+    const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const glyph = document.createElementNS(icon.namespaceURI,'path');
+    icon.setAttribute('viewBox','0 0 24 24');
+    icon.setAttribute('aria-hidden','true');
+    glyph.setAttribute('d',path);icon.append(glyph);
+    control.prepend(icon);
+    sections.append(control);
+    return [key, control];
+  });
+  header.append(sections, toolbar);
   root.append(rows);
+  function displayMode() {
+    const exercises = mode === 'exercises';
+    add.hidden = toolbar.hidden = rows.hidden = !exercises;
+    for (const [key, control] of switches)
+      control.setAttribute('aria-pressed', String(mode === key));
+  }
+  function switchMode(next) {
+    if (mode === next) return;
+    scrolled.set(mode, content.scrollTop);
+    mode = next;
+    displayMode();
+    content.scrollTop = scrolled.get(mode) ?? 0;
+  }
+  displayMode();
 
   function editExercise(id) {
     const { data, media } = current();
@@ -82,7 +118,12 @@ export function mountHiit(root, current, commit) {
   }
 
   function render(reset = false) {
-    if (reset) search.value = '';
+    if (reset) {
+      search.value = '';
+      mode = 'exercises';
+      scrolled.clear();
+      displayMode();
+    }
     const { data, media } = current();
     const result = filteredExercises(data, search.value);
     const ids = new Set(result.map(exercise => exercise.id));

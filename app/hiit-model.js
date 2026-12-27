@@ -10,7 +10,7 @@ const presets = Object.freeze([
   ['burpee-broad-jump', 'Burpee 跳远'],
   ['ladder-drill', 'Ladder Drill'],
   ['wall-ball', 'Wall Ball'],
-  ['single-arm-kettlebell-sit-up', '单手壶铃仰卧起坐'],
+  ['single-arm-kettlebell-sit-up', '壶铃单手仰卧起坐'],
   ['kettlebell-plank-pull-through', '壶铃 Plank Pull-through'],
   ['kettlebell-russian-twist', '壶铃俄罗斯转体'],
   ['skater-jump', 'Skater Jump'],
