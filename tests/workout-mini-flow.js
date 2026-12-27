@@ -1,3 +1,4 @@
+import { openSettings } from './settings-navigation.js';
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
 import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-model.js';
@@ -135,7 +136,7 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
       await btn(p,'计划').tap();
       await resume(name).waitFor();
       assert.equal(await p.locator('nav [aria-current="page"]:visible').innerText(),'计划');
-      assert.deepEqual(await p.locator('nav > :visible').allTextContents(),['训练','计划','动作','健身房','HIIT','历程','更多']);
+      assert.deepEqual(await p.locator('nav > :visible').allTextContents(),['训练','计划','动作','健身房','HIIT','历程']);
       await btn(p,'HIIT').tap();
       await resume(name).waitFor();
       assert.equal(await p.locator('nav [aria-current="page"]:visible').innerText(),'HIIT');
@@ -200,7 +201,8 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
       await resume(name).waitFor();
       await btn(p,'健身房').tap();
       await resume(name).waitFor();
-      await btn(p,'更多').tap();
+      await openSettings(p);
+      await resume(name).waitFor();
       await resume(name).tap();
       await opened(p,name);
       await mini.waitFor({state:'hidden'});

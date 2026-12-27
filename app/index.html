@@ -27,8 +27,13 @@
   <section id="library-view" class="page" aria-labelledby="library-heading" hidden>
   <header>
     <div class="heading"><h1 id="library-heading" tabindex="-1">动作库</h1>
-      <button id="inbox-pending" class="inbox-pending" type="button" hidden></button>
-      <button id="add" class="primary-create" aria-label="新建" disabled><span aria-hidden="true"></span></button>
+      <div class="heading-tools">
+        <button id="inbox-open" class="secondary-tool" type="button" aria-label="器械收件箱" disabled>
+          <span class="tool-face"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3.1 13.7 2.8-7.8a1.8 1.8 0 0 1 1.7-1.2h8.8a1.8 1.8 0 0 1 1.7 1.2l2.8 7.8v4a1.7 1.7 0 0 1-1.7 1.7H4.8a1.7 1.7 0 0 1-1.7-1.7Zm.2-.3h4.9l1.8 2.5h4l1.8-2.5h4.9"/></svg></span>
+          <span id="inbox-pending" aria-hidden="true" hidden></span>
+        </button>
+        <button id="add" class="primary-create" aria-label="新建" disabled><span aria-hidden="true"></span></button>
+      </div>
     </div>
     <div class="catalog-tools">
       <svg class="library-lines" viewBox="0 0 404 102" preserveAspectRatio="none" aria-hidden="true">
@@ -59,10 +64,12 @@
     <header><h1 id="journey-heading" tabindex="-1">历程</h1></header>
     <div class="journey-body"></div>
   </section>
-  <section id="more-view" class="page" aria-labelledby="more-heading" hidden>
-    <header><h1 id="more-heading" tabindex="-1">更多</h1></header>
+  <section id="settings-view" class="page" aria-labelledby="settings-heading" hidden>
+    <header>
+      <h1 id="settings-heading" tabindex="-1">设置</h1>
+      <button id="settings-back" class="accent" type="button" aria-label="返回训练" disabled>‹ 训练</button>
+    </header>
     <ul class="more-list">
-      <li><button id="inbox-settings" class="settings-row" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 14l2.5-8h13l2.5 8v4.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5Z"/><path d="M3 14h5l1.8 2.5h4.4L16 14h5"/></svg><span>器械收件箱</span></button></li>
       <li><button id="calendar-rules" class="settings-row" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3v4m9-4v4m-13 3h17m-13 4h3m3 3h3"/></svg><span>日历颜色规则</span></button></li>
       <li><button id="backup" class="settings-row" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1.3"/><path d="M5.5 9v10.5H19V9m-9 4h4"/></svg><span>备份与恢复</span></button></li>
       <li><button id="erase-library" class="settings-row danger" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.5 6.5h15m-10-3h5l1 3m-9.5 0 1.2 13a1 1 0 0 0 1 1h7.6a1 1 0 0 0 1-1l1.2-13M10 10v7m4-7v7"/></svg><span>抹掉全部数据</span></button></li>
@@ -84,8 +91,6 @@
   <span id="hiit-current" aria-current="page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="8.3"/><path d="M9 2h6M12 2v3m6.7 1.7 1.6-1.6M12 8.8v5.1l2.8 1.8"/></svg>HIIT</span>
   <button id="open-journey" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-7 4 4 8-9"/></svg>历程</button>
   <span id="journey-current" aria-current="page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-7 4 4 8-9"/></svg>历程</span>
-  <button id="open-more" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>更多</button>
-  <span id="more-current" aria-current="page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>更多</span>
 </nav>
 </div>
 </div>

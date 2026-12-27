@@ -1,3 +1,4 @@
+import { openSettings } from './settings-navigation.js';
 import { frozenCatalog, catalogZIP } from './frozen-catalog.js';
 import { testDevice, cleanupDevices } from './test-device.js';
 import assert from 'node:assert/strict';
@@ -160,9 +161,7 @@ async function pick(p, buffer) {
     buffer,
   });
 }
-async function toMore(p) {
-  if (await p.locator('#open-more').isVisible()) await click(p, '更多');
-}
+async function toMore(p) { await openSettings(p); }
 async function toLibrary(p) {
   if (await p.locator('#open-library').isVisible()) await click(p.locator('nav'), '动作');
 }
@@ -588,9 +587,9 @@ async function currentLibraryTab() {
   assert.deepEqual(await snapshot(), before);
   assert.equal(navigations, 0);
   await toMore(p);
-  assert.equal(await p.locator('#more-view h1').innerText(), '更多');
-  assert.deepEqual(await p.locator('#more-view button').allTextContents(), ['器械收件箱','日历颜色规则','备份与恢复','抹掉全部数据']);
-  const geometry = await p.locator('#more-view li').evaluateAll(nodes => nodes.map(li => {
+  assert.equal(await p.locator('#settings-view h1').innerText(), '设置');
+  assert.deepEqual(await p.locator('#settings-view li button').allTextContents(), ['日历颜色规则','备份与恢复','抹掉全部数据']);
+  const geometry = await p.locator('#settings-view li').evaluateAll(nodes => nodes.map(li => {
     const button = li.querySelector('button'), label = button.querySelector('span');
     const icon = button.querySelector('svg').getBoundingClientRect();
     const text = label.getBoundingClientRect();
@@ -600,7 +599,7 @@ async function currentLibraryTab() {
   }));
   assert(geometry.every(row => row[4]), 'settings icon tiles leave room for the complete action label');
   assert(geometry.every((r,i) => r[2] >= 44 && r[2] === geometry[0][2] &&
-    r[3] === geometry[0][3] && (!i || r[0] === geometry[i - 1][1])), 'four continuous aligned settings rows');
+    r[3] === geometry[0][3] && (!i || r[0] === geometry[i - 1][1])), 'three continuous aligned settings rows');
   await toLibrary(p);
   assert.deepEqual(await snapshot(), { ...before, focus: 'H1' });
 
@@ -672,7 +671,7 @@ async function dialogInitialFocus() {
   await checkSheet(row, machineTitle, '关闭');
   await checkSheet(p.locator('#filters').getByRole('button', { name: '品牌', exact: true }), '选择品牌', '取消');
   await toMore(p);
-  await assertNoFocusRing(p.locator('#more-heading'));
+  await assertNoFocusRing(p.locator('#settings-heading'));
   await checkSheet(p.locator('#backup'), '备份与恢复', '关闭');
   await p.locator('#backup').tap();
   await click(p, '生成完整备份');
@@ -939,7 +938,7 @@ async function eraseLibrary() {
   const stale = await open(context);
   const begin = (page) => observedBrowserStep(page, 'open erase confirmation', async () => {
     await toMore(page);
-    const more = page.locator('#more-view');
+    const more = page.locator('#settings-view');
     await more.waitFor({ state: 'visible' });
     await more.getByRole('button', { name: '抹掉全部数据', exact: true }).click();
     await page.getByRole('dialog', { name: '抹掉全部数据', exact: true })

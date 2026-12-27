@@ -1,3 +1,4 @@
+import { openSettings } from './settings-navigation.js';
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
 import { fixture } from './fixture.js';
@@ -177,7 +178,7 @@ export async function overlayFlow({ browser, options, open, openBackup, saved, p
       assert(await btn('类型', modal).isVisible()); await cancelPicker(); await count(0);
       assert.equal(await p.locator('.workout-movement').count(), 0);
       await btn('返回训练记录').tap();
-      await btn('更多').tap(); await btn('抹掉全部数据').tap(); await tapOutside(); await count(1);
+      await openSettings(p); await btn('抹掉全部数据').tap(); await tapOutside(); await count(1);
       await btn('继续').tap(); await tapOutside(); await count(2);
       await p.keyboard.press('Escape'); await count(1); await btn('取消', modal).tap(); await count(0);
       console.log('Overlay app interactions passed at width', width);

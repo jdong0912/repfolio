@@ -21,6 +21,7 @@ import {
 
 const icons = {
   info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 11v6m0-10v.1',
+  settings: 'M4 8h3m5 0h8M4 16h8m5 0h3M12 8a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Zm5 8a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z',
   back: 'm15 5-7 7 7 7',
   forward: 'm9 5 7 7-7 7',
   edit: 'm14 6 4 4M5 19l4-.9L20 7l-4-4L5 14.5Z',
@@ -304,7 +305,7 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
   panel.dialog.addEventListener('close', catalog.release, { once: true });
 }
 
-export function mountWorkouts(root, { current, commit, showRecords, refreshCatalog }) {
+export function mountWorkouts(root, { current, commit, showRecords, showSettings, refreshCatalog }) {
   const urls = photoURLs();
   let opened = null, tick = null, reordering = false;
   let returnToGym = null, gymBack = null;
@@ -1104,8 +1105,11 @@ export function mountWorkouts(root, { current, commit, showRecords, refreshCatal
       });
       disposeCalendar=calendar.disposeManagement;
       const history = cardioHistoryButton = button('有氧历史', () => enterCardio(cardio.history), 'cardio-history-link');
+      const settings = button(el('span', 'tool-face', icon('settings')), showSettings, 'secondary-tool');
+      settings.id = 'open-settings';
+      settings.setAttribute('aria-label', '设置');
       root.replaceChildren(el('header', '', el('div', 'heading', title,
-        el('div', 'cardio-landing-tools', history, typePicker.host))), calendar,
+        el('div', 'cardio-landing-tools heading-tools', history, settings, typePicker.host))), calendar,
         el('div', 'workout-footer workout-sort-footer', problem));
     } else if (reordering) {
       title = sortableView(w, scroller);

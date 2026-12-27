@@ -109,11 +109,11 @@ export async function workoutCalendarFlow({
       await btn(p, '确认导入').click();
       await saved(p);
       const tabLabels = () => p.locator('.dock nav > :not([hidden])').allTextContents();
-      assert.deepEqual(await tabLabels(), ['训练', '计划', '动作', '健身房', 'HIIT', '历程', '更多']);
+      assert.deepEqual(await tabLabels(), ['训练', '计划', '动作', '健身房', 'HIIT', '历程']);
       assert.equal(await p.locator('#library-current').isVisible(), true, 'successful import explicitly returns to the library');
       await btn(p, '训练').tap();
       await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
-      assert.deepEqual(await tabLabels(), ['训练', '计划', '动作', '健身房', 'HIIT', '历程', '更多']);
+      assert.deepEqual(await tabLabels(), ['训练', '计划', '动作', '健身房', 'HIIT', '历程']);
       assert.equal(await p.locator('#records-current').isVisible(), true);
       // The month artwork and decorative discs must leave the full
       // button hittable, including the space beyond the painted edge.
@@ -165,6 +165,50 @@ export async function workoutCalendarFlow({
           gymAppears:getComputedStyle(gym).overflow !== 'hidden' };
       });
       assert.deepEqual(layout, {fits:true, countsAndTimeTogether:true, gymAppears:true});
+      // Settings is a child of Training. Its entry, back and selected tab
+      // must all preserve the calendar date, contents and scroll position.
+      const beforeSettings = () => p.locator('#content').evaluate(n => {
+        const rect = s => {
+          const r = n.querySelector(s).getBoundingClientRect();
+          return [r.x,r.y,r.width,r.height];
+        };
+        return { scroll:n.scrollTop, calendar:rect('.workout-calendar'),
+          records:rect('.workout-records'),
+          month:n.querySelector('.workout-calendar').dataset.month,
+          day:n.querySelector('.workout-day[aria-pressed="true"]').dataset.date,
+          sessions:[...n.querySelectorAll('.workout-record-name')].map(e=>e.textContent) };
+      });
+      // A small nonzero offset survives a tap without scrolling the
+      // heading out of reach. If no overflow exists, compare at zero.
+      await p.locator('#content').evaluate(n=>{n.scrollTop=8;});
+      const landing = await beforeSettings();
+      await p.locator('#open-settings').tap();
+      assert.deepEqual(await tabLabels(), ['训练','计划','动作','健身房','HIIT','历程']);
+      assert.equal(await p.locator('#settings-heading').textContent(),'设置');
+      assert.equal(await p.locator('#open-records').getAttribute('aria-current'),'page');
+      assert.equal(await p.locator('#settings-view #inbox-open').count(),0);
+      const back = p.locator('#settings-back');
+      assert.equal(await back.textContent(),'‹ 训练');
+      const backLayout = await back.evaluate(n=>{
+        const rect=n.getBoundingClientRect(), heading=document.querySelector('#settings-heading'),
+          list=n.closest('section').querySelector('.more-list').getBoundingClientRect();
+        const style=getComputedStyle(n);
+        return {left:rect.left,top:rect.top,bottom:rect.bottom,height:rect.height,
+          listLeft:list.left,listTop:list.top,color:style.color,
+          headingClipped:heading.getBoundingClientRect().height===1&&getComputedStyle(heading).clipPath==='inset(50%)',
+          headingFocused:heading===document.activeElement,
+          hit:n.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))};
+      });
+      assert(backLayout.hit&&backLayout.height>=44&&backLayout.listTop-backLayout.bottom>=0&&
+        backLayout.listTop-backLayout.bottom<=20&&Math.abs(backLayout.left-backLayout.listLeft)<=2,
+        'settings back leads directly to its list without a visible title');
+      assert(backLayout.headingClipped&&backLayout.headingFocused,'the named page retains its accessible focus target');
+      assert.equal(backLayout.color,'rgb(40, 87, 184)','same quiet blue as cardio back');
+      await back.tap();
+      assert.deepEqual(await beforeSettings(),landing,'settings back restores the visible mixed-day context');
+      await p.locator('#open-settings').tap();
+      await p.locator('#open-records').tap();
+      assert.deepEqual(await beforeSettings(),landing,'training tab also restores the visible mixed-day context');
       for (const [d, name, fact] of [['10','只有正式','正式 1 组'], ['11','只有热身','热身 1 组'], ['14','都还没完成','']]) {
         await day(p,'2028-02-' + d).tap();
         const row = p.getByRole('button', {name:name + '，力量训练' + (fact ? '，' + fact : ''), exact:true});

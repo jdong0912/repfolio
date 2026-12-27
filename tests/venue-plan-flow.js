@@ -1,3 +1,4 @@
+import { openSettings } from './settings-navigation.js';
 import assert from 'node:assert/strict';
 import { deflateSync, crc32 } from 'node:zlib';
 import { pack } from '../app/archive.js';
@@ -637,13 +638,13 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     await page.waitForFunction(()=>document.querySelector('.venue-group-management').getAttribute('aria-busy')==='false');
     assert.deepEqual(await data(),expected);
     await toggleKeepingAvatars('完成',unbound);
-    // The real More → calendar rule editor is the only write path here.
+    // The real Training → Settings → calendar rule editor is the only write path here.
     // Changes are immediately projected by name, never persisted on plans.
     // The injected unknown calendar_color field is intentionally ignored as
     // a manual override and, like other future fields, remains byte-for-byte.
     const openRules=async()=>{
       const before=await read();
-      await page.locator('#open-more:enabled').tap();await tap('日历颜色规则');
+      await openSettings(page);await tap('日历颜色规则');
       return before.revision;
     };
     const returnFromRules=async(revision,color)=>{
