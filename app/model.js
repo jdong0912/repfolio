@@ -2,6 +2,7 @@ import { momentPaths, momentPath, validateMoments } from './moment-model.js';
 import { validatePlans, emptyPlanPreference } from './plan-model.js';
 import { cableBuiltins, cableDirectory, cableOriginalBuiltins, catalogEquipment, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
 import { validateCardio } from './cardio-model.js';
+import { validateHiitExercises } from './hiit-model.js';
 import { validWorkoutDate, validateWorkouts, workoutImages } from './workout-model.js';
 
 // The catalog format is independent of the IndexedDB and ZIP versions.
@@ -35,7 +36,7 @@ const isDayOrderMap = value => isRecord(value) && Object.prototype.toString.call
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
 export const importUnavailable = '本机已有资料，只能在空白库导入。已有资料不会被覆盖。';
 export function canImport({ data, media }) {
-  return media.size === 0 && collections.every((key) => data[key].length === 0) &&
+  return media.size === 0 && !Object.hasOwn(data, 'hiit_exercises') && collections.every((key) => data[key].length === 0) &&
     (data.cable_definitions?.length ?? 0) === 0 && (data.cable_metadata?.length ?? 0) === 0 &&
     (data.cable_station_notes?.length ?? 0) === 0 && (data.calendar_color_rules?.length ?? 0) === 0 &&
     (!Object.hasOwn(data, 'session_day_order') || (isDayOrderMap(data.session_day_order) &&
@@ -144,6 +145,7 @@ function ordinaryReferences(data) {
       ...data.equipment.map((e) => e.image),
       ...data.actions.map((a) => a.image),
       ...(data.cable_metadata ?? []).map((row) => row.image),
+      ...(data.hiit_exercises ?? []).map((row) => row.image),
       ...data.gyms.map((g) => g.cover_image),
       ...workoutImages(data),
     ].filter((p) => p != null)
@@ -201,6 +203,7 @@ export function validate(data, media) {
     for (const rule of rules) check(required(rule.pattern) && rule.pattern.length <= 120 && required(rule.color),
       '日历颜色规则格式无效');
   }
+  if (Object.hasOwn(data, 'hiit_exercises')) validateHiitExercises(data.hiit_exercises);
   if (Object.hasOwn(data, 'training_ideas')) validatePlans(data.training_ideas);
   if (Object.hasOwn(data, 'training_plans')) validateVenuePlans(data.training_plans);
   validateWorkouts(data);

@@ -102,7 +102,8 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       await p.keyboard.press('Enter');
       await checkDock('hiit');
       assert.equal(await p.evaluate(()=>document.activeElement.id),'hiit-heading');
-      assert.equal(await p.locator('#hiit-view').innerText(),'HIIT');
+      assert.equal(await p.locator('#hiit-heading').innerText(),'HIIT');
+      assert.equal(await p.locator('#hiit-rows .hiit-exercise-row').count(),13);
       await p.locator('#open-gyms').focus();
       await p.keyboard.press('Enter');
       await checkDock('gyms');
@@ -142,8 +143,9 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       };
       const revision = await catalogRevision(p);
       await nav('hiit');
-      assert.equal(await p.locator('#hiit-view').innerText(),'HIIT');
-      assert.equal(await catalogRevision(p),revision,'empty HIIT view does not mutate data');
+      assert.equal(await p.locator('#hiit-heading').innerText(),'HIIT');
+      assert.equal(await p.locator('#hiit-rows .hiit-exercise-row').count(),13);
+      assert.equal(await catalogRevision(p),revision,'viewing HIIT presets does not mutate data');
       await nav('journey');
       assert.equal(await p.locator('.journey-cover time').getAttribute('datetime'),seed.data.workouts[0].date < seed.data.cardio[0].date ? seed.data.workouts[0].date : seed.data.cardio[0].date);
       assert.equal(await p.locator('.journey-number strong').textContent(),String(lifetime));

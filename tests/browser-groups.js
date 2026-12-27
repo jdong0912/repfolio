@@ -6,7 +6,7 @@ const local = Object.freeze({
     'primaryHeadingsFlow', 'gymVisitsFlow', 'gymOnlyShortcut', 'gymOnlyStorageEdit', 'gymTabFlow',
     'createFlow320', 'createFlow390', 'equipmentUsesFlow', 'equipmentPhotosFlow'],
   gymInventory: ['gymMomentsFlow', 'gymSessionHistoryFlow', 'conflictsAndSeed', 'gymFiltersFlow',
-    'gymNotesFlow', 'gymOrderFlow'],
+    'gymNotesFlow', 'gymOrderFlow', 'hiitExerciseFlow'],
   offline: ['backupFreshnessFlow', 'storageRecoveryFlow', 'lifecycle', 'mobileViewportFlow', 'gymLinkFlow'],
   cable: ['inboxBrowserFlow', 'actionImageFlow', 'cableFlow'],
   workoutUI: ['catalogHistoryFlow', 'workoutMiniFlow', 'workoutMovementLabelFlow', 'overlayFlow', 'workoutOrphanFlow'],

@@ -2135,6 +2135,10 @@ const scenarios = {
       },
     });
   },
+  async hiitExerciseFlow() {
+    const { hiitExerciseFlow } = await import('./hiit-exercise-flow.js');
+    await hiitExerciseFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision,disconnect,connect:async context=>{networkDown=false;if(engine===chromium)await context.setOffline(false);}});
+  },
   async backupFreshnessFlow() {
     const { backupFreshnessFlow } = await import('./backup-freshness-flow.js');
     await backupFreshnessFlow({browser, options, open, openBackup, pick, saved});

@@ -89,6 +89,9 @@ export const schema = {
         width:{type:'integer',minimum:1},height:{type:'integer',minimum:1},
       }),minItems:1},
     }),minItems:1},
+    hiit_exercises: table(['id', 'name', 'icon_key', 'image'], {
+      id, name: { ...text, maxLength: 160 }, icon_key: id, image: photo,
+    }),
     training_plans: venuePlans,
     training_ideas: table(['id','name','days'], {
       id, name:planName, cycle_days:amount(1), days:table(['id','name','items'], { id,name:planName,items:planItems }),
@@ -177,6 +180,10 @@ data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_meta
 可选 cable_station_notes 是私人器械调节备注：由 equipment_id 和 definition_id 共同标识，notes 保存原文。
 更名不改变备注归属；删除后保留原始 ID，不按同名器械或动作重新匹配。初始资源包不含此表。
 通用绳索站与预置用法均由应用提供，不是用户记录；绳索训练按站点与定义 ID 记录。
+data/catalog.json 可含私人 hiit_exercises 数组：id 为独立稳定标识，name 为名称，icon_key 为应用内置图标标识。
+image 为可空的 media/ 原图路径；自定义照片优先，无照片时用内置图标（未知 icon_key 使用默认图标）。
+缺失字段时显示应用首版预置动作，不是私人记录；有数组（包括空数组）时代表完整私人目录，不自动添加或恢复预置动作。
+私人 HIIT 目录仅进入完整备份，manifest.counts.hiit_exercises 为存储数组长度。与力量动作库无关。
 data/catalog.json 可含 training_plans（独立训练方案，非训练记录或思路）。gym_id=null 且 gym_name='' 表示未指定健身房；非空 gym_id 与名称快照可保留已删除的场馆。
 items 为有序训练项，warmup_sets、work_sets 为非负整数，candidates 为非空平级择一候选，共用组数。
 候选 action_id、equipment_id、cable_definition_id 区分独立动作、器械用法和具体绳索站用法；name/use 为名称快照，保留已失效引用，不含媒体。
