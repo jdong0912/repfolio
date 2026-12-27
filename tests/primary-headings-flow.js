@@ -63,8 +63,9 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       const p=await open(context);
       // A resize clears the chart preview. Finish it before the next gesture.
       const settleResize=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-      const tabIds=['records','plans','library','gyms','journey','more'];
-      const labels=['训练','计划','动作库','健身房','历程','更多'];
+      const tabIds=['records','plans','library','gyms','hiit','journey','more'];
+      const labels=['训练','计划','动作库','健身房','HIIT','历程','更多'];
+      let minimumWidth=44;
       const checkDock=async current=>{
         const dock=p.locator('nav > :visible');
         assert.deepEqual(await dock.allTextContents(),labels);
@@ -77,7 +78,7 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         assert.deepEqual(geometry.map((n,i)=>n.current==='page'?i:-1).filter(i=>i>=0),[tabIds.indexOf(current)]);
         for(let i=0;i<geometry.length;i++) {
           const {hit,width:w,height:h}=geometry[i];
-          assert(hit&&w>=44&&h>=44,'unobstructed tab target: '+tabIds[i]);
+          assert(hit&&w>=minimumWidth-.03&&h>=44,'unobstructed tab target: '+tabIds[i]);
           assert(geometry[i].x>=0&&geometry[i].right<=width+1);
           if(i) assert(geometry[i].x>=geometry[i-1].right-.55);
           assert.equal(geometry[i].tabIndex,tabIds[i]===current?-1:0);
@@ -90,14 +91,19 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       await p.locator('#open-plans').focus();
       assert.equal(await p.evaluate(()=>document.activeElement.id),'open-plans');
       // Native sequential focus follows source order, not a CSS order override.
-      for(const id of ['open-library','open-gyms','open-journey','open-more']) {
+      for(const id of ['open-library','open-gyms','open-hiit','open-journey','open-more']) {
         await p.keyboard.press('Tab');
         assert.equal(await p.evaluate(()=>document.activeElement.id),id);
       }
       await p.keyboard.press('Shift+Tab');
       assert.equal(await p.evaluate(()=>document.activeElement.id),'open-journey');
       await p.keyboard.press('Shift+Tab');
-      assert.equal(await p.evaluate(()=>document.activeElement.id),'open-gyms');
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'open-hiit');
+      await p.keyboard.press('Enter');
+      await checkDock('hiit');
+      assert.equal(await p.evaluate(()=>document.activeElement.id),'hiit-heading');
+      assert.equal(await p.locator('#hiit-view').innerText(),'HIIT');
+      await p.locator('#open-gyms').focus();
       await p.keyboard.press('Enter');
       await checkDock('gyms');
       assert.equal(await p.evaluate(()=>document.activeElement.id),'gyms-heading');
@@ -135,6 +141,9 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         await checkDock(tab);
       };
       const revision = await catalogRevision(p);
+      await nav('hiit');
+      assert.equal(await p.locator('#hiit-view').innerText(),'HIIT');
+      assert.equal(await catalogRevision(p),revision,'empty HIIT view does not mutate data');
       await nav('journey');
       assert.equal(await p.locator('.journey-cover time').getAttribute('datetime'),seed.data.workouts[0].date < seed.data.cardio[0].date ? seed.data.workouts[0].date : seed.data.cardio[0].date);
       assert.equal(await p.locator('.journey-number strong').textContent(),String(lifetime));
@@ -394,6 +403,10 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         // Chromium overrides the platform env() value itself; WebKit exposes
         // no such automation API. Supply the input to the shared formula there.
         const side=cdp && inset ? 28 : 0;
+        // At 320px with a simulated 28px side inset, seven 44px targets
+        // physically cannot fit. Preserve the safe inset and full equal targets
+        // within the available 291px bar (10px rim); all ordinary sizes stay ≥44px.
+        minimumWidth=width===320&&side===28?(320-28-1-10)/7:44;
         if (cdp) await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:inset,right:0,bottom:0,left:side}});
         else if(inset) await p.evaluate(n=>document.documentElement.style.setProperty('--primary-safe-top',n+'px'),inset);
         await nav('library');
@@ -453,6 +466,7 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       near((await metrics('library')).y,46,'library stays pinned');
       await nav('gyms'); assert.equal(await scroll(160),160);
       near((await metrics('gyms')).y,46-160,'normal gym header scrolls');
+      await nav('hiit'); assert.equal(await p.locator('#content').evaluate(s=>s.scrollTop),0);
       await nav('library'); assert.equal(await p.locator('#content').evaluate(s=>s.scrollTop),160);
       await nav('gyms'); assert.equal(await p.locator('#content').evaluate(s=>s.scrollTop),160);
       await scroll(0); await btn(p,'排序').tap(); await scroll(160);

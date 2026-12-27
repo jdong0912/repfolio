@@ -171,7 +171,7 @@ function fitVisualViewport() {
 function views(onChange) {
   const byId = (id) => document.getElementById(id);
   const content = byId('content');
-  const names = ['library', 'gyms', 'records', 'plans', 'journey', 'more'];
+  const names = ['library', 'gyms', 'records', 'plans', 'hiit', 'journey', 'more'];
   const scroll = new Map();
   let active = names.find((name) => !byId(name + '-view').hidden);
   function show(next) {
