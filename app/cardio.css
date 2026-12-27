@@ -5,7 +5,7 @@
   gap: .65rem;
 }
 #records-view .cardio-history-link { margin-inline-end: 5px; font-size: .94rem; }
-#records-view .cardio-history-link, #records-view .cardio-back {
+#records-view .cardio-history-link, #records-view .cardio-back, #settings-back {
   min-height: 44px;
   padding-inline: 0;
   background: none;
