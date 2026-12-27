@@ -23,6 +23,16 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
       await picker.setInputFiles(path);
       await picker.locator('xpath=ancestor::div[contains(@class,"equipment-photo-panel")]').locator('img').waitFor();
     };
+    const chooseArtwork = async (p,key) => {
+      await panel(p).locator('[data-illustration-picker]').tap();
+      await panel(p).locator('[data-illustration-key="'+key+'"]').tap();
+    };
+    const expectArtwork = async (target,key) => {
+      const pic=target.locator('img.catalog-illustration').first();
+      await pic.waitFor();
+      assert.equal(await pic.getAttribute('src'), '/hiit-'+key+'.svg');
+      assert(await pic.evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+    };
     const use = (p, label) => panel(p).locator('.equipment-use').filter({ has: p.getByRole('heading', { name: new RegExp(label) }) });
     const saveInline = async (target, name = '保存') => {
       await tap(target, name);
@@ -42,19 +52,23 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
         const form = panel(p);
         await input(form, '动作名称').fill(name);
         await input(form, '主力部位').selectOption('chest');
+        await chooseArtwork(p,'rower');
         await upload(form);
         await tap(form, '保存');
         await saved(p);
         await openRow(p, name);
         await panel(p).locator('.action-photo-display img[src^="blob:"]').waitFor();
         await close(p);
-        assert.equal((await exportBackup(p)).snapshot.data.actions.find(a => a.name === name).type, type);
+        const entry=(await exportBackup(p)).snapshot.data.actions.find(a => a.name === name);
+        assert.equal(entry.type,type);
+        assert.equal(entry.illustration_key,'rower');
+        assert.match(entry.image,/^media\//);
       }
 
       const files = (target) => target.locator('input[type=file]:enabled').count();
       const imageWidth = (i) => i.evaluate(async n=>{await n.decode();return n.naturalWidth});
       const noUseArtwork = async (target) => {
-        assert.equal(await target.locator('input[name=actionPhoto], .equipment-use img, .picker-action-photo').count(),0);
+        assert.equal(await target.locator('input[name=actionPhoto], [data-illustration-picker], .equipment-use img, .picker-action-photo').count(),0);
       };
       await openCreate(p, '器械');
       await input(panel(p), '器械名称').fill('测试推胸机');
@@ -122,7 +136,39 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
       assert.equal(await imageWidth(panel(p).locator('.action-photo-display img')),512);
       await close(p);
 
+      // Photo-over-binding priority, canceled draft and clearing the override.
+      await openRow(p,'测试哑铃卧推');await tap(panel(p),'编辑动作');
+      await chooseArtwork(p,'ski-erg');await tap(panel(p),'移除图片');
+      await tap(panel(p),'取消');
+      await panel(p).locator('.action-photo-display img').waitFor();
+      assert.equal(await imageWidth(panel(p).locator('.action-photo-display img')),512);
+      await tap(panel(p),'编辑动作');
+      await chooseArtwork(p,'ski-erg');
+      await tap(panel(p),'保存');await saved(p);
+      await openRow(p,'测试哑铃卧推');
+      assert.equal(await imageWidth(panel(p).locator('.action-photo-display img')),512);
+      await tap(panel(p),'编辑动作');
+      await tap(panel(p),'移除图片');await tap(panel(p),'保存');await saved(p);
+      const libRow=p.locator('#rows .row').filter({hasText:'测试哑铃卧推'});
+      await expectArtwork(libRow,'ski-erg');
+      await openRow(p,'测试哑铃卧推');await expectArtwork(panel(p).locator('.action-photo-display'),'ski-erg');
+      if(process.env.REPFOLIO_USE_IMAGE_SHOTS){
+        await p.screenshot({path:process.env.REPFOLIO_USE_IMAGE_SHOTS+'/bound-detail-'+browser.browserType().name()+'-'+width+'.png'});
+      }
+      await tap(panel(p),'编辑动作');
+      await panel(p).locator('[data-illustration-picker]').tap();
+      await panel(p).locator('[data-illustration-reset]').tap();
+      await tap(panel(p),'保存');await saved(p);
+      assert.match(await libRow.locator('.thumb img').getAttribute('src'),/icon-dumbbell\.svg$/);
+      await openRow(p,'测试哑铃卧推');await tap(panel(p),'编辑动作');
+      await chooseArtwork(p,'ski-erg');await tap(panel(p),'保存');await saved(p);
+      await expectArtwork(libRow,'ski-erg');
+
       const {snapshot}=await exportBackup(p);
+      const illustrated=snapshot.data.actions.find(a=>a.name==='测试哑铃卧推');
+      assert.equal(illustrated.illustration_key,'ski-erg');
+      assert.equal(illustrated.image??null,null);
+      assert(![...snapshot.media.keys()].some(path=>path.endsWith('.svg')));
       const machine=snapshot.data.equipment.find(e=>e.name==='测试推胸机');
       const action=snapshot.data.actions.find(a=>a.variant==='测试对握');
       const code=snapshot.data.cable_definitions.find(d=>d.name==='测试共享绳索动作').id;
@@ -188,6 +234,22 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
         assert.equal(final.data.cable_metadata[0].image,path);
         assert.deepEqual(final.data.workouts,snapshot.data.workouts);
         assert.deepEqual(Buffer.from(await final.media.get(path).arrayBuffer()),bytes);
+        assert.equal(final.data.actions.find(a=>a.id===illustrated.id).illustration_key,'ski-erg');
+
+        // A restored standalone illustration reaches a real workout picker
+        // and the recorded entry; new snapshots keep the selected historic key.
+        await tap(restored,'训练');await tap(restored,'新建训练');await tap(restored,'力量训练');
+        await tap(restored,'添加动作');
+        await input(panel(restored),'搜索品牌、器械或动作').fill('测试哑铃卧推');
+        const pickRow=panel(restored).locator('[data-action-ids="'+illustrated.id+'"]');
+        await expectArtwork(pickRow,'ski-erg');
+        await pickRow.tap();await tap(panel(restored),'添加 1 个动作');
+        await expectArtwork(restored.locator('.workout-action-header'),'ski-erg');
+        await tap(restored,'返回训练记录');
+        const archive=(await exportBackup(restored)).snapshot;
+        const movement=archive.data.workouts.flatMap(w=>w.actions).find(a=>a.action_id===illustrated.id);
+        assert.equal(movement.illustration_key,'ski-erg');
+        assert.equal(movement.image??null,null);
       } finally { await fresh.close(); }
     } finally {
       await context.close();

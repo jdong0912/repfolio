@@ -1,7 +1,7 @@
 import { button, primaryCreate, el, image, input, field, sheet, submit, confirmChange } from './ui.js';
 import { newId } from './model.js';
 import { catalogSearch, catalogTools, bindCatalogSearch } from './list.js';
-import { photoField } from './photo-field.js';
+import { illustrationField } from './illustration-field.js';
 import { photoURLs } from './photos.js';
 import { hiitExercises, filteredExercises, saveExercise, deleteExercise, exerciseIcon } from './hiit-model.js';
 
@@ -69,13 +69,16 @@ export function mountHiit(root, current, commit) {
     name.enterKeyHint = 'done';
     const nameField = field('动作名称', name);
     nameField.htmlFor = name.id;
-    const photo = photoField(panel, exercise?.image, media.get(exercise?.image),
-      '自定义图片（可选）', '选择图片', { styled: true, name: 'hiitPhoto' });
+    const photo = illustrationField(panel, exercise, media.get(exercise?.image), {
+      defaultSource: () => exerciseIcon({ icon_key: exercise?.icon_key }),
+      title: '动作图片（可选）', name: 'hiitPhoto',
+    });
     const target = exercise?.id ?? newId();
     submit(panel, [nameField, photo.control], () => commit((draft, nextMedia) => {
       saveExercise(draft, {
         id: target, name: name.value.trim(),
         icon_key: exercise?.icon_key ?? 'default', image: photo.save(nextMedia),
+        illustration_key: photo.binding(),
       });
     }));
     if (exercise) panel.body.append(button('删除动作', () => confirmChange(

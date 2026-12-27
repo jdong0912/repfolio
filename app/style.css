@@ -1740,3 +1740,44 @@ form.inline-equipment-editor .inline-equipment-footer button:first-child {
   .catalog-entity-row .thumb,.catalog-entity-row .thumb img { width:60px;height:54px; }
   .catalog-entity-row .gym-selection-thumb img { width:auto;height:auto;max-inline-size:60px;max-block-size:54px; }
 }
+
+/* Illustrations have their own optical framing. Reuse existing thumbnail
+   dimensions but do not inset or multiply their rendered artwork. */
+:is(#rows, .catalog-list) .thumb img.catalog-illustration,
+.compact-catalog-thumb img.catalog-illustration,
+.action-photo-display img.catalog-illustration {
+  padding: 0;
+  mix-blend-mode: normal;
+}
+
+/* Bundled action illustrations share the existing local-photo panel.
+   Keep the library itself out of the form until the owner opens it. */
+.illustration-source {
+  display: block;
+  margin: 6px 2px 0;
+  font-size: .78rem;
+  color: var(--secondary-ink);
+}
+.illustration-open { min-block-size: 44px; }
+.illustration-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 12px 8px;
+  margin: 14px 0;
+}
+.illustration-default {
+  display: flex; grid-column: 1 / -1; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 4px; color: var(--blue); font-size: .88rem;
+  border-bottom: 1px solid var(--line); border-radius: 0;
+}
+.illustration-default img { width: 32px; height: 32px; }
+.illustration-default span { margin-inline-start: auto; }
+.illustration-option { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 0; }
+.illustration-tile {
+  position: relative; display: grid; place-items: center; aspect-ratio: 1;
+  background: var(--silver); border: 1px solid var(--line); border-radius: 12px;
+}
+.illustration-option[aria-pressed=true] .illustration-tile { border: 2px solid var(--blue); }
+.illustration-tile img { width: 100%; height: 100%; object-fit: contain; }
+.illustration-check { position: absolute; right: 4px; bottom: 0; color: var(--blue); font-weight: 700; }
+.illustration-caption { font-size: .75rem; line-height: 1.25; overflow-wrap: anywhere; }

@@ -1,5 +1,6 @@
 import { el, button, image } from './ui.js';
-import { displayVariant } from './model.js';
+import { displayVariant, standaloneTypes } from './model.js';
+import { illustrationSource } from './illustration-registry.js';
 import { isCableStation } from './cable-catalog.js';
 
 const typeIcons = Object.freeze({
@@ -7,6 +8,10 @@ const typeIcons = Object.freeze({
   cable: './icon-cable.svg', equipment: './icon-equipment.svg', other: './icon-other.svg',
 });
 export const typeIcon = type => typeIcons[type] ?? '';
+export const standaloneImageSource = (action, media, urls) =>
+  urls.get(media.get(action.image)) ||
+  (standaloneTypes.includes(action.type) ? illustrationSource(action.illustration_key) : null) || typeIcon(action.type);
+
 function emptyGlyph() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -50,8 +55,15 @@ export const catalogGroupHeading = (tag, label) => el(tag, 'catalog-group-headin
 // Catalog imagery is reusable inside a non-interactive candidate row as well
 // as an action picker; no copied blobs, nested buttons, or separate image cache.
 export function catalogThumb(row, media, urls) {
-  const src = urls.get(media.get(row.snapshotImage ?? (row.directAction ? row.actions[0]?.image : row.equipment?.image))) || typeIcon(row.type);
-  return el('span', 'thumb', src ? image(src) : emptyGlyph());
+  const photo = urls.get(media.get(row.snapshotImage ?? (row.directAction ? row.actions[0]?.image : row.equipment?.image)));
+  const illustration = standaloneTypes.includes(row.type) && !row.equipment
+    ? illustrationSource(Object.hasOwn(row, 'snapshotImage')
+      ? row.snapshotIllustrationKey : row.directAction ? row.actions[0]?.illustration_key : null)
+    : null;
+  const src = photo || illustration || typeIcon(row.type);
+  const picture = src ? image(src) : emptyGlyph();
+  if (!photo && illustration) picture.classList.add('catalog-illustration');
+  return el('span', 'thumb', picture);
 }
 
 // A list caption describes matching uses, not other uses of a multi-action machine.

@@ -1,5 +1,6 @@
 import { cableNoteScopes } from './cable-catalog.js';
 import { typeIcon } from './catalog-row.js';
+import { illustrationSource } from './illustration-registry.js';
 import { button, el, field, hint, image, input, submit } from './ui.js';
 import { actionTarget, catalogHistory, saveWorkoutNote, workoutNoteFields, workoutNotes } from './workout-model.js';
 import { catalogTypes, parts, title } from './model.js';
@@ -109,8 +110,10 @@ export function actionHistoryTrigger(panel, current, equipment, action, name, he
     const cable = !!target.cable_definition_id;
     const caption = [equipment ? title(equipment) : (action.type !== 'other' ? catalogTypes[action.type] : ''),
       parts[action.muscle_tags[0]]].filter(Boolean).join(' · ');
+    const picture = image(src || typeIcon(equipment?.type ?? action.type));
+    if (!equipment && src && src === illustrationSource(action.illustration_key)) picture.classList.add('catalog-illustration');
     const view = el('div','catalog-action-history',
-      el('header','history-identity', image(src || typeIcon(equipment?.type ?? action.type)),
+      el('header','history-identity', picture,
         el('div','', el('h3','',name), el('span','',caption))),
       ...(cable ? cableNotePanels(data,target) : [notePanel(workoutNotes(data,target))]),
       el('section','workout-detail-section',el('h3','',cable ? '这台器械的历史' : '动作历史'),

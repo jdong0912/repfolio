@@ -14,7 +14,7 @@ import { gymDisplayOrder } from './gym-order.js';
 import { normalizeCableName } from './cable-catalog.js';
 import {
   calendarPalette, setCalendarColor, workoutBadgeColor,
-  actionTarget, workoutActionKey, workoutAction, workoutDisplayImage, createWorkout, createWorkoutSet,
+  actionTarget, workoutActionKey, workoutAction, workoutDisplayImage, workoutDisplayIllustrationKey, createWorkout, createWorkoutSet,
   localWorkoutDate, workoutHistory, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
   validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
 } from './workout-model.js';
@@ -77,6 +77,7 @@ function movementRow(entry, { data, media }, urls, onOpen, mode = null) {
   const item = catalogRow({
     label, equipment: entry.equipment_id ? { id: entry.equipment_id } : null,
     type: orphan ? 'other' : entry.type, snapshotImage: workoutDisplayImage(data, entry),
+    snapshotIllustrationKey: workoutDisplayIllustrationKey(data, entry),
     actions: orphan ? [] : [{ id: entry.action_id ?? entry.id }],
   }, media, urls, onOpen, mode);
   let count = '', mixed = false;

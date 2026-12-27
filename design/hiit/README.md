@@ -30,7 +30,7 @@ node design/hiit/build.mjs
 | 画新动作 | [角色和色板](../../scripts/hiit/characters.mjs) · [装配](../../scripts/hiit/actor.mjs) · [器械、投影与动势](../../scripts/hiit/props.mjs) · [构图](../../scripts/hiit/framing.mjs) |
 | 理解工作台 | [姿势转换](studio/engine.mjs) · [命令行](studio/renderer.mjs) · [部件绘制](parts/design.mjs) · [装配范例](parts/assemble.mjs) · [导出清单](kit.mjs) · [离线页面打包](pages.mjs) |
 
-`scripts/hiit/` 是正式绘图源。工作台直接调用同一套绘图函数。动作名称和稳定键来自 [HIIT 注册表](../../app/hiit-model.js)。角色设定稿、部件和动作稿的笔触有意区分。切勿把六视图缩成列表图标。
+`scripts/hiit/` 是正式绘图源。工作台直接调用同一套绘图函数。插画名称和稳定键来自[共享插画注册表](../../app/illustration-registry.js)。HIIT、力量动作共享插画，但不共享动作目录或 ID。角色设定稿、部件和动作稿的笔触有意区分。切勿把六视图缩成列表图标。
 
 ## 新动作演练 · 哑铃侧平举
 
@@ -92,7 +92,8 @@ node design/hiit/studio/renderer.mjs design/hiit/out/draft.json > design/hiit/ou
 
 - **只做创作**　上方两条 `--check` 只读。默认生成命令只写 `out/`。部件的 SHA-256、层级和连接点在仓库中可直接读取。工具页由本地源码生成，不提交打包 HTML、个人资料或设备截图。
 - **验证编辑器**　安装项目原有开发依赖及对应 Playwright 浏览器后，运行 `node design/hiit/build.mjs` 和 `node design/hiit/test-browser.mjs`。脚本用隔离的 Chromium 和 WebKit 打开本地文件，禁止 HTTP(S)，校验 SVG 导出、关节、姿势恢复、无标签显示及真实元素尺寸。无需登录。
-- **正式接入**　只有获准增加预设时，才把练习移入 [正式绘图模块](../../scripts/hiit/library.mjs)，同步 [构图参数](../../scripts/hiit/framing.mjs)、[动作数据契约](../../docs/action-library.md)、注册表、[构建白名单](../../scripts/build.js)和用例。移除同键练习和旧的练习导出。只改现有插画时保留名称、ID、键和历史数据。正式模块不得导入本目录。
-- **双版本核对**　正式源变更后先执行 `node scripts/hiit/export.mjs` 重绘，再同步设计资产并核对两套输出。[正式构建和测试步骤](../../docs/hiit-illustrations.md#rebuild-and-verify)包含两种角色。生产构建仅取所选角色的 17 个 SVG，工作台、练习稿、部件和设定稿均不进 App 或离线缓存。
+- **正式接入插画，不等于新增动作。** 比如制作「哑铃侧平举」：确认图稿后，以永久键（如 `dumbbell-lateral-raise`）将正式绘图函数加入 [plates](../../scripts/hiit/library.mjs)，加入[两套角色构图](../../scripts/hiit/framing.mjs)，再在[插画注册表](../../app/illustration-registry.js)写一项 `[永久键, 显示名]`。若练习同键则将其移出练习表。运行下述双版本核对并提交可编辑源及两套导出。**注册一次**，工作台选单、App 插画选择器、构建白名单和离线缓存由它派生；无需改应用 UI、重复列文件或写数据迁移。注册表只接收仓库内已审核的正式图，不能指向外部 URL。
+- **动作绑定。** 在哑铃、杠铃、史密斯、其他或 HIIT 动作编辑页点「选择内置插画」，选图后保存；不用另存、上传或从名称猜测匹配。照片优先；移除照片才会显示绑定插画；选择「默认图」清除显式绑定，回到分类/原 HIIT 预设。插画改展示名不要改稳定键。只做力量插画**不用**改 HIIT 预设、`icon_key`、目录版本或用户资料；只有另行获准新增 HIIT 预设时才遵循[动作数据契约](../../docs/action-library.md)。
+- **双版本核对**　正式源变更后先执行 `node scripts/hiit/export.mjs` 重绘，再同步设计资产并核对两套输出。[正式构建和测试步骤](../../docs/hiit-illustrations.md#rebuild-and-verify)包含两种角色。生产构建仅取注册表中所选角色的正式 SVG，工作台、练习稿、部件和设定稿均不进 App 或离线缓存。
 - **真实尺寸验收**　在 440 × 956 竖屏、DPR 3 的干净测试库里，用两种引擎看首屏、末屏和搜索。复核 48 × 48 CSS px、15 px 圆角与 66 px 行高。离线冷启后检查所有图片解码、个人照片优先、移除恢复和未知键回退。只用合成数据。
 - **辨识证据**　从真实列表无压缩截取 144 × 144 设备像素，打乱顺序，移除名称、文件名、键与相邻条目。让未看过答案的试读者独立命名，允许重复回答。记录题面、原答案、误判对及样本量。由误判反推要调整的轮廓、触点或方向。单独报告模型结果、真人试读及物理 iPhone 验证，未测项明确标出。

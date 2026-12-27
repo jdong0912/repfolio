@@ -807,3 +807,9 @@ dialog.workout-picker:modal {
   .workout-choice + .workout-choice:not(:has(.boundary))::before { inset-inline-start:92px; }
   .workout-choice + .workout-choice:has(> .library-symbol:not(.boundary))::before { inset-inline-start:61px; }
 }
+
+.history-identity img.catalog-illustration,
+.workout-details .thumb img.catalog-illustration {
+  padding: 0;
+  mix-blend-mode: normal;
+}

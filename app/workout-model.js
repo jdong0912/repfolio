@@ -113,6 +113,9 @@ export function workoutAction(row, action) {
     name: row.label,
     use: displayVariant(action.variant),
     image: (row.equipment ? row.equipment.image : action.image) ?? null,
+    ...(!row.equipment && standaloneTypes.includes(action.type)
+      ? { illustration_key: typeof action.illustration_key === 'string' ? action.illustration_key : null }
+      : {}),
     unit: 'kg',
     sets: [],
   };
@@ -129,6 +132,18 @@ export function workoutDisplayImage(data, entry) {
     ? data.cable_metadata?.find((m) => m.definition_id === entry.cable_definition_id)?.image
     : data.actions.find((a) => a.id === entry.action_id && a.equipment_id === entry.equipment_id)?.image;
   return entry.image === legacy ? ownImage : entry.image;
+}
+
+// New standalone entries record an explicit key or null alongside their
+// independent photo snapshot. Older records lacking a key may use today's
+// exact live action's illustration read-only; never its photo, name or type.
+// Unknown/newer keys are preserved and safely resolved by the asset registry.
+export function workoutDisplayIllustrationKey(data, entry) {
+  if (isHistoricalOrphan(entry) || entry.equipment_id !== null || entry.cable_definition_id !== null ||
+      !standaloneTypes.includes(entry.type)) return null;
+  if (Object.hasOwn(entry, 'illustration_key')) return entry.illustration_key;
+  return data.actions.find(action => !action.archived && action.id === entry.action_id &&
+    action.equipment_id === null && action.type === entry.type)?.illustration_key ?? null;
 }
 
 export function workoutNotes(data, entry) {

@@ -1,6 +1,8 @@
 import { el, sheet, button, input, field, hint, submit, confirmChange } from './ui.js';
 import { catalogTypes, equipmentTypes, standaloneTypes, displayVariant, remove, parts, newId, upsert } from './model.js';
-import { typeIcon } from './catalog-row.js';
+import { typeIcon, standaloneImageSource } from './catalog-row.js';
+import { illustrationField } from './illustration-field.js';
+import { illustrationSource, applyIllustrationBinding } from './illustration-registry.js';
 import { photoURLs } from './photos.js';
 import { actionImage, photoField } from './photo-field.js';
 import { actionHistoryTrigger } from './action-history.js';
@@ -32,14 +34,15 @@ function actionCoreFields(action, { withClear = false, requireSelection = false 
   };
 }
 
-function actionFields(panel, action, existingFile, { free = false, requireUseName = false, withClear = false } = {}) {
+function actionFields(panel, action, existingFile, { free = false, requireUseName = false, withClear = false, getType = () => action.type } = {}) {
   const label = free ? '动作名称' : requireUseName ? '用法名称' : '动作变式（可选）';
   const name = input(label, free ? action.name : action.variant);
   if (!free) name.placeholder = '如正握、对握';
   if (free || requireUseName) name.required = true;
   const core = actionCoreFields(action, { withClear });
-  const photo = free ? actionPhotoField(panel, action.image, existingFile) : null;
+  const photo = free ? actionPhotoField(panel, action, existingFile, getType) : null;
   return {
+    photo,
     fields: [field(label, name), ...core.fields, ...(photo ? [photo.control] : [])],
     value(media) {
       const fields = core.value();
@@ -61,9 +64,9 @@ function actionFields(panel, action, existingFile, { free = false, requireUseNam
   };
 }
 
-function actionPhotoField(panel, current, existing) {
-  return photoField(panel, current, existing, '动作图片（可选）', '选择图片', {
-    styled: true, name: 'actionPhoto',
+function actionPhotoField(panel, action, existing, getType) {
+  return illustrationField(panel, action, existing, {
+    defaultSource: () => typeIcon(getType()), title: '动作图片（可选）', name: 'actionPhoto',
   });
 }
 
@@ -127,7 +130,8 @@ export function editors({ current, commit, commitLinks }) {
     freeName.required = true;
     const freeGroup = modeFields(field('动作名称', freeName));
     const core = actionCoreFields({}, { requireSelection: true });
-    const photo = actionPhotoField(p);
+    let active = '';
+    const photo = actionPhotoField(p, null, undefined, () => active);
     const usualAction = modeFields(...core.fields);
     const useLabel = '用法名称（可选）';
     const useName = input(useLabel);
@@ -138,10 +142,10 @@ export function editors({ current, commit, commitLinks }) {
     );
     const standalonePhoto = modeFields(photo.control);
     const prompt = hint('名称和主力部位为必填项。');
-    let active = '';
 
     function syncMode(next) {
       active = next;
+      if (standaloneTypes.includes(active)) photo.refresh();
       const hardware = hardwareForms.has(active);
       const action = standaloneTypes.includes(active);
       const cable = active === 'cable';
@@ -168,9 +172,10 @@ export function editors({ current, commit, commitLinks }) {
         return;
       }
       if (standaloneTypes.includes(active)) {
-        data.actions.push({
+        const row = {
           id: actionId, ...core.value(), equipment_id: null, type: active, name: freeName.value.trim(), image: photo.save(media),
-        });
+        };
+        data.actions.push(applyIllustrationBinding(row, photo.binding()));
       } else {
         data.equipment.push({ ...hardwareForms.get(active).fields.value(media), type: 'equipment', default_action_id: actionId });
         data.actions.push({
@@ -187,12 +192,16 @@ export function editors({ current, commit, commitLinks }) {
 
   function actionForm(action) {
     const p = sheet('编辑动作');
-    const form = actionFields(p, action, current().media.get(action.image), { free: true });
     const type = input('类型', '', 'select');
     for (const key of standaloneTypes) type.add(new Option(catalogTypes[key], key));
     type.value = action.type;
+    const form = actionFields(p, action, current().media.get(action.image), { free: true, getType: () => type.value });
+    type.onchange = form.photo.refresh;
     submit(p, [field('类型', type), ...form.fields], () =>
-      commit((data, media) => upsert(data.actions, { ...form.value(media), type: type.value }))
+      commit((data, media) => {
+        upsert(data.actions, { ...form.value(media), type: type.value });
+        applyIllustrationBinding(data.actions.find(a => a.id === action.id), form.photo.binding());
+      })
     );
   }
 
@@ -234,8 +243,12 @@ export function editors({ current, commit, commitLinks }) {
     p.body.append(actionGroups);
     for (const a of actions) {
       const section = el('section', 'action', el('h3', '', catalogTypes[a.type] + ' · ' + parts[a.muscle_tags[0]]));
-      const src = urls.get(current().media.get(a.image)) || typeIcon(a.type);
-      if (src) section.append(actionImage(src));
+      const src = standaloneImageSource(a, current().media, urls);
+      if (src) {
+        const hero = actionImage(src);
+        if (src === illustrationSource(a.illustration_key)) hero.querySelector('img').classList.add('catalog-illustration');
+        section.append(hero);
+      }
       section.append(
         el('h4', '', '动作备注'),
         el('p', a.notes ? 'copy' : 'hint', a.notes || '暂无备注')

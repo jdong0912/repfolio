@@ -1,33 +1,26 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { illustrations } from '../app/illustration-registry.js';
 
-// Both HIIT editions use the same URLs. Only one enters the app or its offline cache.
+// Both illustration editions use the same URLs. Only one enters the app or its offline cache.
 const character = process.env.REPFOLIO_HIIT_CHARACTER ?? 'kou';
 if (!['kou', 'dang'].includes(character)) throw new Error('Expected HIIT character kou or dang');
 
 // Explicit allowlist: the runtime has no catalog inputs and cannot pick up local backups.
+// A malformed or duplicated registered key is a build error, not a path
+// from which the build may copy arbitrary files.
+const artworkFiles = new Set(illustrations.map(({ key, src }) => {
+  if (!/^[a-z][a-z0-9-]*$/.test(key) || src !== `/hiit-${key}.svg`) throw new Error('Invalid illustration registry entry');
+  return src.slice(1);
+}));
+if (artworkFiles.size !== illustrations.length) throw new Error('Duplicate illustration registry key');
 const app = [
   'index.html',
   'style.css',
   'main.js',
   'hiit.js', 'hiit-model.js', 'hiit.css', 'icon-hiit.svg',
-  'hiit-rower.svg',
-  'hiit-ski-erg.svg',
-  'hiit-bike.svg',
-  'hiit-assault-bike.svg',
-  'hiit-sprint.svg',
-  'hiit-kettlebell-swing.svg',
-  'hiit-burpee-broad-jump.svg',
-  'hiit-ladder-drill.svg',
-  'hiit-wall-ball.svg',
-  'hiit-single-arm-kettlebell-sit-up.svg',
-  'hiit-kettlebell-plank-pull-through.svg',
-  'hiit-kettlebell-russian-twist.svg',
-  'hiit-skater-jump.svg',
-  'hiit-farmers-walk.svg',
-  'hiit-box-jump.svg',
-  'hiit-weighted-lunge.svg',
-  'hiit-medicine-ball-slam.svg',
+  'illustration-registry.js', 'illustration-field.js',
+  ...illustrations.map(art => art.src.slice(1)),
   'journey.js', 'journey-model.js',
   'journey.css', 'journey-cover.svg', 'journey-prints.svg',
   'moments.js',
@@ -101,7 +94,7 @@ function emit(name, contents) {
   writeFileSync('dist/' + name, contents);
 }
 for (const name of app) {
-  const folder = name.startsWith('hiit-') && name.endsWith('.svg') ? 'art/hiit/' + character + '/' : 'app/';
+  const folder = artworkFiles.has(name) ? 'art/hiit/' + character + '/' : 'app/';
   const source = readFileSync(folder + name, 'utf8');
   emit(name, name === 'zip-store.js' ? source.replace("from 'fflate'", "from './zip.js'") : source);
 }
