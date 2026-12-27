@@ -187,7 +187,24 @@ export async function workoutCalendarFlow({
       assert.equal(await p.locator('#settings-heading').textContent(),'设置');
       assert.equal(await p.locator('#open-records').getAttribute('aria-current'),'page');
       assert.equal(await p.locator('#settings-view #inbox-open').count(),0);
-      await p.locator('#settings-back').tap();
+      const back = p.locator('#settings-back');
+      assert.equal(await back.textContent(),'‹ 训练');
+      const backLayout = await back.evaluate(n=>{
+        const rect=n.getBoundingClientRect(), heading=document.querySelector('#settings-heading'),
+          list=n.closest('section').querySelector('.more-list').getBoundingClientRect();
+        const style=getComputedStyle(n);
+        return {left:rect.left,top:rect.top,bottom:rect.bottom,height:rect.height,
+          listLeft:list.left,listTop:list.top,color:style.color,
+          headingClipped:heading.getBoundingClientRect().height===1&&getComputedStyle(heading).clipPath==='inset(50%)',
+          headingFocused:heading===document.activeElement,
+          hit:n.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))};
+      });
+      assert(backLayout.hit&&backLayout.height>=44&&backLayout.listTop-backLayout.bottom>=0&&
+        backLayout.listTop-backLayout.bottom<=20&&Math.abs(backLayout.left-backLayout.listLeft)<=2,
+        'settings back leads directly to its list without a visible title');
+      assert(backLayout.headingClipped&&backLayout.headingFocused,'the named page retains its accessible focus target');
+      assert.equal(backLayout.color,'rgb(40, 87, 184)','same quiet blue as cardio back');
+      await back.tap();
       assert.deepEqual(await beforeSettings(),landing,'settings back restores the visible mixed-day context');
       await p.locator('#open-settings').tap();
       await p.locator('#open-records').tap();
