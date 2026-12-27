@@ -5,8 +5,8 @@ import { unzipSync } from 'fflate';
 import { unpack } from '../app/archive.js';
 import { testDevice } from './test-device.js';
 
-const preset = ['划船机','滑雪机','单车','Assault Bike','冲刺','壶铃摇摆','Burpee 跳远','Ladder Drill','Wall Ball',
-  '壶铃单手仰卧起坐','壶铃 Plank Pull-through','壶铃俄罗斯转体','Skater Jump'];
+const preset = ['划船机','滑雪机','单车','Assault Bike','冲刺','壶铃摇摆','Burpee 跳远','Ladder Drill','药球投掷',
+  '壶铃单手仰卧起坐','壶铃 Plank Pull-through','壶铃俄罗斯转体','Skater Jump','农夫行走','Box Jump','负重箭步蹲','药球砸地'];
 const panel = p => p.locator('dialog[open]').last();
 const btn = (target, name) => target.getByRole('button', { name, exact: true }).last();
 const rows = p => p.locator('#hiit-rows .hiit-exercise-row');
@@ -154,15 +154,15 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).getByLabel('动作名称',{exact:true}).fill(renamedPreset);
     await upload(p,'dist/icon-192.png');await save(p,saved);
     assert.equal(await rowId(p,renamedPreset),stableIds['划船机']);
-    await edit(p,'Wall Ball');
+    await edit(p,'药球投掷');
     await btn(panel(p),'删除动作').tap();
     await btn(panel(p),'取消').tap();
-    assert.equal(await row(p,'Wall Ball').count(),1);
+    assert.equal(await row(p,'药球投掷').count(),1);
     // The confirmation may return to the edit sheet or close it; both preserve the row.
-    if(!await panel(p).isVisible())await edit(p,'Wall Ball');
+    if(!await panel(p).isVisible())await edit(p,'药球投掷');
     await btn(panel(p),'删除动作').tap();
     await btn(panel(p),'删除动作').tap();await saved(p);
-    assert.equal(await row(p,'Wall Ball').count(),0);
+    assert.equal(await row(p,'药球投掷').count(),0);
     assert.equal(await rows(p).count(),preset.length);
 
     await p.close();
@@ -171,12 +171,13 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await nav(p);
     assert.equal(await rowId(p,renamed),createdId);
     assert.equal(await rowId(p,renamedPreset),stableIds['划船机']);
-    assert.equal(await row(p,'Wall Ball').count(),0);
+    assert.equal(await row(p,'药球投掷').count(),0);
     await assertFallback(p,renamed);
     assert.equal(await imageWidth(row(p,renamedPreset).locator('img')),192);
     await connect(context);
     const exported=await exportBackup(p);
-    const {hiit_exercises:exercises,...unchanged}=exported.snapshot.data;
+    const {hiit_exercises:exercises,hiit_exercise_preset_revision:presetRevision,...unchanged}=exported.snapshot.data;
+    assert.equal(presetRevision,2);
     assert.deepEqual(unchanged,old.data,'HIIT leaves other catalog tables and extension fields intact');
     assert.equal(exercises.length,preset.length);
     const photo=exercises.find(e=>e.id===stableIds['划船机']).image;
@@ -194,7 +195,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
       await nav(q);
       assert.equal(await rowId(q,renamed),createdId);
       assert.equal(await rowId(q,renamedPreset),stableIds['划船机']);
-      assert.equal(await row(q,'Wall Ball').count(),0);
+      assert.equal(await row(q,'药球投掷').count(),0);
       await assertFallback(q,renamed);
       assert.equal(await imageWidth(row(q,renamedPreset).locator('img')),192);
       const roundtrip=await exportBackup(q);
@@ -207,5 +208,66 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await connect(context);
     await context.close();
   }
+  // Frozen #175 exporter output models an already-customized v1 directory.
+  // The missing old presets represent intentional deletions, not an empty/new install.
+  const v1Name='v8-4b54546-hiit-v1';
+  const v1Bytes=Buffer.from(await readFile(new URL('./historical/'+v1Name+'.zip.b64',import.meta.url),'utf8'),'base64');
+  const v1Expected=JSON.parse(await readFile(new URL('./historical/'+v1Name+'.expected.json',import.meta.url),'utf8'));
+  const hash=buffer=>createHash('sha256').update(buffer).digest('hex');
+  assert.equal(hash(v1Bytes),v1Expected.sha256);
+  const v1=await unpack(new Blob([v1Bytes]),async()=>{});
+  assert.deepEqual(v1.data,v1Expected.data);
+  const upgraded=await testDevice(browser,view);
+  const assertV1View=async (p,additionVisible)=>{
+    assert.equal(await rows(p).count(),additionVisible?6:5);
+    assert.equal(await rowId(p,'旧划船动作'),'hiit-rower');
+    assert.equal(await imageWidth(row(p,'旧划船动作').locator('img')),192);
+    assert.equal(await rowId(p,'ＢＯＸ ＪＵＭＰ'),'synthetic-box');
+    assert.equal(await rowId(p,'旧自定义持物行走'),'hiit-farmers-walk');
+    assert.equal(await rowId(p,'药球投掷'),'hiit-wall-ball');
+    assert.equal(await row(p,'Wall Ball').count(),0);
+    assert.equal(await imageWidth(row(p,'药球投掷').locator('img')),192);
+    assert.equal(await rowId(p,'药球砸地'),'hiit-medicine-ball-slam');
+    await assertFallback(p,'药球砸地');
+    assert.equal(await row(p,'农夫行走').count(),0,'stable-ID collision does not overwrite');
+    assert.equal(await row(p,'Box Jump').count(),0,'normalized-name collision does not duplicate');
+    assert.equal(await row(p,'划船机').count(),0,'custom name is preserved');
+    assert.equal(await row(p,'滑雪机').count(),0,'removed old preset is not resurrected');
+    if(additionVisible){
+      assert.equal(await rowId(p,'负重箭步蹲'),'hiit-weighted-lunge');
+      await assertFallback(p,'负重箭步蹲');
+    }else assert.equal(await row(p,'负重箭步蹲').count(),0,'removed new preset is not resurrected');
+  };
+  try {
+    let p=await open(upgraded);
+    await openBackup(p);await pick(p,v1Bytes);await btn(panel(p),'确认导入').tap();await saved(p);
+    const restoredRevision=await catalogRevision(p);
+    await nav(p);
+    await assertV1View(p,true);
+    assert.equal(await catalogRevision(p),restoredRevision,'legacy projection is read-only');
+    // Cancel a deletion before materializing the revision-2 directory.
+    await edit(p,'负重箭步蹲');await btn(panel(p),'删除动作').tap();await btn(panel(p),'取消').tap();
+    if(await panel(p).isVisible())await btn(panel(p),'取消').tap();
+    await saved(p);
+    assert.equal(await catalogRevision(p),restoredRevision);
+    await edit(p,'负重箭步蹲');
+    await btn(panel(p),'删除动作').tap();await btn(panel(p),'删除动作').tap();await saved(p);
+    await assertV1View(p,false);
+    await p.close();await disconnect(upgraded);p=await open(upgraded);await nav(p);
+    await assertV1View(p,false);
+    await connect(upgraded);
+    const exported=await exportBackup(p);
+    const expectedRows=v1Expected.data.hiit_exercises.map(entry=>entry.id==='hiit-wall-ball'?{...entry,name:'药球投掷'}:entry);
+    expectedRows.push({id:'hiit-medicine-ball-slam',name:'药球砸地',icon_key:'medicine-ball-slam',image:null});
+    assert.deepEqual(exported.snapshot.data,{...v1Expected.data,hiit_exercises:expectedRows,hiit_exercise_preset_revision:2});
+    assert.equal(hash(Buffer.from(await exported.snapshot.media.get('media/old-hiit.png').arrayBuffer())),v1Expected.mediaSha256);
+    const fresh=await testDevice(browser,view);
+    try {
+      const q=await open(fresh);
+      await openBackup(q);await pick(q,exported.bytes);await btn(panel(q),'确认导入').tap();await saved(q);await nav(q);
+      await assertV1View(q,false);
+    }finally{await fresh.close();}
+  }finally {await connect(upgraded);await upgraded.close();}
+  console.log('HIIT exercise library: legacy customized v1 restore, normalized collision, stable-ID collision, cancel, delete-only materialization, offline/backup persistence');
   console.log('HIIT exercise library: real default/search/create/rename/delete, validation/cancel, artwork replace/remove, stable identity, offline and ZIP restore');
 }

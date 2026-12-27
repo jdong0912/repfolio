@@ -1,0 +1,46 @@
+{
+  "sha256": "54ddae987dd415fb1ba0346d9c9f93bc9c130e4e02ac44c8ed5f520f45016289",
+  "mediaSha256": "6edd78ba81bf8fc2a957290786497adf932a63d60b1f7bd70efb5fe8c5c87bb3",
+  "data": {
+    "version": 8,
+    "equipment": [],
+    "actions": [],
+    "gyms": [],
+    "gym_equipment": [],
+    "hiit_exercises": [
+      {
+        "id": "hiit-rower",
+        "name": "旧划船动作",
+        "icon_key": "rower",
+        "image": "media/old-hiit.png",
+        "extension": {
+          "note": " preserved "
+        }
+      },
+      {
+        "id": "synthetic-box",
+        "name": "ＢＯＸ ＪＵＭＰ",
+        "icon_key": "default",
+        "image": null
+      },
+      {
+        "id": "hiit-farmers-walk",
+        "name": "旧自定义持物行走",
+        "icon_key": "default",
+        "image": null
+      },
+      {
+        "id": "hiit-wall-ball",
+        "name": "Wall Ball",
+        "icon_key": "wall-ball",
+        "image": "media/old-hiit.png",
+        "extension": {
+          "keep": true
+        }
+      }
+    ],
+    "extension": {
+      "fixture": true
+    }
+  }
+}
