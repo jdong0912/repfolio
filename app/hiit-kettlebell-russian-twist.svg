@@ -100,7 +100,7 @@
       <ellipse fill="url(#steel)" cx="-27" cy="4" rx="9.6" ry="10.3"/>
       <ellipse fill="url(#coat)" cx="-27.2" cy="3.5" rx="8.9" ry="9.5"/>
       <ellipse fill="url(#ceramic)" cx="-27.8" cy="3.7" rx="7.5" ry="8.1"/>
-      <g transform="translate(-27.8 3.8) scale(0.14)">
+      <g transform="translate(-27.8 3.8) scale(-0.14 0.14)">
         <path fill="#1552DC" d="M-35-11L-21-17H-17V21L-31 27H-35ZM-9-27L5-33H9V24L-5 30H-9ZM17-12L31-18H35V20L21 26H17Z"/>
       </g>
     </g>

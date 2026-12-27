@@ -160,9 +160,9 @@ def floorline(x, y, r):
 
 
 # Character parts. Paint far limbs before the shell and near limbs after it.
-def mark(x, y, s, c, a=0):
+def mark(x, y, s, c, a=0, mirror=False):
     # Silver Ink launcher, same three asymmetric faces as scripts/icons.py.
-    with group(transform(x, y, a, s)):
+    with group(transform(x, y, a, -s, s) if mirror else transform(x, y, a, s)):
         path(c, "M-35-11L-21-17H-17V21L-31 27H-35ZM-9-27L5-33H9V24L-5 30H-9ZM17-12L31-18H35V20L21 26H17Z")
 
 
@@ -187,7 +187,8 @@ def head(x, y, a=0, s=1, flip=1):
         oval("steel", -27, 4, 9.6, 10.3)
         oval("coat", -27.2, 3.5, 8.9, 9.5)
         oval("ceramic", -27.8, 3.7, 7.5, 8.1)
-        mark(-27.8, 3.8, 0.14, blue)
+        # Counter the helmet reflection so the asymmetric badge keeps its handedness.
+        mark(-27.8, 3.8, 0.14, blue, mirror=flip < 0)
 
 
 def torso(a, b, w=1, flip=1):
