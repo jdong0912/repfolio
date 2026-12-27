@@ -205,7 +205,6 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     await endProbe(writer,true);
     await writer.locator('#open-records').tap();
     await button(writer,'重试保存').waitFor();
-    await writer.locator('#open-more').tap();
     await openBackup(writer);
     await frames(writer).getByRole('heading',{name:'训练还未保存',exact:true}).waitFor();
     assert.equal(await link(writer).count(),0);

@@ -1,9 +1,10 @@
+import { openSettings } from './settings-navigation.js';
 import assert from 'node:assert/strict';
 
 export async function colorRuleFlow({p, ctx, width, browser, openColors, act, twinDate, selectWorkoutDate, catalogRevision}) {
   const btn = (page, text) => page.getByRole('button', {name:text, exact:true}).last();
   const rules = p.getByRole('dialog',{name:'日历颜色规则',exact:true});
-  const open = async page => { await btn(page,'更多').tap(); await btn(page,'日历颜色规则').tap(); };
+  const open = async page => { await openSettings(page); await btn(page,'日历颜色规则').tap(); };
   const add = async (pattern, color) => {
     await btn(p,'＋ 添加规则').tap();
     await p.getByLabel('训练名称',{exact:true}).fill(pattern);
@@ -20,12 +21,12 @@ export async function colorRuleFlow({p, ctx, width, browser, openColors, act, tw
   assert.equal(await rules.evaluate(e => e.scrollWidth <= e.clientWidth+1),true);
   if (process.env.REPFOLIO_CALENDAR_SCREENSHOTS) await p.screenshot({path:
     process.env.REPFOLIO_CALENDAR_SCREENSHOTS + '/rules-' + browser.browserType().name() + '-' + width + '.png'});
-  await btn(p,'关闭').tap(); await btn(p,'训练').tap(); await selectWorkoutDate(p,twinDate);
+  await btn(p,'关闭').tap(); await p.locator('#settings-back').tap(); await selectWorkoutDate(p,twinDate);
   assert.deepEqual(await chip(),['rose','blue']); // manual blue is not the automatic fallback
   await openColors(0); await act('跟随规则');
   assert.deepEqual(await chip(),['violet','blue']);
   const before = await catalogRevision(p);
-  await open(p); await btn(p,'关闭').tap(); await btn(p,'训练').tap(); await selectWorkoutDate(p,twinDate);
+  await open(p); await btn(p,'关闭').tap(); await p.locator('#settings-back').tap(); await selectWorkoutDate(p,twinDate);
   assert.equal(await catalogRevision(p),before,'viewing rules and applying them must not write records');
   // Selecting the currently inherited violet must still pin it explicitly.
   await openColors(0); await act('藤紫');
@@ -39,7 +40,7 @@ export async function colorRuleFlow({p, ctx, width, browser, openColors, act, tw
     await p.mouse.move(from.x+from.width/2,to.y+3,{steps:8}); await p.mouse.up();
   }
   await rules.locator('li:first-child button[aria-label="Upper，湖青"]').waitFor();
-  await btn(p,'关闭').tap(); await btn(p,'训练').tap(); await selectWorkoutDate(p,twinDate);
+  await btn(p,'关闭').tap(); await p.locator('#settings-back').tap(); await selectWorkoutDate(p,twinDate);
   assert.deepEqual(await chip(),['violet','blue'],'both manual colors survive reversing two matching rules');
   await openColors(0); await act('跟随规则');
   assert.deepEqual(await chip(),['aqua','blue'],'switching back immediately picks the new first rule');
@@ -67,7 +68,7 @@ export async function colorRuleFlow({p, ctx, width, browser, openColors, act, tw
     id:r.dataset.id, pattern:r.firstElementChild.textContent, color:r.querySelector('[data-workout-color]').dataset.workoutColor
   })));
   assert.deepEqual(expected.map(r => r.pattern),['Upper', width === 390 ? 'Push*' : 'Pu*']);
-  await btn(p,'关闭').tap(); await btn(p,'训练').tap(); await selectWorkoutDate(p,twinDate);
+  await btn(p,'关闭').tap(); await p.locator('#settings-back').tap(); await selectWorkoutDate(p,twinDate);
   assert.deepEqual(await chip(),['aqua','blue']);
   return expected;
 }

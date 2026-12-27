@@ -22,10 +22,11 @@ async function committed(p) {
   });
 }
 async function enterLibrary(p) {
+  // Cold reload briefly has no laid-out dock. Wait for its visible state
+  // before deciding whether the tab switch is still needed.
+  await p.locator('#open-library:visible, #library-current:visible').first().waitFor();
   if (await p.locator('#open-library').isVisible()) await p.locator('#open-library').tap();
-}
-async function enterMore(p) {
-  if (await p.locator('#open-more').isVisible()) await p.locator('#open-more').tap();
+  await p.locator('#library-view:visible').waitFor();
 }
 // Exercise the real native Web Crypto generation, but never return the
 // generated secret to Node or logs. Clipboard writes are synthetic only.
@@ -60,7 +61,7 @@ async function credentialSetup(p, access) {
       : delete navigator.clipboard;
   });
   const pairing = async () => {
-    await enterMore(p);
+    await enterLibrary(p);
     await btn(p,'器械收件箱').tap();
     await modal(p).getByRole('heading',{name:'配对收件箱',exact:true}).waitFor();
     return modal(p).getByLabel('收件凭据',{exact:true});
@@ -127,7 +128,7 @@ async function credentialSetup(p, access) {
   }
 }
 async function pair(p) {
-  await enterMore(p);
+  await enterLibrary(p);
   await btn(p, '器械收件箱').tap();
   await modal(p).getByRole('heading', {name:'配对收件箱',exact:true}).waitFor();
   const field = modal(p).getByLabel('收件凭据',{exact:true});
@@ -138,15 +139,16 @@ async function pair(p) {
   await enterLibrary(p);
 }
 async function openCandidate(p, name) {
-  const badge = p.getByRole('button',{name:/^待收器械 · \d+$/});
+  const badge = p.locator('#inbox-open').filter({has:p.locator('#inbox-pending:visible')});
   await badge.waitFor();
-  const count = Number((await badge.innerText()).split('·').at(-1).trim());
   await badge.tap();
-  if (count > 1) {
-    await modal(p).getByRole('heading',{name:'器械收件箱',exact:true}).waitFor();
-    await modal(p).getByRole('button').filter({hasText:name}).tap();
-  }
-  await modal(p).getByRole('heading',{name:'确认添加器械',exact:true}).waitFor();
+  // The explicit opening refresh may observe newer candidates than the
+  // cached badge; wait for either actual row or single-candidate preview.
+  const heading = modal(p).getByRole('heading',{name:'确认添加器械',exact:true});
+  const row = modal(p).getByRole('button').filter({hasText:name});
+  await heading.or(row).first().waitFor();
+  if (await row.isVisible()) await row.tap();
+  await heading.waitFor();
 }
 async function assertSnapshotsMatch(first, second) {
   assert.deepEqual(first.data,second.data);
@@ -286,7 +288,8 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     const before = await committed(page);
     // An unpaired build must not attempt any request, including on navigation.
     await enterLibrary(page);
-    await enterMore(page);
+    assert.equal(await page.locator('#inbox-open').isVisible(),true);
+    assert.equal(await page.locator('#inbox-pending').isVisible(),false);
     assert.deepEqual(access,[]);
     await credentialSetup(page,access);
     await pair(page);
@@ -303,7 +306,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     // Reject malformed/conflicting receipts even when an otherwise usable ETag exists.
     for (const bad of ['weakOnly','missing','malformed','mismatch']) {
       receiptMode=bad;
-      await page.getByRole('button',{name:/^待收器械 · /}).tap();
+      await page.locator('#inbox-open').filter({has:page.locator('#inbox-pending:visible')}).tap();
       await modal(page).locator('.error').filter({hasText:'无法验证候选版本'}).waitFor();
       await choose(page,'关闭');
       assert.deepEqual(await committed(page),before);
@@ -361,13 +364,28 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     await choose(page,'确认收件');
     assert.equal((await secondAck).status(),204);
     assert.deepEqual(await committed(page),added,'ack retry must not create duplicates or mutate saved records');
+    // No pending candidates no longer removes access to the inbox. Open
+    // the permanent entrance, confirm its empty state and manage pairing.
+    await page.getByRole('button',{name:'器械收件箱',exact:true}).waitFor();
+    assert.equal(await page.locator('#inbox-pending').isVisible(),false);
+    await page.locator('#inbox-open').tap();
+    await modal(page).getByText('没有待收器械。',{exact:true}).waitFor();
+    await choose(page,'管理收件箱');
+    await choose(page,'重新配对');
+    await modal(page).getByRole('heading',{name:'配对收件箱',exact:true}).waitFor();
+    await choose(page,'取消');
+    assert.deepEqual(await committed(page),added,'management and cancelled re-pair make no local catalog edits');
 
     // Duplicate brand/model with a fresh delivery ID cannot overwrite or ack.
     queue.set(duplicate.id,duplicate);
     queue.set(extra.id,extra);
     await page.reload();
     await enterLibrary(page);
-    await openCandidate(page,duplicate.name);
+    const pending = page.getByRole('button',{name:'器械收件箱，2 件待收',exact:true});
+    await pending.tap();
+    await choose(page,'管理收件箱');
+    await choose(page,'查看待收器械');
+    await modal(page).getByRole('button').filter({hasText:duplicate.name}).tap();
     await modal(page).getByText('动作库已有同品牌、同型号的器械。未修改现有资料。',{exact:false}).waitFor();
     assert.equal(await btn(modal(page),'加入动作库').count(),0);
     assert.equal(await btn(modal(page),'确认收件').count(),0);
@@ -444,7 +462,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     const afterExtra = await committed(page);
     await page.reload();
     await enterLibrary(page);
-    await page.getByRole('button',{name:/^待收器械 · \d+$/}).tap();
+    await page.locator('#inbox-open').filter({has:page.locator('#inbox-pending:visible')}).tap();
     await modal(page).locator('.error').filter({hasText:/格式|图片|无效/}).waitFor();
     assert.deepEqual(await committed(page),afterExtra);
     assert.equal(access.filter(a=>a.method==='DELETE'&&a.key===invalid.id).length,0);
@@ -505,8 +523,9 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
       await page.waitForFunction(()=>window.__inboxFetchInFlight===0);
     };
     async function openDisconnect() {
-      await enterMore(page);
-      await btn(page,'器械收件箱').tap();
+      await enterLibrary(page);
+      await page.locator('#inbox-open').tap();
+      await choose(page,'管理收件箱');
       await btn(modal(page),'断开此设备').waitFor();
       await breakPairingStorage();
     }
@@ -519,7 +538,7 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     offline=false;
     await page.bringToFront();
     await page.reload();await enterLibrary(page);
-    await page.getByRole('button',{name:'待收器械 · 1',exact:true}).waitFor();
+    await page.getByRole('button',{name:'器械收件箱，1 件待收',exact:true}).waitFor();
     await openDisconnect();
     const successfulLogout=pairDelete();
     await choose(page,'断开此设备');
@@ -531,12 +550,14 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     await nudge();
     assert.equal(await reads(),0,'online disconnect must stop automatic reads even when the paired marker could not be changed');
     assert.equal(await page.locator('#inbox-pending').isVisible(),false);
+    assert.equal(await page.locator('#inbox-open').isEnabled(),true);
+    assert.equal(await page.locator('#inbox-open').isVisible(),true);
     await undoInjection();
     // Re-pair explicitly in the running PWA; a stopped in-memory state must
     // not prevent intentional re-pairing, and the marker will be set normally.
     await pair(page);
     assert.equal(await hasCookie(),true);
-    await page.getByRole('button',{name:'待收器械 · 1',exact:true}).waitFor();
+    await page.getByRole('button',{name:'器械收件箱，1 件待收',exact:true}).waitFor();
     await openDisconnect();
     offline=true;
     const failedLogout=pairDelete();
@@ -557,6 +578,8 @@ export async function inboxBrowserFlow({browser,options,open,openBackup,exportBa
     await nudge();
     assert.equal(await reads(),0,'online retry must never re-pair or resume inbox reads');
     assert.equal(await page.locator('#inbox-pending').isVisible(),false);
+    assert.equal(await page.locator('#inbox-open').isEnabled(),true);
+    assert.equal(await page.locator('#inbox-open').isVisible(),true);
     await undoInjection();
     assert.deepEqual(await committed(page),afterExtra,'disconnect never changes local data or media');
     assert.deepEqual(wrong,[]);

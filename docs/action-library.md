@@ -17,7 +17,7 @@ Machines and cable stations use the equipment photo. Standalone actions use thei
 
 Each ordinary machine has one permanent default action identified by `default_action_id`. Named alternatives have their own IDs, notes and primary muscles. Archiving an alternative removes it from future selection while preserving the record, legacy media and history. The default action can only be removed with the machine. Equipment opened from [健身房](gyms.md) is read-only.
 
-Returning via the 动作 tab to 动作库 restores scroll position, query and filters. Follow the [shared dock and sheet layout](engineering-agreement.md#layout-ownership). 备份与恢复 and 抹掉全部数据 live in 更多. Filters never limit a complete export.
+Returning via the 动作 tab to 动作库 restores scroll position, query and filters. Follow the [shared dock and sheet layout](engineering-agreement.md#layout-ownership). 备份与恢复 and 抹掉全部数据 live in 训练 → 设置. Filters never limit a complete export.
 
 [Filter active uses](../app/query.js) by primary muscle before grouping them. A Pec Deck with 夹胸 and 反向飞鸟 appears once, under its first matching part. Filtering by 肩 shows only 反向飞鸟 in the row. Details still show both uses. The library counts rows, while the workout picker selects individual uses.
 
@@ -36,7 +36,7 @@ Follow the [catalog v8 baseline](../README.md). The built-in Generic Cable Stati
 
 `sw.js` precaches only the allowlisted static build on the existing root URL. Cache revision derives from shipped code. A new worker waits for old windows to close. After upgrading from the installation shell, reopen online and verify offline status before disconnecting. The activation handler only removes superseded Repfolio app/smoke caches. Service worker storage is separate from the catalog.
 
-Full erase in 更多 requires an initial warning, the exact displayed phrase and final confirmation. Dismissal, leaving the page or an error clears the phrase. A successful erase clears both IndexedDB object stores in one revision-checked transaction, including images with no current reference. It writes an empty catalog and increments the revision so stale edits or stale confirmations cannot overwrite it. Saved ZIPs and the installed offline shell are independent of the local catalog. A complete supported backup may be restored into the empty library.
+Full erase in 训练 → 设置 requires an initial warning, the exact displayed phrase and final confirmation. Dismissal, leaving the page or an error clears the phrase. A successful erase clears both IndexedDB object stores in one revision-checked transaction, including images with no current reference. It writes an empty catalog and increments the revision so stale edits or stale confirmations cannot overwrite it. Saved ZIPs and the installed offline shell are independent of the local catalog. A complete supported backup may be restored into the empty library.
 
 ## Portable ZIP contract
 
