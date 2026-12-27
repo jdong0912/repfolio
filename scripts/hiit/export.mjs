@@ -2,8 +2,9 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { illustrations } from '../../app/illustration-registry.js';
 import { characters, studio } from './characters.mjs';
-import { plates, draw } from './library.mjs';
+import { draw } from './library.mjs';
 import { framing } from './framing.mjs';
 
 const root = fileURLToPath(new URL('../../art/hiit/', import.meta.url));
@@ -19,7 +20,11 @@ function save(file, source) {
 }
 for (const character of characters) {
   save(character, studio(character, { model: true }).contactSheet());
-  for (const key of Object.keys(plates)) {
+  for (const { key, character: owner } of illustrations) {
+    if (owner && owner !== character) continue;
+    if (!/^[a-z][a-z0-9-]*$/.test(key) || !framing[key]?.[character]) {
+      throw Error('Missing or invalid frame: ' + character + '/' + key);
+    }
     save(character + '/hiit-' + key, draw(character, key, framing[key][character]));
   }
 }

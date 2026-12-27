@@ -14,7 +14,9 @@ import { pages } from './pages.mjs';
 
 export const here = new URL('./', import.meta.url);
 export const read = (path) => readFileSync(new URL(path, here), 'utf8');
-export const roster = illustrations.map(({ key, name }) => [key, name]);
+export const roster = illustrations.map(({ key, name, character }) => [
+  key, name, false, character ? [character] : characters,
+]);
 export const views = ['front', 'turn', 'profile', 'back', 'think', 'greet'];
 
 // Small static vocabulary shared with the app. The editor only inserts trusted
@@ -48,12 +50,17 @@ export function createKit() {
   const menu = [...roster];
   for (const [key, study] of Object.entries(studies)) {
     assert(/^[a-z][a-z0-9-]*$/.test(key) && !(key in plates), 'Invalid or conflicting study key: ' + key);
-    menu.push([key, study.name, true]);
+    menu.push([key, study.name, true, characters]);
+  }
+  for (const [key, , study, roles] of menu) {
+    const frames = study ? studies[key].frame : framing[key];
+    assert.deepEqual(Object.keys(frames).sort(), [...roles].sort(), 'Wrong set of frames: ' + key);
   }
   for (const c of characters) {
     for (const view of views)
       svg('characters/' + c + '/' + view + '.svg', studio(c, { model: true }).modelSheet(view));
-    for (const [key, , study] of menu) {
+    for (const [key, , study, roles] of menu) {
+      if (!roles.includes(c)) continue;
       const pose = render(initial(c, key));
       assert.equal(Object.keys(pose.points).length, 14, key);
       if (study) svg('examples/' + c + '-' + key + '.svg', pose.svg);

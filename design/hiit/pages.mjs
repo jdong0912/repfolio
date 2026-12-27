@@ -36,7 +36,7 @@ export function pages(roster, parts, poses) {
   const common = parts.filter((p) => p.owner === 'common').length;
   const unique = parts.filter((p) => p.owner === 'kou').length;
   assert.equal(parts.length, 2 * unique + common);
-  const total = roster.filter(([key, name, study]) => !study).length * 2;
+  const total = roster.reduce((count, [, , study, roles]) => count + (study ? 0 : roles.length), 0);
   function tool(template, style, entry) {
     return read('studio/' + template + '.html')
       .replace(

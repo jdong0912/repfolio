@@ -1,6 +1,34 @@
 // Bundled illustration identity is independent of catalog names, IDs and
 // HIIT preset membership. Add vetted drawings here; build and offline use
 // precisely this allowlist. The hiit-* URL prefix is retained for compatibility.
+// These drawings have a single master, used in every build. They do not
+// create exercises or associate an illustration with an existing action.
+const kouOnly = [
+  ['dumbbell-bench-press', '哑铃平板卧推'],
+  ['dumbbell-incline-press', '哑铃上斜卧推'],
+  ['dumbbell-low-incline-press', '哑铃上斜卧推·15°'],
+  ['dumbbell-neutral-bench-press', '哑铃对握卧推'],
+  ['dumbbell-shoulder-press', '哑铃推肩'],
+  ['dumbbell-neutral-shoulder-press', '哑铃对握推肩'],
+  ['dumbbell-lateral-raise', '哑铃侧平举'],
+  ['dumbbell-front-raise', '哑铃前平举'],
+  ['dumbbell-alternating-curl', '哑铃交替弯举'],
+  ['dumbbell-alternating-hammer-curl', '哑铃交替锤式弯举'],
+  ['dumbbell-hammer-curl', '哑铃锤式弯举'],
+  ['dumbbell-single-arm-triceps-extension', '哑铃单臂过头臂屈伸'],
+  ['dumbbell-bulgarian-split-squat', '哑铃保加利亚分腿蹲'],
+  ['barbell-bench-press', '杠铃卧推'],
+  ['barbell-curl', '杠铃弯举'],
+  ['ez-bar-curl', 'EZ 杆二头弯举'],
+  ['barbell-squat', '杠铃深蹲'],
+  ['barbell-lunge', '杠铃箭步蹲'],
+  ['push-up', '俯卧撑'],
+  ['back-extension', '山羊挺身'],
+  ['hanging-leg-raise', '悬垂举腿'],
+  ['sandbag-lunge', '沙包负重箭步蹲'],
+  ['hex-bar-deadlift', '六角杠硬拉'],
+];
+
 const registry = [
   ['rower', '划船机'],
   ['ski-erg', '滑雪机'],
@@ -19,10 +47,11 @@ const registry = [
   ['box-jump', 'Box Jump'],
   ['weighted-lunge', '负重箭步蹲'],
   ['medicine-ball-slam', '药球砸地'],
+  ...kouOnly.map(([key, name]) => [key, name, 'kou']),
 ];
 
-export const illustrations = Object.freeze(registry.map(([key, name]) =>
-  Object.freeze({ key, name, src: `/hiit-${key}.svg` })
+export const illustrations = Object.freeze(registry.map(([key, name, character]) =>
+  Object.freeze({ key, name, character, src: `/hiit-${key}.svg` })
 ));
 const byKey = new Map(illustrations.map(art => [art.key, art]));
 export const illustrationSource = key => typeof key === 'string' ? byKey.get(key)?.src ?? null : null;
