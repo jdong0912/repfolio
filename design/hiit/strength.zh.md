@@ -33,6 +33,10 @@ node design/hiit/studio/renderer.mjs design/hiit/out/start.json > design/hiit/ou
 | [barbell.mjs](../../scripts/hiit/strength/barbell.mjs) | 直杆、曲杆和肩扛。握点随轴一起转动，手套在杠上合拢。 |
 | [load.mjs](../../scripts/hiit/strength/load.mjs) | 凳上后脚、沙包织带、六角杠的前后框与高把。 |
 | [body.mjs](../../scripts/hiit/strength/body.mjs) | 手掌接地、罗马椅的髋垫与脚挡、单杠的悬挂点。 |
+| [fly.mjs](../../scripts/hiit/strength/fly.mjs) | 两臂微曲展开，近远侧哑铃随凳背改变轴向。 |
+| [rows.mjs](../../scripts/hiit/strength/rows.mjs) | 掌膝支撑、胸托、自由杠铃三种支撑和握点。 |
+| [smith.mjs](../../scripts/hiit/strength/smith.mjs) | 两侧导轨、止挡、滑座、共轴杠铃和握点投影。 |
+| [guided.mjs](../../scripts/hiit/strength/guided.mjs) | 坐姿推肩、三种卧推角度、俯身划船和背杠深蹲的组装顺序。 |
 
 `iron(st).dumbbell(grip, axis, options)` 将哑铃、手套画在同一个握点。用 `hideHand: true` 省去通用手掌，在 `beforeHand` 调用一次哑铃画法。握点和袖口的方向由前臂确定。以下片段摘自站姿动作的装配方式，`b` 是 [actor](../../scripts/hiit/actor.mjs) 返回的角色。
 
@@ -102,6 +106,53 @@ b.arm(b.far, [248, 443], grip, {
 | <img width="48" height="48" src="../../art/hiit/kou/hiit-push-up.svg" alt="俯卧撑"> | 俯卧撑<br>`push-up` | 从脚尖到肩保持直线。两只打开的手掌和前脚掌落地，肘朝后。 |
 | <img width="48" height="48" src="../../art/hiit/kou/hiit-back-extension.svg" alt="山羊挺身"> | 山羊挺身<br>`back-extension` | 脚底抵斜板，滚筒压在小腿后，髋垫托住大腿。抱臂折髋，肩向上回伸。 |
 | <img width="48" height="48" src="../../art/hiit/kou/hiit-hanging-leg-raise.svg" alt="悬垂举腿"> | 悬垂举腿<br>`hanging-leg-raise` | 双手悬挂，靴底前伸，腿接近水平。没有地面投影，动势留在足下。 |
+
+### 飞鸟与划船
+
+| 48 px | 母版与稳定键 | 需要看清的结构 |
+| :---: | --- | --- |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-flat-fly.svg" alt="平板哑铃飞鸟"> | 平板哑铃飞鸟<br>`dumbbell-flat-fly` | 凳面水平，前臂向外打开，两根短柄沿躯干方向。近侧手套在耳轴下方。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-incline-fly.svg" alt="上斜哑铃飞鸟"> | 上斜哑铃飞鸟<br>`dumbbell-incline-fly` | 躯干随背垫抬起。肘略低于手，向心收拢的弧线留在头顶两侧。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-single-arm-row.svg" alt="单臂哑铃划船"> | 单臂哑铃划船<br>`dumbbell-single-arm-row` | 远侧手掌和同侧膝压住平凳。近侧脚着地，单只哑铃被拉向腰侧。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-incline-row.svg" alt="双臂上斜哑铃划船"> | 双臂上斜哑铃划船<br>`dumbbell-incline-row` | 胸口贴斜垫，两脚分立。两肘向侧后方抬起，前臂下垂，两只哑铃分列凳外。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-barbell-overhand-row.svg" alt="俯身正手杠铃划船"> | 俯身正手杠铃划船<br>`barbell-overhand-row` | 屈髋、背部前倾，双手正握同一根自由直杆，拉向下胸与上腹之间。 |
+
+### 史密斯机
+
+| 48 px | 母版与稳定键 | 需要看清的结构 |
+| :---: | --- | --- |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-smith-seated-shoulder-press.svg" alt="史密斯坐姿推肩"> | 史密斯坐姿推肩<br>`smith-seated-shoulder-press` | 短靠背近乎直立，臀部坐实，双足落地。两肘打开，杠在提手上方。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-smith-bench-press.svg" alt="史密斯平板卧推"> | 史密斯平板卧推<br>`smith-bench-press` | 长垫与座垫同高，肩髋齐平。直杆在胸部上方。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-smith-incline-press.svg" alt="史密斯上斜卧推"> | 史密斯上斜卧推<br>`smith-incline-press` | 背垫升至 38°。肩高于髋，长支撑下方留出三角形空隙。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-smith-low-incline-press.svg" alt="史密斯上斜卧推·15°"> | 史密斯上斜卧推·15°<br>`smith-low-incline-press` | 背垫只升 15°。用完整的浅斜边和短支架区别于平板。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-smith-bent-over-row.svg" alt="史密斯俯身划船"> | 史密斯俯身划船<br>`smith-bent-over-row` | 髋向后折，杠在腹前，两肘高于腕。滑座落在两根竖轨中段。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-smith-squat.svg" alt="史密斯杠铃深蹲"> | 史密斯杠铃深蹲<br>`smith-squat` | 杠压在上背，靠近后颈。髋下沉，两膝向外打开，鞋底踩实。 |
+
+## 复用胸托和双导轨
+
+画俯卧划船时，先放 `platform(st).chestSupport([285, 540], 42)`。原点是斜垫低端，正角度向右上抬。支杆上铰点跟随垫底，脚架保持水平。绘制顺序见 [rows.mjs](../../scripts/hiit/strength/rows.mjs) 的 `supported`。先画远腿、胸托和远臂，再画机身、近腿、头、近臂。转到斜前方观察，检查两侧肘腕、胸垫和足底。两只哑铃必须都在垫外。
+
+画史密斯机时从 [guided.mjs](../../scripts/hiit/strength/guided.mjs) 选择最接近的姿势。下面是坐姿推肩的装配顺序，`b` 为已经定位的角色。
+
+~~~js
+const rig = smith(st, {
+  center: [420, 35], angle: -3,
+  width: 408, guide: 314, grip: 203,
+  size: 0.92, depth: 0.41, top: -93, floor: 760, stop: 425,
+});
+rig.frame();
+// 此处画座椅和远腿
+b.arm(b.far, [176, 224], rig.left, { back: true, hideHand: true });
+// 此处画机身、头和近腿
+b.arm(b.near, [666, 196], rig.right, { hideHand: true });
+rig.shaft();
+rig.hands();
+~~~
+
+- `center` 是画面中两片配重中心的中点。`angle` 控制杠轴，导轨始终竖直。沿杠轴从内到外，握点、导轨、配重片的半跨度满足 `0 < grip < guide < width`。
+- `top` 与 `floor` 是机架顶、底的纵坐标。`stop` 从底座向上量。检查两侧安全挡块低于滑座，左右配重片与立柱之间能看见套筒。
+- 斜看卧推时用 `perspective` 控制近大远小，正面用默认值 0。改参数后，滑座、手套、套筒和铃片会联动。直接用 `rig.left`、`rig.right` 作握点，按镜头判断哪只手在前。深蹲先画 `rig.shaft()` 再画机身，最后补手套和头。
+- 三种卧推共用 `press`。在同一画布比较 `flat`、`incline`、`low` 三组参数。用 `inset` 让凳脚避开机架底座。`thick: true` 加深垫面并下移横梁，保留细缝，握点与背部接触面保持原位。检查靠背边缘、支架和前臂有没有遮住脸。不要用角度标记代替姿势变化。
 
 ## 重绘和验收
 

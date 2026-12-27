@@ -105,7 +105,11 @@ export function iron(st) {
       }
     });
   }
-  function bar(center, angle = 0, { width = 296, size = 1, depth = 0.47, camber = false } = {}) {
+  function bar(
+    center,
+    angle = 0,
+    { width = 296, size = 1, depth = 0.47, camber = false, perspective = 0 } = {},
+  ) {
     group(camber ? 'ez-bar' : 'straight-bar', at(...center, angle), () => {
       if (camber) {
         const d =
@@ -119,13 +123,14 @@ export function iron(st) {
       } else rail([-width, 0], [width, 0]);
       for (const s of [-1, 1])
         group('collar', at(width * s, 0, 0, s, 1), () => {
-          pen('M-24 0H' + f(79 * size), ink, 37);
-          pen('M-24 0H' + f(79 * size), q.steel, 23);
+          const sleeve = 79 * size * (1 - s * perspective);
+          pen('M-24 0H' + f(sleeve), ink, 37);
+          pen('M-24 0H' + f(sleeve), q.steel, 23);
           pen('M-67-11V11', ink, 11);
           pen('M-55-12V12', ink, 6);
         });
-      plate(width, 0, { size, depth, far: true });
-      plate(-width, 0, { size, depth });
+      plate(width, 0, { size: size * (1 - perspective), depth, far: true });
+      plate(-width, 0, { size: size * (1 + perspective), depth });
     });
   }
   return { dumbbell, glove, rail, bar, plate };

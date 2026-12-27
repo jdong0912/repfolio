@@ -18,6 +18,7 @@ import { gymLinkFlow } from './link-flow.js';
 import { storageRecoveryFlow } from './storage-recovery-flow.js';
 import { cableFlow } from './cable-flow.js';
 import { freeWeightFlow } from './free-weight-flow.js';
+import { strengthSamples, checkStrengthArtwork } from './strength-artwork.js';
 import { horizontalFitFlow } from './horizontal-fit-flow.js';
 import { cardioFlow } from './cardio-flow.js';
 import { workoutFlow } from './workout-flow.js';
@@ -319,7 +320,9 @@ async function persistedCatalogVersion(p) {
   }));
 }
 async function currentCatalogOffline() {
-  const context = await testDevice(browser, options);
+  const context = await testDevice(browser, {
+    ...options, viewport: { width: 440, height: 956 }, deviceScaleFactor: 3,
+  });
   const beforeInstall = await context.newPage();
   await beforeInstall.goto(base + 'legacy');
   await beforeInstall.evaluate(async () => {
@@ -329,6 +332,8 @@ async function currentCatalogOffline() {
   await beforeInstall.close();
   const p = await open(context);
   const source = fixture(1);
+  const samples = strengthSamples();
+  source.data.actions.push(...samples);
   source.data.actions[0].notes = '离线备注\n保留';
   delete source.data.equipment[0].brand;
   delete source.data.equipment[0].model;
@@ -356,6 +361,7 @@ async function currentCatalogOffline() {
   await p.close();
   await disconnect(context);
   const reopened = await open(context);
+  await checkStrengthArtwork(reopened);
   await reopened.locator('#rows [data-equipment-id="e0"]').click();
   assert.deepEqual(await reopened.locator('.copy').allTextContents(), ['离线备注\n保留', '另一个动作']);
   await click(reopened, '关闭');
@@ -364,6 +370,7 @@ async function currentCatalogOffline() {
   assert.equal(snapshot.data.version, version);
   assert.equal(snapshot.data.future.value, '保持');
   assert.equal(snapshot.data.equipment[0].name, '更名后');
+  assert.deepEqual(snapshot.data.actions.slice(-samples.length), samples);
   await context.close();
 }
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
