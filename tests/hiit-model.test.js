@@ -11,18 +11,41 @@ import { hiitExercises, filteredExercises, exerciseIcon, saveExercise, deleteExe
 const read = file => unpack(file, async () => {});
 const bytes = blob => blob.arrayBuffer();
 const photo = new Blob([readFileSync('tests/capacity-preview.jpg')], {type: 'image/jpeg'});
-const names = ['划船机','滑雪机','单车','Assault Bike','冲刺','壶铃摇摆','Burpee 跳远','Ladder Drill','药球投掷',
-  '壶铃单手仰卧起坐','壶铃 Plank Pull-through','壶铃俄罗斯转体','Skater Jump','农夫行走','Box Jump','负重箭步蹲','药球砸地'];
+const iconKeys = new Map([
+  ['划船机', 'rower'],
+  ['滑雪机', 'ski-erg'],
+  ['单车', 'bike'],
+  ['Assault Bike', 'assault-bike'],
+  ['冲刺', 'sprint'],
+  ['壶铃摇摆', 'kettlebell-swing'],
+  ['Burpee 跳远', 'burpee-broad-jump'],
+  ['Ladder Drill', 'ladder-drill'],
+  ['药球投掷', 'wall-ball'],
+  ['壶铃单手仰卧起坐', 'single-arm-kettlebell-sit-up'],
+  ['壶铃 Plank Pull-through', 'kettlebell-plank-pull-through'],
+  ['壶铃俄罗斯转体', 'kettlebell-russian-twist'],
+  ['Skater Jump', 'skater-jump'],
+  ['农夫行走', 'farmers-walk'],
+  ['Box Jump', 'box-jump'],
+  ['负重箭步蹲', 'weighted-lunge'],
+  ['药球砸地', 'medicine-ball-slam'],
+]);
 
 test('initial HIIT projection has permanent identities and no private writes; normalized substring search and tie sort', () => {
   const data = empty();
   const rows = hiitExercises(data);
-  assert.deepEqual(new Set(rows.map(row => row.name)), new Set(names));
+  assert.deepEqual(new Set(rows.map(row => row.name)), new Set(iconKeys.keys()));
   assert.equal(rows.length, 17);
   assert.equal(new Set(rows.map(row => row.id)).size, 17);
   assert.equal(new Set(rows.map(row => row.icon_key)).size, 17);
   assert.deepEqual(hiitExercises(empty()), rows);
-  assert(rows.every(row => row.image === null && exerciseIcon(row) === '/icon-hiit.svg'));
+  for (const row of rows) {
+    assert.equal(row.image, null);
+    assert.equal(row.icon_key, iconKeys.get(row.name));
+    assert.equal(row.id, 'hiit-' + row.icon_key);
+    assert.equal(exerciseIcon({ ...row, id: 'personal', name: 'renamed' }), '/' + row.id + '.svg');
+  }
+  assert.equal(exerciseIcon({ id: 'hiit-rower', name: '划船机', icon_key: 'custom' }), '/icon-hiit.svg');
   assert.equal(exerciseIcon({icon_key: '__proto__'}), '/icon-hiit.svg');
   assert.equal(exerciseIcon({icon_key: 'future-icon'}), '/icon-hiit.svg');
   assert.deepEqual(data, empty());

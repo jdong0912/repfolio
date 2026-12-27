@@ -15,9 +15,9 @@ const search = p => p.locator('#hiit-search');
 const rowId = (p, name) => row(p,name).getAttribute('data-exercise-id');
 const idList = p => rows(p).evaluateAll(nodes => nodes.map(n=>n.dataset.exerciseId));
 const iconSrc = (p, name) => row(p,name).locator('img').getAttribute('src');
-const assertFallback = async (p,name) => {
+const assertArtwork = async (p,name,src='/icon-hiit.svg') => {
   const artwork = row(p,name).locator('img');
-  assert.match(await artwork.getAttribute('src'), /icon-hiit\.svg$/);
+  assert.equal(await artwork.getAttribute('src'),src);
   assert.ok(await artwork.evaluate(async img=>{ await img.decode(); return img.naturalWidth>0; }));
 };
 const imageWidth = i=>i.evaluate(async img=>{await img.decode();return img.naturalWidth;});
@@ -51,16 +51,23 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
   try {
     let p=await open(context);
     const initialRevision=await catalogRevision(p);
+    // Reopen disconnected before the first visit. Missing precache entries
+    // must not be masked by a prior online visit to the directory.
+    await p.close();
+    await disconnect(context);
+    p=await open(context);
     await nav(p);
     await rows(p).first().waitFor();
     assert.equal(await rows(p).count(),preset.length);
     const stableIds = Object.fromEntries(await Promise.all(preset.map(async name=>[name,await rowId(p,name)])));
     assert.equal(new Set(Object.values(stableIds)).size,preset.length);
-    const defaultImages=await rows(p).locator('img').evaluateAll(async imgs=>Promise.all(imgs.map(async img=>{
-      await img.decode();return img.getAttribute('src');
+    const artwork=await rows(p).locator('img').evaluateAll(imgs=>Promise.all(imgs.map(async img=>{
+      await img.decode();
+      const {width,height}=img.getBoundingClientRect();
+      return [img.getAttribute('src'),width,height,getComputedStyle(img).padding];
     })));
-    assert.equal(new Set(defaultImages).size,1);
-    assert.match(defaultImages[0],/icon-hiit\.svg$/);
+    assert.deepEqual(artwork,(await idList(p)).map(id=>['/'+id+'.svg',48,48,'0px']));
+    await connect(context);
     assert.deepEqual(await idList(p),[...preset].sort(compare).map(name=>stableIds[name]));
     await search(p).fill('  '); // blank searches leave the complete flat list
     assert.equal(await rows(p).count(),preset.length);
@@ -146,7 +153,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     // Existing photograph removal returns to the authored SVG and actually
     // removes both inactive uploads from the complete local backup.
     await edit(p,renamed);await btn(panel(p),'移除图片').tap();await save(p,saved);
-    await assertFallback(p,renamed);
+    await assertArtwork(p,renamed);
 
     // Rename a preset, keep its original identity and assign persistent artwork.
     const renamedPreset='划船机（测试）';
@@ -172,7 +179,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await rowId(p,renamed),createdId);
     assert.equal(await rowId(p,renamedPreset),stableIds['划船机']);
     assert.equal(await row(p,'药球投掷').count(),0);
-    await assertFallback(p,renamed);
+    await assertArtwork(p,renamed);
     assert.equal(await imageWidth(row(p,renamedPreset).locator('img')),192);
     await connect(context);
     const exported=await exportBackup(p);
@@ -196,7 +203,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
       assert.equal(await rowId(q,renamed),createdId);
       assert.equal(await rowId(q,renamedPreset),stableIds['划船机']);
       assert.equal(await row(q,'药球投掷').count(),0);
-      await assertFallback(q,renamed);
+      await assertArtwork(q,renamed);
       assert.equal(await imageWidth(row(q,renamedPreset).locator('img')),192);
       const roundtrip=await exportBackup(q);
       const before=unzipSync(exported.bytes),after=unzipSync(roundtrip.bytes);
@@ -224,18 +231,21 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await imageWidth(row(p,'旧划船动作').locator('img')),192);
     assert.equal(await rowId(p,'ＢＯＸ ＪＵＭＰ'),'synthetic-box');
     assert.equal(await rowId(p,'旧自定义持物行走'),'hiit-farmers-walk');
+    // A matching preset name or ID alone must never choose an illustration.
+    await assertArtwork(p,'ＢＯＸ ＪＵＭＰ');
+    await assertArtwork(p,'旧自定义持物行走');
     assert.equal(await rowId(p,'药球投掷'),'hiit-wall-ball');
     assert.equal(await row(p,'Wall Ball').count(),0);
     assert.equal(await imageWidth(row(p,'药球投掷').locator('img')),192);
     assert.equal(await rowId(p,'药球砸地'),'hiit-medicine-ball-slam');
-    await assertFallback(p,'药球砸地');
+    await assertArtwork(p,'药球砸地','/hiit-medicine-ball-slam.svg');
     assert.equal(await row(p,'农夫行走').count(),0,'stable-ID collision does not overwrite');
     assert.equal(await row(p,'Box Jump').count(),0,'normalized-name collision does not duplicate');
     assert.equal(await row(p,'划船机').count(),0,'custom name is preserved');
     assert.equal(await row(p,'滑雪机').count(),0,'removed old preset is not resurrected');
     if(additionVisible){
       assert.equal(await rowId(p,'负重箭步蹲'),'hiit-weighted-lunge');
-      await assertFallback(p,'负重箭步蹲');
+      await assertArtwork(p,'负重箭步蹲','/hiit-weighted-lunge.svg');
     }else assert.equal(await row(p,'负重箭步蹲').count(),0,'removed new preset is not resurrected');
   };
   try {
