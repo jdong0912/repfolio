@@ -10,7 +10,7 @@ export function platform(st) {
   const mat = '#577B78',
     edge = '#3C5453',
     stitch = '#92AFAB';
-  function pad(x, y, w, tilt = 0, h = 44) {
+  function pad(x, y, w, tilt = 0, h = 44, seam = 27) {
     group('upholstery', at(x, y, tilt), () => {
       const W = f(w),
         R = f(w - 16),
@@ -41,9 +41,10 @@ export function platform(st) {
         ink,
         7,
       );
-      flat('M4 17Q4 4 17 4H' + R + 'Q' + f(w - 4) + ' 4 ' + f(w - 4) + ' 17V26H4Z', mat);
+      const right = f(w - 4);
+      flat('M4 17Q4 4 17 4H' + R + 'Q' + right + ' 4 ' + right + ' 17V' + f(seam - 1) + 'H4Z', mat);
       pen('M9 17Q10 9 24 9H' + f(w - 21), stitch, 5);
-      pen('M4 27H' + f(w - 4), '#2B4646', 4);
+      pen('M4 ' + f(seam) + 'H' + right, '#2B4646', 4);
     });
   }
   function foot(x, y, z = 1) {
@@ -64,7 +65,7 @@ export function platform(st) {
     disc(x, y, r * 0.47, q.bright, ink, 4);
   }
   // In a rack the feet can be set in from the end to clear the guide bases.
-  function bench(origin, angle, { length = 497, seat = 146, height = 226, inset = 0 } = {}) {
+  function bench(origin, angle, { length = 497, seat = 146, height = 226, inset = 0, thick = false } = {}) {
     group('bench', at(...origin), () => {
       const L = -length,
         end = seat - 90,
@@ -73,26 +74,33 @@ export function platform(st) {
       const pt = (x, y) => offset([hinge, 0], [x, y], angle);
       const notch = left + (angle > 25 ? 61 : 26);
       const steel = '#889694';
-      rail([left + 8, height - 29], [left + 57, 71], 46, steel);
-      rail([end - 38, 64], [end, height - 27], 46, steel);
+      // Allow a band of light between the thicker rack pad and the bar
+      // that supports the hinge. Keep the top contact plane unchanged.
+      const drop = thick ? 33 : 0;
+      const depth = thick ? 58 : 44;
+      const seam = thick ? 43 : 27;
+      if (thick && !angle) rail([left + 44, 49], [left + 44, 96], 38, steel);
+      rail([left + 8, height - 29], [left + 57, 71 + drop], 46, steel);
+      rail([end - 38, 64 + drop], [end, height - 27], 46, steel);
       foot(left, height);
       foot(end, height);
-      rail([left + 14, 75], [end - 24, 75], 48);
-      rail([left + 14, 65], [end - 24, 65], 19);
+      rail([left + 14, 75 + drop], [end - 24, 75 + drop], 48);
+      rail([left + 14, 65 + drop], [end - 24, 65 + drop], 19);
 
       if (angle) {
-        const top = pt(-323, 47);
-        rail([notch, 63], top, 37, steel);
-        rail(pt(L + 56, 52), pt(-13, 52), 29, steel);
+        const top = pt(-323, depth + 3);
+        rail([notch, 63 + drop], top, 37, steel);
+        rail(pt(L + 56, depth + 8), pt(-13, depth + 8), 29, steel);
         pin(...top, 13);
-        pin(notch, 69, 15);
-        dot(notch, 69, 6, q.honey);
-        for (const i of [1, 2, 3]) dot(notch + i * 25, 76, 5, ink);
+        pin(notch, 69 + drop, 15);
+        dot(notch, 69 + drop, 6, q.honey);
+        for (const i of [1, 2, 3]) dot(notch + i * 25, 76 + drop, 5, ink);
       }
-      pad(...pt(L, 0), length, angle);
-      pad(4, 0, seat);
-      path('M-45 50H42L18 90Q0 103-21 90Z', q.shadow, ink, 6);
-      pin(0, 72, 16);
+      pad(...pt(L, 0), length, angle, depth, seam);
+      pad(4, 0, seat, 0, depth, seam);
+      const bracket = thick ? 'M-43 62H42V84L18 120Q0 133-21 120L-43 83Z' : 'M-45 50H42L18 90Q0 103-21 90Z';
+      path(bracket, q.shadow, ink, 6);
+      pin(0, 72 + drop, 16);
     });
   }
   // Short seat at the low end. Keep the hinge, frame and shoes fixed

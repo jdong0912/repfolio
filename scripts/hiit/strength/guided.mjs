@@ -13,7 +13,7 @@ const flat = {
   inset: 0,
   near: [363, 294],
   far: [531, 260],
-  bar: { center: [391, 110], top: -27, stop: 447, perspective: 0.09 },
+  bar: { center: [391, 110], top: -27, stop: 405, perspective: 0.09 },
 };
 const incline = {
   angle: 38,
@@ -21,7 +21,7 @@ const incline = {
   inset: 134,
   near: [514, 171],
   far: [633, 156],
-  bar: { center: [466, -16], top: -167, stop: 559, perspective: 0.14 },
+  bar: { center: [466, -16], top: -167, stop: 511, perspective: 0.14 },
 };
 const low = {
   angle: 15,
@@ -29,7 +29,7 @@ const low = {
   inset: 100,
   near: [430, 238],
   far: [581, 207],
-  bar: { center: [408, 54], top: -83, stop: 491, perspective: 0.125 },
+  bar: { center: [408, 54], top: -83, stop: 460, perspective: 0.125 },
 };
 
 function press(st, { angle, head, inset, near, far, bar }) {
@@ -53,19 +53,19 @@ function press(st, { angle, head, inset, near, far, bar }) {
     grip: 110,
     size: 0.96,
     depth: 0.61,
-    floor: 794,
+    floor: 752,
   });
   rig.frame();
   shade(pivot[0] - length + 78 + inset, 786, 101, 10);
   shade(546, 786, 100, 10);
-  shade(831, 730, 89, 10);
-  shade(708, 790, 95, 11);
-  b.leg(proj(2, -103), [761, 470], [831, 730, 0, 1], { back: true });
-  bench(pivot, angle, { length, inset, seat: 121, height: 230 });
+  shade(841, 773, 89, 10);
+  shade(694, 813, 95, 11);
+  b.leg(proj(2, -103), [744, 485], [841, 773, 0, 1], { back: true });
+  bench(pivot, angle, { length, inset, seat: 121, height: 230, thick: true });
   b.arm(proj(-132, -144), far, rig.right, { back: true, hideHand: true });
   b.chest();
   b.head();
-  b.leg(proj(-7, -57), [673, 510], [708, 790, 0, 1]);
+  b.leg(proj(-7, -57), [667, 517], [694, 813, 0, 1]);
   b.arm(proj(-179, -51), near, rig.left, { hideHand: true });
   rig.shaft();
   rig.hands();

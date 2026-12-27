@@ -19,7 +19,7 @@ export function smith(st, setup) {
   }
   const left = along(-grip);
   const right = along(grip);
-  const outline = '#4A5353';
+  const outline = '#424B4B';
   const steel = '#A0ABAA';
   const chrome = '#D2D8D3';
 
@@ -31,17 +31,17 @@ export function smith(st, setup) {
     shade(x, base, 76, 9);
     group('smith-column', at(x, 0, 0, s, 1), () => {
       const post = line(41, cap + 19, base - 34);
-      pen(post, outline, 29);
-      pen(post, steel, 20);
+      pen(post, outline, 36);
+      pen(post, steel, 23);
       pen(line(47, cap + 15, base - 30), '#748484', 9);
       for (let i = cap + 68; i < base - 78; i += 83) {
         dot(38, i + 3, 7, chrome);
         dot(38, i, 6.5, outline);
       }
       const rod = line(0, cap + 9, base - 26);
-      pen(rod, outline, 22);
-      pen(rod, chrome, 12);
-      pen(line(-3, cap + 11, base - 33), '#EBEAE1', 4);
+      pen(rod, outline, 27);
+      pen(rod, chrome, 13);
+      pen(line(-4, cap + 11, base - 33), '#EBEAE1', 4);
       group('upper-stop', at(0, cap), () => {
         path('M-16 26V5Q-14-10-5-11H42L60 6V26Z', q.shadow, ink, 6);
         pen('M-6 0H36', q.steel, 5);

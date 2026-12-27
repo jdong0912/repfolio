@@ -6,28 +6,28 @@
         <ellipse cx="0" cy="0" rx="54.72" ry="5.13" fill="#B8B6AF"/>
       </g>
       <g id="smith-column" transform="translate(727.81 0)">
-        <path d="M41 -93.71V659.41" fill="none" stroke="#4A5353" stroke-width="29"/>
-        <path d="M41 -93.71V659.41" fill="none" stroke="#A0ABAA" stroke-width="20"/>
+        <path d="M41 -93.71V659.41" fill="none" stroke="#424B4B" stroke-width="36"/>
+        <path d="M41 -93.71V659.41" fill="none" stroke="#A0ABAA" stroke-width="23"/>
         <path d="M47 -97.71V663.41" fill="none" stroke="#748484" stroke-width="9"/>
         <ellipse cx="38" cy="-41.71" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="-44.71" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="-44.71" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="41.29" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="38.29" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="38.29" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="124.29" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="121.29" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="121.29" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="207.29" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="204.29" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="204.29" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="290.29" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="287.29" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="287.29" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="373.29" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="370.29" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="370.29" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="456.29" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="453.29" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="453.29" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="539.29" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="536.29" rx="6.5" ry="6.5" fill="#4A5353"/>
-        <path d="M0 -103.71V667.41" fill="none" stroke="#4A5353" stroke-width="22"/>
-        <path d="M0 -103.71V667.41" fill="none" stroke="#D2D8D3" stroke-width="12"/>
-        <path d="M-3 -101.71V660.41" fill="none" stroke="#EBEAE1" stroke-width="4"/>
+        <ellipse cx="38" cy="536.29" rx="6.5" ry="6.5" fill="#424B4B"/>
+        <path d="M0 -103.71V667.41" fill="none" stroke="#424B4B" stroke-width="27"/>
+        <path d="M0 -103.71V667.41" fill="none" stroke="#D2D8D3" stroke-width="13"/>
+        <path d="M-4 -101.71V660.41" fill="none" stroke="#EBEAE1" stroke-width="4"/>
         <g id="upper-stop" transform="translate(0 -112.71)">
           <path d="M-16 26V5Q-14-10-5-11H42L60 6V26Z" fill="#697575" stroke="#292727" stroke-width="6"/>
           <path d="M-6 0H36" fill="none" stroke="#A8B1AE" stroke-width="5"/>
@@ -51,28 +51,28 @@
         <ellipse cx="0" cy="0" rx="54.72" ry="5.13" fill="#B8B6AF"/>
       </g>
       <g id="smith-column-2" transform="translate(96.19 0) scale(-1 1)">
-        <path d="M41 -104.29V650.59" fill="none" stroke="#4A5353" stroke-width="29"/>
-        <path d="M41 -104.29V650.59" fill="none" stroke="#A0ABAA" stroke-width="20"/>
+        <path d="M41 -104.29V650.59" fill="none" stroke="#424B4B" stroke-width="36"/>
+        <path d="M41 -104.29V650.59" fill="none" stroke="#A0ABAA" stroke-width="23"/>
         <path d="M47 -108.29V654.59" fill="none" stroke="#748484" stroke-width="9"/>
         <ellipse cx="38" cy="-52.29" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="-55.29" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="-55.29" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="30.71" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="27.71" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="27.71" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="113.71" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="110.71" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="110.71" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="196.71" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="193.71" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="193.71" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="279.71" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="276.71" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="276.71" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="362.71" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="359.71" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="359.71" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="445.71" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="442.71" rx="6.5" ry="6.5" fill="#4A5353"/>
+        <ellipse cx="38" cy="442.71" rx="6.5" ry="6.5" fill="#424B4B"/>
         <ellipse cx="38" cy="528.71" rx="7" ry="7" fill="#D2D8D3"/>
-        <ellipse cx="38" cy="525.71" rx="6.5" ry="6.5" fill="#4A5353"/>
-        <path d="M0 -114.29V658.59" fill="none" stroke="#4A5353" stroke-width="22"/>
-        <path d="M0 -114.29V658.59" fill="none" stroke="#D2D8D3" stroke-width="12"/>
-        <path d="M-3 -112.29V651.59" fill="none" stroke="#EBEAE1" stroke-width="4"/>
+        <ellipse cx="38" cy="525.71" rx="6.5" ry="6.5" fill="#424B4B"/>
+        <path d="M0 -114.29V658.59" fill="none" stroke="#424B4B" stroke-width="27"/>
+        <path d="M0 -114.29V658.59" fill="none" stroke="#D2D8D3" stroke-width="13"/>
+        <path d="M-4 -112.29V651.59" fill="none" stroke="#EBEAE1" stroke-width="4"/>
         <g id="upper-stop-2" transform="translate(0 -123.29)">
           <path d="M-16 26V5Q-14-10-5-11H42L60 6V26Z" fill="#697575" stroke="#292727" stroke-width="6"/>
           <path d="M-6 0H36" fill="none" stroke="#A8B1AE" stroke-width="5"/>

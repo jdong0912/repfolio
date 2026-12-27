@@ -23,28 +23,40 @@ export async function checkStrengthArtwork(page) {
   const rows = list.locator('[data-action-ids^="art-"]');
   assert.equal(await rows.count(), strength.length);
   const results = await rows.evaluateAll(async nodes => {
-    // A decoded SVG can still be blank. Sample the images served by the
-    // disconnected app at the list's actual device-pixel resolution.
+    // A decoded SVG can still be blank. Sample the disconnected list at
+    // device resolution, using one canvas allocation and one readback.
+    const images = nodes.map(node => node.querySelector('.thumb img.catalog-illustration'));
+    await Promise.all(images.map(img => img.decode()));
+    const side = 48 * devicePixelRatio;
+    const columns = Math.ceil(Math.sqrt(images.length));
     const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    return Promise.all(nodes.map(async node => {
-      const img = node.querySelector('.thumb img.catalog-illustration');
-      await img.decode();
+    canvas.width = side * columns;
+    canvas.height = side * Math.ceil(images.length / columns);
+    const ctx = canvas.getContext('2d');
+    const tiles = images.map((img, i) => {
+      const x = (i % columns) * side;
+      const y = Math.floor(i / columns) * side;
+      ctx.drawImage(img, x, y, side, side);
+      return { x, y, img, row: nodes[i] };
+    });
+    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    return tiles.map(({ x, y, img, row }) => {
+      let covered = 0;
+      for (let v = y; v < y + side; v++) {
+        let alpha = 4 * (v * canvas.width + x) + 3;
+        for (let u = 0; u < side; u++, alpha += 4) if (rgba[alpha] === 255) covered++;
+      }
       const { width, height } = img.getBoundingClientRect();
-      canvas.width = width * devicePixelRatio;
-      canvas.height = height * devicePixelRatio;
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      return [node.dataset.actionIds, [
-        img.getAttribute('src'), width, height, node.getBoundingClientRect().height,
+      return [row.dataset.actionIds, [
+        img.getAttribute('src'), width, height, row.getBoundingClientRect().height,
         getComputedStyle(img).padding, getComputedStyle(img.parentNode).borderRadius,
-        canvas.width, canvas.height, rgba.some((c, i) => i % 4 === 3 && c === 255),
+        side, covered > side * side * 0.05,
       ]];
-    }));
+    });
   });
   const byId = new Map(results);
   for (const { key, src } of strength) {
-    assert.deepEqual(byId.get(id(key)), [src, 48, 48, 66, '0px', '15px', 144, 144, true], key);
+    assert.deepEqual(byId.get(id(key)), [src, 48, 48, 66, '0px', '15px', 144, true], key);
   }
   const photo = list.locator('[data-action-ids="photo-art"] img');
   assert.match(await photo.getAttribute('src'), /^blob:/);
