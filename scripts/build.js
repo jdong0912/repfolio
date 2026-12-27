@@ -1,12 +1,33 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
+// Both HIIT editions use the same URLs. Only one enters the app or its offline cache.
+const character = process.env.REPFOLIO_HIIT_CHARACTER ?? 'kou';
+if (!['kou', 'dang'].includes(character)) throw new Error('Expected HIIT character kou or dang');
+
 // Explicit allowlist: the runtime has no catalog inputs and cannot pick up local backups.
 const app = [
   'index.html',
   'style.css',
   'main.js',
   'hiit.js', 'hiit-model.js', 'hiit.css', 'icon-hiit.svg',
+  'hiit-rower.svg',
+  'hiit-ski-erg.svg',
+  'hiit-bike.svg',
+  'hiit-assault-bike.svg',
+  'hiit-sprint.svg',
+  'hiit-kettlebell-swing.svg',
+  'hiit-burpee-broad-jump.svg',
+  'hiit-ladder-drill.svg',
+  'hiit-wall-ball.svg',
+  'hiit-single-arm-kettlebell-sit-up.svg',
+  'hiit-kettlebell-plank-pull-through.svg',
+  'hiit-kettlebell-russian-twist.svg',
+  'hiit-skater-jump.svg',
+  'hiit-farmers-walk.svg',
+  'hiit-box-jump.svg',
+  'hiit-weighted-lunge.svg',
+  'hiit-medicine-ball-slam.svg',
   'journey.js', 'journey-model.js',
   'journey.css', 'journey-cover.svg', 'journey-prints.svg',
   'moments.js',
@@ -80,7 +101,8 @@ function emit(name, contents) {
   writeFileSync('dist/' + name, contents);
 }
 for (const name of app) {
-  const source = readFileSync('app/' + name, 'utf8');
+  const folder = name.startsWith('hiit-') && name.endsWith('.svg') ? 'art/hiit/' + character + '/' : 'app/';
+  const source = readFileSync(folder + name, 'utf8');
   emit(name, name === 'zip-store.js' ? source.replace("from 'fflate'", "from './zip.js'") : source);
 }
 emit('zip.js', readFileSync('node_modules/fflate/esm/browser.js'));

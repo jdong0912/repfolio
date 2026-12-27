@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="736" height="224" viewBox="0 0 736 224" stroke-linejoin="round" stroke-linecap="round">
+  <g id="common-bar" transform="translate(368 112)">
+    <path d="M-318 0H320" fill="none" stroke="#292727" stroke-width="29"/>
+    <path d="M-316 0H320" fill="none" stroke="#A8B1AE" stroke-width="14"/>
+    <g id="common-bar-weight" transform="translate(-252 0)">
+      <path d="M-20-87H17C63-87 64 87 17 87H-20Z" fill="#414342" stroke="#292727" stroke-width="7"/>
+      <path d="M-26-78L11-82Q26-82 34-62H-13Z" fill="#697575"/>
+      <ellipse cx="-17" cy="0" rx="37" ry="87" fill="#697575" stroke="#292727" stroke-width="7"/>
+      <ellipse cx="-17" cy="0" rx="23" ry="64" fill="#345E5A" stroke="#292727" stroke-width="5"/>
+      <ellipse cx="-17" cy="0" rx="12" ry="32" fill="#414342" stroke="#292727" stroke-width="5"/>
+      <path d="M-23 0H-74" fill="none" stroke="#292727" stroke-width="36"/>
+      <path d="M-18-1H-74" fill="none" stroke="#A8B1AE" stroke-width="19"/>
+      <ellipse cx="-74" cy="0" rx="9" ry="16" fill="#697575" stroke="#292727" stroke-width="5"/>
+    </g>
+    <g id="common-bar-weight-2" transform="translate(252 0)">
+      <path d="M-20-87H17C63-87 64 87 17 87H-20Z" fill="#414342" stroke="#292727" stroke-width="7"/>
+      <path d="M-26-78L11-82Q26-82 34-62H-13Z" fill="#697575"/>
+      <ellipse cx="-17" cy="0" rx="37" ry="87" fill="#697575" stroke="#292727" stroke-width="7"/>
+      <ellipse cx="-17" cy="0" rx="23" ry="64" fill="#345E5A" stroke="#292727" stroke-width="5"/>
+      <ellipse cx="-17" cy="0" rx="12" ry="32" fill="#414342" stroke="#292727" stroke-width="5"/>
+      <path d="M-23 0H-60" fill="none" stroke="#292727" stroke-width="28"/>
+      <path d="M-18-1H-62" fill="none" stroke="#A8B1AE" stroke-width="14"/>
+    </g>
+  </g>
+</svg>

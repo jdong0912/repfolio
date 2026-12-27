@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="170" height="162" viewBox="0 0 170 162" stroke-linejoin="round" stroke-linecap="round">
+  <g id="kou-hand-fist" transform="translate(80 74)">
+    <g id="kou-hand-fist-hand" transform="translate(0 0)">
+      <g transform="translate(0 -23)">
+        <path d="M-23-3Q-5-16 14-9C39-5 47 22 33 35Q33 57 9 54Q0 61-18 53C-40 49-46 19-23-3Z" fill="#84929B" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-35 27Q-21 54 0 42Q27 51 35 26L31 36C31 49 17 55 9 52Q-22 65-35 27" fill="#65727B"/>
+        <path d="M29 11Q20 29 33 35 M-26 42Q-13 49-16 33 M-3 52Q-12 45-9 39" fill="none" stroke="#292727" stroke-width="6.03"/>
+        <g transform="translate(-13 4) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="10" ry="3.8" fill="#E0D7CB"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

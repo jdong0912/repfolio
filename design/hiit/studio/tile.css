@@ -1,0 +1,13 @@
+#sample,
+.tile {
+  isolation: isolate;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 15px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 52% 11% at 50% 87%, #7888a42b, transparent),
+    linear-gradient(149deg, #f8f9fc 12%, #e7ecf4 72%, #f1f4f9);
+  box-shadow: inset 0 0 0 1px #25426b0b;
+}

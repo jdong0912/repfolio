@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="168" viewBox="0 0 108 168" stroke-linejoin="round" stroke-linecap="round">
+  <g id="dang-forearm" transform="translate(54 28)">
+    <g transform="translate(0 0) scale(1.04 1.02)">
+      <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+      <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+      <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+    </g>
+    <g transform="translate(0 0) scale(1.04 1.02)">
+      <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="4"/>
+      <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

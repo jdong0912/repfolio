@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="170" height="162" viewBox="0 0 170 162" stroke-linejoin="round" stroke-linecap="round">
+  <g id="kou-hand-open" transform="translate(80 74)">
+    <g id="kou-hand-open-hand" transform="translate(0 0)">
+      <g transform="translate(0 -38)">
+        <path d="M-17-2C4-17 45 11 47 33C48 41 39 46 29 37C28 76 8 91-7 83C-23 90-39 80-39 66C-56 55-45 13-17-2Z" fill="#84929B" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-40 31Q-36 73-12 68Q14 85 27 36Q24 89-7 81Q-26 88-37 65Q-44 60-40 31" fill="#65727B"/>
+        <path d="M-7 82C-14 73-9 62-8 54 M-27 80Q-34 68-26 52 M20 23Q26 32 29 37" fill="none" stroke="#292727" stroke-width="6.03"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="134" viewBox="0 0 128 134" stroke-linejoin="round" stroke-linecap="round">
+  <g id="kou-neck" transform="translate(64 108)">
+    <g transform="translate(3 -86) rotate(0.68) scale(1.65 0.84)">
+      <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+      <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#3F3D3B"/>
+      <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#726C66"/>
+    </g>
+    <g transform="translate(2 -2)">
+      <path d="M-30 -8Q-3 0 29-8" fill="none" stroke="#3F3D3B" stroke-width="8"/>
+    </g>
+  </g>
+</svg>

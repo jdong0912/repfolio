@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="284" height="288" viewBox="0 0 284 288" stroke-linejoin="round" stroke-linecap="round">
+  <g id="dang-torso-front" transform="translate(142 27)">
+    <g id="dang-torso-front-chassis" transform="translate(0 0)">
+      <path d="M-99 74Q12 54 98 73C113 99 117 135 110 157C95 233-10 253-74 209Q-133 167-99 74Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+      <path d="M-97 82C-116 142-108 200-23 213Q57 229 96 186C50 259-164 246-97 82Z" fill="#765F59"/>
+      <path d="M-71 10C-48-12 41-14 68 9Q89 32 98 73Q22 56-99 74Q-84 27-71 10Z" fill="#CCBFB1" stroke="#292727" stroke-width="8.15"/>
+      <path d="M-50 2Q-28-9 45-1Q18 26-50 2" fill="#A99A8D"/>
+      <ellipse cx="-67" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+      <ellipse cx="-67" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+      <ellipse cx="67" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+      <ellipse cx="67" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+      <g id="dang-torso-front-chest-vents" transform="translate(26 37) rotate(-22) scale(0.99 0.99)">
+        <path d="M-16 -6V9 M0 -14V12 M16 -7V9" fill="none" stroke="#201F1F" stroke-width="8.5"/>
+      </g>
+    </g>
+  </g>
+</svg>

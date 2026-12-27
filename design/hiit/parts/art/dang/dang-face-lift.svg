@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="408" viewBox="0 0 432 408" stroke-linejoin="round" stroke-linecap="round">
+  <g id="dang-face-lift" transform="translate(216 244)">
+    <g id="dang-face-lift-gaze" transform="translate(0 0) rotate(-21) scale(0.94 1)">
+      <g id="dang-face-lift-head" transform="translate(0 0)">
+        <g id="dang-face-lift-top-lever" transform="translate(0 -124)">
+          <path d="M-8 2L-8-30L7-31L9 2Z" fill="#504A45" stroke="#292727" stroke-width="8.15"/>
+          <ellipse cx="0" cy="3" rx="22" ry="7" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+          <g id="dang-face-lift-signal" transform="translate(-1 -30) rotate(-14)">
+            <path d="M10-13C31-11 59-19 73-19C95-19 98 14 76 15Q44 13 15 14C-9 25-23 12-19-5Q-13-24 10-13Z" fill="#CCBFB1" stroke="#292727" stroke-width="8.15"/>
+            <path d="M-17 5C-3 23 6 9 18 9Q45 10 75 8Q83 8 87-3Q90 15 72 13Q45 11 15 12C0 22-14 16-17 5" fill="#A99A8D"/>
+            <ellipse cx="-2" cy="1" rx="7.2" ry="7.2" fill="#E2D7CB" stroke="#292727" stroke-width="4"/>
+          </g>
+        </g>
+        <g id="dang-face-lift-lining" transform="translate(0 0)">
+          <path d="M-163 40C-159-19 162-28 163 40C163 99-163 99-163 40Z" fill="#765F59" stroke="#292727" stroke-width="8.15"/>
+          <path d="M-154 51C-112 0 110-12 157 48C165-18-149-27-154 51" fill="#504A45"/>
+        </g>
+        <g id="dang-face-lift-chin-shell" transform="translate(0 0)">
+          <path d="M-107-18C-127 4-126 59-98 78C-68 98 29 101 77 86C119 72 131 19 101-19Z" fill="#DED5CA" stroke="#292727" stroke-width="8.15"/>
+          <path d="M-117 25Q-102 90-16 88Q57 95 96 73C83 93 3 101-74 86Q-115 75-117 25Z" fill="#A99A8D"/>
+          <g id="dang-face-lift-cheek">
+            <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94C-78 89-95 51-72-14Z" fill="#CCBFB1"/>
+            <path d="M-14 94C-78 89-95 51-72-14" fill="none" stroke="#292727" stroke-width="4"/>
+            <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94" fill="none" stroke="#292727" stroke-width="4"/>
+          </g>
+          <path d="M-119 32Q-81 2 3 2Q90 0 119 29L112-18H-106Z" fill="#A99A8D"/>
+          <g id="dang-face-lift-features" transform="translate(23 38)">
+            <ellipse cx="-32" cy="0" rx="12.5" ry="20" fill="#201F1F"/>
+            <ellipse cx="50" cy="0" rx="12.5" ry="20" fill="#201F1F"/>
+          </g>
+        </g>
+        <g id="dang-face-lift-crown" transform="translate(0 0)">
+          <path d="M-163 41C-166 13-136 7-119-51C-87-146 70-147 116-54C142-2 167 13 163 41C119 -32-116 -33-163 41Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+          <path d="M-149 20Q-130-3-116-43Q-95-114-11-119Q-83-109-102-51Q-112-13-149 20" fill="#90766E"/>
+          <g transform="translate(-51 -84) rotate(-36)">
+            <ellipse cx="0" cy="0" rx="28" ry="8.8" fill="#C3ABA0"/>
+          </g>
+          <path d="M-98-18Q-91-90-27-115" fill="none" stroke="#765F59" stroke-width="4"/>
+          <g transform="translate(-104 -25) rotate(29)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="4"/>
+          </g>
+          <g transform="translate(104 -25) rotate(-35)">
+            <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="4"/>
+          </g>
+          <path d="M160 35C117 -38-115 -38-159 35" fill="none" stroke="#765F59" stroke-width="4"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

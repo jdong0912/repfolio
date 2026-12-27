@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="170" height="162" viewBox="0 0 170 162" stroke-linejoin="round" stroke-linecap="round">
+  <g id="dang-hand-reach" transform="translate(80 74)">
+    <g id="dang-hand-reach-hand" transform="translate(0 0) scale(0.93 0.93)">
+      <path d="M-24-31C-45-12-30 44-9 58Q-1 62 3 53Q16 71 25 57Q34 52 22 24C19 12 26 8 30 2Q42-15 37-22Q30-31 19-17Q12-35-3-37Q-16-39-24-31Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+      <path d="M-27-23Q-29 6-16 29Q-8 42 1 45L2 53Q-5 68-19 42Q-39 1-27-23" fill="#A79B91"/>
+      <path d="M19-17Q12-11 10 0M3 53Q-4 39-6 23M22 59Q10 41 9 24" fill="none" stroke="#292727" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

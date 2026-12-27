@@ -7,3 +7,10 @@
   object-fit: contain;
   mix-blend-mode: normal;
 }
+
+/* The artboard already includes the optical inset. Keep the default glyph
+   and personal photos on their existing sizing rules. */
+#hiit-view .hiit-exercise-row .thumb img[src^="/hiit-"] {
+  padding: 0;
+  mix-blend-mode: normal;
+}

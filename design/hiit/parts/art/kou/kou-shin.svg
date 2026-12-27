@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="175" viewBox="0 0 104 175" stroke-linejoin="round" stroke-linecap="round">
+  <g id="kou-shin" transform="translate(52 26)">
+    <g transform="translate(0 0) scale(1 1.17)">
+      <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+      <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+      <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+    </g>
+  </g>
+</svg>

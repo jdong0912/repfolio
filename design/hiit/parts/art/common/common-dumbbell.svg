@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="284" height="148" viewBox="0 0 284 148" stroke-linejoin="round" stroke-linecap="round">
+  <g id="common-dumbbell" transform="translate(142 74)">
+    <g id="common-dumbbell-dumbbell" transform="translate(0 0)">
+      <path d="M-78 0H78" fill="none" stroke="#292727" stroke-width="28"/>
+      <path d="M-78 0H78" fill="none" stroke="#A8B1AE" stroke-width="15"/>
+      <g transform="translate(0 0) scale(-1 1)">
+        <path d="M49-42L58-54H90L103-36V36L90 54H58L49 42Z" fill="#414342" stroke="#292727" stroke-width="7"/>
+        <path d="M55-37L63-49H89L97-37Z" fill="#697575"/>
+        <path d="M53 35L96 34L89 50H62Z" fill="#383938"/>
+        <path d="M81-49L71-34V34L81 49" fill="none" stroke="#292727" stroke-width="5"/>
+        <path d="M73-32L84-49H102L114-34V34L102 49H84L73 32Z" fill="#697575" stroke="#292727" stroke-width="6"/>
+        <path d="M77-33L86-46H101L110-33Z" fill="#A8B1AE"/>
+        <ellipse cx="96" cy="0" rx="13" ry="23" fill="#414342" stroke="#292727" stroke-width="4"/>
+        <ellipse cx="99" cy="-1" rx="6" ry="13" fill="#A8B1AE"/>
+      </g>
+      <g transform="translate(0 0)">
+        <path d="M49-42L58-54H90L103-36V36L90 54H58L49 42Z" fill="#414342" stroke="#292727" stroke-width="7"/>
+        <path d="M55-37L63-49H89L97-37Z" fill="#697575"/>
+        <path d="M53 35L96 34L89 50H62Z" fill="#383938"/>
+        <path d="M81-49L71-34V34L81 49" fill="none" stroke="#292727" stroke-width="5"/>
+        <path d="M73-32L84-49H102L114-34V34L102 49H84L73 32Z" fill="#697575" stroke="#292727" stroke-width="6"/>
+        <path d="M77-33L86-46H101L110-33Z" fill="#A8B1AE"/>
+        <ellipse cx="96" cy="0" rx="13" ry="23" fill="#414342" stroke="#292727" stroke-width="4"/>
+        <ellipse cx="99" cy="-1" rx="6" ry="13" fill="#A8B1AE"/>
+      </g>
+    </g>
+  </g>
+</svg>

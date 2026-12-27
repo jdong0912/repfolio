@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>角色部件库 · Repfolio</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+ <div class="stamp"><svg width="23" height="20" viewBox="0 0 32 26" aria-hidden="true"><path d="M3 9l5 12M11.5 4l7.5 18M23 8l5.5 13" fill="none" stroke="currentColor" stroke-width="4.7" stroke-linecap="round"/></svg>Repfolio</div>
+ <span>HIIT　/　{{count}} SVG</span>
+</header>
+<main>
+ <section class="title">
+  <h1>角色部件库</h1>
+  <div class="seg" aria-label="角色"><button data-role="kou" aria-pressed="true">阿扣</button><button data-role="dang" aria-pressed="false">小铛</button></div>
+ </section>
+ <div class="desk">
+  <section class="paper">
+    <div class="stage">
+     <div class="tools">
+      <div class="seg"><button id="ready" aria-pressed="true">组合</button><button id="study" aria-pressed="false">拆分</button></div>
+      <button class="download" id="pose-save">保存整图</button>
+     </div>
+     <div id="stage" aria-label="可点选的提铃挥手装配图"></div>
+     <div class="info"><span id="role"></span><span>23 层　/　20 处连接</span></div>
+    </div>
+    <p class="hint">点选图上的部件，查看连接点并保存 SVG。<br>拆分时的虚线和标记只供对齐参考。</p>
+  </section>
+  <section class="inventory">
+    <div class="sub"><h2>独立部件</h2>
+      <select id="filter" aria-label="按部件类型筛选"><option value="all">全部 {{available}} 件</option></select>
+    </div>
+    <div id="grid"></div>
+  </section>
+ </div>
+</main>
+<footer>两位搭档各有 {{unique}} 个专属部件，另有 {{common}} 个共用部件。所有文件均可离线查看。<br>按原 SVG 尺寸置入编辑器，坐标原点在画板左上角。使用零件包的 index.json 可读取连接点和组合变换。</footer>
+<dialog id="viewer" aria-labelledby="headline">
+ <div class="modal">
+   <div class="sub"><span id="meta"></span><button id="close" aria-label="关闭"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6L18 18M6 18L18 6"/></svg></button></div>
+   <h2 id="headline"></h2>
+   <div class="part"><div id="part"></div></div>
+   <div class="sub dims"><code id="size"></code><label><input type="checkbox" id="marks" checked>显示连接点</label></div>
+   <p class="caption" id="comment"></p>
+   <div id="points"></div>
+   <div class="actions"><button id="part-save" class="download">保存 SVG</button><button id="prev" aria-label="上一个部件">‹</button><button id="next" aria-label="下一个部件">›</button></div>
+ </div>
+</dialog>
+<noscript>请用启用 JavaScript 的浏览器打开此页。</noscript>
+<script>'use strict';
+const kit=/*DATA*/;
+/*SCRIPT*/
+</script>
+</body>
+</html>

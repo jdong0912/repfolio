@@ -60,7 +60,9 @@ export function filteredExercises(data, query = '') {
 // Registry of trusted bundled assets, keyed separately from the editable name
 // and stable exercise identity. Future icons can be added without migrating
 // personal rows. Unknown keys (for example from newer apps) retain the fallback.
-const iconAssets = Object.freeze({});
+const iconAssets = Object.freeze(Object.fromEntries(
+  presets.map(({ icon_key }) => [icon_key, `/hiit-${icon_key}.svg`])
+));
 export const exerciseIcon = row => Object.hasOwn(iconAssets, row.icon_key)
   ? iconAssets[row.icon_key] : '/icon-hiit.svg';
 

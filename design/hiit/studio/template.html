@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' data:; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>姿势工作台 · Repfolio</title>
+<!-- STYLE -->
+</head>
+<body>
+<header>
+  <h1><svg width="27" height="24" viewBox="0 0 32 26" fill="none" aria-hidden="true"><path d="M3 9l5 12M11.5 4l7.5 18M23 8l5.5 13" stroke="currentColor" stroke-width="4.7" stroke-linecap="round"/></svg>Repfolio</h1>
+  <span class="header-name">姿势工作台</span>
+  <div class="toolbar">
+    <button id="undo" title="撤销" aria-label="撤销" class="icon"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M4 12l5-5M4 12l5 5M4 12h9c5 0 6 2 7 6"/></svg></button>
+    <button id="redo" title="重做" aria-label="重做" class="icon"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M20 12l-5-5m5 5l-5 5M20 12h-9c-5 0-6 2-7 6"/></svg></button>
+    <button id="save" class="primary"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M12 3v12m-5-5l5 5 5-5M4 17v3h16v-3"/></svg>保存 SVG</button>
+  </div>
+</header>
+<main>
+ <div class="topbar">
+  <div class="switch" id="roles">
+   <button data-role="kou"><i class="blue"></i>阿扣</button>
+   <button data-role="dang"><i class="clay"></i>小铛</button>
+  </div>
+  <label class="selection">
+   <select aria-label="动作母版" id="templates"></select>
+   <svg width="19" height="19" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg>
+  </label>
+ </div>
+ <div class="drawSpace">
+  <div id="board">
+    <div id="art" aria-hidden="true"></div>
+    <svg viewBox="0 0 1000 1000" id="guides" aria-hidden="true">
+     <rect x="1.5" y="1.5" width="997" height="997" rx="311" fill="none" stroke="#74968B" stroke-dasharray="8 9" stroke-width="3"/>
+     <g id="skeleton"></g>
+    </svg>
+    <div id="knobs"></div>
+  </div>
+  <div class="bottom-bar">
+   <button id="toggle" aria-pressed="true">隐藏关节点</button>
+   <button id="fit">适配画幅</button>
+   <button id="reset">还原母版</button>
+  </div>
+ </div>
+ <aside>
+  <div class="preview">
+   <div id="sample" aria-label="当前插画缩略图"><img id="little" width="48" height="48" alt=""></div>
+   <div><p id="caption"></p><small>48 × 48 CSS px</small></div>
+   <span id="status" role="status"></span>
+  </div>
+  <div class="switch" id="mode">
+   <button data-canvas="scene">完整场景</button>
+   <button data-canvas="solo">单独角色</button>
+  </div>
+  <p class="instruction" id="hint"></p>
+  <nav id="tabs" aria-label="调整项目">
+   <button data-tab="head">头部</button>
+   <button data-tab="body">关节</button>
+   <button data-tab="hands">手与脚</button>
+   <button data-tab="crop">构图</button>
+  </nav>
+  <div id="adjust"></div>
+  <section id="io">
+   <div class="persistence">
+    <button id="export" class="secondary">保存姿势 JSON</button>
+    <button id="import" class="secondary">打开姿势</button>
+    <input type="file" accept=".json,application/json" hidden id="file">
+   </div>
+   <p class="fine">{{count}} 张正式母版与练习稿各自保留当前修改。关闭页面会清空工作区，保存 JSON 后可接着画。<span id="message" role="status"></span></p>
+  </section>
+ </aside>
+</main>
+<noscript>请用支持本地脚本的浏览器打开此文件。</noscript>
+<!-- CODE -->
+</body>
+</html>

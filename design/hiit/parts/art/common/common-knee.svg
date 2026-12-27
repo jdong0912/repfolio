@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108" stroke-linejoin="round" stroke-linecap="round">
+  <g id="common-knee" transform="translate(54 54)">
+    <ellipse cx="0" cy="0" rx="26.5" ry="26.5" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+    <g transform="translate(0 0) scale(1.02 1.02)">
+      <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+      <g transform="translate(-10 -12) rotate(-32)">
+        <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+      </g>
+    </g>
+  </g>
+</svg>
