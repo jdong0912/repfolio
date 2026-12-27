@@ -24,32 +24,48 @@ function hardware(st) {
       dot(20, 25, 4, q.honey);
     });
   }
-  function fan(x, y, r, n = 9, guard = false) {
+  // Wide blades behind a guard are unique to the air bike.
+  function fan(x, y, r, n = 6) {
     group('fan', at(x, y, 0, r / 100), () => {
       disc(0, 0, 97, q.rubber, ink, 6);
-      disc(0, 0, 86, guard ? '#E8EBE5' : '#D2D8D4', ink, 5);
+      disc(0, 0, 86, '#E8EBE5', ink, 5);
       for (let i = 0; i < n; i++)
         group('', 'rotate(' + st.f((i * 360) / n) + ')', () => {
-          if (guard) {
-            path('M-7-16Q-32-29-32-73Q-11-86 9-81Q-7-53 8-17Z', q.jade, ink, 3.2);
-            flat('M-29-70Q-21-72-13-73Q-20-54-9-27Q-30-46-29-70', q.mint);
-          } else {
-            path('M-6-12Q-29-48-24-76Q-9-83 4-81Q-4-47 11-14Z', q.shadow, ink, 3.2);
-            flat('M-21-74Q-11-60 1-22Q-15-51-21-74', q.steel);
-          }
+          path('M-7-16Q-32-29-32-73Q-11-86 9-81Q-7-53 8-17Z', q.jade, ink, 3.2);
+          flat('M-29-70Q-21-72-13-73Q-20-54-9-27Q-30-46-29-70', q.mint);
         });
-      if (guard) disc(0, 0, 60, blank, q.rubber, 3.5);
+      disc(0, 0, 60, blank, q.rubber, 3.5);
       disc(0, 0, 22, q.rubber, ink, 5);
       disc(0, 0, 11, q.mint, ink, 3);
     });
   }
-  return { tube, bar, monitor, fan };
+  // A closed damper housing keeps the twin cables and the slide legible.
+  function housing(x, y, r, a) {
+    group('flywheel', at(x, y, a, r / 100), () => {
+      path(
+        'M-85-40Q-78-78-31-92C13-103 58-85 76-56Q101-25 93 19C85 77 43 97-11 96Q-67 97-87 66Q-105 30-85-40Z',
+        q.shadow,
+        ink,
+        7,
+      );
+      disc(4, -3, 86, q.steel, ink, 6);
+      flat('M-73 4C-83-70-4-108 51-68Q-4-82-48-8Z', q.bright);
+      disc(5, -3, 60, q.shadow, q.rubber, 6);
+      disc(7, 1, 48, q.rubber, q.rubber, 4);
+      pen('M-16-7L-12 14M3-25L10 17M24-12L30 9', q.mint, 10);
+      pen('M-40 57Q-15 74 11 69', q.bright, 6);
+      pen('M49-57L61-46', q.rubber, 6);
+      dot(54, 46, 4, q.rubber);
+      dot(-62, -21, 4, q.rubber);
+    });
+  }
+  return { tube, bar, monitor, fan, housing };
 }
 
 function rower(st) {
   const { isKou: K, pen, at, group, disc, ink, path } = st;
   const { shade, flick } = props(st);
-  const { tube, bar, monitor, fan } = hardware(st);
+  const { tube, bar, monitor, housing } = hardware(st);
   const b = actor(st, {
     top: [173, 292],
     lean: -13,
@@ -68,9 +84,12 @@ function rower(st) {
   group('drive', at(dx, 0), () => {
     tube('M662 649L555 492L745 542L788 651', 29);
     bar(722, 650, 212);
-    tube('M732 423L685 277L596 249', 19);
-    monitor(613, 253, 15);
-    fan(737, 498, 119);
+    tube('M805 461L696 292L596 265', 19);
+    monitor(613, 264, 15);
+    path('M604 372Q604 351 628 350L742 371L714 418L624 404Q604 402 604 390Z', q.shadow, ink, 7);
+    pen('M622 364L704 380', q.bright, 6);
+    housing(742, 492, 121, -10);
+    pen('M605 365L605 388', ink, 19);
     tube('M500 581L573 428', 36);
   });
   group('slide', at(228, 537), () => {
@@ -78,19 +97,19 @@ function rower(st) {
     pen('M-79-7H71', q.shadow, 6);
     for (const x of [-56, 54]) disc(x, 22, 17, q.shadow);
   });
-  const front = K ? [374, 342] : [358, 340],
-    other = K ? [430, 261] : [416, 257];
+  const front = K ? [375, 350] : [361, 346],
+    other = K ? [429, 269] : [414, 267];
   b.leg(b.hipF, K ? [440, 441] : [410, 437], [555 + dx, 511, -65, 1], { back: true });
-  b.arm(b.far, K ? [309, 295] : [304, 289], other, { back: true, hideHand: true });
+  b.arm(b.far, K ? [309, 311] : [302, 308], other, { back: true, hideHand: true });
   b.chest();
   b.leg(b.hipN, K ? [346, 477] : [320, 484], [511 + dx, 537, -65, 1]);
   pen('M' + (483 + dx) + ' 471l44 22', q.pine, 22);
   pen('M' + (483 + dx) + ' 468l44 22', q.mint, 7);
   b.head();
-  pen('M' + (K ? 402 : 386) + ' 301L' + (719 + dx) + ' 383', ink, 12);
-  pen(K ? 'M340 390L463 212' : 'M326 389L450 209', ink, 24);
+  pen('M' + (K ? 402 : 388) + ' 309L' + (607 + dx) + ' 371', ink, 12);
+  pen(K ? 'M345 395L461 222' : 'M331 391L445 220', ink, 24);
   b.hand(other, -95, { flip: -1, scale: 0.94 });
-  b.arm(b.near, K ? [239, 344] : [236, 344], front);
+  b.arm(b.near, K ? [238, 353] : [236, 352], front);
   flick('M-1 435L56 419Q77 423 59 435Z');
   flick('M-10 476L54 458Q75 462 57 474Z', true);
 }
@@ -98,7 +117,7 @@ function rower(st) {
 function ski(st) {
   const { isKou: K, pen, path, at, group, ink, disc } = st;
   const { shade, flick } = props(st);
-  const { tube, bar, monitor, fan } = hardware(st);
+  const { tube, bar, monitor, housing } = hardware(st);
   const b = actor(st, {
     top: [326, 311],
     lean: 44,
@@ -130,8 +149,12 @@ function ski(st) {
       pen('M-17 45H16', ink, 18);
     });
   }
-  fan(760, y - 127, 130);
-  monitor(820, 307, 6);
+  group('lower-case', at(768, y - 120), () => {
+    path('M-106 112Q-135-1-108-73Q-80-118 31-177L97-180L121 97Q121 110 110 111Z', q.shadow, ink, 8);
+    pen('M60-160L82-160L85-115', q.steel, 8);
+    housing(-8, -14, 102, -15);
+  });
+  monitor(824, 254, 6);
   b.leg(b.hipF, K ? [330, 573] : [293, 556], [K ? 302 : 280, y - 3, 0], { back: true });
   b.leg(b.hipN, K ? [184, 542] : [167, 516], [K ? 98 : 112, y, 0]);
   b.arm(b.far, K ? [482, 399] : [477, 377], other, { back: true, flip: -1 });

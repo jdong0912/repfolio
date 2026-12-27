@@ -87,9 +87,9 @@ export function studio(character, { model = false } = {}) {
   }
   function paint(colour) {
     if (!echo || colour === blank) return colour;
-    if (colour === ink || colour === deep) return '#446266';
+    if (colour === ink || colour === deep) return '#314F55';
     if ([puttyHi, p.face, p.brim, p.shell].includes(colour)) return '#D4E1DE';
-    if ([p.main, p.mid, p.hand].includes(colour)) return '#93AEAD';
+    if ([p.main, p.mid, p.hand].includes(colour)) return '#89A6A6';
     if ([p.light, putty].includes(colour)) return '#B8CBCA';
     return '#769694';
   }

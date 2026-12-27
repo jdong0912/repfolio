@@ -82,18 +82,18 @@ function broad(st) {
     angle: K ? 3 : -1,
     face: { turn: K ? 'chase' : 'turn', wide: K ? 0.92 : 0.98, look: 10, lever: 9 },
   });
-  shade(550, 796, 152, 11, 0);
-  shade(152, 801, 223, 10, 0);
-  inset('push-up', at(-39, 518, 0, 0.57), () => pushUp(st), { ghost: true });
-  b.leg(b.hipF, K ? [478, 482] : [453, 469], K ? [676, 562, -21] : [638, 531, -21], { back: true });
-  b.arm(b.far, K ? [554, 306] : [560, 290], K ? [711, 186] : [696, 177], { back: true, type: 'reach' });
+  shade(556, 799, 154, 12, 0);
+  shade(135, 806, 248, 11, 0);
+  inset('push-up', at(-100, 490, 0, 0.64), () => pushUp(st), { ghost: true });
+  b.leg(b.hipF, K ? [478, 451] : [454, 437], K ? [686, 521, -25] : [655, 498, -25], { back: true });
+  b.arm(b.far, K ? [567, 262] : [556, 249], K ? [682, 158] : [682, 156], { back: true, type: 'reach' });
   b.chest();
-  b.leg(b.hipN, K ? [426, 522] : [407, 514], K ? [543, 644, -17] : [508, 619, -17]);
+  b.leg(b.hipN, K ? [433, 520] : [409, 498], K ? [564, 629, -26] : [529, 604, -26]);
   b.head();
-  b.arm(b.near, K ? [431, 355] : [432, 350], K ? [591, 333] : [576, 323], { type: 'reach', flip: -1 });
+  b.arm(b.near, K ? [437, 360] : [433, 348], K ? [601, 350] : [584, 337], { type: 'reach', flip: -1 });
   flick('M4 308Q124 277 193 283Q217 292 194 302Q125 300 4 308');
   flick('M-6 368Q89 340 152 342Q173 352 148 362Q76 359-6 368', true);
-  sweep('M417 729Q538 707 666 717', [709, 720], 3, 1.22);
+  sweep('M422 731Q535 702 650 713', [698, 718], 5, 1.34);
 }
 
 export const jumps = { 'box-jump': boxJump, 'burpee-broad-jump': broad };

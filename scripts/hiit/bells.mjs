@@ -80,30 +80,30 @@ function plank(st) {
   const { isKou: K } = st;
   const { shade, bell, sweep, flick } = props(st);
   const b = actor(st, {
-    top: [280, 258],
-    lean: -72,
-    spread: 0.84,
+    top: [265, 265],
+    lean: -70,
+    spread: 0.8,
     hipSpread: 0.74,
     side: -1,
-    angle: -28,
-    headAt: K ? [136, 237] : [124, 226],
-    face: { turn: 'turn', wide: K ? 0.84 : 0.92, look: 6, lever: 5 },
+    angle: -29,
+    headAt: K ? [129, 243] : [119, 229],
+    face: { turn: 'turn', wide: K ? 0.84 : 0.92, look: 5, lever: 4 },
   });
   const shift = K ? 0 : 36;
-  shade(124, 523, 76, 13);
-  shade(282, 734, 115, 13);
-  shade(701 - shift, 426, 85, 11);
-  shade(618 - shift, 601, 85, 11);
-  b.leg(b.hipN, K ? [598, 319] : [573, 309], [744 - shift, 369, -50, -1], { back: true });
-  b.arm([209, 289], [166, 404], [132, 510], { back: true, type: 'flat', handAngle: 0, flip: -1 });
-  b.leg(b.hipF, K ? [558, 415] : [532, 407], [661 - shift, 542, -47, -1]);
+  shade(123, 550, 76, 13);
+  shade(296, 727, 114, 13);
+  shade(714 - shift, 412, 85, 11);
+  shade(643 - shift, 607, 85, 11);
+  b.leg(b.hipN, K ? [591, 305] : [568, 301], [757 - shift, 358, -49, -1], { back: true });
+  b.arm([207, 304], [168, 418], [132, 537], { back: true, type: 'flat', handAngle: 0, flip: -1 });
+  b.leg(b.hipF, K ? [535, 427] : [519, 427], [683 - shift, 552, -49, -1]);
   b.chest();
   b.head();
-  const grip = [282, 519];
-  bell(...grip, 0, 0.97);
-  b.arm(b.far, K ? [361, 427] : [353, 423], grip, { flip: -1 });
-  sweep('M622 642Q522 719 440 683', [403, 673], 201, 1.12);
-  flick('M553 640Q497 666 442 654Q420 641 444 638Q500 651 553 640', true);
+  const grip = [296, 521];
+  bell(...grip, 0, 0.94);
+  b.arm(b.far, K ? [353, 413] : [345, 404], grip, { flip: -1 });
+  sweep('M508 536Q540 634 454 667', [411, 681], 162, 1.21);
+  flick('M599 639Q579 681 514 703Q479 703 508 686Q560 665 599 639', true);
 }
 
 // Sit back and counter-rotate. Both boots float clear of the contact shadow.

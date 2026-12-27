@@ -69,7 +69,7 @@ function cycle(st, air) {
       pen('M601 46L533 220', ink, 39);
       pen('M600 48L537 212', q.pine, 23);
     });
-    fan(...wheel, 6, true);
+    fan(...wheel);
   } else {
     tube('M221 557L484 555L322 ' + cy + 'L221 557', 36);
     tube('M627 ' + (deck - 19) + 'L484 555L547 315', 34);
