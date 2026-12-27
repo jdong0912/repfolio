@@ -91,9 +91,13 @@ const options = (pairs, chosen) =>
   pairs
     .map(([v, n]) => '<option value="' + v + '" ' + (v === chosen ? 'selected' : '') + '>' + n + '</option>')
     .join('');
-roster.forEach(([key, name, study], i) =>
-  $('templates').add(new Option((study ? '练习' : String(i + 1).padStart(2, '0')) + '　' + name, key)),
-);
+const rolesFor = new Map();
+roster.forEach(([key, name, study, roles], i) => {
+  rolesFor.set(key, roles);
+  const prefix = study ? '练习' : String(i + 1).padStart(2, '0');
+  const owner = roles.length === 1 ? ' · ' + labels[roles[0]] : '';
+  $('templates').add(new Option(prefix + '　' + name + owner, key));
+});
 const select = (k, title, pairs, sel = doc[k]) =>
   '<div class="control"><label for="v-' +
   k +
@@ -287,6 +291,7 @@ function update() {
   if (!safePoint(anchor)) anchor = 'head';
   $('templates').value = doc.key;
   attrs('#roles button', 'role', doc.role);
+  for (const b of selectAll('#roles button')) b.disabled = !rolesFor.get(doc.key).includes(b.dataset.role);
   attrs('#mode button', 'canvas', doc.canvas);
   $('hint').textContent =
     doc.canvas === 'scene'
@@ -313,7 +318,11 @@ for (const b of selectAll('#tabs button'))
     controls();
     pointStatus();
   };
-$('templates').onchange = (e) => selected(doc.role, e.target.value);
+$('templates').onchange = (e) => {
+  const key = e.target.value;
+  const roles = rolesFor.get(key);
+  selected(roles.includes(doc.role) ? doc.role : roles[0], key);
+};
 $('undo').onclick = () => undo('back');
 $('redo').onclick = () => undo('forward');
 $('toggle').onclick = () => {

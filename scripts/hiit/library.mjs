@@ -6,7 +6,16 @@ import { medicinePlates } from './medicine.mjs';
 import { jumps } from './jumps.mjs';
 import { ergs } from './erg.mjs';
 import { cycles } from './cycles.mjs';
-export const plates = { ...track, ...bells, ...carryPlates, ...medicinePlates, ...jumps, ...ergs, ...cycles };
+import { drawings as presses } from './strength/press.mjs';
+import { drawings as arms } from './strength/arms.mjs';
+import { drawings as barbells } from './strength/barbell.mjs';
+import { drawings as loaded } from './strength/load.mjs';
+import { drawings as bodyweight } from './strength/body.mjs';
+
+export const plates = {
+  ...track, ...bells, ...carryPlates, ...medicinePlates, ...jumps, ...ergs, ...cycles,
+  ...presses, ...arms, ...barbells, ...loaded, ...bodyweight,
+};
 export function draw(character, key, layout) {
   const st = studio(character);
   const [x, y, scale] = layout;

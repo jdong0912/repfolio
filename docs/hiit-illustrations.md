@@ -1,6 +1,8 @@
-# HIIT illustrations
+# Repfolio exercise illustrations
 
-Repfolio has two independent sets of 17 illustrations. **Kou** (阿扣) is the default build. **Dang** (小铛) is the alternative. Both editions use the same exercise IDs, registry keys and asset URLs. The build ships one set. There is no per-user choice to store or migrate.
+Repfolio has 40 registered illustrations. The original 17 scenes have two independent masters each. **Kou** (阿扣) is the default build. **Dang** (小铛) is the alternative. The [23 strength scenes](../design/hiit/strength.zh.md) have one Kou master each, used by both builds. Each build ships one SVG per key at the same URL. All 57 masters are editable in the offline studio.
+
+A registry entry makes art available in the picker for strength and HIIT. It neither creates a catalog record nor matches by name. For instance, the sandbag uses `sandbag-lunge` while the permanent HIIT preset keeps `weighted-lunge`. A local photo takes priority over the explicit binding.
 
 [中文创作手册与离线工作台](../design/hiit/README.md) · [造型与配色](../design/hiit/drawing.zh.md) · [角色部件与连接点](../design/hiit/parts/README.md)
 
@@ -65,12 +67,12 @@ These measurements describe the standing turnarounds. In a pose, foreshorten ind
 1. Block in the supports, endpoints of the load and direction of travel. Check the pose at 48 px next to its closest neighbour. Use three-quarter faces and profile machines so the action stays clear.
 2. Start from a related scene such as [sprint](../scripts/hiit/track.mjs) or [the swing](../scripts/hiit/bells.mjs). The [actor](../scripts/hiit/actor.mjs) takes a collar centre `top`, clockwise torso angle `lean`, shoulder and hip projection factors `spread` and `hipSpread`, a head centre `headAt` and an independent head angle `angle`. Positive x points right and positive y points down. Set `face.look` to shift both eyes together. Adjust the lever with `face.lever`.
 3. Paint the far arm and leg, chest, head, then the near action. Reorder these layers where limbs pass behind props. Each leg runs from hip through knee to `[soleX, soleY, rotation, facing, scale]`. Each arm runs from shoulder through elbow to the grip centre. Draw through the palm with `beforeHand` or use `hideHand` and close the glove after drawing a shared handle. Use [shared props](../scripts/hiit/props.mjs) for direction, shadows, weights and colour.
-4. Register the plate in the relevant drawing module and include it in [the library](../scripts/hiit/library.mjs). Tune each role's `[x, y, scale]` in [framing](../scripts/hiit/framing.mjs). The transform scales first, then translates the whole composition. Keep paths, ellipses, named groups and solid local paint only. Copy vector-editor changes back into the authoring module before regenerating.
-5. Register the stable key and display name once in the [shared illustration registry](../app/illustration-registry.js). Both the picker and the build's offline allowlist derive from it. The [Chinese integration guide](../design/hiit/README.md) separates authoring new illustrations from adding HIIT presets. Preserve asset keys, existing photos, preset IDs and historic data; never bind by name.
+4. Register the plate in the relevant drawing module and include it in [the library](../scripts/hiit/library.mjs). Tune each available role's `[x, y, scale]` in [framing](../scripts/hiit/framing.mjs). The transform scales first, then translates the whole composition. Keep paths, ellipses, named groups and solid local paint only. Copy vector-editor changes back into the authoring module before regenerating.
+5. Register the stable key and display name once in the [shared illustration registry](../app/illustration-registry.js). Use `kouOnly` for a single Kou master or `registry` for both roles. The picker and offline allowlist derive from these declarations. The [Chinese integration guide](../design/hiit/README.md) separates authoring new illustrations from adding HIIT presets. Preserve asset keys, existing photos, preset IDs and historic data; never bind by name.
 
 ## Rebuild and verify
 
-The drawing tools use Node's standard library. The app build reads committed SVGs, hashes their bytes into the worker revision and precaches all 17 URLs. Only illustrations receive zero padding in [the HIIT view](../app/hiit.css).
+The drawing tools use Node's standard library. The app build reads committed SVGs, hashes their bytes into the worker revision and precaches all 40 URLs. The existing zero-inset rules apply in [the HIIT view](../app/hiit.css) and [the strength catalog](../app/style.css). No studio code or studies enter the build.
 
 ```sh
 node scripts/hiit/export.mjs

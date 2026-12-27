@@ -71,6 +71,7 @@ function checked(doc) {
     keys.every((k) => Object.hasOwn(q, k));
   if (!goodObject(doc, Object.keys(initial()))) fail();
   for (const [k, allowed] of Object.entries(entries)) if (!allowed.includes(doc[k])) fail();
+  if (!Object.hasOwn(studies[doc.key]?.frame ?? framing[doc.key], doc.role)) fail();
   for (const [k, [min, max]] of Object.entries(bounds))
     if (!Number.isFinite(doc[k]) || doc[k] < min || doc[k] > max) fail();
   if ((doc.role === 'kou' && doc.mood === 'shy') || (doc.role === 'dang' && doc.mood === 'wonder')) fail();

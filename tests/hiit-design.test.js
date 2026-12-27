@@ -40,6 +40,9 @@ test('the offline studio reproduces both editions and every checked-in design as
 });
 
 test('pose edits keep machine contacts fixed until detached and reject unknown input', () => {
+  const kou = initial('kou', 'sandbag-lunge');
+  assert.throws(() => render({ ...kou, role: 'dang' }), /Invalid Repfolio pose/);
+  assert.ok(render(kou).svg.includes('id="sandbag"'));
   const doc = initial('kou', 'rower');
   const { points } = render(doc);
   doc.offsets.grip2 = [14, -31];

@@ -6,7 +6,9 @@ import { chromium, webkit } from 'playwright';
 import { roster, read, here } from './kit.mjs';
 import * as Rig from './studio/engine.mjs';
 import { studies } from './studio/studies.mjs';
-const keylist = roster.map(([key]) => key).concat(Object.keys(studies));
+const keysFor = (role) =>
+  roster.filter(([, , , roles]) => roles.includes(role)).map(([key]) => key).concat(Object.keys(studies));
+const total = keysFor('kou').length + keysFor('dang').length;
 const data = JSON.parse(read('parts/index.json'));
 
 async function download(p, selector, expected) {
@@ -39,7 +41,13 @@ async function poseEditor(p) {
   await p.goto(tools('Pose'));
   await settled();
   assert.equal(await L('#knobs button').count(), 5);
-  assert.equal(await L('#templates option').count(), keylist.length);
+  assert.equal(await L('#templates option').count(), roster.length + Object.keys(studies).length);
+  await role('dang');
+  await template('sandbag-lunge');
+  await settled();
+  assert(await L('[data-role="dang"]').isDisabled());
+  assert.equal(await L('[data-role="kou"]').getAttribute('aria-pressed'), 'true');
+  await template('sprint');
   await role('dang');
   await template('wall-ball');
   await tab('body');
@@ -97,7 +105,7 @@ async function poseEditor(p) {
   for (const c of ['kou', 'dang']) {
     await role(c);
     await tab('head');
-    for (const key of keylist) {
+    for (const key of keysFor(c)) {
       await template(key);
       await settled();
       const reference = read(
@@ -202,13 +210,13 @@ async function review(p) {
     }, size);
     assert.ok(ok);
   }
-  await check(2 * keylist.length, 48);
+  await check(total, 48);
   await p.selectOption('#size', '144');
-  await check(2 * keylist.length, 144);
+  await check(total, 144);
   await p.selectOption('#size', '48');
   await open(p, JSON.parse(read('examples/dang-ready.json')));
   await grid.getByText('草稿 1').waitFor();
-  await check(keylist.length + 1, 48);
+  await check(keysFor('dang').length + 1, 48);
   await p.locator('#shuffle').click();
   assert.match(await grid.innerText(), /^[\s\d]+$/);
   const order = () => images.evaluateAll((imgs) => imgs.map((im) => im.src));
@@ -220,7 +228,7 @@ async function review(p) {
   await p.reload();
   await grid.locator('li').first().waitFor();
   assert.match(await grid.innerText(), /^[\s\d]+$/);
-  await check(2 * keylist.length, 48);
+  await check(total, 48);
 }
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();

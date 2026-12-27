@@ -1,9 +1,8 @@
 import { initial, render, checked } from './engine.mjs';
 const $ = (id) => document.getElementById(id);
 const roster = JSON.parse($('roster').textContent);
-const roles = ['kou', 'dang'];
 const src = (doc) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(render(doc).svg);
-const library = roster.map(([key, name, study]) => ({
+const library = roster.map(([key, name, study, roles]) => ({
   name: study ? '练习 · ' + name : name,
   images: roles.map((role) => ({ role, url: src(initial(role, key)) })),
 }));

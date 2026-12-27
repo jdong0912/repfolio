@@ -38,15 +38,21 @@ test('existing HIIT preset artwork still resolves without needing explicit bindi
   }
 });
 
-test('both character editions cover the illustration registry and reproduce the editable drawings', () => {
+test('all registered masters reproduce their drawings, preserving both original preset editions', () => {
   assert.deepEqual(Object.keys(plates).sort(), keys);
   assert.deepEqual(Object.keys(framing).sort(), keys);
+  for (const { key, character } of illustrations) {
+    const roles = character ? [character] : characters;
+    assert.deepEqual(Object.keys(framing[key]).sort(), [...roles].sort(), key);
+    if (presets.some(row => row.icon_key === key)) assert.equal(character, undefined);
+  }
   for (const character of characters) {
     const root = 'art/hiit/' + character;
     checkDrawing(root + '.svg', studio(character, { model: true }).contactSheet());
-    assert.deepEqual(readdirSync(root).sort(), files);
-    for (const key of keys) {
-      checkDrawing(root + '/hiit-' + key + '.svg', draw(character, key, framing[key][character]));
+    const masters = illustrations.filter(art => !art.character || art.character === character);
+    assert.deepEqual(readdirSync(root).sort(), masters.map(art => art.src.slice(1)).sort());
+    for (const { key, src } of masters) {
+      checkDrawing(root + src, draw(character, key, framing[key][character]));
     }
   }
 });
@@ -56,7 +62,7 @@ test('build and precache contain exactly one complete illustration edition at th
   assert.deepEqual(readdirSync('dist').filter(isArtwork).sort(), files);
   const assets = JSON.parse(read('dist/sw.js').match(/^const ASSETS = (.+);$/m)[1]);
   assert.deepEqual(assets.map(url => url.slice(1)).filter(isArtwork).sort(), files);
-  const editions = characters.filter(character => files.every(file =>
-    read('dist/' + file) === read('art/hiit/' + character + '/' + file)));
+  const editions = characters.filter(edition => illustrations.every(({ src, character }) =>
+    read('dist' + src) === read('art/hiit/' + (character ?? edition) + src)));
   assert.equal(editions.length, 1, 'Mixed or stale release artwork');
 });

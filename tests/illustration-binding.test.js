@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv from 'ajv';
 import { unzipSync } from 'fflate';
+import { standaloneImageSource } from '../app/catalog-row.js';
 import { empty, references, validate } from '../app/model.js';
 import { schema } from '../app/schema.js';
 import { pack, unpack } from '../app/archive.js';
@@ -24,6 +25,31 @@ test('illustration lookups are immutable, explicit, and never use catalog names 
   }
   assert.equal(boundIllustration({id:'hiit-rower', name:'划船机'}), null);
   assert.equal(exerciseIcon({icon_key:'bike', illustration_key:'rower'}), '/hiit-rower.svg');
+});
+
+test('strength drawings remain opt-in and subordinate to photos even when action names match', () => {
+  const data = empty();
+  const sandbag = { type:'other', name:'负重箭步蹲', image:null };
+  assert.equal(boundIllustration(sandbag), null);
+  applyIllustrationBinding(sandbag,'sandbag-lunge');
+  assert.equal(boundIllustration(sandbag), '/hiit-sandbag-lunge.svg');
+  const presets = hiitExercises(data);
+  assert.equal(exerciseIcon(presets.find(row => row.icon_key === 'weighted-lunge')), '/hiit-weighted-lunge.svg');
+  const photo = new Blob(['synthetic']);
+  const media = new Map([['media/sample.png', photo]]);
+  const urls = new Map([[photo, 'blob:sample']]);
+  const image = row => standaloneImageSource(row, media, urls);
+  for (const { key, name, src, character } of illustrations) {
+    if (character !== 'kou') continue;
+    const row = { type:'other', name };
+    assert.equal(image(row), './icon-other.svg');
+    assert(!presets.some(exercise => exercise.icon_key === key));
+    applyIllustrationBinding(row, key);
+    assert.equal(image(row), src);
+    assert.equal(image({ ...row, image:'media/sample.png' }), 'blob:sample');
+    applyIllustrationBinding(row, null);
+    assert.deepEqual(row, { type:'other', name });
+  }
 });
 
 test('binding changes never rewrite preset identity, photo references, or unknown unrelated fields', () => {
