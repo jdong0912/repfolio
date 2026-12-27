@@ -678,11 +678,14 @@ def draw_weighted_lunge():
 def ball(x, y, r, a=0):
     with group(transform(x, y, a, r / 30), "medicine"):
         dot(ink, 0, 0, 30)
-        dot("ball", 0, 0, 27)
-        path(ink, "M-28 9Q-8-4-7-27L3-28Q-3-3-23 17ZM-8 27Q-5 0 24-15L28-6Q5 2 4 28Z")
-        path("#FFE5A9", "M-24 0Q-22-13-12-17Q-19-10-24 0")
-        dot(ink, -5, 4, 10)
-        mark(-5, 4, 0.165, ice)
+        dot("rubber", 0, 0, 27)
+        path("ball", "M-19-19Q0-7 19-19C30-9 30 9 19 19Q0 8-19 19C-30 9-30-9-19-19Z")
+        path("#FFE6B6", "M-19-17Q0-6 19-17Q0-3-19-17ZM-19 17Q0 7 19 17Q0 4-19 17Z")
+        path("#FFE5A9", "M-24 4Q-24-8-19-12Q-22-5-24 4")
+        path(slate, "M-13-21Q-5-27 7-24Q-4-24-13-20Z")
+        for u in (-6, -2, 2, 6):
+            line(edge, 1.45, f"M{u} -21l.8 4")
+        mark(0, 0, 0.237, ink)
 
 
 def draw_wall_ball():
@@ -703,7 +706,7 @@ def draw_wall_ball():
     body((72, 76), (71, 132), (75, 44), -35, 0.91)
     arm((66, 75), (104, 66), (125, 44), 0.95, extended=True)
     sweep("M143 113L162 70 155 73 169 61 172 78 166 71ZM163 97L177 64 180 64")
-    ball(165, 37, 25, 14)
+    ball(165, 37, 25, -20)
     save("wall-ball")
 
 
@@ -717,7 +720,7 @@ def draw_medicine_ball_slam():
     arm((117, 105), (126, 137), (148, 153), 1.1, extended=True)
     sweep("M172 35Q216 67 215 136L226 126 210 161 195 126 205 136Q207 78 172 35")
     sweep("M200 45Q230 74 227 117L221 110Q222 84 200 45", azure)
-    ball(185, 186, 29, 80)
+    ball(185, 186, 29, 28)
     path(blue, "M160 211L147 197 152 211ZM213 208L226 193 220 209ZM217 215L224 212 223 216Z")
     save("medicine-ball-slam", transform(-1, -10))
 

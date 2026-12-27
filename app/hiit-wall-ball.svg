@@ -9,6 +9,7 @@
     <radialGradient id="shade" cx=".32" cy=".19" r=".92"><stop offset="0" stop-color="#89DCFF"/><stop offset="0.25" stop-color="#54B6FB"/><stop offset="0.5" stop-color="#308EEA"/><stop offset="0.75" stop-color="#2463C4"/><stop offset="1" stop-color="#173D91"/></radialGradient>
     <radialGradient id="signal" cx=".32" cy=".19" r=".92"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.25" stop-color="#BBFFFF"/><stop offset="0.5" stop-color="#65FFF1"/><stop offset="0.75" stop-color="#3FF6E1"/><stop offset="1" stop-color="#36D8E1"/></radialGradient>
     <radialGradient id="port" cx=".32" cy=".19" r=".92"><stop offset="0" stop-color="#58CBFF"/><stop offset="0.25" stop-color="#268BFF"/><stop offset="0.5" stop-color="#1664F9"/><stop offset="0.75" stop-color="#144AC7"/><stop offset="1" stop-color="#162D89"/></radialGradient>
+    <linearGradient id="rubber" x2=".65" y2="1"><stop offset="0" stop-color="#34517B"/><stop offset="0.5" stop-color="#182F55"/><stop offset="1" stop-color="#0F1D3D"/></linearGradient>
     <linearGradient id="ball" x2=".65" y2="1"><stop offset="0" stop-color="#FFB441"/><stop offset="0.5" stop-color="#FF7025"/><stop offset="1" stop-color="#C42C19"/></linearGradient>
   </defs>
   <ellipse fill="#BFD1EB" cx="114" cy="222" rx="80" ry="4"/>
@@ -134,14 +135,19 @@
     <path fill="#1552DC" d="M1 18L0 10 3 18Z"/>
   </g>
   <path fill="#408DFF" d="M143 113L162 70 155 73 169 61 172 78 166 71ZM163 97L177 64 180 64"/>
-  <g id="medicine" transform="translate(165 37) rotate(14) scale(0.83)">
+  <g id="medicine" transform="translate(165 37) rotate(-20) scale(0.83)">
     <circle fill="#101F3F" cx="0" cy="0" r="30"/>
-    <circle fill="url(#ball)" cx="0" cy="0" r="27"/>
-    <path fill="#101F3F" d="M-28 9Q-8-4-7-27L3-28Q-3-3-23 17ZM-8 27Q-5 0 24-15L28-6Q5 2 4 28Z"/>
-    <path fill="#FFE5A9" d="M-24 0Q-22-13-12-17Q-19-10-24 0"/>
-    <circle fill="#101F3F" cx="-5" cy="4" r="10"/>
-    <g transform="translate(-5 4) scale(0.17)">
-      <path fill="#D3E6FF" d="M-35-11L-21-17H-17V21L-31 27H-35ZM-9-27L5-33H9V24L-5 30H-9ZM17-12L31-18H35V20L21 26H17Z"/>
+    <circle fill="url(#rubber)" cx="0" cy="0" r="27"/>
+    <path fill="url(#ball)" d="M-19-19Q0-7 19-19C30-9 30 9 19 19Q0 8-19 19C-30 9-30-9-19-19Z"/>
+    <path fill="#FFE6B6" d="M-19-17Q0-6 19-17Q0-3-19-17ZM-19 17Q0 7 19 17Q0 4-19 17Z"/>
+    <path fill="#FFE5A9" d="M-24 4Q-24-8-19-12Q-22-5-24 4"/>
+    <path fill="#405B82" d="M-13-21Q-5-27 7-24Q-4-24-13-20Z"/>
+    <path fill="none" stroke="#7795BA" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" d="M-6 -21l.8 4"/>
+    <path fill="none" stroke="#7795BA" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" d="M-2 -21l.8 4"/>
+    <path fill="none" stroke="#7795BA" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" d="M2 -21l.8 4"/>
+    <path fill="none" stroke="#7795BA" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" d="M6 -21l.8 4"/>
+    <g transform="translate(0 0) scale(0.24)">
+      <path fill="#101F3F" d="M-35-11L-21-17H-17V21L-31 27H-35ZM-9-27L5-33H9V24L-5 30H-9ZM17-12L31-18H35V20L21 26H17Z"/>
     </g>
   </g>
 </svg>
