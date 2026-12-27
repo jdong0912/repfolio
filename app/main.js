@@ -1,6 +1,7 @@
 import { loadInitialSnapshot, loadBackupSnapshot, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
 import { library } from './list.js';
 import { mountJourney } from './journey.js';
+import { mountHiit } from './hiit.js';
 import { mountPlans } from './plans.js';
 import { mountGyms } from './gyms.js';
 import { mountWorkouts } from './workouts.js';
@@ -212,7 +213,7 @@ async function start() {
   let writes = Promise.resolve();
   let inbox;
   const refreshJourney = mountJourney(document.getElementById('journey-view'), current, mutate => commit(mutate, false, true));
-  const view = views(() => { workouts.transition(); gyms.transition(); refreshJourney(); plans.refresh(); inbox?.onView(); });
+  const view = views(() => { workouts.transition(); gyms.transition(); refreshJourney(); plans.refresh(); hiit.render(); inbox?.onView(); });
   function serialized(run) {
     const result = writes.then(run);
     writes = result.catch(() => {});
@@ -229,6 +230,7 @@ async function start() {
       plans.reset();
     } else list.refresh();
     gyms.render();
+    hiit.render(clear);
     refreshJourney();
     const msg = document.querySelector('#message');
     msg.textContent = label;
@@ -276,6 +278,7 @@ async function start() {
     current, commit: commitWorkout, showRecords: view.showRecords, refreshCatalog: () => list.refresh(),
   });
 
+  const hiit = mountHiit(document.getElementById('hiit-view'), current, commit);
   const plans = mountPlans(document.getElementById('plans-view'), current, commitLinks, plan=>workouts.openPlanWorkout(plan));
 
   inbox = mountInbox({ current, commit: (mutate) => commit(mutate, false, true) });

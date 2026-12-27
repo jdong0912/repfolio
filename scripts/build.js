@@ -6,6 +6,7 @@ const app = [
   'index.html',
   'style.css',
   'main.js',
+  'hiit.js', 'hiit-model.js', 'hiit.css', 'icon-hiit.svg',
   'journey.js', 'journey-model.js',
   'journey.css', 'journey-cover.svg', 'journey-prints.svg',
   'moments.js',

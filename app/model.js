@@ -2,6 +2,7 @@ import { momentPaths, momentPath, validateMoments } from './moment-model.js';
 import { validatePlans, emptyPlanPreference } from './plan-model.js';
 import { cableBuiltins, cableDirectory, cableOriginalBuiltins, catalogEquipment, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
 import { validateCardio } from './cardio-model.js';
+import { validateHiitExercises } from './hiit-model.js';
 import { validWorkoutDate, validateWorkouts, workoutImages } from './workout-model.js';
 
 // The catalog format is independent of the IndexedDB and ZIP versions.
@@ -35,7 +36,7 @@ const isDayOrderMap = value => isRecord(value) && Object.prototype.toString.call
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
 export const importUnavailable = '本机已有资料，只能在空白库导入。已有资料不会被覆盖。';
 export function canImport({ data, media }) {
-  return media.size === 0 && collections.every((key) => data[key].length === 0) &&
+  return media.size === 0 && !Object.hasOwn(data, 'hiit_exercises') && collections.every((key) => data[key].length === 0) &&
     (data.cable_definitions?.length ?? 0) === 0 && (data.cable_metadata?.length ?? 0) === 0 &&
     (data.cable_station_notes?.length ?? 0) === 0 && (data.calendar_color_rules?.length ?? 0) === 0 &&
     (!Object.hasOwn(data, 'session_day_order') || (isDayOrderMap(data.session_day_order) &&
@@ -138,7 +139,7 @@ export function setCableStationNotes(data, equipmentId, definitionId, notes) {
   else (data.cable_station_notes ??= []).push({ equipment_id: equipmentId, definition_id: definitionId, notes });
 }
 
-function ordinaryReferences(data) {
+function legacyPhotoReferences(data) {
   return new Set(
     [
       ...data.equipment.map((e) => e.image),
@@ -148,6 +149,10 @@ function ordinaryReferences(data) {
       ...workoutImages(data),
     ].filter((p) => p != null)
   );
+}
+
+function ordinaryReferences(data) {
+  return new Set([...legacyPhotoReferences(data), ...(data.hiit_exercises ?? []).map(row => row.image).filter(Boolean)]);
 }
 
 export function references(data) {
@@ -201,6 +206,7 @@ export function validate(data, media) {
     for (const rule of rules) check(required(rule.pattern) && rule.pattern.length <= 120 && required(rule.color),
       '日历颜色规则格式无效');
   }
+  if (Object.hasOwn(data, 'hiit_exercises')) validateHiitExercises(data.hiit_exercises);
   if (Object.hasOwn(data, 'training_ideas')) validatePlans(data.training_ideas);
   if (Object.hasOwn(data, 'training_plans')) validateVenuePlans(data.training_plans);
   validateWorkouts(data);
@@ -320,6 +326,13 @@ export function validate(data, media) {
     const key = link.gym_id + ':' + link.equipment_id;
     check(!pairs.has(key), '健身房关联重复');
     pairs.add(key);
+  }
+  // Prior v8 readers must reject (rather than partially understand) a HIIT
+  // photo library. Sharing a path with an older entity could otherwise let
+  // the old reader delete its last known owner and collect still-needed bytes.
+  if (data.hiit_exercises?.some(row => row.image)) {
+    const legacy = legacyPhotoReferences(data);
+    check(data.hiit_exercises.every(row => !legacy.has(row.image)), 'HIIT 图片不能与其他资料共用同一路径');
   }
   check([...ordinaryReferences(data)].every(validPath), '图片缺失或引用无效');
   validateMoments(data, media);
