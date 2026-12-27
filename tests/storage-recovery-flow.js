@@ -1,3 +1,4 @@
+import { openSettings } from './settings-navigation.js';
 import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -189,7 +190,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
 
     // A real in-app wipe creates a durable empty current record. Unlike a
     // blank schema following storage loss, it must recover and allow restore.
-    await click(page,'更多');
+    await openSettings(page);
     await click(page,'抹掉全部数据');
     await click(page.getByRole('dialog',{name:'抹掉全部数据',exact:true}),'继续');
     await page.getByRole('dialog',{name:'确认抹掉全部数据'}).getByRole('textbox').fill('抹掉全部数据');
@@ -272,7 +273,9 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await breakPrimaryOnReload(clean);
     await clean.getByText(/无法读取资料。/).waitFor();
     assert.equal(await clean.locator('#search').isEnabled(),false);
-    assert.equal(await clean.locator('#open-more').isEnabled(),false);
+    assert.equal(await clean.locator('#open-plans').isEnabled(),false);
+    assert.equal(await clean.locator('#inbox-open').isEnabled(),false);
+    assert.equal(await clean.locator('#open-settings:enabled').count(),0);
     assert.equal(await clean.getByLabel('导入 ZIP',{exact:true}).count(),0);
     assert.equal(await clean.locator('iframe').count(),0);
   } finally {

@@ -63,8 +63,8 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       const p=await open(context);
       // A resize clears the chart preview. Finish it before the next gesture.
       const settleResize=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-      const tabIds=['records','plans','library','gyms','hiit','journey','more'];
-      const labels=['训练','计划','动作','健身房','HIIT','历程','更多'];
+      const tabIds=['records','plans','library','gyms','hiit','journey'];
+      const labels=['训练','计划','动作','健身房','HIIT','历程'];
       let minimumWidth=44;
       const checkDock=async current=>{
         const dock=p.locator('nav > :visible');
@@ -91,12 +91,10 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       await p.locator('#open-plans').focus();
       assert.equal(await p.evaluate(()=>document.activeElement.id),'open-plans');
       // Native sequential focus follows source order, not a CSS order override.
-      for(const id of ['open-library','open-gyms','open-hiit','open-journey','open-more']) {
+      for(const id of ['open-library','open-gyms','open-hiit','open-journey']) {
         await p.keyboard.press('Tab');
         assert.equal(await p.evaluate(()=>document.activeElement.id),id);
       }
-      await p.keyboard.press('Shift+Tab');
-      assert.equal(await p.evaluate(()=>document.activeElement.id),'open-journey');
       await p.keyboard.press('Shift+Tab');
       assert.equal(await p.evaluate(()=>document.activeElement.id),'open-hiit');
       await p.keyboard.press('Enter');
@@ -405,10 +403,8 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
         // Chromium overrides the platform env() value itself; WebKit exposes
         // no such automation API. Supply the input to the shared formula there.
         const side=cdp && inset ? 28 : 0;
-        // At 320px with a simulated 28px side inset, seven 44px targets
-        // physically cannot fit. Preserve the safe inset and full equal targets
-        // within the available 291px bar (10px rim); all ordinary sizes stay ≥44px.
-        minimumWidth=width===320&&side===28?(320-28-1-10)/7:44;
+        // Six full 44px targets fit even at the simulated 28px side inset.
+        minimumWidth=44;
         if (cdp) await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:inset,right:0,bottom:0,left:side}});
         else if(inset) await p.evaluate(n=>document.documentElement.style.setProperty('--primary-safe-top',n+'px'),inset);
         await nav('library');
@@ -447,6 +443,20 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
             assert.deepEqual([target,face],createRef,tab+' create target and painted face match the library');
             assert.deepEqual(target.slice(2),[44,44]);assert.deepEqual(face.slice(2),[38,38]);
             assert.deepEqual(face.slice(0,2),target.slice(0,2));
+          }
+          if(tab==='records'||tab==='library'){
+            const selector=tab==='records'?'.cardio-history-link, #open-settings, .workout-create':'#inbox-open, #add';
+            assert(await p.locator(selector).evaluateAll((nodes)=>{
+              const boxes=nodes.map(n=>n.getBoundingClientRect());
+              return boxes.length===nodes.length && nodes.every((node,i)=>{
+                const b=boxes[i];
+                return b.width>=44&&b.height>=44&&
+                  Math.abs(b.y+b.height/2-boxes[0].y-boxes[0].height/2)<.5&&
+                  (!i||b.left>=boxes[i-1].right-.5)&&
+                  [b.left+2,b.left+b.width/2,b.right-2].every(x=>
+                    node.contains(document.elementFromPoint(x,b.y+b.height/2)));
+              });
+            }),'contextual header actions retain matched centers and distinct hit areas');
           }
           const snap=async suffix=>{
             if(process.env.PRIMARY_TITLE_SHOTS && inset===0)

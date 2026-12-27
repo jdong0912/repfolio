@@ -1,9 +1,10 @@
-#records-view .cardio-landing-tools, .cardio-toolbar {
+.cardio-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: .65rem;
 }
+#records-view .cardio-history-link { margin-inline-end: 5px; font-size: .94rem; }
 #records-view .cardio-history-link, #records-view .cardio-back {
   min-height: 44px;
   padding-inline: 0;

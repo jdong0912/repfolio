@@ -1,3 +1,4 @@
+import { openSettings } from './settings-navigation.js';
 import { frozenCatalog, catalogZIP } from './frozen-catalog.js';
 import { testDevice } from './test-device.js';
 import { unpack } from '../app/archive.js';
@@ -43,8 +44,8 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
       node.lastElementChild.textContent === '添加动作'), true);
   };
   const wipe = async (p) => {
-    if (await p.locator('#open-more').isVisible()) await tap(p, '更多');
-    await tap(p.locator('#more-view'), '抹掉全部数据');
+    await openSettings(p);
+    await tap(p.locator('#settings-view'), '抹掉全部数据');
     await tap(panel(p), '继续');
     await panel(p).getByRole('textbox').fill('抹掉全部数据');
     await tap(panel(p), '抹掉全部数据');

@@ -1,3 +1,4 @@
+import { openSettings } from './settings-navigation.js';
 // Manual compatibility check against the exact captured pre-feature build.
 // Run: OLD_DIST=/path/to/old/dist ENGINE=webkit node tests/venue-plan-legacy-flow.js
 // The server deliberately refuses service-worker installation so each restart
@@ -32,12 +33,19 @@ async function open(dir,release){
   const ctx=await engine.launchPersistentContext(dir,{viewport:{width:390,height:844},hasTouch:true,acceptDownloads:true,serviceWorkers:'block',executablePath:process.env.BROWSER_PATH||undefined});
   contexts.push(ctx);
   const p=ctx.pages()[0]||await ctx.newPage();p.setDefaultTimeout(10000);p.on('pageerror',e=>failures.push(String(e)));
-  await p.goto(base);await p.locator('#open-more:enabled').waitFor();
+  await p.goto(base);await p.locator('#open-plans:enabled').waitFor();
   return {ctx,p};
 }
 const panel=p=>p.locator('dialog[open]').last();
 const tap=(scope,name)=>scope.getByRole('button',{name,exact:true}).last().tap();
-async function backup(p){if(await p.locator('#open-more').isVisible())await tap(p,'更多');await tap(p,'备份与恢复');}
+async function backup(p){
+  // OLD_DIST may still have its original More tab; exercise each installed
+  // release's genuine entry point rather than assuming the new UI exists there.
+  if (await p.locator('#open-more').count()) {
+    if(await p.locator('#open-more').isVisible())await tap(p,'更多');
+  } else await openSettings(p);
+  await tap(p,'备份与恢复');
+}
 async function restore(p,data,bytes){
   await backup(p);
   const b=bytes||Buffer.from(await (await pack({data,media:new Map()})).arrayBuffer());

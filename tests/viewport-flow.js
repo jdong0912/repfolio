@@ -1,3 +1,4 @@
+import { openSettings } from './settings-navigation.js';
 import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
 import { pack } from '../app/archive.js';
@@ -65,7 +66,7 @@ export async function mobileViewportFlow(browser, options, open) {
 
     // No input or keyboard owns the stale initial sample.
     await geometry();
-    await page.locator('#open-more').tap();
+    await openSettings(page);
     await button('备份与恢复').tap();
     const seed = await pack(fixture(24));
     await page.locator('dialog[open] input[type=file]').last().setInputFiles({
