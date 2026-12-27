@@ -729,13 +729,14 @@ nav {
    Recover only lateral whitespace on narrow portrait screens, keeping safe
    insets and the running-workout shortcut's original dock gutter intact. */
 @media (max-width: 352px) {
+  .dock { min-inline-size: 0; }
   nav {
     --compact-gutter: clamp(1px, calc((100vw - 318px) / 2), 17px);
     --nav-gutter-left: max(var(--compact-gutter), env(safe-area-inset-left));
     --nav-gutter-right: max(var(--compact-gutter), env(safe-area-inset-right));
     width: calc(100vw - var(--nav-gutter-left) - var(--nav-gutter-right));
     margin-left: calc(var(--nav-gutter-left) - max(17px, env(safe-area-inset-left)));
-    margin-right: 0;
+    margin-right: calc(var(--nav-gutter-right) - max(17px, env(safe-area-inset-right)));
   }
 }
 /* Let the scroll edge show through only when the bar can soften it.
