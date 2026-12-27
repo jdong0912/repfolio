@@ -11,10 +11,13 @@ import { drawings as arms } from './strength/arms.mjs';
 import { drawings as barbells } from './strength/barbell.mjs';
 import { drawings as loaded } from './strength/load.mjs';
 import { drawings as bodyweight } from './strength/body.mjs';
+import { drawings as fly } from './strength/fly.mjs';
+import { drawings as rows } from './strength/rows.mjs';
+import { drawings as guided } from './strength/guided.mjs';
 
 export const plates = {
   ...track, ...bells, ...carryPlates, ...medicinePlates, ...jumps, ...ergs, ...cycles,
-  ...presses, ...arms, ...barbells, ...loaded, ...bodyweight,
+  ...presses, ...arms, ...barbells, ...loaded, ...bodyweight, ...fly, ...rows, ...guided,
 };
 export function draw(character, key, layout) {
   const st = studio(character);

@@ -63,14 +63,15 @@ export function platform(st) {
     disc(x, y, r, q.shadow, ink, 6);
     disc(x, y, r * 0.47, q.bright, ink, 4);
   }
-  function bench(origin, angle, { length = 497, seat = 146, height = 226 } = {}) {
+  // In a rack the feet can be set in from the end to clear the guide bases.
+  function bench(origin, angle, { length = 497, seat = 146, height = 226, inset = 0 } = {}) {
     group('bench', at(...origin), () => {
       const L = -length,
         end = seat - 90,
-        left = L + 78,
+        left = L + 78 + inset,
         hinge = -7;
       const pt = (x, y) => offset([hinge, 0], [x, y], angle);
-      const notch = angle > 25 ? L + 139 : L + 104;
+      const notch = left + (angle > 25 ? 61 : 26);
       const steel = '#889694';
       rail([left + 8, height - 29], [left + 57, 71], 46, steel);
       rail([end - 38, 64], [end, height - 27], 46, steel);
@@ -94,5 +95,26 @@ export function platform(st) {
       pin(0, 72, 16);
     });
   }
-  return { bench, pad, foot, pin };
+  // Short seat at the low end. Keep the hinge, frame and shoes fixed
+  // while the support strut follows the underside of the raised pad.
+  function chestSupport(origin, angle = 42) {
+    group('chest-support', at(...origin), () => {
+      const under = (x) => offset([0, 0], [x, 53], -angle);
+      const latch = under(296);
+      rail([3, 218], [70, 70], 48);
+      rail([301, 208], [242, 64], 47);
+      rail([269, 76], latch, 38);
+      foot(8, 239);
+      foot(301, 239);
+      rail([5, 78], [282, 78], 46);
+      rail([-76, 24], [16, 68], 32);
+      rail(under(5), under(375), 33);
+      pad(-138, -4, 135);
+      pad(0, 0, 419, -angle);
+      pin(19, 70);
+      pin(...latch, 15);
+      pin(271, 79, 14);
+    });
+  }
+  return { bench, chestSupport, pad, foot, pin };
 }

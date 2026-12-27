@@ -1,6 +1,6 @@
 # Repfolio exercise illustrations
 
-Repfolio has 40 registered illustrations. The original 17 scenes have two independent masters each. **Kou** (阿扣) is the default build. **Dang** (小铛) is the alternative. The [23 strength scenes](../design/hiit/strength.zh.md) have one Kou master each, used by both builds. Each build ships one SVG per key at the same URL. All 57 masters are editable in the offline studio.
+Repfolio has 51 registered illustrations. The original 17 scenes have two independent masters each. **Kou** (阿扣) is the default build. **Dang** (小铛) is the alternative. The [34 strength scenes](../design/hiit/strength.zh.md) have one Kou master each, used by both builds. Each build ships one SVG per key at the same URL. All 68 masters are editable in the offline studio.
 
 A registry entry makes art available in the picker for strength and HIIT. It neither creates a catalog record nor matches by name. For instance, the sandbag uses `sandbag-lunge` while the permanent HIIT preset keeps `weighted-lunge`. A local photo takes priority over the explicit binding.
 
@@ -72,7 +72,7 @@ These measurements describe the standing turnarounds. In a pose, foreshorten ind
 
 ## Rebuild and verify
 
-The drawing tools use Node's standard library. The app build reads committed SVGs, hashes their bytes into the worker revision and precaches all 40 URLs. The existing zero-inset rules apply in [the HIIT view](../app/hiit.css) and [the strength catalog](../app/style.css). No studio code or studies enter the build.
+The drawing tools use Node's standard library. The app build reads committed SVGs, hashes their bytes into the worker revision and precaches all 51 URLs. The existing zero-inset rules apply in [the HIIT view](../app/hiit.css) and [the strength catalog](../app/style.css). No studio code or studies enter the build.
 
 ```sh
 node scripts/hiit/export.mjs

@@ -25,7 +25,7 @@ node design/hiit/build.mjs
 | 任务 | 入口 |
 | --- | --- |
 | 保持角色一致 | [中文绘制规范](drawing.zh.md) · [阿扣六视图](../../art/hiit/kou.svg) · [小铛六视图](../../art/hiit/dang.svg) · [12 张独立单图](characters/) |
-| 找相近动作 | [力量动作与器械画法](strength.zh.md) · [HIIT 逐项图鉴](../../docs/hiit-illustrations.md#pose-index) · [阿扣 40 张](../../art/hiit/kou/) · [小铛 17 张](../../art/hiit/dang/) |
+| 找相近动作 | [力量动作与器械画法](strength.zh.md) · [HIIT 逐项图鉴](../../docs/hiit-illustrations.md#pose-index) · [阿扣 51 张](../../art/hiit/kou/) · [小铛 17 张](../../art/hiit/dang/) |
 | 重新装配角色 | [部件说明与对齐公式](parts/README.md) · [60 个部件](parts/art/) · [4 张分层图](parts/layers/) · [127 个连接点、变换矩阵与文件摘要](parts/index.json) |
 | 画新动作 | [角色和色板](../../scripts/hiit/characters.mjs) · [装配](../../scripts/hiit/actor.mjs) · [器械、投影与动势](../../scripts/hiit/props.mjs) · [构图](../../scripts/hiit/framing.mjs) |
 | 理解工作台 | [姿势转换](studio/engine.mjs) · [命令行](studio/renderer.mjs) · [部件绘制](parts/design.mjs) · [装配范例](parts/assemble.mjs) · [导出清单](kit.mjs) · [离线页面打包](pages.mjs) |

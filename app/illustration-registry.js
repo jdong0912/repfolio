@@ -27,6 +27,17 @@ const kouOnly = [
   ['hanging-leg-raise', '悬垂举腿'],
   ['sandbag-lunge', '沙包负重箭步蹲'],
   ['hex-bar-deadlift', '六角杠硬拉'],
+  ['dumbbell-flat-fly', '平板哑铃飞鸟'],
+  ['dumbbell-incline-fly', '上斜哑铃飞鸟'],
+  ['dumbbell-single-arm-row', '单臂哑铃划船'],
+  ['dumbbell-incline-row', '双臂上斜哑铃划船'],
+  ['barbell-overhand-row', '俯身正手杠铃划船'],
+  ['smith-seated-shoulder-press', '史密斯坐姿推肩'],
+  ['smith-bench-press', '史密斯平板卧推'],
+  ['smith-incline-press', '史密斯上斜卧推'],
+  ['smith-low-incline-press', '史密斯上斜卧推·15°'],
+  ['smith-bent-over-row', '史密斯俯身划船'],
+  ['smith-squat', '史密斯杠铃深蹲'],
 ];
 
 const registry = [
