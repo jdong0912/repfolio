@@ -127,3 +127,12 @@ test('real immutable historical v8 archive remains unchanged and projects the ne
   assert.deepEqual([...repacked.media.keys()], [...recovered.media.keys()]);
   for (const [path,blob] of recovered.media) assert.deepEqual(await bytes(repacked.media.get(path)),await bytes(blob));
 });
+
+test('HIIT-only shared photos stay valid; cross-feature paths cannot masquerade as old-reader-owned photos', () => {
+  const path = 'media/shared.jpg', media = new Map([[path, photo]]);
+  const entry = {id:'first',name:'一',icon_key:'default',image:path};
+  const data = {...empty(),hiit_exercises:[entry,{...entry,id:'second'}]};
+  validate(data,media);
+  data.gyms.push({id:'gym',name:'测试',cover_image:path});
+  assert.throws(()=>validate(data,media),/HIIT 图片不能与其他资料共用同一路径/);
+});

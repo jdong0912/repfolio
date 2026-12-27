@@ -139,17 +139,20 @@ export function setCableStationNotes(data, equipmentId, definitionId, notes) {
   else (data.cable_station_notes ??= []).push({ equipment_id: equipmentId, definition_id: definitionId, notes });
 }
 
-function ordinaryReferences(data) {
+function legacyPhotoReferences(data) {
   return new Set(
     [
       ...data.equipment.map((e) => e.image),
       ...data.actions.map((a) => a.image),
       ...(data.cable_metadata ?? []).map((row) => row.image),
-      ...(data.hiit_exercises ?? []).map((row) => row.image),
       ...data.gyms.map((g) => g.cover_image),
       ...workoutImages(data),
     ].filter((p) => p != null)
   );
+}
+
+function ordinaryReferences(data) {
+  return new Set([...legacyPhotoReferences(data), ...(data.hiit_exercises ?? []).map(row => row.image).filter(Boolean)]);
 }
 
 export function references(data) {
@@ -323,6 +326,13 @@ export function validate(data, media) {
     const key = link.gym_id + ':' + link.equipment_id;
     check(!pairs.has(key), '健身房关联重复');
     pairs.add(key);
+  }
+  // Prior v8 readers must reject (rather than partially understand) a HIIT
+  // photo library. Sharing a path with an older entity could otherwise let
+  // the old reader delete its last known owner and collect still-needed bytes.
+  if (data.hiit_exercises?.some(row => row.image)) {
+    const legacy = legacyPhotoReferences(data);
+    check(data.hiit_exercises.every(row => !legacy.has(row.image)), 'HIIT 图片不能与其他资料共用同一路径');
   }
   check([...ordinaryReferences(data)].every(validPath), '图片缺失或引用无效');
   validateMoments(data, media);
