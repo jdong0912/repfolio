@@ -207,6 +207,9 @@ export function validate(data, media) {
       '日历颜色规则格式无效');
   }
   if (Object.hasOwn(data, 'hiit_exercises')) validateHiitExercises(data.hiit_exercises);
+  if (Object.hasOwn(data, 'hiit_exercise_preset_revision'))
+    check(Object.hasOwn(data, 'hiit_exercises') && Number.isSafeInteger(data.hiit_exercise_preset_revision) &&
+      data.hiit_exercise_preset_revision >= 1, 'HIIT 预设版本格式无效');
   if (Object.hasOwn(data, 'training_ideas')) validatePlans(data.training_ideas);
   if (Object.hasOwn(data, 'training_plans')) validateVenuePlans(data.training_plans);
   validateWorkouts(data);

@@ -11,16 +11,16 @@ import { hiitExercises, filteredExercises, exerciseIcon, saveExercise, deleteExe
 const read = file => unpack(file, async () => {});
 const bytes = blob => blob.arrayBuffer();
 const photo = new Blob([readFileSync('tests/capacity-preview.jpg')], {type: 'image/jpeg'});
-const names = ['划船机','滑雪机','单车','Assault Bike','冲刺','壶铃摇摆','Burpee 跳远','Ladder Drill','Wall Ball',
-  '壶铃单手仰卧起坐','壶铃 Plank Pull-through','壶铃俄罗斯转体','Skater Jump'];
+const names = ['划船机','滑雪机','单车','Assault Bike','冲刺','壶铃摇摆','Burpee 跳远','Ladder Drill','药球投掷',
+  '壶铃单手仰卧起坐','壶铃 Plank Pull-through','壶铃俄罗斯转体','Skater Jump','农夫行走','Box Jump','负重箭步蹲','药球砸地'];
 
 test('initial HIIT projection has permanent identities and no private writes; normalized substring search and tie sort', () => {
   const data = empty();
   const rows = hiitExercises(data);
   assert.deepEqual(new Set(rows.map(row => row.name)), new Set(names));
-  assert.equal(rows.length, 13);
-  assert.equal(new Set(rows.map(row => row.id)).size, 13);
-  assert.equal(new Set(rows.map(row => row.icon_key)).size, 13);
+  assert.equal(rows.length, 17);
+  assert.equal(new Set(rows.map(row => row.id)).size, 17);
+  assert.equal(new Set(rows.map(row => row.icon_key)).size, 17);
   assert.deepEqual(hiitExercises(empty()), rows);
   assert(rows.every(row => row.image === null && exerciseIcon(row) === '/icon-hiit.svg'));
   assert.equal(exerciseIcon({icon_key: '__proto__'}), '/icon-hiit.svg');
@@ -51,7 +51,7 @@ test('first edit materializes exact defaults; rename preserves identity, photo a
   assert.deepEqual(data.hiit_exercises.find(row=>row.id===original.id), {
     ...original, name:'再次更名', image:'media/a.jpg', future:{keep:42},
   });
-  assert.equal(data.hiit_exercises.length,13);
+  assert.equal(data.hiit_exercises.length,17);
   assert.equal(hiitExercises(empty()).find(row => row.id === original.id).name, '滑雪机');
   assert(references(data).has('media/a.jpg'));
   saveExercise(data, {id:row.id, name:'再次更名', image:'media/b.jpg'});
@@ -92,7 +92,7 @@ test('HIIT custom photos and unknown fields survive full ZIP exactly; zero count
   assert.equal(estimateArchive({data,media}).total,archive.size);
   const recovered = await read(archive);
   assert.deepEqual(recovered.data,data);
-  assert.equal(recovered.manifest.counts.hiit_exercises,14);
+  assert.equal(recovered.manifest.counts.hiit_exercises,18);
   assert.deepEqual(await bytes(recovered.media.get('media/owned.jpg')),await bytes(photo));
   assert.deepEqual((await read(await pack(recovered))).data,data);
   const files = unzipSync(new Uint8Array(await archive.arrayBuffer()));
@@ -106,7 +106,7 @@ test('HIIT custom photos and unknown fields survive full ZIP exactly; zero count
   manifest.counts.hiit_exercises=0;
   await assert.rejects(modified(),/HIIT 动作数量不符/);
   await assert.rejects(pack({data,media,manifest:{kind:'seed'}}),/初始资源包/);
-  const customizedEmpty = {...empty(),hiit_exercises:[]};
+  const customizedEmpty = {...empty(),hiit_exercises:[],hiit_exercise_preset_revision:2};
   const emptyRestored = await read(await pack({data:customizedEmpty,media:new Map()}));
   assert.deepEqual(emptyRestored.data,customizedEmpty);
   assert.equal(emptyRestored.manifest.counts.hiit_exercises,0);
@@ -121,7 +121,7 @@ test('real immutable historical v8 archive remains unchanged and projects the ne
   const frozen = Buffer.from(readFileSync('tests/historical/catalog-v8-first.zip.b64','utf8'),'base64');
   const recovered = await read(new Blob([frozen]));
   assert(!Object.hasOwn(recovered.data,'hiit_exercises'));
-  assert.equal(hiitExercises(recovered.data).length,13);
+  assert.equal(hiitExercises(recovered.data).length,17);
   const repacked = await read(await pack(recovered));
   assert.deepEqual(repacked.data,recovered.data);
   assert.deepEqual([...repacked.media.keys()], [...recovered.media.keys()]);
@@ -135,4 +135,64 @@ test('HIIT-only shared photos stay valid; cross-feature paths cannot masquerade 
   validate(data,media);
   data.gyms.push({id:'gym',name:'测试',cover_image:path});
   assert.throws(()=>validate(data,media),/HIIT 图片不能与其他资料共用同一路径/);
+});
+
+test('v1 HIIT projection adds only the new cohort, skips personal IDs and normalized names, and records exactly once', async () => {
+  const personal = {id:'hiit-rower',name:'我的划船机',icon_key:'rower',image:'media/owned.jpg',future:{keep:true}};
+  const sameId = {id:'hiit-farmers-walk',name:'自定农夫',icon_key:'custom',image:null};
+  const sameName = {id:'mine',name:'ＢＯＸ Jump',icon_key:'custom',image:null};
+  const media = new Map([[personal.image,photo]]);
+  const before = {...empty(),hiit_exercises:[personal,sameId,sameName],future:{keep:8}};
+  const snapshot = structuredClone(before);
+  assert.deepEqual(hiitExercises(before).map(row=>row.id),['hiit-rower','hiit-farmers-walk','mine','hiit-weighted-lunge','hiit-medicine-ball-slam']);
+  assert.deepEqual(before,snapshot);
+  assert.deepEqual((await read(await pack({data:before,media}))).data,snapshot);
+  deleteExercise(before,'hiit-weighted-lunge');
+  deleteExercise(before,'hiit-medicine-ball-slam');
+  assert.equal(before.hiit_exercise_preset_revision,2);
+  assert.deepEqual(before.hiit_exercises,[personal,sameId,sameName]);
+  assert.equal(hiitExercises(before).length,3);
+  saveExercise(before,{id:'mine',name:'改名'});
+  assert.deepEqual(hiitExercises(before).map(row=>row.id),['hiit-rower','hiit-farmers-walk','mine']);
+  const restored = await read(await pack({data:before,media}));
+  assert.deepEqual(restored.data,before);
+  assert.deepEqual(await bytes(restored.media.get(personal.image)),await bytes(photo));
+  assert.deepEqual(hiitExercises(restored.data),before.hiit_exercises);
+  for (const row of [...hiitExercises(restored.data)]) deleteExercise(restored.data,row.id);
+  assert.deepEqual(hiitExercises(restored.data),[]);
+});
+test('explicit old empty directory sees only four additions; newer revision never re-adds them', () => {
+  const legacy = {...empty(),hiit_exercises:[]};
+  assert.deepEqual(hiitExercises(legacy).map(row=>row.id),['hiit-farmers-walk','hiit-box-jump','hiit-weighted-lunge','hiit-medicine-ball-slam']);
+  for (const row of [...hiitExercises(legacy)]) deleteExercise(legacy,row.id);
+  assert.deepEqual(hiitExercises(legacy),[]);
+  assert.equal(legacy.hiit_exercise_preset_revision,2);
+  const future = {...empty(),hiit_exercises:[],hiit_exercise_preset_revision:8};
+  saveExercise(future,{id:'custom',name:'动作'});
+  assert.equal(future.hiit_exercise_preset_revision,8);
+  assert.deepEqual(hiitExercises(future).map(row=>row.id),['custom']);
+});
+test('HIIT revision must be a positive safe integer associated with an explicit table', () => {
+  const conforms = new Ajv().compile(schema);
+  for (const data of [{...empty(),hiit_exercise_preset_revision:2}, ...[null,0,1.2,'2',Infinity].map(revision=>({...empty(),hiit_exercises:[],hiit_exercise_preset_revision:revision}))]) {
+    assert(!conforms(data));
+    assert.throws(()=>validate(data,new Map()),/HIIT 预设版本格式/);
+  }
+});
+
+test('localizing original Wall Ball changes only its exact default name while preserving custom photo and data', async () => {
+  const original = {id:'hiit-wall-ball',name:'Wall Ball',icon_key:'wall-ball',image:'media/owned.jpg',future:{keep:2}};
+  const personal = {id:'user-wall',name:'Wall Ball',icon_key:'default',image:null};
+  const snapshot = {...empty(),hiit_exercises:[original,personal]};
+  assert.deepEqual(hiitExercises(snapshot).slice(0,2),[{...original,name:'药球投掷'},personal]);
+  assert.equal(original.name,'Wall Ball');
+  const renamed = {...snapshot,hiit_exercises:[{...original,name:'我的药球'}]};
+  assert.equal(hiitExercises(renamed)[0].name,'我的药球');
+  deleteExercise(snapshot,'hiit-medicine-ball-slam');
+  assert.deepEqual(snapshot.hiit_exercises.slice(0,2),[{...original,name:'药球投掷'},personal]);
+  assert.equal(snapshot.hiit_exercise_preset_revision,2);
+  const media = new Map([[original.image,photo]]);
+  const restored = await read(await pack({data:snapshot,media}));
+  assert.deepEqual(restored.data,snapshot);
+  assert.deepEqual(await bytes(restored.media.get(original.image)),await bytes(photo));
 });
