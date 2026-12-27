@@ -6,7 +6,7 @@ import { unpack } from '../app/archive.js';
 import { testDevice } from './test-device.js';
 
 const preset = ['划船机','滑雪机','单车','Assault Bike','冲刺','壶铃摇摆','Burpee 跳远','Ladder Drill','Wall Ball',
-  '单手壶铃仰卧起坐','壶铃 Plank Pull-through','壶铃俄罗斯转体','Skater Jump'];
+  '壶铃单手仰卧起坐','壶铃 Plank Pull-through','壶铃俄罗斯转体','Skater Jump'];
 const panel = p => p.locator('dialog[open]').last();
 const btn = (target, name) => target.getByRole('button', { name, exact: true }).last();
 const rows = p => p.locator('#hiit-rows .hiit-exercise-row');
@@ -66,6 +66,25 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await rows(p).count(),preset.length);
     await search(p).fill('aSsAuLt');
     assert.deepEqual(await idList(p),[stableIds['Assault Bike']]);
+    const group = p.getByRole('group', {name:'HIIT 内容',exact:true});
+    const exercisesTab = btn(group,'动作'), wodTab = btn(group,'WoD');
+    assert.equal(await exercisesTab.getAttribute('aria-pressed'),'true');
+    const beforeSwitch = await catalogRevision(p);
+    await wodTab.tap();
+    assert.equal(await wodTab.getAttribute('aria-pressed'),'true');
+    assert.equal(await exercisesTab.getAttribute('aria-pressed'),'false');
+    assert.equal(await p.locator('#hiit-add').isVisible(),false);
+    assert.equal(await search(p).isVisible(),false);
+    assert.equal(await p.locator('#hiit-rows').isVisible(),false);
+    assert.equal(await p.locator('#hiit-current').isVisible(),true);
+    assert.equal(await p.locator('#content').evaluate(node=>node.scrollTop),0);
+    await btn(p,'动作库').tap();await btn(p,'HIIT').tap();
+    assert.equal(await wodTab.getAttribute('aria-pressed'),'true','revisiting HIIT retains current mode');
+    await exercisesTab.tap();
+    assert.equal(await exercisesTab.getAttribute('aria-pressed'),'true');
+    assert.equal(await search(p).inputValue(),'aSsAuLt');
+    assert.deepEqual(await idList(p),[stableIds['Assault Bike']]);
+    assert.equal(await catalogRevision(p),beforeSwitch,'switching mode performs no writes');
     await search(p).fill('ＰＬＡＮＫ');
     assert.deepEqual(await idList(p),[stableIds['壶铃 Plank Pull-through']]);
     await search(p).fill('不存在');
@@ -74,10 +93,22 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await rows(p).count(),preset.length);
     assert.equal(await catalogRevision(p),initialRevision,'looking at the default list never writes data');
 
+    // A long exercise list keeps its own position while the blank WoD is at
+    // the top. Neither this UI state nor the selected mode enters a backup.
+    const offset = await p.locator('#content').evaluate(node => {
+      node.scrollTop=70;return node.scrollTop;
+    });
+    assert(offset>0);
+    await wodTab.tap();
+    assert.equal(await p.locator('#content').evaluate(node=>node.scrollTop),0);
+    await exercisesTab.tap();
+    assert.equal(await p.locator('#content').evaluate(node=>node.scrollTop),offset);
+    await wodTab.tap();
     // Default artwork and presets do not prevent import of an actual released v8 backup.
     await openBackup(p);await pick(p,bytes);
     await btn(panel(p),'确认导入').tap();await saved(p);
     await nav(p);
+    assert.equal(await exercisesTab.getAttribute('aria-pressed'),'true','import resets the transient mode');
     assert.deepEqual(await idList(p),[...preset].sort(compare).map(name=>stableIds[name]));
 
     // Create a real entry (not a strength action); verify default and uploaded artwork.
