@@ -2,8 +2,14 @@
 // build the limbs from joint centres, handle centres and shoe contact points.
 import { offset } from './characters.mjs';
 
-const bearing = ([x, y], [u, v]) => (Math.atan2(x - u, v - y) * 180) / Math.PI;
+export const bearing = ([x, y], [u, v]) => (Math.atan2(x - u, v - y) * 180) / Math.PI;
+// Only the offline pose editor sets this per-painter override. Each plate
+// supplies the same joint coordinates to both the editor and the exporter.
 export function actor(st, pose) {
+  return (st.makeActor ?? baseActor)(st, pose);
+}
+
+export function baseActor(st, pose) {
   const {
     top,
     lean = 0,

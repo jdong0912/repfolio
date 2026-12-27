@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="196" height="148" viewBox="0 0 196 148" stroke-linejoin="round" stroke-linecap="round">
+  <g id="dang-boot-right" transform="translate(84 128)">
+    <g transform="translate(0 0) scale(0.96 0.96)">
+      <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="8.15"/>
+      <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+      <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+      <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+      <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+      <g transform="translate(40 -58) rotate(25)">
+        <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+      </g>
+      <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

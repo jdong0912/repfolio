@@ -1,0 +1,65 @@
+{
+  "version": "repfolio-pose/1",
+  "role": "dang",
+  "key": "farmers-walk",
+  "canvas": "solo",
+  "face": "original",
+  "mood": "smile",
+  "prop": "none",
+  "hand1": "reach",
+  "hand2": "reach",
+  "angle": 9,
+  "lean": 8,
+  "look": 0,
+  "lever": 34,
+  "shoe1": 16,
+  "shoe2": 15,
+  "handTurn1": 0,
+  "handTurn2": 10,
+  "propTurn": 0,
+  "dx": -4,
+  "dy": 0,
+  "zoom": 103,
+  "offsets": {
+    "head": [
+      0,
+      0
+    ],
+    "body": [
+      0,
+      0
+    ],
+    "elbow1": [
+      45,
+      -119
+    ],
+    "elbow2": [
+      11,
+      -153
+    ],
+    "grip1": [
+      36,
+      -325
+    ],
+    "grip2": [
+      -15,
+      -340
+    ],
+    "knee1": [
+      -79,
+      -46
+    ],
+    "knee2": [
+      -11,
+      -1
+    ],
+    "foot1": [
+      -139,
+      -164
+    ],
+    "foot2": [
+      -49,
+      4
+    ]
+  }
+}

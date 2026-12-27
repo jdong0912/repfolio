@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="170" height="162" viewBox="0 0 170 162" stroke-linejoin="round" stroke-linecap="round">
+  <g id="dang-hand-grip" transform="translate(80 74)">
+    <g id="dang-hand-grip-hand" transform="translate(0 0) scale(0.93 0.93)">
+      <path d="M-24-20Q-13-38 11-32Q25-31 27-20Q42-15 39 6Q41 26 25 30Q17 40 0 35Q-12 39-25 30Q-41 26-40 1Q-40-14-24-20Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+      <path d="M-36 2Q-32 24-15 20Q2 28 13 23Q31 26 37 9Q37 26 24 28Q18 36 0 32Q-12 36-26 27Q-38 24-36 2Z" fill="#A79B91"/>
+      <path d="M-26 29Q-31 18-27 11M-5 35Q-12 26-9 15M18 33Q13 29 14 15" fill="none" stroke="#292727" stroke-width="4"/>
+      <path d="M-29-21Q-17-17-9-11Q5-2-4 7Q-10 12-20 6L-31 0" fill="#D2C7BB" stroke="#292727" stroke-width="4.3"/>
+      <g transform="translate(11 -18) rotate(23)">
+        <ellipse cx="0" cy="0" rx="12" ry="4" fill="#C3ABA0"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -2,6 +2,8 @@
 
 Repfolio has two independent sets of 17 illustrations. **Kou** (阿扣) is the default build. **Dang** (小铛) is the alternative. Both editions use the same exercise IDs, registry keys and asset URLs. The build ships one set. There is no per-user choice to store or migrate.
 
+[中文创作手册与离线工作台](../design/hiit/README.md) · [造型与配色](../design/hiit/drawing.zh.md) · [角色部件与连接点](../design/hiit/parts/README.md)
+
 ## Model sheets
 
 ### A · Kou

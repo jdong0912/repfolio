@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="674" height="490" viewBox="0 0 674 490" stroke-linejoin="round" stroke-linecap="round">
+  <g id="common-ladder" transform="translate(25 -420)">
+    <path d="M3 849L339 457" fill="none" stroke="#292727" stroke-width="23"/>
+    <path d="M3 849L339 457" fill="none" stroke="#65706B" stroke-width="12"/>
+    <path d="M422 875L615 470" fill="none" stroke="#292727" stroke-width="23"/>
+    <path d="M422 875L615 470" fill="none" stroke="#65706B" stroke-width="12"/>
+    <g transform="translate(34 812) rotate(3.75) scale(1.01 0.94)">
+      <path d="M-5-13H402L396 14H-10Z" fill="#C59B64" stroke="#292727" stroke-width="5"/>
+      <path d="M-3-10H398L395-4H-5Z" fill="#E4C695"/>
+    </g>
+    <g transform="translate(132 699) rotate(3.75) scale(0.91 0.73)">
+      <path d="M-5-13H402L396 14H-10Z" fill="#C59B64" stroke="#292727" stroke-width="5"/>
+      <path d="M-3-10H398L395-4H-5Z" fill="#E4C695"/>
+    </g>
+    <g transform="translate(211 606) rotate(3.75) scale(0.81 0.65)">
+      <path d="M-5-13H402L396 14H-10Z" fill="#C59B64" stroke="#292727" stroke-width="5"/>
+      <path d="M-3-10H398L395-4H-5Z" fill="#E4C695"/>
+    </g>
+    <g transform="translate(273 534) rotate(3.75) scale(0.76 0.65)">
+      <path d="M-5-13H402L396 14H-10Z" fill="#C59B64" stroke="#292727" stroke-width="5"/>
+      <path d="M-3-10H398L395-4H-5Z" fill="#E4C695"/>
+    </g>
+    <g transform="translate(321 480) rotate(3.75) scale(0.7 0.65)">
+      <path d="M-5-13H402L396 14H-10Z" fill="#C59B64" stroke="#292727" stroke-width="5"/>
+      <path d="M-3-10H398L395-4H-5Z" fill="#E4C695"/>
+    </g>
+    <g id="common-ladder-ground" transform="translate(247 781)">
+      <ellipse cx="0" cy="0" rx="100" ry="14" fill="#D3D1CA"/>
+      <ellipse cx="0" cy="0" rx="72" ry="7.98" fill="#B8B6AF"/>
+    </g>
+    <g id="common-ladder-ground-2" transform="translate(384 675)">
+      <ellipse cx="0" cy="0" rx="62" ry="11" fill="#D3D1CA"/>
+    </g>
+  </g>
+</svg>

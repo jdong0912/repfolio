@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="185" viewBox="0 0 108 185" stroke-linejoin="round" stroke-linecap="round">
+  <g id="kou-forearm" transform="translate(54 28)">
+    <g transform="translate(0 0) scale(1.04 1.19)">
+      <path d="M-24 6C-22-10 21-11 24 5Q32 49 29 94Q1 112-30 94Q-31 54-24 6Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+      <path d="M19 3Q27 46 23 83C6 93-10 96-28 88V93Q0 108 27 93Q29 43 22 5Z" fill="#A79B91"/>
+      <path d="M-22 35Q-21 4-13 4L-17 31Z" fill="#E0D7CB"/>
+    </g>
+    <g transform="translate(0 0) scale(1.04 1.19)">
+      <ellipse cx="0" cy="94" rx="29" ry="11" fill="#A79B91" stroke="#292727" stroke-width="4"/>
+      <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

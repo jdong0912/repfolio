@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="232" height="282" viewBox="0 0 232 282" stroke-linejoin="round" stroke-linecap="round">
+  <g id="common-bell" transform="translate(116 37)">
+    <g id="common-bell-kettlebell" transform="translate(0 0)">
+      <path d="M-46 108C-53 73-90 38-71 10C-58-10 58-10 71 10C90 38 53 73 46 108" fill="none" stroke="#292727" stroke-width="31"/>
+      <path d="M-46 108C-53 73-90 38-71 10C-58-10 58-10 71 10C90 38 53 73 46 108" fill="none" stroke="#414342" stroke-width="15"/>
+      <path d="M-72 32Q-79 6-47 3L14 2" fill="none" stroke="#697575" stroke-width="6"/>
+      <path d="M-46 94C-94 109-113 176-57 216H57C111 179 92 108 46 94Q4 83-46 94Z" fill="#345E5A" stroke="#292727" stroke-width="8"/>
+      <path d="M-74 129Q-53 90-5 96Q52 84 70 138Q85 181 18 198Q-61 210-78 166Q-82 149-74 129Z" fill="#548982"/>
+      <path d="M-70 162Q-72 119-27 106Q-56 126-55 157Z" fill="#91B4AA"/>
+      <path d="M-51 215H51" fill="none" stroke="#292727" stroke-width="17"/>
+      <path d="M-44 96Q-4 85 44 96" fill="none" stroke="#414342" stroke-width="13"/>
+      <g id="common-bell-cast-mark" transform="translate(0 153) rotate(-21)">
+        <path d="M-20 -9V9M0 -17V17M20 -8V10" fill="none" stroke="#345E5A" stroke-width="10"/>
+      </g>
+    </g>
+  </g>
+</svg>

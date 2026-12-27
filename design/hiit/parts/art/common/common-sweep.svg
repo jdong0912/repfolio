@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="224" viewBox="0 0 236 224" stroke-linejoin="round" stroke-linecap="round">
+  <g id="common-sweep" transform="translate(23 190)">
+    <g id="common-sweep-direction">
+      <path d="M0 0Q129-37 174-163" fill="none" stroke="#527F82" stroke-width="13"/>
+      <g transform="translate(174 -163) rotate(-69)">
+        <path d="M-41-27Q-54-29-48-17L-38 0L-48 17Q-54 29-41 27L2 6Q14 0 2-6Z" fill="#527F82"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,65 @@
+{
+  "version": "repfolio-pose/1",
+  "role": "kou",
+  "key": "farmers-walk",
+  "canvas": "solo",
+  "face": "original",
+  "mood": "wonder",
+  "prop": "none",
+  "hand1": "fist",
+  "hand2": "reach",
+  "angle": -4,
+  "lean": -1,
+  "look": 12,
+  "lever": 0,
+  "shoe1": -34,
+  "shoe2": 15,
+  "handTurn1": 0,
+  "handTurn2": -13,
+  "propTurn": 0,
+  "dx": 9,
+  "dy": 16,
+  "zoom": 97,
+  "offsets": {
+    "head": [
+      0,
+      0
+    ],
+    "body": [
+      0,
+      0
+    ],
+    "elbow1": [
+      51,
+      -22
+    ],
+    "elbow2": [
+      -49,
+      -56
+    ],
+    "grip1": [
+      -105,
+      -73
+    ],
+    "grip2": [
+      28,
+      -324
+    ],
+    "knee1": [
+      -18,
+      -11
+    ],
+    "knee2": [
+      -9,
+      1
+    ],
+    "foot1": [
+      20,
+      47
+    ],
+    "foot2": [
+      -34,
+      -3
+    ]
+  }
+}

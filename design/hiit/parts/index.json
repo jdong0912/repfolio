@@ -1,0 +1,3747 @@
+{
+  "version": 1,
+  "coordinates": "SVG viewBox units, +x right, +y down, origin top left",
+  "parts": [
+    {
+      "owner": "kou",
+      "group": "head",
+      "slug": "kou-face-front",
+      "title": "正脸",
+      "width": 452,
+      "height": 348,
+      "sockets": [
+        [
+          "头部转轴",
+          226,
+          190
+        ]
+      ],
+      "note": "双铰链同高，提手向后折。",
+      "file": "art/kou/kou-face-front.svg",
+      "sha256": "0c649e42ac2f597fe386fc59fc5980a9e6d5479f5ec3d95678d972cbe71fa30e"
+    },
+    {
+      "owner": "kou",
+      "group": "head",
+      "slug": "kou-face-turn",
+      "title": "微侧",
+      "width": 452,
+      "height": 348,
+      "sockets": [
+        [
+          "头部转轴",
+          226,
+          190
+        ]
+      ],
+      "note": "用外侧圆铰链带出转向。",
+      "file": "art/kou/kou-face-turn.svg",
+      "sha256": "93ac99ed67506a7dfb63db49fc210d1bde08a9339dca47ec0c53f38a14127bf0"
+    },
+    {
+      "owner": "kou",
+      "group": "head",
+      "slug": "kou-face-profile",
+      "title": "侧脸",
+      "width": 452,
+      "height": 348,
+      "sockets": [
+        [
+          "头部转轴",
+          226,
+          190
+        ]
+      ],
+      "note": "保留单眼、弧形嘴角和近侧圆铰链。",
+      "file": "art/kou/kou-face-profile.svg",
+      "sha256": "975f103ee1fd57786c76517eeca251799b70d76c04ba23a154323e999eae94f5"
+    },
+    {
+      "owner": "kou",
+      "group": "head",
+      "slug": "kou-face-back",
+      "title": "背面",
+      "width": 452,
+      "height": 348,
+      "sockets": [
+        [
+          "头部转轴",
+          226,
+          190
+        ]
+      ],
+      "note": "检修盖和折回的提手一起交代背面。",
+      "file": "art/kou/kou-face-back.svg",
+      "sha256": "e8ba2fe1755f524a7444cf63e1565e3730101a7880fc998f83543ab074b4d492"
+    },
+    {
+      "owner": "kou",
+      "group": "head",
+      "slug": "kou-face-lift",
+      "title": "向上看",
+      "width": 452,
+      "height": 348,
+      "sockets": [
+        [
+          "头部转轴",
+          226,
+          190
+        ]
+      ],
+      "note": "药球投掷的仰头角度。接到身体上时不要再叠加同一角度。",
+      "file": "art/kou/kou-face-lift.svg",
+      "sha256": "f12d2f4929557cf6314850060157632b4138865d769e72277c0fe5dd2a6e63ee"
+    },
+    {
+      "owner": "kou",
+      "group": "head",
+      "slug": "kou-face-smile",
+      "title": "笑起来",
+      "width": 452,
+      "height": 348,
+      "sockets": [
+        [
+          "头部转轴",
+          226,
+          190
+        ]
+      ],
+      "note": "闭眼时两道弧仍要分开，小嘴保留。",
+      "file": "art/kou/kou-face-smile.svg",
+      "sha256": "0de2585473e511ff73f35ad56332f7f6fffaf344847416eb6cf8a14d937e59bd"
+    },
+    {
+      "owner": "kou",
+      "group": "head",
+      "slug": "kou-face-lean",
+      "title": "看向下方",
+      "width": 452,
+      "height": 348,
+      "sockets": [
+        [
+          "头部转轴",
+          226,
+          190
+        ]
+      ],
+      "note": "头朝手的位置轻轻偏转，适合低位支撑或落地。",
+      "file": "art/kou/kou-face-lean.svg",
+      "sha256": "a13d5c4e06e3ca6ade05656d76e0c0eddf67353b7229696c3550d9505b6c1af5"
+    },
+    {
+      "owner": "kou",
+      "group": "head",
+      "slug": "kou-face-check",
+      "title": "咦？",
+      "width": 452,
+      "height": 348,
+      "sockets": [
+        [
+          "头部转轴",
+          226,
+          190
+        ]
+      ],
+      "note": "小圆口配合轻微歪头。",
+      "file": "art/kou/kou-face-check.svg",
+      "sha256": "81fd38b8772c7fec11a1ee27dc10dcefa6e208326dda2505e62e780a620356cd"
+    },
+    {
+      "owner": "kou",
+      "group": "body",
+      "slug": "kou-torso-front",
+      "title": "正面机身",
+      "width": 284,
+      "height": 288,
+      "sockets": [
+        [
+          "颈根",
+          142,
+          27
+        ],
+        [
+          "近肩",
+          53,
+          65
+        ],
+        [
+          "远肩",
+          231,
+          58
+        ],
+        [
+          "近髋",
+          93,
+          224
+        ],
+        [
+          "远髋",
+          191,
+          222
+        ]
+      ],
+      "note": "以领口中心为原点。图中示例的肩、髋投影系数为 1，转体时可单独改变。",
+      "file": "art/kou/kou-torso-front.svg",
+      "sha256": "2188421c6131e13f88898a4f245638f166bb16d57084d7d05424dc600b35c88b"
+    },
+    {
+      "owner": "kou",
+      "group": "body",
+      "slug": "kou-torso-turn",
+      "title": "微侧机身",
+      "width": 284,
+      "height": 288,
+      "sockets": [
+        [
+          "颈根",
+          142,
+          27
+        ],
+        [
+          "近肩",
+          69.91,
+          65
+        ],
+        [
+          "远肩",
+          214.09,
+          58
+        ],
+        [
+          "近髋",
+          102.31,
+          224
+        ],
+        [
+          "远髋",
+          181.69,
+          222
+        ]
+      ],
+      "note": "以领口中心为原点。图中示例的肩、髋投影系数为 0.81，转体时可单独改变。",
+      "file": "art/kou/kou-torso-turn.svg",
+      "sha256": "f0df2624ae13c17b47698bb9f622a2f15d6b97b57d9def18e463db834041027c"
+    },
+    {
+      "owner": "kou",
+      "group": "body",
+      "slug": "kou-torso-profile",
+      "title": "侧面机身",
+      "width": 284,
+      "height": 288,
+      "sockets": [
+        [
+          "颈根",
+          142,
+          27
+        ],
+        [
+          "近肩",
+          119.75,
+          65
+        ],
+        [
+          "远肩",
+          164.25,
+          58
+        ],
+        [
+          "近髋",
+          129.75,
+          224
+        ],
+        [
+          "远髋",
+          154.25,
+          222
+        ]
+      ],
+      "note": "以领口中心为原点。图中示例的肩、髋投影系数为 0.25，转体时可单独改变。",
+      "file": "art/kou/kou-torso-profile.svg",
+      "sha256": "661e20684d9c357fe3905077af71247fcf4304353e26cb35eb3fea3e06d36769"
+    },
+    {
+      "owner": "kou",
+      "group": "body",
+      "slug": "kou-torso-back",
+      "title": "背面机身",
+      "width": 284,
+      "height": 288,
+      "sockets": [
+        [
+          "颈根",
+          142,
+          27
+        ],
+        [
+          "近肩",
+          53,
+          65
+        ],
+        [
+          "远肩",
+          231,
+          58
+        ],
+        [
+          "近髋",
+          93,
+          224
+        ],
+        [
+          "远髋",
+          191,
+          222
+        ]
+      ],
+      "note": "以领口中心为原点。图中示例的肩、髋投影系数为 1，转体时可单独改变。",
+      "file": "art/kou/kou-torso-back.svg",
+      "sha256": "7bbd07bacc5a5b6f917e4eef44ee3f1cce4645cb8b30a37abbfaaef48f59ac84"
+    },
+    {
+      "owner": "kou",
+      "group": "body",
+      "slug": "kou-neck",
+      "title": "短轴颈",
+      "width": 128,
+      "height": 134,
+      "sockets": [
+        [
+          "领口",
+          64,
+          108
+        ],
+        [
+          "上端",
+          67,
+          22
+        ]
+      ],
+      "note": "先覆盖机身上缘，再让头壳遮住上端。",
+      "file": "art/kou/kou-neck.svg",
+      "sha256": "f6e6c88cb1be5efccb8ddde70a4d07fb27f8ea7c299e3987d1bacab205ab26a2"
+    },
+    {
+      "owner": "kou",
+      "group": "arm",
+      "slug": "kou-upper-arm",
+      "title": "上臂与肩轴",
+      "width": 112,
+      "height": 206,
+      "sockets": [
+        [
+          "肩轴",
+          56,
+          47
+        ],
+        [
+          "肘轴",
+          56,
+          181
+        ]
+      ],
+      "note": "圆肩轴的中心压在机身外轮廓内。用肘轴连接前臂。",
+      "file": "art/kou/kou-upper-arm.svg",
+      "sha256": "1dc70344ed3775336f7862b3588cbb09b4016c13b6ac39fea79e7882f6a2f8a4"
+    },
+    {
+      "owner": "kou",
+      "group": "arm",
+      "slug": "kou-forearm",
+      "title": "前臂套筒",
+      "width": 108,
+      "height": 185,
+      "sockets": [
+        [
+          "肘轴",
+          54,
+          28
+        ],
+        [
+          "腕口",
+          54,
+          147
+        ]
+      ],
+      "note": "腕口和手套相叠。握持中心在腕口前约 24 个单位。",
+      "file": "art/kou/kou-forearm.svg",
+      "sha256": "ab67f8076139e087f2100f52d4fdd4e2339ae052efafe5a732fee4511ad77312"
+    },
+    {
+      "owner": "kou",
+      "group": "hand",
+      "slug": "kou-hand-grip",
+      "title": "握柄",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "手心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          50
+        ]
+      ],
+      "note": "器械的握柄先穿过手心，最后盖上手套。",
+      "file": "art/kou/kou-hand-grip.svg",
+      "sha256": "37860b507bdc31798b0455655a3fe45c0025e40e59592069f814d0e8228b5965"
+    },
+    {
+      "owner": "kou",
+      "group": "hand",
+      "slug": "kou-hand-fist",
+      "title": "握拳",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "拳心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          50
+        ]
+      ],
+      "note": "用于摆臂时的松拳。手指朝运动方向的内侧。",
+      "file": "art/kou/kou-hand-fist.svg",
+      "sha256": "3e71136d3c7bcd058b829d4040b8413a6cea13a6a68f0ac20f8fc873d3a75157"
+    },
+    {
+      "owner": "kou",
+      "group": "hand",
+      "slug": "kou-hand-open",
+      "title": "开掌",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "掌心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          36
+        ]
+      ],
+      "note": "掌根遮住腕口，拇指指向内侧。",
+      "file": "art/kou/kou-hand-open.svg",
+      "sha256": "6b905330227fd36f550661f0ae84d3b2cdaa50ca16740185f50926f603a28da4"
+    },
+    {
+      "owner": "kou",
+      "group": "hand",
+      "slug": "kou-hand-reach",
+      "title": "前伸",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "掌心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          50
+        ]
+      ],
+      "note": "张开指端，适合球刚刚离手的一刻。",
+      "file": "art/kou/kou-hand-reach.svg",
+      "sha256": "ddae71b7193da38f9546e7760306062270024176c859c3f3323063ab66c1f017"
+    },
+    {
+      "owner": "kou",
+      "group": "hand",
+      "slug": "kou-hand-flat",
+      "title": "撑地",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "手心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          42
+        ],
+        [
+          "接触线",
+          80,
+          90
+        ]
+      ],
+      "note": "掌底横向贴地。注意掌心与接触面之间还有手套厚度。",
+      "file": "art/kou/kou-hand-flat.svg",
+      "sha256": "0e1ada92ab76b77a6d636541513305780030955ac94fab22b9df80616a9fda10"
+    },
+    {
+      "owner": "kou",
+      "group": "leg",
+      "slug": "kou-thigh",
+      "title": "大腿套筒",
+      "width": 104,
+      "height": 191,
+      "sockets": [
+        [
+          "髋轴",
+          52,
+          28
+        ],
+        [
+          "膝轴",
+          52,
+          161
+        ]
+      ],
+      "note": "上端靠近壳体，下端接膝轴。后侧腿可以缩窄和压暗。",
+      "file": "art/kou/kou-thigh.svg",
+      "sha256": "123b1f405ddd50fca05673bf491f7af9ace11b8fd7980e229e78365cae57178d"
+    },
+    {
+      "owner": "kou",
+      "group": "leg",
+      "slug": "kou-shin",
+      "title": "小腿套筒",
+      "width": 104,
+      "height": 175,
+      "sockets": [
+        [
+          "膝轴",
+          52,
+          26
+        ],
+        [
+          "踝轴",
+          52,
+          143
+        ]
+      ],
+      "note": "向靴口一侧轻轻放宽。大幅屈膝时保留一截浅色。",
+      "file": "art/kou/kou-shin.svg",
+      "sha256": "c4ff6ef61d816a53ab3a4c594cd23952782da31ccab580477c2e07c935195af7"
+    },
+    {
+      "owner": "kou",
+      "group": "leg",
+      "slug": "kou-boot-right",
+      "title": "靴尖向右",
+      "width": 196,
+      "height": 148,
+      "sockets": [
+        [
+          "鞋底基准",
+          84,
+          128
+        ],
+        [
+          "踝轴",
+          84,
+          58.7
+        ]
+      ],
+      "note": "先将鞋底对齐支撑面，再围绕鞋底基准调整角度。",
+      "file": "art/kou/kou-boot-right.svg",
+      "sha256": "0c74cb8f64659df23b1948330a344f687c8c5f9a5d4df2d5d564f7c4ec293553"
+    },
+    {
+      "owner": "kou",
+      "group": "leg",
+      "slug": "kou-boot-left",
+      "title": "靴尖向左",
+      "width": 196,
+      "height": 148,
+      "sockets": [
+        [
+          "鞋底基准",
+          112,
+          128
+        ],
+        [
+          "踝轴",
+          112,
+          58.7
+        ]
+      ],
+      "note": "先将鞋底对齐支撑面，再围绕鞋底基准调整角度。",
+      "file": "art/kou/kou-boot-left.svg",
+      "sha256": "d551136fe4fe43b1b2699af7da8b9e89c83ea37f6adc344315b33c072a9358cd"
+    },
+    {
+      "owner": "dang",
+      "group": "head",
+      "slug": "dang-face-front",
+      "title": "正脸",
+      "width": 432,
+      "height": 408,
+      "sockets": [
+        [
+          "头部转轴",
+          216,
+          244
+        ]
+      ],
+      "note": "脸收在帽檐下。两只眼睛之间留白。",
+      "file": "art/dang/dang-face-front.svg",
+      "sha256": "51f8c71db5c546a4ee7cbf2acd500d6e4b11322490846e3a1622bb8ac29f5703"
+    },
+    {
+      "owner": "dang",
+      "group": "head",
+      "slug": "dang-face-turn",
+      "title": "微侧",
+      "width": 432,
+      "height": 408,
+      "sockets": [
+        [
+          "头部转轴",
+          216,
+          244
+        ]
+      ],
+      "note": "用帽壁和面板两侧的宽度差带出转向。",
+      "file": "art/dang/dang-face-turn.svg",
+      "sha256": "5444195b5bb9d5c2c0b879c8a8c60dd5d123c89c26dfc0765fee6042460ae3f2"
+    },
+    {
+      "owner": "dang",
+      "group": "head",
+      "slug": "dang-face-profile",
+      "title": "侧脸",
+      "width": 432,
+      "height": 408,
+      "sockets": [
+        [
+          "头部转轴",
+          216,
+          244
+        ]
+      ],
+      "note": "帽檐在前，眼睛靠近前缘。",
+      "file": "art/dang/dang-face-profile.svg",
+      "sha256": "40077eb550054588434b19051b7814cd2f25e69cd6cb7e2e94a60380d573ed1d"
+    },
+    {
+      "owner": "dang",
+      "group": "head",
+      "slug": "dang-face-back",
+      "title": "背面",
+      "width": 432,
+      "height": 408,
+      "sockets": [
+        [
+          "头部转轴",
+          216,
+          244
+        ]
+      ],
+      "note": "用帽檐下的暗面提示转身。",
+      "file": "art/dang/dang-face-back.svg",
+      "sha256": "eb6e295b4e5e50032c8dedb531d134e2b4f38dcf0af44fd5a09ba134da5b3c88"
+    },
+    {
+      "owner": "dang",
+      "group": "head",
+      "slug": "dang-face-lift",
+      "title": "向上看",
+      "width": 432,
+      "height": 408,
+      "sockets": [
+        [
+          "头部转轴",
+          216,
+          244
+        ]
+      ],
+      "note": "药球投掷的仰头角度。接到身体上时不要再叠加同一角度。",
+      "file": "art/dang/dang-face-lift.svg",
+      "sha256": "8c7132fe5d4c177720c7c24b08f558afe764d25b797cf3e4d8238436f63b698d"
+    },
+    {
+      "owner": "dang",
+      "group": "head",
+      "slug": "dang-face-smile",
+      "title": "笑起来",
+      "width": 432,
+      "height": 408,
+      "sockets": [
+        [
+          "头部转轴",
+          216,
+          244
+        ]
+      ],
+      "note": "闭眼时两道弧仍要分开。继续留白，不加嘴。",
+      "file": "art/dang/dang-face-smile.svg",
+      "sha256": "0298affa3d6a3f8e93d467ef4a618d48145bae6569e37d534a49bc671bd9f7b9"
+    },
+    {
+      "owner": "dang",
+      "group": "head",
+      "slug": "dang-face-lean",
+      "title": "看向下方",
+      "width": 432,
+      "height": 408,
+      "sockets": [
+        [
+          "头部转轴",
+          216,
+          244
+        ]
+      ],
+      "note": "头朝手的位置轻轻偏转，适合低位支撑或落地。",
+      "file": "art/dang/dang-face-lean.svg",
+      "sha256": "f40bb1a50ff886bc5b80c424d3e37faee6e2859563f2f24db521f343c9eda021"
+    },
+    {
+      "owner": "dang",
+      "group": "head",
+      "slug": "dang-face-check",
+      "title": "听令",
+      "width": 432,
+      "height": 408,
+      "sockets": [
+        [
+          "头部转轴",
+          216,
+          244
+        ]
+      ],
+      "note": "用拨片的角度呼应头部的转动。",
+      "file": "art/dang/dang-face-check.svg",
+      "sha256": "d35225f33b8630f75c4735c8390c388f9ca0c2c83f28daaeee85047f81be95e8"
+    },
+    {
+      "owner": "dang",
+      "group": "body",
+      "slug": "dang-torso-front",
+      "title": "正面机身",
+      "width": 284,
+      "height": 288,
+      "sockets": [
+        [
+          "颈根",
+          142,
+          27
+        ],
+        [
+          "近肩",
+          58,
+          54
+        ],
+        [
+          "远肩",
+          226,
+          47
+        ],
+        [
+          "近髋",
+          93,
+          220
+        ],
+        [
+          "远髋",
+          191,
+          218
+        ]
+      ],
+      "note": "以领口中心为原点。图中示例的肩、髋投影系数为 1，转体时可单独改变。",
+      "file": "art/dang/dang-torso-front.svg",
+      "sha256": "1977262fe45fa490e7e2618c0dafdad13b77e89be0f5d4ff7020c29af84586f5"
+    },
+    {
+      "owner": "dang",
+      "group": "body",
+      "slug": "dang-torso-turn",
+      "title": "微侧机身",
+      "width": 284,
+      "height": 288,
+      "sockets": [
+        [
+          "颈根",
+          142,
+          27
+        ],
+        [
+          "近肩",
+          73.96,
+          54
+        ],
+        [
+          "远肩",
+          210.04,
+          47
+        ],
+        [
+          "近髋",
+          102.31,
+          220
+        ],
+        [
+          "远髋",
+          181.69,
+          218
+        ]
+      ],
+      "note": "以领口中心为原点。图中示例的肩、髋投影系数为 0.81，转体时可单独改变。",
+      "file": "art/dang/dang-torso-turn.svg",
+      "sha256": "31652d25e4f14e0c5ea572b01b62973264df00a1d79ee354cc90eca03f9af608"
+    },
+    {
+      "owner": "dang",
+      "group": "body",
+      "slug": "dang-torso-profile",
+      "title": "侧面机身",
+      "width": 284,
+      "height": 288,
+      "sockets": [
+        [
+          "颈根",
+          142,
+          27
+        ],
+        [
+          "近肩",
+          121,
+          54
+        ],
+        [
+          "远肩",
+          163,
+          47
+        ],
+        [
+          "近髋",
+          129.75,
+          220
+        ],
+        [
+          "远髋",
+          154.25,
+          218
+        ]
+      ],
+      "note": "以领口中心为原点。图中示例的肩、髋投影系数为 0.25，转体时可单独改变。",
+      "file": "art/dang/dang-torso-profile.svg",
+      "sha256": "1885f88ae3b22246a4bc4c0bc2d537e26db0824d1938287fc7c8cc8e7daa203d"
+    },
+    {
+      "owner": "dang",
+      "group": "body",
+      "slug": "dang-torso-back",
+      "title": "背面机身",
+      "width": 284,
+      "height": 288,
+      "sockets": [
+        [
+          "颈根",
+          142,
+          27
+        ],
+        [
+          "近肩",
+          58,
+          54
+        ],
+        [
+          "远肩",
+          226,
+          47
+        ],
+        [
+          "近髋",
+          93,
+          220
+        ],
+        [
+          "远髋",
+          191,
+          218
+        ]
+      ],
+      "note": "以领口中心为原点。图中示例的肩、髋投影系数为 1，转体时可单独改变。",
+      "file": "art/dang/dang-torso-back.svg",
+      "sha256": "0ba4f9855b2203c5a5ccd88d7e65ac5a3abc6567eea9167b837fdc99f78f46a8"
+    },
+    {
+      "owner": "dang",
+      "group": "body",
+      "slug": "dang-neck",
+      "title": "风箱颈",
+      "width": 128,
+      "height": 134,
+      "sockets": [
+        [
+          "领口",
+          64,
+          108
+        ],
+        [
+          "上端",
+          67,
+          22
+        ]
+      ],
+      "note": "先覆盖机身上缘，再让头壳遮住上端。",
+      "file": "art/dang/dang-neck.svg",
+      "sha256": "0c37c01467203c2fcc997b7037490b16d8f8c1a72a3f7d83ae07c2fb8db82444"
+    },
+    {
+      "owner": "dang",
+      "group": "arm",
+      "slug": "dang-upper-arm",
+      "title": "上臂与肩轴",
+      "width": 112,
+      "height": 184,
+      "sockets": [
+        [
+          "肩轴",
+          56,
+          47
+        ],
+        [
+          "肘轴",
+          56,
+          159
+        ]
+      ],
+      "note": "圆肩轴的中心压在机身外轮廓内。用肘轴连接前臂。",
+      "file": "art/dang/dang-upper-arm.svg",
+      "sha256": "cd70f1ab189bbd297bdf3e797ba37f91cb87c8b2af0863e8296948553d2a9ce7"
+    },
+    {
+      "owner": "dang",
+      "group": "arm",
+      "slug": "dang-forearm",
+      "title": "前臂套筒",
+      "width": 108,
+      "height": 168,
+      "sockets": [
+        [
+          "肘轴",
+          54,
+          28
+        ],
+        [
+          "腕口",
+          54,
+          130
+        ]
+      ],
+      "note": "腕口和手套相叠。握持中心在腕口前约 24 个单位。",
+      "file": "art/dang/dang-forearm.svg",
+      "sha256": "425d635a010bd50c44371045f034445bff94ecbd7312acb1586121f2a9476f95"
+    },
+    {
+      "owner": "dang",
+      "group": "hand",
+      "slug": "dang-hand-grip",
+      "title": "握柄",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "手心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          50
+        ]
+      ],
+      "note": "器械的握柄先穿过手心，最后盖上手套。",
+      "file": "art/dang/dang-hand-grip.svg",
+      "sha256": "77e5ecd0b97b7f6d7dfa54a23fa0984cb6068ab536112c3da42e5eb399f6f47d"
+    },
+    {
+      "owner": "dang",
+      "group": "hand",
+      "slug": "dang-hand-fist",
+      "title": "握拳",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "拳心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          50
+        ]
+      ],
+      "note": "用于摆臂时的松拳。手指朝运动方向的内侧。",
+      "file": "art/dang/dang-hand-fist.svg",
+      "sha256": "3cc792391b65697851d22fbfa41aa748f198aab0e393332db743d306611b0e58"
+    },
+    {
+      "owner": "dang",
+      "group": "hand",
+      "slug": "dang-hand-open",
+      "title": "开掌",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "掌心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          36
+        ]
+      ],
+      "note": "掌根遮住腕口，拇指指向内侧。",
+      "file": "art/dang/dang-hand-open.svg",
+      "sha256": "24df47cf31a8be883382e60573d564cb474962a40379b128dea914da898b41fe"
+    },
+    {
+      "owner": "dang",
+      "group": "hand",
+      "slug": "dang-hand-reach",
+      "title": "前伸",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "掌心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          50
+        ]
+      ],
+      "note": "张开指端，适合球刚刚离手的一刻。",
+      "file": "art/dang/dang-hand-reach.svg",
+      "sha256": "28c882788fdc5e0b3cad77cf9f9f97bd9df4a9d045a61bd37d28b596111b86bc"
+    },
+    {
+      "owner": "dang",
+      "group": "hand",
+      "slug": "dang-hand-flat",
+      "title": "撑地",
+      "width": 170,
+      "height": 162,
+      "sockets": [
+        [
+          "手心",
+          80,
+          74
+        ],
+        [
+          "腕口",
+          80,
+          42
+        ],
+        [
+          "接触线",
+          80,
+          89
+        ]
+      ],
+      "note": "掌底横向贴地。注意掌心与接触面之间还有手套厚度。",
+      "file": "art/dang/dang-hand-flat.svg",
+      "sha256": "16ee55f7ab0099dc31c5a6f83673b64ccdab5394b8fefe6012327a104a2337c4"
+    },
+    {
+      "owner": "dang",
+      "group": "leg",
+      "slug": "dang-thigh",
+      "title": "大腿套筒",
+      "width": 104,
+      "height": 156,
+      "sockets": [
+        [
+          "髋轴",
+          52,
+          28
+        ],
+        [
+          "膝轴",
+          52,
+          126
+        ]
+      ],
+      "note": "上端靠近壳体，下端接膝轴。后侧腿可以缩窄和压暗。",
+      "file": "art/dang/dang-thigh.svg",
+      "sha256": "9eae1f148ce29823bfbafa94e61f84a2b90aac55ba797057853a22b73f47cd6f"
+    },
+    {
+      "owner": "dang",
+      "group": "leg",
+      "slug": "dang-shin",
+      "title": "小腿套筒",
+      "width": 104,
+      "height": 144,
+      "sockets": [
+        [
+          "膝轴",
+          52,
+          26
+        ],
+        [
+          "踝轴",
+          52,
+          112
+        ]
+      ],
+      "note": "向靴口一侧轻轻放宽。大幅屈膝时保留一截浅色。",
+      "file": "art/dang/dang-shin.svg",
+      "sha256": "1a9af88ef1f32f45797d19ba3394e95c6c3daee89cd5edcdfd7d57f2cda4ed74"
+    },
+    {
+      "owner": "dang",
+      "group": "leg",
+      "slug": "dang-boot-right",
+      "title": "靴尖向右",
+      "width": 196,
+      "height": 148,
+      "sockets": [
+        [
+          "鞋底基准",
+          84,
+          128
+        ],
+        [
+          "踝轴",
+          84,
+          74.24
+        ]
+      ],
+      "note": "先将鞋底对齐支撑面，再围绕鞋底基准调整角度。",
+      "file": "art/dang/dang-boot-right.svg",
+      "sha256": "8f6bc1c3c7b2ea6426722f396e6554fa4499a510a58143d146439f66912c78ee"
+    },
+    {
+      "owner": "dang",
+      "group": "leg",
+      "slug": "dang-boot-left",
+      "title": "靴尖向左",
+      "width": 196,
+      "height": 148,
+      "sockets": [
+        [
+          "鞋底基准",
+          112,
+          128
+        ],
+        [
+          "踝轴",
+          112,
+          74.24
+        ]
+      ],
+      "note": "先将鞋底对齐支撑面，再围绕鞋底基准调整角度。",
+      "file": "art/dang/dang-boot-left.svg",
+      "sha256": "2a861a3ec4fbcbbad723988cc07bb3016290713f3ae5f623cea240024bacf9cb"
+    },
+    {
+      "owner": "common",
+      "group": "joint",
+      "slug": "common-hip",
+      "title": "髋轴",
+      "width": 108,
+      "height": 108,
+      "sockets": [
+        [
+          "中心",
+          54,
+          54
+        ]
+      ],
+      "note": "两段套筒共享同一个轴心。必要时调整关节的前后层级。",
+      "file": "art/common/common-hip.svg",
+      "sha256": "f2848766e10dc2bfecb25d9ed383ede191ba5e69444d6d9cb2b91215fd84a779"
+    },
+    {
+      "owner": "common",
+      "group": "joint",
+      "slug": "common-elbow",
+      "title": "肘轴",
+      "width": 108,
+      "height": 108,
+      "sockets": [
+        [
+          "中心",
+          54,
+          54
+        ]
+      ],
+      "note": "两段套筒共享同一个轴心。必要时调整关节的前后层级。",
+      "file": "art/common/common-elbow.svg",
+      "sha256": "b603aba4e7114de28cb5108ca01fe79a3096e71061bde62701116a6f512c1e17"
+    },
+    {
+      "owner": "common",
+      "group": "joint",
+      "slug": "common-knee",
+      "title": "膝轴",
+      "width": 108,
+      "height": 108,
+      "sockets": [
+        [
+          "中心",
+          54,
+          54
+        ]
+      ],
+      "note": "两段套筒共享同一个轴心。必要时调整关节的前后层级。",
+      "file": "art/common/common-knee.svg",
+      "sha256": "b238ff03b8b875cc142b13c8814615fccfd168b340af665b1e45da47f5dca1e7"
+    },
+    {
+      "owner": "common",
+      "group": "weight",
+      "slug": "common-bell",
+      "title": "壶铃",
+      "width": 232,
+      "height": 282,
+      "sockets": [
+        [
+          "握柄中点",
+          116,
+          37
+        ],
+        [
+          "铃底",
+          116,
+          260
+        ]
+      ],
+      "note": "单手盖住中心。双手分列中心两侧，留出中间握孔。",
+      "file": "art/common/common-bell.svg",
+      "sha256": "6b46e59bf46ce8c74f335c3d38f531147fb0463440769195df0b1c7363d7d79d"
+    },
+    {
+      "owner": "common",
+      "group": "weight",
+      "slug": "common-dumbbell",
+      "title": "哑铃",
+      "width": 284,
+      "height": 148,
+      "sockets": [
+        [
+          "握柄中点",
+          142,
+          74
+        ]
+      ],
+      "note": "握柄从手套下方穿过，两侧配重片保留完整轮廓。",
+      "file": "art/common/common-dumbbell.svg",
+      "sha256": "2a0b01800664cd2e4a7b33e48229948e5620073e3b069484e8bdde3113e33612"
+    },
+    {
+      "owner": "common",
+      "group": "weight",
+      "slug": "common-ball",
+      "title": "药球",
+      "width": 236,
+      "height": 236,
+      "sockets": [
+        [
+          "球心",
+          118,
+          118
+        ],
+        [
+          "落点",
+          118,
+          218.5
+        ]
+      ],
+      "note": "抛球和砸地使用同一面板。两道缝线与三划印记一起旋转。",
+      "file": "art/common/common-ball.svg",
+      "sha256": "b6171e9d3c9152de7cab3c24466327977c091749b87cb6d502073a3c3556a1db"
+    },
+    {
+      "owner": "common",
+      "group": "weight",
+      "slug": "common-bar",
+      "title": "杠铃",
+      "width": 736,
+      "height": 224,
+      "sockets": [
+        [
+          "中点",
+          368,
+          112
+        ],
+        [
+          "左握点",
+          196,
+          112
+        ],
+        [
+          "右握点",
+          540,
+          112
+        ]
+      ],
+      "note": "杠铃落在肩后，双手握住配重片内侧。示例握距为 344。",
+      "file": "art/common/common-bar.svg",
+      "sha256": "87de5537b29c45353c93c762cc2c4f3a85941ad8a48bb8d61e03476a30daecb6"
+    },
+    {
+      "owner": "common",
+      "group": "field",
+      "slug": "common-box",
+      "title": "跳箱",
+      "width": 486,
+      "height": 336,
+      "sockets": [
+        [
+          "上表面",
+          243,
+          66
+        ],
+        [
+          "前棱左端",
+          24,
+          81
+        ],
+        [
+          "前棱右端",
+          343,
+          113
+        ]
+      ],
+      "note": "先对齐箱面透视，再放脚。侧面的把孔帮助辨认箱体。",
+      "file": "art/common/common-box.svg",
+      "sha256": "4074b2cd14077caba29610dda63c90df69caeffa596b71f685a923e032ae96d3"
+    },
+    {
+      "owner": "common",
+      "group": "field",
+      "slug": "common-ladder",
+      "title": "软梯",
+      "width": 674,
+      "height": 490,
+      "sockets": [
+        [
+          "前格",
+          272,
+          361
+        ],
+        [
+          "次格",
+          409,
+          255
+        ]
+      ],
+      "note": "缩短远处梯格。保留两处脚下投影，移动脚时同步移动。",
+      "file": "art/common/common-ladder.svg",
+      "sha256": "5a4812cc6a091c91029c0884f7b91923540ee0530e17794d6651c89a0fa86018"
+    },
+    {
+      "owner": "common",
+      "group": "field",
+      "slug": "common-target",
+      "title": "高靶",
+      "width": 220,
+      "height": 914,
+      "sockets": [
+        [
+          "靶心",
+          92,
+          158
+        ],
+        [
+          "底座",
+          111,
+          874
+        ]
+      ],
+      "note": "靶心在人物头顶上方，靶架放在球运动方向的远端。",
+      "file": "art/common/common-target.svg",
+      "sha256": "1f370c31ce374fe0d1a861ed724321f6acdb75341c9b6d6cb91243a40bdc03e9"
+    },
+    {
+      "owner": "common",
+      "group": "field",
+      "slug": "common-contact",
+      "title": "接触阴影",
+      "width": 364,
+      "height": 62,
+      "sockets": [
+        [
+          "接触中心",
+          182,
+          31
+        ]
+      ],
+      "note": "承重处内深外浅。跳起时可去掉深色内层。",
+      "file": "art/common/common-contact.svg",
+      "sha256": "50f3a5470cc4bd41b8e603bfb2b9bc4a3f5ea9cb612f7299553c9bb324473430"
+    },
+    {
+      "owner": "common",
+      "group": "field",
+      "slug": "common-sweep",
+      "title": "向上动势",
+      "width": 236,
+      "height": 224,
+      "sockets": [
+        [
+          "起点",
+          23,
+          190
+        ],
+        [
+          "箭尖",
+          197,
+          27
+        ]
+      ],
+      "note": "沿真实运动轨迹放置。不要跨过面板、握点或相邻肢段。",
+      "file": "art/common/common-sweep.svg",
+      "sha256": "e715e022d254cab7f9bac93ae5fef914142af59aac18fee59caca673a35ce44e"
+    }
+  ],
+  "assemblies": [
+    {
+      "owner": "kou",
+      "id": "kit-kou-ready",
+      "exploded": false,
+      "width": 1000,
+      "height": 1000,
+      "parts": [
+        {
+          "id": "floor",
+          "slug": "common-contact",
+          "matrix": "translate(543 847) rotate(0) scale(1.08 1) translate(-182 -31)",
+          "origin": 0,
+          "sockets": [
+            [
+              543,
+              847
+            ]
+          ]
+        },
+        {
+          "id": "far-upper",
+          "slug": "kou-upper-arm",
+          "matrix": "translate(594.09 380) rotate(-61.70988) scale(1 1.00776) translate(-56 -47)",
+          "origin": 0,
+          "sockets": [
+            [
+              594.09,
+              380
+            ],
+            [
+              713,
+              444
+            ]
+          ]
+        },
+        {
+          "id": "far-elbow",
+          "slug": "common-elbow",
+          "matrix": "translate(713 444) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              713,
+              444
+            ]
+          ]
+        },
+        {
+          "id": "far-fore",
+          "slug": "kou-forearm",
+          "matrix": "translate(713 444) rotate(-161.71866) scale(1 0.9912) translate(-54 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              713,
+              444
+            ],
+            [
+              750,
+              332
+            ]
+          ]
+        },
+        {
+          "id": "far-hand",
+          "slug": "kou-hand-open",
+          "matrix": "translate(761.91996 295.91795) rotate(-161.71866) scale(1 1) translate(-80 -74)",
+          "origin": 0,
+          "sockets": [
+            [
+              761.91996,
+              295.91795
+            ],
+            [
+              750,
+              332
+            ]
+          ]
+        },
+        {
+          "id": "far-hip",
+          "slug": "common-hip",
+          "matrix": "translate(561.69 544) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              561.69,
+              544
+            ]
+          ]
+        },
+        {
+          "id": "far-thigh",
+          "slug": "kou-thigh",
+          "matrix": "translate(561.69 544) rotate(-21.92889) scale(1 0.97263) translate(-52 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              561.69,
+              544
+            ],
+            [
+              610,
+              664
+            ]
+          ]
+        },
+        {
+          "id": "far-shin",
+          "slug": "kou-shin",
+          "matrix": "translate(610 664) rotate(-19.08825) scale(1 1.01929) translate(-52 -26)",
+          "origin": 0,
+          "sockets": [
+            [
+              610,
+              664
+            ],
+            [
+              649,
+              776.7
+            ]
+          ]
+        },
+        {
+          "id": "far-knee",
+          "slug": "common-knee",
+          "matrix": "translate(610 664) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              610,
+              664
+            ]
+          ]
+        },
+        {
+          "id": "far-boot",
+          "slug": "kou-boot-right",
+          "matrix": "translate(649 846) rotate(0) scale(1 1) translate(-84 -128)",
+          "origin": 0,
+          "sockets": [
+            [
+              649,
+              846
+            ],
+            [
+              649,
+              776.7
+            ]
+          ]
+        },
+        {
+          "id": "near-hip",
+          "slug": "common-hip",
+          "matrix": "translate(482.31 546) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              482.31,
+              546
+            ]
+          ]
+        },
+        {
+          "id": "near-thigh",
+          "slug": "kou-thigh",
+          "matrix": "translate(482.31 546) rotate(8.94731) scale(1 0.98187) translate(-52 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              482.31,
+              546
+            ],
+            [
+              462,
+              675
+            ]
+          ]
+        },
+        {
+          "id": "near-shin",
+          "slug": "kou-shin",
+          "matrix": "translate(462 675) rotate(5.05725) scale(1 0.87263) translate(-52 -26)",
+          "origin": 0,
+          "sockets": [
+            [
+              462,
+              675
+            ],
+            [
+              453,
+              776.7
+            ]
+          ]
+        },
+        {
+          "id": "near-knee",
+          "slug": "common-knee",
+          "matrix": "translate(462 675) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              462,
+              675
+            ]
+          ]
+        },
+        {
+          "id": "near-boot",
+          "slug": "kou-boot-left",
+          "matrix": "translate(453 846) rotate(0) scale(1 1) translate(-112 -128)",
+          "origin": 0,
+          "sockets": [
+            [
+              453,
+              846
+            ],
+            [
+              453,
+              776.7
+            ]
+          ]
+        },
+        {
+          "id": "chest",
+          "slug": "kou-torso-turn",
+          "matrix": "translate(522 349) rotate(0) scale(1 1) translate(-142 -27)",
+          "origin": 0,
+          "sockets": [
+            [
+              522,
+              349
+            ],
+            [
+              449.91,
+              387
+            ],
+            [
+              594.09,
+              380
+            ],
+            [
+              482.31,
+              546
+            ],
+            [
+              561.69,
+              544
+            ]
+          ]
+        },
+        {
+          "id": "collar",
+          "slug": "kou-neck",
+          "matrix": "translate(522 349) rotate(0) scale(1 1) translate(-64 -108)",
+          "origin": 0,
+          "sockets": [
+            [
+              522,
+              349
+            ],
+            [
+              525,
+              263
+            ]
+          ]
+        },
+        {
+          "id": "near-upper",
+          "slug": "kou-upper-arm",
+          "matrix": "translate(449.91 387) rotate(40.57297) scale(1 1.0316) translate(-56 -47)",
+          "origin": 0,
+          "sockets": [
+            [
+              449.91,
+              387
+            ],
+            [
+              360,
+              492
+            ]
+          ]
+        },
+        {
+          "id": "near-elbow",
+          "slug": "common-elbow",
+          "matrix": "translate(360 492) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              360,
+              492
+            ]
+          ]
+        },
+        {
+          "id": "near-fore",
+          "slug": "kou-forearm",
+          "matrix": "translate(360 492) rotate(36.77328) scale(1 0.99664) translate(-54 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              360,
+              492
+            ],
+            [
+              289,
+              587
+            ]
+          ]
+        },
+        {
+          "id": "held",
+          "slug": "common-bell",
+          "matrix": "translate(274.6324 606.22426) rotate(0) scale(0.84 0.84) translate(-116 -37)",
+          "origin": 0,
+          "sockets": [
+            [
+              274.6324,
+              606.22426
+            ],
+            [
+              274.6324,
+              793.54426
+            ]
+          ]
+        },
+        {
+          "id": "near-hand",
+          "slug": "kou-hand-grip",
+          "matrix": "translate(274.6324 606.22426) rotate(36.77328) scale(1 1) translate(-80 -74)",
+          "origin": 0,
+          "sockets": [
+            [
+              274.6324,
+              606.22426
+            ],
+            [
+              289,
+              587
+            ]
+          ]
+        },
+        {
+          "id": "head",
+          "slug": "kou-face-turn",
+          "matrix": "translate(527 231) rotate(-8) scale(1 1) translate(-226 -190)",
+          "origin": 0,
+          "sockets": [
+            [
+              527,
+              231
+            ]
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": [
+            "chest",
+            2
+          ],
+          "to": [
+            "far-upper",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-upper",
+            1
+          ],
+          "to": [
+            "far-elbow",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-elbow",
+            0
+          ],
+          "to": [
+            "far-fore",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-fore",
+            1
+          ],
+          "to": [
+            "far-hand",
+            1
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "chest",
+            4
+          ],
+          "to": [
+            "far-hip",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-hip",
+            0
+          ],
+          "to": [
+            "far-thigh",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-thigh",
+            1
+          ],
+          "to": [
+            "far-knee",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-knee",
+            0
+          ],
+          "to": [
+            "far-shin",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-shin",
+            1
+          ],
+          "to": [
+            "far-boot",
+            1
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "chest",
+            1
+          ],
+          "to": [
+            "near-upper",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-upper",
+            1
+          ],
+          "to": [
+            "near-elbow",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-elbow",
+            0
+          ],
+          "to": [
+            "near-fore",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-fore",
+            1
+          ],
+          "to": [
+            "near-hand",
+            1
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "chest",
+            3
+          ],
+          "to": [
+            "near-hip",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-hip",
+            0
+          ],
+          "to": [
+            "near-thigh",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-thigh",
+            1
+          ],
+          "to": [
+            "near-knee",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-knee",
+            0
+          ],
+          "to": [
+            "near-shin",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-shin",
+            1
+          ],
+          "to": [
+            "near-boot",
+            1
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-hand",
+            0
+          ],
+          "to": [
+            "held",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "collar",
+            0
+          ],
+          "to": [
+            "chest",
+            0
+          ],
+          "gap": 0
+        }
+      ],
+      "file": "layers/kit-kou-ready.svg",
+      "sha256": "5c54973828218bec26e202a11e30e27ab6712fedc8b6f08a39f9ba57f3622fd4"
+    },
+    {
+      "owner": "kou",
+      "id": "kit-kou-study",
+      "exploded": true,
+      "width": 1360,
+      "height": 1560,
+      "parts": [
+        {
+          "id": "floor",
+          "slug": "common-contact",
+          "matrix": "translate(723 1507) rotate(0) scale(1.08 1) translate(-182 -31)",
+          "origin": 0,
+          "sockets": [
+            [
+              723,
+              1507
+            ]
+          ]
+        },
+        {
+          "id": "far-upper",
+          "slug": "kou-upper-arm",
+          "matrix": "translate(874.09 524) rotate(-61.70988) scale(1 1.00776) translate(-56 -47)",
+          "origin": 0,
+          "sockets": [
+            [
+              874.09,
+              524
+            ],
+            [
+              993,
+              588
+            ]
+          ]
+        },
+        {
+          "id": "far-elbow",
+          "slug": "common-elbow",
+          "matrix": "translate(1070 618) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              1070,
+              618
+            ]
+          ]
+        },
+        {
+          "id": "far-fore",
+          "slug": "kou-forearm",
+          "matrix": "translate(1154 614) rotate(-161.71866) scale(1 0.9912) translate(-54 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              1154,
+              614
+            ],
+            [
+              1191,
+              502
+            ]
+          ]
+        },
+        {
+          "id": "far-hand",
+          "slug": "kou-hand-open",
+          "matrix": "translate(1231.91996 385.91795) rotate(-161.71866) scale(1 1) translate(-80 -74)",
+          "origin": 0,
+          "sockets": [
+            [
+              1231.91996,
+              385.91795
+            ],
+            [
+              1220,
+              422
+            ]
+          ]
+        },
+        {
+          "id": "far-hip",
+          "slug": "common-hip",
+          "matrix": "translate(765.69 831) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              765.69,
+              831
+            ]
+          ]
+        },
+        {
+          "id": "far-thigh",
+          "slug": "kou-thigh",
+          "matrix": "translate(786.69 914) rotate(-21.92889) scale(1 0.97263) translate(-52 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              786.69,
+              914
+            ],
+            [
+              835,
+              1034
+            ]
+          ]
+        },
+        {
+          "id": "far-shin",
+          "slug": "kou-shin",
+          "matrix": "translate(874 1181) rotate(-19.08825) scale(1 1.01929) translate(-52 -26)",
+          "origin": 0,
+          "sockets": [
+            [
+              874,
+              1181
+            ],
+            [
+              913,
+              1293.7
+            ]
+          ]
+        },
+        {
+          "id": "far-knee",
+          "slug": "common-knee",
+          "matrix": "translate(851 1111) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              851,
+              1111
+            ]
+          ]
+        },
+        {
+          "id": "far-boot",
+          "slug": "kou-boot-right",
+          "matrix": "translate(935 1431) rotate(0) scale(1 1) translate(-84 -128)",
+          "origin": 0,
+          "sockets": [
+            [
+              935,
+              1431
+            ],
+            [
+              935,
+              1361.7
+            ]
+          ]
+        },
+        {
+          "id": "near-hip",
+          "slug": "common-hip",
+          "matrix": "translate(638.31 833) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              638.31,
+              833
+            ]
+          ]
+        },
+        {
+          "id": "near-thigh",
+          "slug": "kou-thigh",
+          "matrix": "translate(617.31 916) rotate(8.94731) scale(1 0.98187) translate(-52 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              617.31,
+              916
+            ],
+            [
+              597,
+              1045
+            ]
+          ]
+        },
+        {
+          "id": "near-shin",
+          "slug": "kou-shin",
+          "matrix": "translate(558 1192) rotate(5.05725) scale(1 0.87263) translate(-52 -26)",
+          "origin": 0,
+          "sockets": [
+            [
+              558,
+              1192
+            ],
+            [
+              549,
+              1293.7
+            ]
+          ]
+        },
+        {
+          "id": "near-knee",
+          "slug": "common-knee",
+          "matrix": "translate(581 1122) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              581,
+              1122
+            ]
+          ]
+        },
+        {
+          "id": "near-boot",
+          "slug": "kou-boot-left",
+          "matrix": "translate(527 1431) rotate(0) scale(1 1) translate(-112 -128)",
+          "origin": 0,
+          "sockets": [
+            [
+              527,
+              1431
+            ],
+            [
+              527,
+              1361.7
+            ]
+          ]
+        },
+        {
+          "id": "chest",
+          "slug": "kou-torso-turn",
+          "matrix": "translate(702 529) rotate(0) scale(1 1) translate(-142 -27)",
+          "origin": 0,
+          "sockets": [
+            [
+              702,
+              529
+            ],
+            [
+              629.91,
+              567
+            ],
+            [
+              774.09,
+              560
+            ],
+            [
+              662.31,
+              726
+            ],
+            [
+              741.69,
+              724
+            ]
+          ]
+        },
+        {
+          "id": "collar",
+          "slug": "kou-neck",
+          "matrix": "translate(702 465) rotate(0) scale(1 1) translate(-64 -108)",
+          "origin": 0,
+          "sockets": [
+            [
+              702,
+              465
+            ],
+            [
+              705,
+              379
+            ]
+          ]
+        },
+        {
+          "id": "near-upper",
+          "slug": "kou-upper-arm",
+          "matrix": "translate(497.91 517) rotate(40.57297) scale(1 1.0316) translate(-56 -47)",
+          "origin": 0,
+          "sockets": [
+            [
+              497.91,
+              517
+            ],
+            [
+              408,
+              622
+            ]
+          ]
+        },
+        {
+          "id": "near-elbow",
+          "slug": "common-elbow",
+          "matrix": "translate(354 682) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              354,
+              682
+            ]
+          ]
+        },
+        {
+          "id": "near-fore",
+          "slug": "kou-forearm",
+          "matrix": "translate(297 737) rotate(36.77328) scale(1 0.99664) translate(-54 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              297,
+              737
+            ],
+            [
+              226,
+              832
+            ]
+          ]
+        },
+        {
+          "id": "held",
+          "slug": "common-bell",
+          "matrix": "translate(141.6324 1001.22426) rotate(0) scale(0.84 0.84) translate(-116 -37)",
+          "origin": 0,
+          "sockets": [
+            [
+              141.6324,
+              1001.22426
+            ],
+            [
+              141.6324,
+              1188.54426
+            ]
+          ]
+        },
+        {
+          "id": "near-hand",
+          "slug": "kou-hand-grip",
+          "matrix": "translate(168.6324 906.22426) rotate(36.77328) scale(1 1) translate(-80 -74)",
+          "origin": 0,
+          "sockets": [
+            [
+              168.6324,
+              906.22426
+            ],
+            [
+              183,
+              887
+            ]
+          ]
+        },
+        {
+          "id": "head",
+          "slug": "kou-face-turn",
+          "matrix": "translate(707 227) rotate(-8) scale(1 1) translate(-226 -190)",
+          "origin": 0,
+          "sockets": [
+            [
+              707,
+              227
+            ]
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": [
+            "chest",
+            2
+          ],
+          "to": [
+            "far-upper",
+            0
+          ],
+          "gap": 106.28264
+        },
+        {
+          "from": [
+            "far-upper",
+            1
+          ],
+          "to": [
+            "far-elbow",
+            0
+          ],
+          "gap": 82.63776
+        },
+        {
+          "from": [
+            "far-elbow",
+            0
+          ],
+          "to": [
+            "far-fore",
+            0
+          ],
+          "gap": 84.09518
+        },
+        {
+          "from": [
+            "far-fore",
+            1
+          ],
+          "to": [
+            "far-hand",
+            1
+          ],
+          "gap": 85.09407
+        },
+        {
+          "from": [
+            "chest",
+            4
+          ],
+          "to": [
+            "far-hip",
+            0
+          ],
+          "gap": 109.65856
+        },
+        {
+          "from": [
+            "far-hip",
+            0
+          ],
+          "to": [
+            "far-thigh",
+            0
+          ],
+          "gap": 85.61542
+        },
+        {
+          "from": [
+            "far-thigh",
+            1
+          ],
+          "to": [
+            "far-knee",
+            0
+          ],
+          "gap": 78.64477
+        },
+        {
+          "from": [
+            "far-knee",
+            0
+          ],
+          "to": [
+            "far-shin",
+            0
+          ],
+          "gap": 73.68175
+        },
+        {
+          "from": [
+            "far-shin",
+            1
+          ],
+          "to": [
+            "far-boot",
+            1
+          ],
+          "gap": 71.47027
+        },
+        {
+          "from": [
+            "chest",
+            1
+          ],
+          "to": [
+            "near-upper",
+            0
+          ],
+          "gap": 141.1524
+        },
+        {
+          "from": [
+            "near-upper",
+            1
+          ],
+          "to": [
+            "near-elbow",
+            0
+          ],
+          "gap": 80.72174
+        },
+        {
+          "from": [
+            "near-elbow",
+            0
+          ],
+          "to": [
+            "near-fore",
+            0
+          ],
+          "gap": 79.20859
+        },
+        {
+          "from": [
+            "near-fore",
+            1
+          ],
+          "to": [
+            "near-hand",
+            1
+          ],
+          "gap": 69.81404
+        },
+        {
+          "from": [
+            "chest",
+            3
+          ],
+          "to": [
+            "near-hip",
+            0
+          ],
+          "gap": 109.65856
+        },
+        {
+          "from": [
+            "near-hip",
+            0
+          ],
+          "to": [
+            "near-thigh",
+            0
+          ],
+          "gap": 85.61542
+        },
+        {
+          "from": [
+            "near-thigh",
+            1
+          ],
+          "to": [
+            "near-knee",
+            0
+          ],
+          "gap": 78.64477
+        },
+        {
+          "from": [
+            "near-knee",
+            0
+          ],
+          "to": [
+            "near-shin",
+            0
+          ],
+          "gap": 73.68175
+        },
+        {
+          "from": [
+            "near-shin",
+            1
+          ],
+          "to": [
+            "near-boot",
+            1
+          ],
+          "gap": 71.47027
+        },
+        {
+          "from": [
+            "near-hand",
+            0
+          ],
+          "to": [
+            "held",
+            0
+          ],
+          "gap": 98.76234
+        },
+        {
+          "from": [
+            "collar",
+            0
+          ],
+          "to": [
+            "chest",
+            0
+          ],
+          "gap": 64
+        }
+      ],
+      "file": "layers/kit-kou-study.svg",
+      "sha256": "b3c8163a50a2a23938116f0847936387828c16a3e45cba27c74d6bf031b37e03"
+    },
+    {
+      "owner": "dang",
+      "id": "kit-dang-ready",
+      "exploded": false,
+      "width": 1000,
+      "height": 1000,
+      "parts": [
+        {
+          "id": "floor",
+          "slug": "common-contact",
+          "matrix": "translate(543 844) rotate(0) scale(1.08 1) translate(-182 -31)",
+          "origin": 0,
+          "sockets": [
+            [
+              543,
+              844
+            ]
+          ]
+        },
+        {
+          "id": "far-upper",
+          "slug": "dang-upper-arm",
+          "matrix": "translate(588.04 441) rotate(-62.09343) scale(1 1.03015) translate(-56 -47)",
+          "origin": 0,
+          "sockets": [
+            [
+              588.04,
+              441
+            ],
+            [
+              690,
+              495
+            ]
+          ]
+        },
+        {
+          "id": "far-elbow",
+          "slug": "common-elbow",
+          "matrix": "translate(690 495) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              690,
+              495
+            ]
+          ]
+        },
+        {
+          "id": "far-fore",
+          "slug": "dang-forearm",
+          "matrix": "translate(690 495) rotate(-156.9487) scale(1 1.00154) translate(-54 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              690,
+              495
+            ],
+            [
+              730,
+              401
+            ]
+          ]
+        },
+        {
+          "id": "far-hand",
+          "slug": "dang-hand-open",
+          "matrix": "translate(744.8791 366.03412) rotate(-156.9487) scale(1 1) translate(-80 -74)",
+          "origin": 0,
+          "sockets": [
+            [
+              744.8791,
+              366.03412
+            ],
+            [
+              730,
+              401
+            ]
+          ]
+        },
+        {
+          "id": "far-hip",
+          "slug": "common-hip",
+          "matrix": "translate(559.69 612) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              559.69,
+              612
+            ]
+          ]
+        },
+        {
+          "id": "far-thigh",
+          "slug": "dang-thigh",
+          "matrix": "translate(559.69 612) rotate(-26.99021) scale(1 0.99626) translate(-52 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              559.69,
+              612
+            ],
+            [
+              604,
+              699
+            ]
+          ]
+        },
+        {
+          "id": "far-shin",
+          "slug": "dang-shin",
+          "matrix": "translate(604 699) rotate(-20.64506) scale(1 1.12131) translate(-52 -26)",
+          "origin": 0,
+          "sockets": [
+            [
+              604,
+              699
+            ],
+            [
+              638,
+              789.24
+            ]
+          ]
+        },
+        {
+          "id": "far-knee",
+          "slug": "common-knee",
+          "matrix": "translate(604 699) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              604,
+              699
+            ]
+          ]
+        },
+        {
+          "id": "far-boot",
+          "slug": "dang-boot-right",
+          "matrix": "translate(638 843) rotate(0) scale(1 1) translate(-84 -128)",
+          "origin": 0,
+          "sockets": [
+            [
+              638,
+              843
+            ],
+            [
+              638,
+              789.24
+            ]
+          ]
+        },
+        {
+          "id": "near-hip",
+          "slug": "common-hip",
+          "matrix": "translate(480.31 614) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              480.31,
+              614
+            ]
+          ]
+        },
+        {
+          "id": "near-thigh",
+          "slug": "dang-thigh",
+          "matrix": "translate(480.31 614) rotate(12.69966) scale(1 1.03554) translate(-52 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              480.31,
+              614
+            ],
+            [
+              458,
+              713
+            ]
+          ]
+        },
+        {
+          "id": "near-shin",
+          "slug": "dang-shin",
+          "matrix": "translate(458 713) rotate(4.49984) scale(1 0.88925) translate(-52 -26)",
+          "origin": 0,
+          "sockets": [
+            [
+              458,
+              713
+            ],
+            [
+              452,
+              789.24
+            ]
+          ]
+        },
+        {
+          "id": "near-knee",
+          "slug": "common-knee",
+          "matrix": "translate(458 713) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              458,
+              713
+            ]
+          ]
+        },
+        {
+          "id": "near-boot",
+          "slug": "dang-boot-left",
+          "matrix": "translate(452 843) rotate(0) scale(1 1) translate(-112 -128)",
+          "origin": 0,
+          "sockets": [
+            [
+              452,
+              843
+            ],
+            [
+              452,
+              789.24
+            ]
+          ]
+        },
+        {
+          "id": "chest",
+          "slug": "dang-torso-turn",
+          "matrix": "translate(520 421) rotate(0) scale(1 1) translate(-142 -27)",
+          "origin": 0,
+          "sockets": [
+            [
+              520,
+              421
+            ],
+            [
+              451.96,
+              448
+            ],
+            [
+              588.04,
+              441
+            ],
+            [
+              480.31,
+              614
+            ],
+            [
+              559.69,
+              612
+            ]
+          ]
+        },
+        {
+          "id": "collar",
+          "slug": "dang-neck",
+          "matrix": "translate(520 421) rotate(0) scale(1 1) translate(-64 -108)",
+          "origin": 0,
+          "sockets": [
+            [
+              520,
+              421
+            ],
+            [
+              523,
+              335
+            ]
+          ]
+        },
+        {
+          "id": "near-upper",
+          "slug": "dang-upper-arm",
+          "matrix": "translate(451.96 448) rotate(44.26934) scale(1 1.00998) translate(-56 -47)",
+          "origin": 0,
+          "sockets": [
+            [
+              451.96,
+              448
+            ],
+            [
+              373,
+              529
+            ]
+          ]
+        },
+        {
+          "id": "near-elbow",
+          "slug": "common-elbow",
+          "matrix": "translate(373 529) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              373,
+              529
+            ]
+          ]
+        },
+        {
+          "id": "near-fore",
+          "slug": "dang-forearm",
+          "matrix": "translate(373 529) rotate(44.60486) scale(1 1.00522) translate(-54 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              373,
+              529
+            ],
+            [
+              301,
+              602
+            ]
+          ]
+        },
+        {
+          "id": "held",
+          "slug": "common-bell",
+          "matrix": "translate(284.14688 619.08719) rotate(0) scale(0.84 0.84) translate(-116 -37)",
+          "origin": 0,
+          "sockets": [
+            [
+              284.14688,
+              619.08719
+            ],
+            [
+              284.14688,
+              806.40719
+            ]
+          ]
+        },
+        {
+          "id": "near-hand",
+          "slug": "dang-hand-grip",
+          "matrix": "translate(284.14688 619.08719) rotate(44.60486) scale(1 1) translate(-80 -74)",
+          "origin": 0,
+          "sockets": [
+            [
+              284.14688,
+              619.08719
+            ],
+            [
+              301,
+              602
+            ]
+          ]
+        },
+        {
+          "id": "head",
+          "slug": "dang-face-smile",
+          "matrix": "translate(516 277) rotate(2) scale(1 1) translate(-216 -244)",
+          "origin": 0,
+          "sockets": [
+            [
+              516,
+              277
+            ]
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": [
+            "chest",
+            2
+          ],
+          "to": [
+            "far-upper",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-upper",
+            1
+          ],
+          "to": [
+            "far-elbow",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-elbow",
+            0
+          ],
+          "to": [
+            "far-fore",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-fore",
+            1
+          ],
+          "to": [
+            "far-hand",
+            1
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "chest",
+            4
+          ],
+          "to": [
+            "far-hip",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-hip",
+            0
+          ],
+          "to": [
+            "far-thigh",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-thigh",
+            1
+          ],
+          "to": [
+            "far-knee",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-knee",
+            0
+          ],
+          "to": [
+            "far-shin",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "far-shin",
+            1
+          ],
+          "to": [
+            "far-boot",
+            1
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "chest",
+            1
+          ],
+          "to": [
+            "near-upper",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-upper",
+            1
+          ],
+          "to": [
+            "near-elbow",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-elbow",
+            0
+          ],
+          "to": [
+            "near-fore",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-fore",
+            1
+          ],
+          "to": [
+            "near-hand",
+            1
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "chest",
+            3
+          ],
+          "to": [
+            "near-hip",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-hip",
+            0
+          ],
+          "to": [
+            "near-thigh",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-thigh",
+            1
+          ],
+          "to": [
+            "near-knee",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-knee",
+            0
+          ],
+          "to": [
+            "near-shin",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-shin",
+            1
+          ],
+          "to": [
+            "near-boot",
+            1
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "near-hand",
+            0
+          ],
+          "to": [
+            "held",
+            0
+          ],
+          "gap": 0
+        },
+        {
+          "from": [
+            "collar",
+            0
+          ],
+          "to": [
+            "chest",
+            0
+          ],
+          "gap": 0
+        }
+      ],
+      "file": "layers/kit-dang-ready.svg",
+      "sha256": "b1efcb782234150d1358a11a0481926d45f80d4c3808f5830ae4578f3e6d7c9e"
+    },
+    {
+      "owner": "dang",
+      "id": "kit-dang-study",
+      "exploded": true,
+      "width": 1360,
+      "height": 1560,
+      "parts": [
+        {
+          "id": "floor",
+          "slug": "common-contact",
+          "matrix": "translate(723 1504) rotate(0) scale(1.08 1) translate(-182 -31)",
+          "origin": 0,
+          "sockets": [
+            [
+              723,
+              1504
+            ]
+          ]
+        },
+        {
+          "id": "far-upper",
+          "slug": "dang-upper-arm",
+          "matrix": "translate(868.04 585) rotate(-62.09343) scale(1 1.03015) translate(-56 -47)",
+          "origin": 0,
+          "sockets": [
+            [
+              868.04,
+              585
+            ],
+            [
+              970,
+              639
+            ]
+          ]
+        },
+        {
+          "id": "far-elbow",
+          "slug": "common-elbow",
+          "matrix": "translate(1047 669) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              1047,
+              669
+            ]
+          ]
+        },
+        {
+          "id": "far-fore",
+          "slug": "dang-forearm",
+          "matrix": "translate(1131 665) rotate(-156.9487) scale(1 1.00154) translate(-54 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              1131,
+              665
+            ],
+            [
+              1171,
+              571
+            ]
+          ]
+        },
+        {
+          "id": "far-hand",
+          "slug": "dang-hand-open",
+          "matrix": "translate(1214.8791 456.03412) rotate(-156.9487) scale(1 1) translate(-80 -74)",
+          "origin": 0,
+          "sockets": [
+            [
+              1214.8791,
+              456.03412
+            ],
+            [
+              1200,
+              491
+            ]
+          ]
+        },
+        {
+          "id": "far-hip",
+          "slug": "common-hip",
+          "matrix": "translate(763.69 899) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              763.69,
+              899
+            ]
+          ]
+        },
+        {
+          "id": "far-thigh",
+          "slug": "dang-thigh",
+          "matrix": "translate(784.69 982) rotate(-26.99021) scale(1 0.99626) translate(-52 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              784.69,
+              982
+            ],
+            [
+              829,
+              1069
+            ]
+          ]
+        },
+        {
+          "id": "far-shin",
+          "slug": "dang-shin",
+          "matrix": "translate(868 1216) rotate(-20.64506) scale(1 1.12131) translate(-52 -26)",
+          "origin": 0,
+          "sockets": [
+            [
+              868,
+              1216
+            ],
+            [
+              902,
+              1306.24
+            ]
+          ]
+        },
+        {
+          "id": "far-knee",
+          "slug": "common-knee",
+          "matrix": "translate(845 1146) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              845,
+              1146
+            ]
+          ]
+        },
+        {
+          "id": "far-boot",
+          "slug": "dang-boot-right",
+          "matrix": "translate(924 1428) rotate(0) scale(1 1) translate(-84 -128)",
+          "origin": 0,
+          "sockets": [
+            [
+              924,
+              1428
+            ],
+            [
+              924,
+              1374.24
+            ]
+          ]
+        },
+        {
+          "id": "near-hip",
+          "slug": "common-hip",
+          "matrix": "translate(636.31 901) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              636.31,
+              901
+            ]
+          ]
+        },
+        {
+          "id": "near-thigh",
+          "slug": "dang-thigh",
+          "matrix": "translate(615.31 984) rotate(12.69966) scale(1 1.03554) translate(-52 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              615.31,
+              984
+            ],
+            [
+              593,
+              1083
+            ]
+          ]
+        },
+        {
+          "id": "near-shin",
+          "slug": "dang-shin",
+          "matrix": "translate(554 1230) rotate(4.49984) scale(1 0.88925) translate(-52 -26)",
+          "origin": 0,
+          "sockets": [
+            [
+              554,
+              1230
+            ],
+            [
+              548,
+              1306.24
+            ]
+          ]
+        },
+        {
+          "id": "near-knee",
+          "slug": "common-knee",
+          "matrix": "translate(577 1160) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              577,
+              1160
+            ]
+          ]
+        },
+        {
+          "id": "near-boot",
+          "slug": "dang-boot-left",
+          "matrix": "translate(526 1428) rotate(0) scale(1 1) translate(-112 -128)",
+          "origin": 0,
+          "sockets": [
+            [
+              526,
+              1428
+            ],
+            [
+              526,
+              1374.24
+            ]
+          ]
+        },
+        {
+          "id": "chest",
+          "slug": "dang-torso-turn",
+          "matrix": "translate(700 601) rotate(0) scale(1 1) translate(-142 -27)",
+          "origin": 0,
+          "sockets": [
+            [
+              700,
+              601
+            ],
+            [
+              631.96,
+              628
+            ],
+            [
+              768.04,
+              621
+            ],
+            [
+              660.31,
+              794
+            ],
+            [
+              739.69,
+              792
+            ]
+          ]
+        },
+        {
+          "id": "collar",
+          "slug": "dang-neck",
+          "matrix": "translate(700 537) rotate(0) scale(1 1) translate(-64 -108)",
+          "origin": 0,
+          "sockets": [
+            [
+              700,
+              537
+            ],
+            [
+              703,
+              451
+            ]
+          ]
+        },
+        {
+          "id": "near-upper",
+          "slug": "dang-upper-arm",
+          "matrix": "translate(499.96 578) rotate(44.26934) scale(1 1.00998) translate(-56 -47)",
+          "origin": 0,
+          "sockets": [
+            [
+              499.96,
+              578
+            ],
+            [
+              421,
+              659
+            ]
+          ]
+        },
+        {
+          "id": "near-elbow",
+          "slug": "common-elbow",
+          "matrix": "translate(367 719) rotate(0) scale(1 1) translate(-54 -54)",
+          "origin": 0,
+          "sockets": [
+            [
+              367,
+              719
+            ]
+          ]
+        },
+        {
+          "id": "near-fore",
+          "slug": "dang-forearm",
+          "matrix": "translate(310 774) rotate(44.60486) scale(1 1.00522) translate(-54 -28)",
+          "origin": 0,
+          "sockets": [
+            [
+              310,
+              774
+            ],
+            [
+              238,
+              847
+            ]
+          ]
+        },
+        {
+          "id": "held",
+          "slug": "common-bell",
+          "matrix": "translate(151.14688 1014.08719) rotate(0) scale(0.84 0.84) translate(-116 -37)",
+          "origin": 0,
+          "sockets": [
+            [
+              151.14688,
+              1014.08719
+            ],
+            [
+              151.14688,
+              1201.40719
+            ]
+          ]
+        },
+        {
+          "id": "near-hand",
+          "slug": "dang-hand-grip",
+          "matrix": "translate(178.14688 919.08719) rotate(44.60486) scale(1 1) translate(-80 -74)",
+          "origin": 0,
+          "sockets": [
+            [
+              178.14688,
+              919.08719
+            ],
+            [
+              195,
+              902
+            ]
+          ]
+        },
+        {
+          "id": "head",
+          "slug": "dang-face-smile",
+          "matrix": "translate(696 280) rotate(2) scale(1 1) translate(-216 -244)",
+          "origin": 0,
+          "sockets": [
+            [
+              696,
+              280
+            ]
+          ]
+        }
+      ],
+      "links": [
+        {
+          "from": [
+            "chest",
+            2
+          ],
+          "to": [
+            "far-upper",
+            0
+          ],
+          "gap": 106.28264
+        },
+        {
+          "from": [
+            "far-upper",
+            1
+          ],
+          "to": [
+            "far-elbow",
+            0
+          ],
+          "gap": 82.63776
+        },
+        {
+          "from": [
+            "far-elbow",
+            0
+          ],
+          "to": [
+            "far-fore",
+            0
+          ],
+          "gap": 84.09518
+        },
+        {
+          "from": [
+            "far-fore",
+            1
+          ],
+          "to": [
+            "far-hand",
+            1
+          ],
+          "gap": 85.09407
+        },
+        {
+          "from": [
+            "chest",
+            4
+          ],
+          "to": [
+            "far-hip",
+            0
+          ],
+          "gap": 109.65856
+        },
+        {
+          "from": [
+            "far-hip",
+            0
+          ],
+          "to": [
+            "far-thigh",
+            0
+          ],
+          "gap": 85.61542
+        },
+        {
+          "from": [
+            "far-thigh",
+            1
+          ],
+          "to": [
+            "far-knee",
+            0
+          ],
+          "gap": 78.64477
+        },
+        {
+          "from": [
+            "far-knee",
+            0
+          ],
+          "to": [
+            "far-shin",
+            0
+          ],
+          "gap": 73.68175
+        },
+        {
+          "from": [
+            "far-shin",
+            1
+          ],
+          "to": [
+            "far-boot",
+            1
+          ],
+          "gap": 71.47027
+        },
+        {
+          "from": [
+            "chest",
+            1
+          ],
+          "to": [
+            "near-upper",
+            0
+          ],
+          "gap": 141.1524
+        },
+        {
+          "from": [
+            "near-upper",
+            1
+          ],
+          "to": [
+            "near-elbow",
+            0
+          ],
+          "gap": 80.72174
+        },
+        {
+          "from": [
+            "near-elbow",
+            0
+          ],
+          "to": [
+            "near-fore",
+            0
+          ],
+          "gap": 79.20859
+        },
+        {
+          "from": [
+            "near-fore",
+            1
+          ],
+          "to": [
+            "near-hand",
+            1
+          ],
+          "gap": 69.81404
+        },
+        {
+          "from": [
+            "chest",
+            3
+          ],
+          "to": [
+            "near-hip",
+            0
+          ],
+          "gap": 109.65856
+        },
+        {
+          "from": [
+            "near-hip",
+            0
+          ],
+          "to": [
+            "near-thigh",
+            0
+          ],
+          "gap": 85.61542
+        },
+        {
+          "from": [
+            "near-thigh",
+            1
+          ],
+          "to": [
+            "near-knee",
+            0
+          ],
+          "gap": 78.64477
+        },
+        {
+          "from": [
+            "near-knee",
+            0
+          ],
+          "to": [
+            "near-shin",
+            0
+          ],
+          "gap": 73.68175
+        },
+        {
+          "from": [
+            "near-shin",
+            1
+          ],
+          "to": [
+            "near-boot",
+            1
+          ],
+          "gap": 71.47027
+        },
+        {
+          "from": [
+            "near-hand",
+            0
+          ],
+          "to": [
+            "held",
+            0
+          ],
+          "gap": 98.76234
+        },
+        {
+          "from": [
+            "collar",
+            0
+          ],
+          "to": [
+            "chest",
+            0
+          ],
+          "gap": 64
+        }
+      ],
+      "file": "layers/kit-dang-study.svg",
+      "sha256": "a8ae9adf50bca45c63abed65b33ca337d9e55af2dfd7c0c7ab728eca77a01796"
+    }
+  ]
+}

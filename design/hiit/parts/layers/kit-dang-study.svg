@@ -1,0 +1,322 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="1560" viewBox="0 0 1360 1560" stroke-linejoin="round" stroke-linecap="round">
+  <g id="kit-dang-study-floor" transform="translate(723 1504) rotate(0) scale(1.08 1) translate(-182 -31)">
+    <g id="kit-dang-study-floor-common-contact" transform="translate(182 31)">
+      <g id="kit-dang-study-floor-common-contact-ground" transform="translate(0 0)">
+        <ellipse cx="0" cy="0" rx="156" ry="13" fill="#D3D1CA"/>
+        <ellipse cx="0" cy="0" rx="112.32" ry="7.41" fill="#B8B6AF"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-far-upper" transform="translate(868.04 585) rotate(-62.09343) scale(1 1.03015) translate(-56 -47)">
+    <g id="kit-dang-study-far-upper-dang-upper-arm" transform="translate(56 47)">
+      <ellipse cx="0" cy="0" rx="29" ry="29" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+      <ellipse cx="0" cy="0" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+      <g transform="translate(0 0) scale(0.95 1.12)">
+        <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+        <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+        <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-far-elbow" transform="translate(1047 669) rotate(0) scale(1 1) translate(-54 -54)">
+    <g id="kit-dang-study-far-elbow-common-elbow" transform="translate(54 54)">
+      <ellipse cx="0" cy="0" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+      <g transform="translate(0 0) scale(0.88 0.88)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-far-fore" transform="translate(1131 665) rotate(-156.9487) scale(1 1.00154) translate(-54 -28)">
+    <g id="kit-dang-study-far-fore-dang-forearm" transform="translate(54 28)">
+      <g transform="translate(0 0) scale(1.04 1.02)">
+        <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+        <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+        <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+      </g>
+      <g transform="translate(0 0) scale(1.04 1.02)">
+        <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="4"/>
+        <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="4"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-far-hand" transform="translate(1214.8791 456.03412) rotate(-156.9487) scale(1 1) translate(-80 -74)">
+    <g id="kit-dang-study-far-hand-dang-hand-open" transform="translate(80 74)">
+      <g id="kit-dang-study-far-hand-dang-hand-open-hand" transform="translate(0 0) scale(0.93 0.93)">
+        <g transform="translate(0 -38)">
+          <path d="M-17-2C4-17 45 11 47 33C48 41 39 46 29 37C28 76 8 91-7 83C-23 90-39 80-39 66C-56 55-45 13-17-2Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+          <path d="M-40 31Q-36 73-12 68Q14 85 27 36Q24 89-7 81Q-26 88-37 65Q-44 60-40 31" fill="#A79B91"/>
+          <path d="M-7 82C-14 73-9 62-8 54 M-27 80Q-34 68-26 52 M20 23Q26 32 29 37" fill="none" stroke="#292727" stroke-width="6.03"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-far-hip" transform="translate(763.69 899) rotate(0) scale(1 1) translate(-54 -54)">
+    <g id="kit-dang-study-far-hip-common-hip" transform="translate(54 54)">
+      <ellipse cx="0" cy="0" rx="34" ry="34" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+      <g transform="translate(0 0) scale(1.31 1.31)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-far-thigh" transform="translate(784.69 982) rotate(-26.99021) scale(1 0.99626) translate(-52 -28)">
+    <g id="kit-dang-study-far-thigh-dang-thigh" transform="translate(52 28)">
+      <g transform="translate(0 0) scale(1 0.98)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-far-shin" transform="translate(868 1216) rotate(-20.64506) scale(1 1.12131) translate(-52 -26)">
+    <g id="kit-dang-study-far-shin-dang-shin" transform="translate(52 26)">
+      <g transform="translate(0 0) scale(1 0.86)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-far-knee" transform="translate(845 1146) rotate(0) scale(1 1) translate(-54 -54)">
+    <g id="kit-dang-study-far-knee-common-knee" transform="translate(54 54)">
+      <ellipse cx="0" cy="0" rx="26.5" ry="26.5" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+      <g transform="translate(0 0) scale(1.02 1.02)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-far-boot" transform="translate(924 1428) rotate(0) scale(1 1) translate(-84 -128)">
+    <g id="kit-dang-study-far-boot-dang-boot-right" transform="translate(84 128)">
+      <g transform="translate(0 0) scale(0.96 0.96)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="4"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-near-hip" transform="translate(636.31 901) rotate(0) scale(1 1) translate(-54 -54)">
+    <g id="kit-dang-study-near-hip-common-hip" transform="translate(54 54)">
+      <ellipse cx="0" cy="0" rx="34" ry="34" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+      <g transform="translate(0 0) scale(1.31 1.31)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-near-thigh" transform="translate(615.31 984) rotate(12.69966) scale(1 1.03554) translate(-52 -28)">
+    <g id="kit-dang-study-near-thigh-dang-thigh" transform="translate(52 28)">
+      <g transform="translate(0 0) scale(1 0.98)">
+        <path d="M-30 4Q-3-19 30 5Q29 55 25 92C13 110-11 109-25 94Q-29 61-30 4Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-28 5C-9 23 15 17 18 21L17 92L23 91Q27 43 28 5Q-5-14-28 5Z" fill="#A79B91"/>
+        <path d="M-22 24Q-16 39-20 77Z" fill="#E0D7CB"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-near-shin" transform="translate(554 1230) rotate(4.49984) scale(1 0.88925) translate(-52 -26)">
+    <g id="kit-dang-study-near-shin-dang-shin" transform="translate(52 26)">
+      <g transform="translate(0 0) scale(1 0.86)">
+        <path d="M-24 5C-23-8 20-9 24 4L31 99Q2 113-31 98Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+        <path d="M18 3L19 81Q9 94-28 94L-29 97Q0 110 29 98L22 4Z" fill="#A79B91"/>
+        <path d="M-21 22L-22 68Q-19 49-14 15Z" fill="#E0D7CB"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-near-knee" transform="translate(577 1160) rotate(0) scale(1 1) translate(-54 -54)">
+    <g id="kit-dang-study-near-knee-common-knee" transform="translate(54 54)">
+      <ellipse cx="0" cy="0" rx="26.5" ry="26.5" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+      <g transform="translate(0 0) scale(1.02 1.02)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-near-boot" transform="translate(526 1428) rotate(0) scale(1 1) translate(-112 -128)">
+    <g id="kit-dang-study-near-boot-dang-boot-left" transform="translate(112 128)">
+      <g transform="translate(0 0) scale(-0.96 0.96)">
+        <path d="M-56-18L-44-88Q-28-91 30-96Q45-98 44-87L62-19Z" fill="#90766E" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-45-84Q-26-89 22-91Q-30-78-48-32Z" fill="#765F59"/>
+        <path d="M-55-15C-37-110 83-98 84-16Q29-3-55-15Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-49-29Q-17-11 78-25L82-17Q34-4-53-17Z" fill="#90766E"/>
+        <ellipse cx="-30" cy="-73" rx="5.37" ry="6.8" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+        <g transform="translate(40 -58) rotate(25)">
+          <ellipse cx="0" cy="0" rx="15" ry="5" fill="#C3ABA0"/>
+        </g>
+        <path d="M-56-20C-19-12 51-12 83-20L86-5Q39 5-57-3Z" fill="#3F3D3B" stroke="#292727" stroke-width="4"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-chest" transform="translate(700 601) rotate(0) scale(1 1) translate(-142 -27)">
+    <g id="kit-dang-study-chest-dang-torso-turn" transform="translate(142 27)">
+      <g id="kit-dang-study-chest-dang-torso-turn-chassis" transform="translate(0 0)">
+        <path d="M-99 74Q12 54 98 73C113 99 117 135 110 157C95 233-10 253-74 209Q-133 167-99 74Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-97 82C-116 142-108 200-23 213Q57 229 96 186C50 259-164 246-97 82Z" fill="#765F59"/>
+        <path d="M-71 10C-48-12 41-14 68 9Q89 32 98 73Q22 56-99 74Q-84 27-71 10Z" fill="#CCBFB1" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-50 2Q-28-9 45-1Q18 26-50 2" fill="#A99A8D"/>
+        <path d="M-67 73C-91 130-82 187-48 219" fill="none" stroke="#765F59" stroke-width="4"/>
+        <ellipse cx="-47" cy="88" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+        <ellipse cx="-47" cy="185" rx="5.9" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+        <ellipse cx="80" cy="88" rx="4.72" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+        <ellipse cx="80" cy="185" rx="4.72" ry="5.9" fill="#E0D7CB" stroke="#292727" stroke-width="4"/>
+        <g id="kit-dang-study-chest-dang-torso-turn-chest-vents" transform="translate(45 37) rotate(-22) scale(0.99 0.99)">
+          <path d="M-16 -6V9 M0 -14V12 M16 -7V9" fill="none" stroke="#201F1F" stroke-width="8.5"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-collar" transform="translate(700 537) rotate(0) scale(1 1) translate(-64 -108)">
+    <g id="kit-dang-study-collar-dang-neck" transform="translate(64 108)">
+      <g transform="translate(3 -86) rotate(0.68) scale(1.54 0.84)">
+        <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+        <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#3F3D3B"/>
+        <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#726C66"/>
+      </g>
+      <g id="kit-dang-study-collar-dang-neck-neck" transform="translate(2 -2) rotate(0.68)">
+        <g transform="translate(0 0)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="4"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="4"/>
+        </g>
+        <g transform="translate(0 -15)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="4"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="4"/>
+        </g>
+        <g transform="translate(0 -30)">
+          <path d="M-40 0C-38-19 41-19 40-1Q40 9 29 8Q0 4-29 9Q-39 10-40 0Z" fill="#595552" stroke="#292727" stroke-width="4"/>
+          <path d="M-31-3Q-6-11 14-7" fill="none" stroke="#726C66" stroke-width="4"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-near-upper" transform="translate(499.96 578) rotate(44.26934) scale(1 1.00998) translate(-56 -47)">
+    <g id="kit-dang-study-near-upper-dang-upper-arm" transform="translate(56 47)">
+      <ellipse cx="0" cy="0" rx="29" ry="29" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+      <ellipse cx="0" cy="0" rx="20" ry="20" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+      <g transform="translate(0 0) scale(0.95 1.12)">
+        <path d="M-21 0C-20-13 19-12 21 0Q24 45 19 99Q0 111-19 99Q-24 45-21 0Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+        <path d="M11-4Q18 43 12 95Q-7 102-16 96L-17 99Q-2 108 17 98Q22 50 19 0Z" fill="#A79B91"/>
+        <path d="M-17 26Q-15 49-17 77Q-20 54-17 26Z" fill="#E0D7CB"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-near-elbow" transform="translate(367 719) rotate(0) scale(1 1) translate(-54 -54)">
+    <g id="kit-dang-study-near-elbow-common-elbow" transform="translate(54 54)">
+      <ellipse cx="0" cy="0" rx="23" ry="23" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+      <g transform="translate(0 0) scale(0.88 0.88)">
+        <path d="M-23 1Q-17 21 1 19Q17 19 24 1C21 33-23 33-23 1" fill="#3F3D3B"/>
+        <g transform="translate(-10 -12) rotate(-32)">
+          <ellipse cx="0" cy="0" rx="7" ry="3" fill="#726C66"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-near-fore" transform="translate(310 774) rotate(44.60486) scale(1 1.00522) translate(-54 -28)">
+    <g id="kit-dang-study-near-fore-dang-forearm" transform="translate(54 28)">
+      <g transform="translate(0 0) scale(1.04 1.02)">
+        <path d="M-23 7C-22-8 19-9 23 5C29 35 35 67 33 93Q30 106 0 108Q-33 108-34 93C-34 62-29 31-23 7Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+        <path d="M18 3Q26 37 24 79Q4 73-31 88L-32 95Q-25 107 1 106Q28 104 31 93Q32 58 22 5Z" fill="#765F59"/>
+        <path d="M-26 55Q-24 6-13 5L-17 39Q-22 57-26 55Z" fill="#C3ABA0"/>
+      </g>
+      <g transform="translate(0 0) scale(1.04 1.02)">
+        <ellipse cx="0" cy="94" rx="31" ry="11" fill="#765F59" stroke="#292727" stroke-width="4"/>
+        <ellipse cx="0" cy="99" rx="20" ry="11" fill="#595552" stroke="#292727" stroke-width="4"/>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-held" transform="translate(151.14688 1014.08719) rotate(0) scale(0.84 0.84) translate(-116 -37)">
+    <g id="kit-dang-study-held-common-bell" transform="translate(116 37)">
+      <g id="kit-dang-study-held-common-bell-kettlebell" transform="translate(0 0)">
+        <path d="M-46 108C-53 73-90 38-71 10C-58-10 58-10 71 10C90 38 53 73 46 108" fill="none" stroke="#292727" stroke-width="31"/>
+        <path d="M-46 108C-53 73-90 38-71 10C-58-10 58-10 71 10C90 38 53 73 46 108" fill="none" stroke="#414342" stroke-width="15"/>
+        <path d="M-72 32Q-79 6-47 3L14 2" fill="none" stroke="#697575" stroke-width="6"/>
+        <path d="M-46 94C-94 109-113 176-57 216H57C111 179 92 108 46 94Q4 83-46 94Z" fill="#345E5A" stroke="#292727" stroke-width="8"/>
+        <path d="M-74 129Q-53 90-5 96Q52 84 70 138Q85 181 18 198Q-61 210-78 166Q-82 149-74 129Z" fill="#548982"/>
+        <path d="M-70 162Q-72 119-27 106Q-56 126-55 157Z" fill="#91B4AA"/>
+        <path d="M-51 215H51" fill="none" stroke="#292727" stroke-width="17"/>
+        <path d="M-44 96Q-4 85 44 96" fill="none" stroke="#414342" stroke-width="13"/>
+        <g id="kit-dang-study-held-common-bell-cast-mark" transform="translate(0 153) rotate(-21)">
+          <path d="M-20 -9V9M0 -17V17M20 -8V10" fill="none" stroke="#345E5A" stroke-width="10"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-near-hand" transform="translate(178.14688 919.08719) rotate(44.60486) scale(1 1) translate(-80 -74)">
+    <g id="kit-dang-study-near-hand-dang-hand-grip" transform="translate(80 74)">
+      <g id="kit-dang-study-near-hand-dang-hand-grip-hand" transform="translate(0 0) scale(0.93 0.93)">
+        <path d="M-24-20Q-13-38 11-32Q25-31 27-20Q42-15 39 6Q41 26 25 30Q17 40 0 35Q-12 39-25 30Q-41 26-40 1Q-40-14-24-20Z" fill="#D2C7BB" stroke="#292727" stroke-width="8.15"/>
+        <path d="M-36 2Q-32 24-15 20Q2 28 13 23Q31 26 37 9Q37 26 24 28Q18 36 0 32Q-12 36-26 27Q-38 24-36 2Z" fill="#A79B91"/>
+        <path d="M-26 29Q-31 18-27 11M-5 35Q-12 26-9 15M18 33Q13 29 14 15" fill="none" stroke="#292727" stroke-width="4"/>
+        <path d="M-29-21Q-17-17-9-11Q5-2-4 7Q-10 12-20 6L-31 0" fill="#D2C7BB" stroke="#292727" stroke-width="4.3"/>
+        <g transform="translate(11 -18) rotate(23)">
+          <ellipse cx="0" cy="0" rx="12" ry="4" fill="#C3ABA0"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g id="kit-dang-study-head" transform="translate(696 280) rotate(2) scale(1 1) translate(-216 -244)">
+    <g id="kit-dang-study-head-dang-face-smile" transform="translate(216 244)">
+      <g id="kit-dang-study-head-dang-face-smile-gaze" transform="translate(0 0) rotate(6)">
+        <g id="kit-dang-study-head-dang-face-smile-head" transform="translate(0 0)">
+          <g id="kit-dang-study-head-dang-face-smile-top-lever" transform="translate(0 -124)">
+            <path d="M-8 2L-8-30L7-31L9 2Z" fill="#504A45" stroke="#292727" stroke-width="8.15"/>
+            <ellipse cx="0" cy="3" rx="22" ry="7" fill="#595552" stroke="#292727" stroke-width="8.15"/>
+            <g id="kit-dang-study-head-dang-face-smile-signal" transform="translate(-1 -30) rotate(-26)">
+              <path d="M10-13C31-11 59-19 73-19C95-19 98 14 76 15Q44 13 15 14C-9 25-23 12-19-5Q-13-24 10-13Z" fill="#CCBFB1" stroke="#292727" stroke-width="8.15"/>
+              <path d="M-17 5C-3 23 6 9 18 9Q45 10 75 8Q83 8 87-3Q90 15 72 13Q45 11 15 12C0 22-14 16-17 5" fill="#A99A8D"/>
+              <ellipse cx="-2" cy="1" rx="7.2" ry="7.2" fill="#E2D7CB" stroke="#292727" stroke-width="4"/>
+            </g>
+          </g>
+          <g id="kit-dang-study-head-dang-face-smile-lining" transform="translate(0 0)">
+            <path d="M-163 40C-159-19 162-28 163 40C163 99-163 99-163 40Z" fill="#765F59" stroke="#292727" stroke-width="8.15"/>
+            <path d="M-154 51C-112 0 110-12 157 48C165-18-149-27-154 51" fill="#504A45"/>
+          </g>
+          <g id="kit-dang-study-head-dang-face-smile-chin-shell" transform="translate(0 0)">
+            <path d="M-107-18C-127 4-126 59-98 78C-68 98 29 101 77 86C119 72 131 19 101-19Z" fill="#DED5CA" stroke="#292727" stroke-width="8.15"/>
+            <path d="M-117 25Q-102 90-16 88Q57 95 96 73C83 93 3 101-74 86Q-115 75-117 25Z" fill="#A99A8D"/>
+            <g id="kit-dang-study-head-dang-face-smile-cheek">
+              <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94C-78 89-95 51-72-14Z" fill="#CCBFB1"/>
+              <path d="M-14 94C-78 89-95 51-72-14" fill="none" stroke="#292727" stroke-width="4"/>
+              <path d="M-107-18C-127 4-126 59-98 78Q-76 93-14 94" fill="none" stroke="#292727" stroke-width="4"/>
+            </g>
+            <path d="M-119 32Q-81 2 3 2Q90 0 119 29L112-18H-106Z" fill="#A99A8D"/>
+            <g id="kit-dang-study-head-dang-face-smile-features" transform="translate(23 43)">
+              <path d="M-54 5q12-25 26 0" fill="none" stroke="#201F1F" stroke-width="9.5"/>
+              <path d="M28 5q12-25 26 0" fill="none" stroke="#201F1F" stroke-width="9.5"/>
+            </g>
+          </g>
+          <g id="kit-dang-study-head-dang-face-smile-crown" transform="translate(0 0)">
+            <path d="M-163 41C-166 13-136 7-119-51C-87-146 70-147 116-54C142-2 167 13 163 41C119 -32-116 -33-163 41Z" fill="#A48A80" stroke="#292727" stroke-width="8.15"/>
+            <path d="M-149 20Q-130-3-116-43Q-95-114-11-119Q-83-109-102-51Q-112-13-149 20" fill="#90766E"/>
+            <g transform="translate(-51 -84) rotate(-36)">
+              <ellipse cx="0" cy="0" rx="28" ry="8.8" fill="#C3ABA0"/>
+            </g>
+            <path d="M-98-18Q-91-90-27-115" fill="none" stroke="#765F59" stroke-width="4"/>
+            <g transform="translate(-104 -25) rotate(29)">
+              <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="4"/>
+            </g>
+            <g transform="translate(104 -25) rotate(-35)">
+              <ellipse cx="0" cy="0" rx="6.14" ry="8.3" fill="#CCBFB1" stroke="#292727" stroke-width="4"/>
+            </g>
+            <path d="M160 35C117 -38-115 -38-159 35" fill="none" stroke="#765F59" stroke-width="4"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
