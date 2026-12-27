@@ -17,7 +17,7 @@ Machines and cable stations use the equipment photo. Standalone actions use thei
 
 Each ordinary machine has one permanent default action identified by `default_action_id`. Named alternatives have their own IDs, notes and primary muscles. Archiving an alternative removes it from future selection while preserving the record, legacy media and history. The default action can only be removed with the machine. Equipment opened from [健身房](gyms.md) is read-only.
 
-Returning to 动作库 restores scroll position, query and filters. Follow the [shared dock and sheet layout](engineering-agreement.md#layout-ownership). 备份与恢复 and 抹掉全部数据 live in 更多. Filters never limit a complete export.
+Returning via the 动作 tab to 动作库 restores scroll position, query and filters. Follow the [shared dock and sheet layout](engineering-agreement.md#layout-ownership). 备份与恢复 and 抹掉全部数据 live in 更多. Filters never limit a complete export.
 
 [Filter active uses](../app/query.js) by primary muscle before grouping them. A Pec Deck with 夹胸 and 反向飞鸟 appears once, under its first matching part. Filtering by 肩 shows only 反向飞鸟 in the row. Details still show both uses. The library counts rows, while the workout picker selects individual uses.
 

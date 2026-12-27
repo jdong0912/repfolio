@@ -49,7 +49,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await panel(p).getByRole('textbox').fill('抹掉全部数据');
     await tap(panel(p), '抹掉全部数据');
     await saved(p);
-    await tap(p, '动作库');
+    await tap(p.locator('nav'), '动作');
   };
   const restore = async (p, bytes) => {
     await openBackup(p);
@@ -218,7 +218,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await openBackup(p);
     assert.equal(await input(p, '导入 ZIP').isEnabled(), true);
     await close(p);
-    await tap(p, '动作库');
+    await tap(p.locator('nav'), '动作');
     await create(p);
     await p.locator('#rows .row').filter({has: p.getByText('Cable Station', {exact:true})}).tap();
     await expectGroups(p, 21);
@@ -230,7 +230,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
     await openBackup(p);
     assert.equal(await input(p, '导入 ZIP').isEnabled(), false);
     await close(p);
-    await tap(p, '动作库');
+    await tap(p.locator('nav'), '动作');
 
     await create(p, { brand: 'A', photo: true });
     await addType(p);

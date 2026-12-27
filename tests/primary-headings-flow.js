@@ -64,7 +64,7 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       // A resize clears the chart preview. Finish it before the next gesture.
       const settleResize=()=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       const tabIds=['records','plans','library','gyms','hiit','journey','more'];
-      const labels=['训练','计划','动作库','健身房','HIIT','历程','更多'];
+      const labels=['训练','计划','动作','健身房','HIIT','历程','更多'];
       let minimumWidth=44;
       const checkDock=async current=>{
         const dock=p.locator('nav > :visible');

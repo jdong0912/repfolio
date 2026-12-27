@@ -179,7 +179,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await click(editor(), '取消');
     await saved(page);
     await breakPrimaryOnReload(page);
-    await click(page, '动作库');
+    await click(page.locator('nav'), '动作');
     await page.waitForSelector('#search:enabled');
     assert.equal(await page.locator('iframe').count(), 0);
     assert.equal(await rows().getByText('未知确认不重复', { exact: true }).count(), 1);
@@ -196,7 +196,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await click(page.getByRole('dialog',{name:'确认抹掉全部数据',exact:true}),'抹掉全部数据');
     await saved(page);
     await page.reload();
-    await click(page, '动作库');
+    await click(page.locator('nav'), '动作');
     await page.waitForSelector('#search:enabled');
     assert.equal(await rows().count(),1);
     await rows().getByText(genericCableStation.name, { exact: true }).waitFor();
@@ -221,7 +221,7 @@ export async function storageRecoveryFlow({ browser, options, open, openBackup, 
     await openBackup(clean);
     assert.equal(await clean.getByLabel('导入 ZIP',{exact:true}).isEnabled(),true);
     await click(clean,'关闭');
-    await click(clean,'动作库');
+    await click(clean.locator('nav'),'动作');
     await installFaults(clean);
     await mode(clean,'recover');
     await clean.locator('#add').click();
