@@ -48,7 +48,7 @@ b.arm(b.far, [248, 443], grip, {
 
 - `axis` 从画面向右起，顺时针为正。正端朝向镜头。`depth` 是轴在景深方向的分量，常用 0.22 到 0.79。投影长度按 `√(1 − depth²)` 缩短，端面随之变宽。侧面要留出手套，朝向镜头的端面可适当遮挡手指。
 - `palm` 控制掌侧指节，`thumb` 取 1 或 −1 指定拇指端。屈臂时先看握杆方向，再看腕和肘。两手握同一根杠时用两个 `grip` 定位前臂，画完杠身再各画一次 `glove`。曲杆须沿斜段转动手掌。
-- 铸铁使用暗青色 `#345E5A` 和灰绿 `#548982`，握杆为 `#A8B1AE`，软垫为 `#577B78`。沙包用 `#CAA26E` 与 `#A07250` 区分布面和侧片。暖炭黑轮廓、上缘高光、下缘投影沿用角色规范。
+- 铸铁使用暗青色 `#345E5A` 和灰绿 `#548982`，握杆为 `#A8B1AE`，软垫为 `#577B78`。沙包用鼠尾草绿 `#8DA59B` 与深灰绿 `#526C67` 区分布面和侧片，竖向织带用 `#393F3F`。暖炭黑轮廓、上缘高光、下缘投影沿用角色规范。
 - 1000 方形画布映射到 48 CSS px。先等比缩放，再平移。边角净距按圆角半径 312.5 个单位计算，尽量保留 20 单位。检查手腕与脸、上臂与凳背、铃片与膝盖之间的空隙。对照板先用 48 px 盲看，再用 144 px 检查关节。
 
 ## 图鉴
@@ -69,8 +69,8 @@ b.arm(b.far, [248, 443], grip, {
 
 | 48 px | 母版与稳定键 | 需要看清的结构 |
 | :---: | --- | --- |
-| <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-shoulder-press.svg" alt="哑铃推肩"> | 哑铃推肩<br>`dumbbell-shoulder-press` | 站姿，双肘外展，掌心向前。两根握杆横排在头部两侧上方。 |
-| <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-neutral-shoulder-press.svg" alt="哑铃对握推肩"> | 哑铃对握推肩<br>`dumbbell-neutral-shoulder-press` | 坐姿，前臂向前收，掌心相对。两只近端六角面朝前，背垫接住躯干。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-shoulder-press.svg" alt="哑铃推肩"> | 哑铃推肩<br>`dumbbell-shoulder-press` | 坐姿略朝左，双脚落地，双肘外展，掌心向前。两根握杆横排在头部两侧上方。 |
+| <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-neutral-shoulder-press.svg" alt="哑铃对握推肩"> | 哑铃对握推肩<br>`dumbbell-neutral-shoulder-press` | 坐姿略朝右，前臂向前收，掌心相对。两只近端六角面朝前，背垫接住躯干。 |
 | <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-lateral-raise.svg" alt="哑铃侧平举"> | 哑铃侧平举<br>`dumbbell-lateral-raise` | 从正面看，肘略高于手腕，双臂向左右展开。两条弧线在身体外侧。 |
 | <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-front-raise.svg" alt="哑铃前平举"> | 哑铃前平举<br>`dumbbell-front-raise` | 从斜侧看，双臂朝视线方向伸出，前后错开，手套和铃片不相连。 |
 | <img width="48" height="48" src="../../art/hiit/kou/hiit-dumbbell-single-arm-triceps-extension.svg" alt="哑铃单臂过头臂屈伸"> | 哑铃单臂过头臂屈伸<br>`dumbbell-single-arm-triceps-extension` | 一只哑铃落在脑后，上臂贴近头侧，肘高于头壳。另一手扶上臂。 |

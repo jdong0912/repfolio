@@ -73,19 +73,42 @@ function front(st) {
   flick('M472 643Q564 598 600 514Q609 499 615 514Q580 605 472 643', true);
 }
 
+// Seated overhead press seen from just left of centre. The elbows open
+// laterally, keeping both shafts readable against the neutral end-on view.
 function shoulder(st) {
-  const { flick } = props(st);
-  const b = standing(
-    st,
-    { headAt: [400, 145], angle: 3, face: { turn: 'front', wide: 0.94, mood: 'smile' } },
-    [279, 521],
-  );
-  arm(st, b, true, [642, 164], [640, -14], -4, { size: 0.93, depth: 0.34 });
+  const { flick, shade } = props(st);
+  const b = actor(st, {
+    top: [423, 282],
+    headAt: [407, 148],
+    side: -1,
+    angle: 4,
+    lean: 5,
+    spread: 0.95,
+    hipSpread: 0.81,
+    face: { turn: 'chase', wide: 0.91, mood: 'smile' },
+  });
+  shade(497, 739, 164, 12);
+  shade(108, 711, 92);
+  shade(238, 781, 102);
+  const { pad, foot, pin } = platform(st);
+  const { rail } = iron(st);
+  b.leg(b.hipF, [137, 480], [116, 711, 0, -1], { back: true });
+  rail([524, 709], [437, 556], 56);
+  rail([420, 714], [550, 714], 51);
+  foot(421, 742, 0.88);
+  foot(552, 742, 0.91);
+  rail([319, 578], [509, 578], 37);
+  rail([520, 564], [573, 341], 44);
+  pad(584, 313, 198, 101, 68);
+  pad(278, 512, 268, 0, 54);
+  pin(474, 581, 17);
+  b.leg(b.hipN, [251, 538], [240, 779, 0, -1]);
+  arm(st, b, true, [164, 165], [170, -13], 1, { thumb: 1, size: 0.94, depth: 0.24 });
   b.chest();
   b.head();
-  arm(st, b, false, [158, 164], [160, -14], 4, { size: 0.93, depth: 0.34 });
+  arm(st, b, false, [668, 183], [659, -1], 4, { thumb: -1, size: 1, depth: 0.33 });
   for (const s of [-1, 1])
-    st.group('press', st.at(400, 62, 0, s, 1), () => {
+    st.group('press', st.at(412, 70 + s * 10, 0, s, 1), () => {
       flick('M304 146Q292 92 300 33Q306 14 314 32Q306 100 304 146');
       flick('M330 109Q321 48 328 19Q333 9 338 20Q332 62 330 109', true);
     });

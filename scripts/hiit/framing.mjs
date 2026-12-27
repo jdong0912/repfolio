@@ -22,7 +22,7 @@ export const framing = {
   'dumbbell-incline-press': { kou: [87, 171, 0.91] },
   'dumbbell-low-incline-press': { kou: [69, 101, 0.94] },
   'dumbbell-neutral-bench-press': { kou: [69, 93, 0.94] },
-  'dumbbell-shoulder-press': { kou: [70, 159, 1.08] },
+  'dumbbell-shoulder-press': { kou: [102, 147, 1.02] },
   'dumbbell-neutral-shoulder-press': { kou: [133, 190, 0.98] },
   'dumbbell-lateral-raise': { kou: [32, 60, 1.17] },
   'dumbbell-front-raise': { kou: [57, 87, 1.09] },
