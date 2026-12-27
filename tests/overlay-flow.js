@@ -154,7 +154,7 @@ export async function overlayFlow({ browser, options, open, openBackup, saved, p
       const prev = await jump.getAttribute('aria-label');
       await jump.tap(); await modal.getByLabel('月份').selectOption('3');
       await tapOutside(); await count(0); assert.equal(await jump.getAttribute('aria-label'), prev);
-      await btn('新建训练').tap(); await btn('动作库').tap();
+      await btn('新建训练').tap(); await btn('动作', p.locator('nav')).tap();
       await btn('力量训练').waitFor({state:'hidden'});
       assert(await jump.isVisible(), 'dismiss must not navigate to the covered tab');
       await btn('新建训练').tap(); await btn('力量训练').tap();

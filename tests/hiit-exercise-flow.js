@@ -78,7 +78,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await p.locator('#hiit-rows').isVisible(),false);
     assert.equal(await p.locator('#hiit-current').isVisible(),true);
     assert.equal(await p.locator('#content').evaluate(node=>node.scrollTop),0);
-    await btn(p,'动作库').tap();await btn(p,'HIIT').tap();
+    await btn(p.locator('nav'),'动作').tap();await btn(p,'HIIT').tap();
     assert.equal(await wodTab.getAttribute('aria-pressed'),'true','revisiting HIIT retains current mode');
     await exercisesTab.tap();
     assert.equal(await exercisesTab.getAttribute('aria-pressed'),'true');

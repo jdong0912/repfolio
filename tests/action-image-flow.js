@@ -156,7 +156,7 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
         const restored=await open(fresh);
         await openBackup(restored); await pick(restored,imported);
         await tap(panel(restored),'确认导入'); await saved(restored);
-        if(await restored.locator('#open-library').isVisible()) await tap(restored,'动作库');
+        if(await restored.locator('#open-library').isVisible()) await tap(restored.locator('nav'),'动作');
         await openRow(restored,stationName);
         await noUseArtwork(panel(restored));
         await tap(use(restored,'测试共享绳索动作'),'编辑动作');

@@ -135,12 +135,12 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
       await btn(p,'计划').tap();
       await resume(name).waitFor();
       assert.equal(await p.locator('nav [aria-current="page"]:visible').innerText(),'计划');
-      assert.deepEqual(await p.locator('nav > :visible').allTextContents(),['训练','计划','动作库','健身房','HIIT','历程','更多']);
+      assert.deepEqual(await p.locator('nav > :visible').allTextContents(),['训练','计划','动作','健身房','HIIT','历程','更多']);
       await btn(p,'HIIT').tap();
       await resume(name).waitFor();
       assert.equal(await p.locator('nav [aria-current="page"]:visible').innerText(),'HIIT');
       assert.equal(await miniTime.textContent(),'52:03');
-      await btn(p,'动作库').tap();
+      await btn(p.locator('nav'),'动作').tap();
       await resume(name).waitFor();
       const libraryTime=new Date(stamp.getTime()+17000);
       await p.clock.setFixedTime(libraryTime);

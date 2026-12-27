@@ -31,7 +31,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
     await pick(p, Buffer.from(await (await pack(source)).arrayBuffer()));
     await exact(p, '确认导入').tap();
     await saved(p);
-    if (!(await library.isVisible())) await exact(p, '动作库').tap();
+    if (!(await library.isVisible())) await exact(p.locator('nav'), '动作').tap();
 
     const headings = () => library.locator('.catalog-group-heading').evaluateAll(nodes => nodes.map(n=>n.firstChild.textContent));
     const counts = () => library.locator('.catalog-group-count').allTextContents().then(values=>values.map(Number));

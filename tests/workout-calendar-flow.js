@@ -109,11 +109,11 @@ export async function workoutCalendarFlow({
       await btn(p, '确认导入').click();
       await saved(p);
       const tabLabels = () => p.locator('.dock nav > :not([hidden])').allTextContents();
-      assert.deepEqual(await tabLabels(), ['训练', '计划', '动作库', '健身房', 'HIIT', '历程', '更多']);
+      assert.deepEqual(await tabLabels(), ['训练', '计划', '动作', '健身房', 'HIIT', '历程', '更多']);
       assert.equal(await p.locator('#library-current').isVisible(), true, 'successful import explicitly returns to the library');
       await btn(p, '训练').tap();
       await p.getByRole('heading', { name: '训练', exact: true }).waitFor();
-      assert.deepEqual(await tabLabels(), ['训练', '计划', '动作库', '健身房', 'HIIT', '历程', '更多']);
+      assert.deepEqual(await tabLabels(), ['训练', '计划', '动作', '健身房', 'HIIT', '历程', '更多']);
       assert.equal(await p.locator('#records-current').isVisible(), true);
       // The month artwork and decorative discs must leave the full
       // button hittable, including the space beyond the painted edge.

@@ -194,7 +194,7 @@ export async function horizontalFitFlow({ browser, options, open, openBackup, pi
       await click(p, '添加健身房');
       await fit(p, width + ' gym editor', 'dialog[open] .body', '.field, .field input');
       await click(p, '取消');
-      await click(p, '动作库');
+      await click(p.locator('nav'), '动作');
       if (width === 320 || width === 393) {
         await fit(p, width + ' action library long row', '#library-view', '.row, .caption, .title');
         await p.locator('#filters').getByRole('button', { name: '品牌', exact: true }).click();
