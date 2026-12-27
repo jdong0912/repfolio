@@ -6,7 +6,7 @@ import { pack, unpack } from '../app/archive.js';
 import { canImport, empty, references, remove, validate } from '../app/model.js';
 import { query } from '../app/query.js';
 import {
-  workoutAction, workoutDisplayImage, workoutHistory, catalogHistory, workoutNotes, workoutNoteFields, saveWorkoutNote, createWorkout, createWorkoutSet, elapsedWorkout,
+  workoutAction, workoutDisplayImage, workoutDisplayIllustrationKey, workoutHistory, catalogHistory, workoutNotes, workoutNoteFields, saveWorkoutNote, createWorkout, createWorkoutSet, elapsedWorkout,
   toggleWorkoutTimer, validWorkoutDate, workoutOrder, switchDraftSetUnit,
 } from '../app/workout-model.js';
 
@@ -154,7 +154,10 @@ test('workout history filters by edited date, then same-day creation, with no fu
 test('catalog deletion retains historical labels and attached media including a workout-only library', async () => {
   const { data, media, movement } = scenario();
   const e = movement('e0', '正握');
+  data.actions.find(a => a.id === 'a2').illustration_key = 'box-jump';
   const body = movement('a2', '俯卧撑');
+  // The archived illustration survives catalog deletion and backup.
+  assert.equal(body.illustration_key, 'box-jump');
   e.sets.push(filled(e, 0, 6));
   body.sets.push(filled(body, null, 7));
   data.workouts.push(build('2026-12-01', [e, body]));
@@ -178,7 +181,9 @@ test('catalog deletion retains historical labels and attached media including a 
   assert.deepEqual(restored.data.workouts, data.workouts);
   assert.equal(restored.manifest.counts.workouts, 1);
   assert.equal(restored.data.workouts[0].actions[0].name, 'Test 推胸');
+  assert.equal(workoutDisplayIllustrationKey(restored.data, restored.data.workouts[0].actions[1]), 'box-jump');
   assert(restored.media.has('media/x.png'));
+  assert.deepEqual(Object.keys(files).filter(path => path.startsWith('media/')), ['media/x.png']);
   await assert.rejects(pack({ data, media, manifest: { kind: 'seed' } }), /训练记录/);
 });
 
@@ -305,4 +310,46 @@ test('quick notes write only to live stable owners, never a detached or similarl
   assert.deepEqual(workoutNoteFields(data,station).map(x=>[x.value,x.editable]),[['高度 4',false],['通用',false]]);
   for (const key of ['station','shared']) assert.throws(()=>saveWorkoutNote(data,station,key,'','误建'),/不存在/);
   assert.deepEqual(data,before);
+});
+
+
+test('standalone workout illustrations are optional immutable snapshots; legacy fallback resolves exact live IDs only', () => {
+  const { data, movement } = scenario();
+  const action = data.actions.find(a => a.id === 'a2');
+  action.illustration_key = 'box-jump';
+  action.image = 'media/standalone.png';
+  const recorded = workoutAction(query(data).find(row => row.directAction), action);
+  const legacy = { ...recorded };
+  delete legacy.illustration_key;
+  const before = structuredClone(legacy);
+  assert.equal(recorded.illustration_key, 'box-jump');
+  assert.equal(recorded.image, action.image);
+  assert.equal(workoutDisplayIllustrationKey(data, legacy), 'box-jump');
+  action.illustration_key = 'weighted-lunge';
+  action.image = 'media/other.png';
+  assert.equal(workoutDisplayImage(data, legacy), 'media/standalone.png');
+  assert.equal(workoutDisplayImage(data, recorded), 'media/standalone.png');
+  assert.equal(workoutDisplayIllustrationKey(data, recorded), 'box-jump');
+  assert.equal(workoutDisplayIllustrationKey(data, legacy), 'weighted-lunge');
+  assert.deepEqual(legacy, before);
+  const explicitDefault = { ...recorded, illustration_key: null };
+  assert.equal(workoutDisplayIllustrationKey(data, explicitDefault), null);
+  assert.equal(workoutDisplayIllustrationKey(data, { ...recorded, illustration_key: 'future-key' }), 'future-key');
+  assert.equal(workoutDisplayIllustrationKey(data, { ...legacy, action_id: 'missing' }), null);
+  assert.equal(workoutDisplayIllustrationKey(data, { ...legacy, type: 'dumbbell' }), null);
+  assert.equal(workoutDisplayIllustrationKey(data, { ...legacy, kind: 'historical_orphan' }), null);
+  action.archived = true;
+  assert.equal(workoutDisplayIllustrationKey(data, legacy), null);
+  assert.equal(workoutDisplayIllustrationKey(data, recorded), 'box-jump');
+  action.archived = false;
+  delete action.illustration_key;
+  const noArt = workoutAction(query(data).find(row => row.directAction), action);
+  assert.equal(noArt.illustration_key, null);
+  assert.equal(workoutDisplayIllustrationKey(data, noArt), null);
+  // Non-standalone entries never read bindings, including unexpected fields
+  // originating in a newer app/export.
+  const machine = { ...movement('e0','正握'), illustration_key: 'box-jump' };
+  const cable = { ...movement('e1','面拉'), illustration_key: 'box-jump' };
+  assert.equal(workoutDisplayIllustrationKey(data,machine), null);
+  assert.equal(workoutDisplayIllustrationKey(data,cable), null);
 });

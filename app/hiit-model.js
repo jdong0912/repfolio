@@ -1,3 +1,5 @@
+import { boundIllustration, applyIllustrationBinding } from './illustration-registry.js';
+
 // HIIT identities, icon identifiers and personal photos are independent of
 // strength catalog actions and of one another. Keep preset IDs permanent.
 const presetRevision = 2;
@@ -57,14 +59,10 @@ export function filteredExercises(data, query = '') {
       compare(normalized(a.name), normalized(b.name)) || compare(a.id, b.id));
 }
 
-// Registry of trusted bundled assets, keyed separately from the editable name
-// and stable exercise identity. Future icons can be added without migrating
-// personal rows. Unknown keys (for example from newer apps) retain the fallback.
-const iconAssets = Object.freeze(Object.fromEntries(
-  presets.map(({ icon_key }) => [icon_key, `/hiit-${icon_key}.svg`])
-));
-export const exerciseIcon = row => Object.hasOwn(iconAssets, row.icon_key)
-  ? iconAssets[row.icon_key] : '/icon-hiit.svg';
+// icon_key is historical HIIT preset identity; illustration_key is an explicit
+// current binding shared with standalone strength actions. Never change the
+// original icon_key just to change what is displayed.
+export const exerciseIcon = row => boundIllustration(row, row.icon_key) ?? '/icon-hiit.svg';
 
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(value)
   && value.trim() === value;
@@ -96,7 +94,7 @@ function materialize(data) {
   return data.hiit_exercises;
 }
 
-export function saveExercise(data, { id, name, icon_key, image }) {
+export function saveExercise(data, { id, name, icon_key, image, illustration_key }) {
   if (!validId(id)) throw new Error('HIIT 动作格式无效');
   if (typeof name !== 'string' || !validName(name.trim())) throw new Error('请填写动作名称（最多 160 字符）');
   const previous = hiitExercises(data).find(row => row.id === id);
@@ -105,6 +103,7 @@ export function saveExercise(data, { id, name, icon_key, image }) {
     icon_key: icon_key === undefined ? previous?.icon_key ?? 'default' : icon_key,
     image: image === undefined ? previous?.image ?? null : image,
   };
+  applyIllustrationBinding(row, illustration_key);
   validateHiitExercises([row]);
   const rows = materialize(data);
   const index = rows.findIndex(entry => entry.id === id);

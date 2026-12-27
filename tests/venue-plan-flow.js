@@ -40,7 +40,7 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
   source.data.gym_equipment.push({equipment_id:'e2',gym_id:'g2'});
   source.data.equipment.push({id:'cs',type:'cable',name:'Cable Station',brand:'合成'});
   source.data.gym_equipment.push({equipment_id:'cs',gym_id:'g'});
-  source.data.actions.push({id:'solo',name:'俯卧撑',type:'other',equipment_id:null,muscle_tags:['chest']});
+  source.data.actions.push({id:'solo',name:'俯卧撑',type:'other',equipment_id:null,muscle_tags:['chest'],illustration_key:'burpee-broad-jump'});
   source.data.training_ideas=[{id:'idea',name:'既有思路',days:[{id:'day',name:'既有日',items:[]}],future:'keep'}];
   source.data.workouts=[{id:'prior-workout',name:'既有训练',date:'2026-01-01',created_at:1,gym_id:'g',gym_name:'测试馆',elapsed_ms:1000,running_since:null,actions:[{id:'entry',equipment_id:'e0',action_id:'a0',cable_definition_id:null,type:'equipment',name:'A 测试器械0',use:'正握',image:'media/sample.png',unit:'kg',sets:[{id:'set',weight:60,reps:8,unit:'kg',warmup:false,done:true}]}]}];
   source.data.cardio=[{id:'prior-cardio',type:'hiit',date:'2026-01-01',created_at:2,duration_s:1800}];
@@ -283,7 +283,11 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.deepEqual(changed.candidates[0],first);assert.equal(changed.candidates[1].equipment_id,'cs');
     assert(changed.candidates[1].cable_definition_id);
     await tap('＋ 添加训练项',screen());await choose('e1',['正握']);
-    await panel().locator('.row[data-equipment-id=""]').filter({hasText:'俯卧撑'}).tap();
+    const solo=panel().locator('.row[data-equipment-id=""]').filter({hasText:'俯卧撑'});
+    const soloArtwork=solo.locator('img.catalog-illustration');
+    assert.equal(await soloArtwork.getAttribute('src'),'/hiit-burpee-broad-jump.svg');
+    assert(await soloArtwork.evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+    await solo.tap();
     await tap('添加 2 个候选',panel());await f('正式组').fill('2');await tap('保存',panel());await saved(page);
     let before=(await byName(longName)).items;
     assert.deepEqual(await primary(detailRows().first()),['A 测试器械0','合成 Cable Station']);
@@ -292,7 +296,10 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert(!((await cards(detailRows().last()).last().locator('.venue-candidate-copy > small').allTextContents()).includes('俯卧撑')),'standalone action name must not repeat');
     await sharedCount(detailRows().first(),2,3);await sharedCount(detailRows().last(),0,2);
     await assertPhoto(cards(detailRows().last()).first(),'media/landscape.png');await photoFit();await fit();
-    // Missing-image cable and standalone candidates render local type fallbacks, never the neighboring machine image.
+    const standalonePhoto=cards(detailRows().last()).last().locator('img.catalog-illustration');
+    assert.equal(await standalonePhoto.getAttribute('src'),'/hiit-burpee-broad-jump.svg');
+    assert(await standalonePhoto.evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+    // Missing-image cable and standalone candidates render local assets, never the neighboring machine image.
     for(const fallback of [cards(detailRows().first()).last(),cards(detailRows().last()).last()]){
       const thumb=fallback.locator('.venue-plan-photo, .thumb').first();
       assert.equal(await thumb.count(),1);

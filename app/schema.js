@@ -11,6 +11,9 @@ const photo = {
   type: ['string', 'null'],
   pattern: '^media/[A-Za-z0-9_-]{1,160}\\.(jpg|png|webp)$',
 };
+// Forward extensions are retained even if this reader cannot display them.
+// UI writes are restricted to vetted string keys in the bundled registry.
+const illustrationBinding = { description: 'Optional registered illustration key; missing means default; unknown values are retained and displayed using the default. Personal image takes priority.' };
 const table = (required, properties, extra) => ({
   type: 'array',
   items: { type: 'object', required, properties, ...extra },
@@ -25,7 +28,7 @@ const catalogWorkoutEntries = table(['id', 'equipment_id', 'action_id', 'cable_d
   equipment_id: { anyOf: [id, { type: 'null' }] },
   action_id: { anyOf: [id, { type: 'null' }] },
   cable_definition_id: { anyOf: [id, { type: 'null' }] }, type: { enum: [...equipmentTypes, ...standaloneTypes] },
-  name: text, use: { type: 'string' }, image: photo,
+  name: text, use: { type: 'string' }, image: photo, illustration_key: illustrationBinding,
   unit: { enum: ['kg', 'lb'] },
   sets: workoutSets,
 });
@@ -92,7 +95,7 @@ export const schema = {
     }),minItems:1},
     hiit_exercise_preset_revision: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
     hiit_exercises: table(['id', 'name', 'icon_key', 'image'], {
-      id, name: { ...text, maxLength: 160 }, icon_key: id, image: photo,
+      id, name: { ...text, maxLength: 160 }, icon_key: id, image: photo, illustration_key: illustrationBinding,
     }),
     training_plans: venuePlans,
     training_ideas: table(['id','name','days'], {
@@ -131,7 +134,7 @@ export const schema = {
       muscle_tags: { type: 'array', minItems: 1, maxItems: 1, items: { enum: Object.keys(parts) } },
     }, {
       if: { properties: { equipment_id: { type: 'null' } } },
-      then: { required: ['type', 'name'], properties: { variant: false, archived: false, brand: false, model: false } },
+      then: { required: ['type', 'name'], properties: { variant: false, archived: false, brand: false, model: false, illustration_key: illustrationBinding } },
       else: { properties: { name: false, type: false } },
     }),
     gyms: table(['id', 'name'], {
@@ -177,13 +180,18 @@ gyms 为健身房，gym_equipment 关联健身房与动作库器械（含内置 
 data/catalog.json 可含 gym_order（version=1，ids 是个人排序后的场馆 ID）。
 未设置时按城市和名称排序；本字段只进入私人完整备份，不进入初始资源包。
 记录 ID 稳定且在对应表内唯一。image、cover_image 为 media/ 下原图的相对路径。
-未设图片时显示占位；动作和器械图片各自随备份保留。其余字段可包含来源资料或附加属性。
+独立动作可有 illustration_key，表示显式绑定的内置插画稳定键（不是图片路径）。
+个人 image 优先；未设照片时显示已知插画；缺失或未知 illustration_key 时显示原默认图标。
+未知值仍原样保留。器械及绳索的原图规则不变；动作和器械图片各自随备份保留。内置插画文件不写入 ZIP。
+其余字段可包含来源资料或附加属性。
 data/catalog.json 可含 cable_definitions（自建共享用法）和 cable_metadata（按定义 ID 共用的备注与图片）。
 可选 cable_station_notes 是私人器械调节备注：由 equipment_id 和 definition_id 共同标识，notes 保存原文。
 更名不改变备注归属；删除后保留原始 ID，不按同名器械或动作重新匹配。初始资源包不含此表。
 通用绳索站与预置用法均由应用提供，不是用户记录；绳索训练按站点与定义 ID 记录。
 data/catalog.json 可含私人 hiit_exercises 数组：id 为独立稳定标识，name 为名称，icon_key 为应用内置图标标识。
-image 为可空的 media/ 原图路径；自定义照片优先，无照片时用内置图标（未知 icon_key 使用默认图标）。
+image 为可空的 media/ 原图路径；自定义照片优先。
+无照片时优先显示已知 illustration_key 的内置插画，次选 icon_key（未知 icon_key 使用默认图标）。
+illustration_key 为可选独立绑定，不改变 icon_key、预设 ID 或名称；恢复默认会移除此字段并保留个人照片。
 缺失 hiit_exercises 时显示应用当前预置动作，不是私人记录。已有数组但缺失 hiit_exercise_preset_revision（或为 1）时，仅补充第 2 批新增预置动作，不恢复首批被删除的动作，保留同 ID 或规范化同名的私人动作；仅对名称、ID 及 icon_key 均与原 Wall Ball 预设一致的条目将名称改为药球投掷，保留照片及其他字段。
 首次 HIIT 编辑时保存目录及 hiit_exercise_preset_revision=2；修订号为 2 或更高的数组（包括空数组）不会重新添加此批预置动作。
 私人 HIIT 目录及预设修订号仅进入完整备份，manifest.counts.hiit_exercises 为存储数组长度。与力量动作库无关。
@@ -191,6 +199,8 @@ data/catalog.json 可含 training_plans（独立训练方案，非训练记录�
 items 为有序训练项，warmup_sets、work_sets 为非负整数，candidates 为非空平级择一候选，共用组数。
 候选 action_id、equipment_id、cable_definition_id 区分独立动作、器械用法和具体绳索站用法；name/use 为名称快照，保留已失效引用，不含媒体。
 data/catalog.json 的 workouts 是私人的训练记录。
+新独立动作快照可有 illustration_key：字符串表示当时的绑定标识，null 表示当时没有绑定。
+历史快照缺失此字段时仅可借助相同动作 ID 和类型显示现有插画，不写回历史；原始图片优先，已删动作回退默认。
 可选 calendar_color 仅属于该次力量训练：未设置时按 calendar_color_rules 列表自上而下取首个匹配，未匹配时默认蓝；blue 明确指定蓝色；violet、rose、orange、gold、aqua 分别为藤紫、玫瑰粉、杏橙、麦黄、湖青。未知值保留，显示按默认蓝处理。
 calendar_color_rules 可选，仅存于完整备份：有序的 {id, pattern, color} 列表。名称忽略首尾空白和大小写，只有 * 表示任意文本（包括空文本），有氧不应用规则。
 可选 session_day_order 以本地日期 YYYY-MM-DD 为键，值为有序训练引用数组：strength:<训练 ID> 或 cardio:<有氧 ID>。

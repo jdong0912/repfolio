@@ -35,6 +35,11 @@ const upload = async (p,path) => {
     return dialog?.ariaBusy!=='true' && dialog?.querySelector('.preview img')?.getAttribute('src')!==previous;
   },previous);
 };
+// The picker changes only the parent edit draft, not the persisted row.
+const chooseArtwork = async (p,key) => {
+  await panel(p).locator('[data-illustration-picker]').tap();
+  await panel(p).locator('[data-illustration-key="'+key+'"]').tap();
+};
 const compare = new Intl.Collator('zh-Hans-u-co-pinyin',{sensitivity:'base'}).compare;
 
 export async function hiitExerciseFlow({browser, options, open, openBackup, exportBackup, pick, saved, catalogRevision, disconnect, connect}) {
@@ -124,6 +129,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).getByLabel('动作名称',{exact:true}).fill(create);
     await panel(p).locator('input[name=hiitPhoto]').setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('bad image')});
     await panel(p).getByRole('alert').filter({hasText:'请选择 JPEG、PNG 或 WebP 图片'}).waitFor();
+    await chooseArtwork(p,'rower');
     await upload(p,'dist/icon-192.png');
     await save(p,saved);
     const createdId=await rowId(p,create);
@@ -134,6 +140,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const canceledRevision=await catalogRevision(p);
     await edit(p,create);
     await panel(p).getByLabel('动作名称',{exact:true}).fill('不应保存');
+    await chooseArtwork(p,'ski-erg');
     await upload(p,'dist/icon-512.png');
     await btn(panel(p),'取消').tap();
     await saved(p);
@@ -153,12 +160,27 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     // Existing photograph removal returns to the authored SVG and actually
     // removes both inactive uploads from the complete local backup.
     await edit(p,renamed);await btn(panel(p),'移除图片').tap();await save(p,saved);
-    await assertArtwork(p,renamed);
+    await assertArtwork(p,renamed,'/hiit-rower.svg');
+    // Rebinding while a personal image is present must retain the exact file.
+    await edit(p,renamed);await upload(p,'dist/icon-192.png');await save(p,saved);
+    await edit(p,renamed);await chooseArtwork(p,'ski-erg');await save(p,saved);
+    assert.equal(await imageWidth(row(p,renamed).locator('img')),192);
+    await edit(p,renamed);await btn(panel(p),'移除图片').tap();await save(p,saved);
+    await assertArtwork(p,renamed,'/hiit-ski-erg.svg');
 
     // Rename a preset, keep its original identity and assign persistent artwork.
     const renamedPreset='划船机（测试）';
     await edit(p,'划船机');
     await panel(p).getByLabel('动作名称',{exact:true}).fill(renamedPreset);
+    await chooseArtwork(p,'box-jump');
+    await save(p,saved);
+    await assertArtwork(p,renamedPreset,'/hiit-box-jump.svg');
+    await edit(p,renamedPreset);
+    await panel(p).locator('[data-illustration-picker]').tap();
+    await panel(p).locator('[data-illustration-reset]').tap();
+    await save(p,saved);
+    await assertArtwork(p,renamedPreset,'/hiit-rower.svg');
+    await edit(p,renamedPreset);
     await upload(p,'dist/icon-192.png');await save(p,saved);
     assert.equal(await rowId(p,renamedPreset),stableIds['划船机']);
     await edit(p,'药球投掷');
@@ -179,7 +201,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await rowId(p,renamed),createdId);
     assert.equal(await rowId(p,renamedPreset),stableIds['划船机']);
     assert.equal(await row(p,'药球投掷').count(),0);
-    await assertArtwork(p,renamed);
+    await assertArtwork(p,renamed,'/hiit-ski-erg.svg');
     assert.equal(await imageWidth(row(p,renamedPreset).locator('img')),192);
     await connect(context);
     const exported=await exportBackup(p);
@@ -187,6 +209,13 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(presetRevision,2);
     assert.deepEqual(unchanged,old.data,'HIIT leaves other catalog tables and extension fields intact');
     assert.equal(exercises.length,preset.length);
+    const bound=exercises.find(e=>e.id===createdId);
+    assert.equal(bound.icon_key,'default');
+    assert.equal(bound.illustration_key,'ski-erg');
+    assert.equal(bound.image,null);
+    const restoredPreset=exercises.find(e=>e.id===stableIds['划船机']);
+    assert.equal(restoredPreset.icon_key,'rower');
+    assert.equal(restoredPreset.illustration_key??null,null,'reset preserves the preset default without rebinding');
     const photo=exercises.find(e=>e.id===stableIds['划船机']).image;
     assert.match(photo,/^media\/.*\.png$/);
     assert.deepEqual(Buffer.from(await exported.snapshot.media.get(photo).arrayBuffer()),image1);
@@ -203,7 +232,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
       assert.equal(await rowId(q,renamed),createdId);
       assert.equal(await rowId(q,renamedPreset),stableIds['划船机']);
       assert.equal(await row(q,'药球投掷').count(),0);
-      await assertArtwork(q,renamed);
+      await assertArtwork(q,renamed,'/hiit-ski-erg.svg');
       assert.equal(await imageWidth(row(q,renamedPreset).locator('img')),192);
       const roundtrip=await exportBackup(q);
       const before=unzipSync(exported.bytes),after=unzipSync(roundtrip.bytes);

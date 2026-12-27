@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { hiitExercises } from '../../app/hiit-model.js';
+import { illustrations } from '../../app/illustration-registry.js';
 import { characters, studio } from '../../scripts/hiit/characters.mjs';
 import { framing } from '../../scripts/hiit/framing.mjs';
 import { plates, draw } from '../../scripts/hiit/library.mjs';
@@ -14,7 +14,7 @@ import { pages } from './pages.mjs';
 
 export const here = new URL('./', import.meta.url);
 export const read = (path) => readFileSync(new URL(path, here), 'utf8');
-export const roster = hiitExercises({}).map((row) => [row.icon_key, row.name]);
+export const roster = illustrations.map(({ key, name }) => [key, name]);
 export const views = ['front', 'turn', 'profile', 'back', 'think', 'greet'];
 
 // Small static vocabulary shared with the app. The editor only inserts trusted

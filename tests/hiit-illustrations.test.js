@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
+import { illustrationSource, illustrations } from '../app/illustration-registry.js';
 import { exerciseIcon, hiitExercises } from '../app/hiit-model.js';
 import { characters, studio } from '../scripts/hiit/characters.mjs';
 import { framing } from '../scripts/hiit/framing.mjs';
 import { draw, plates } from '../scripts/hiit/library.mjs';
 
 const presets = hiitExercises({});
-const keys = presets.map(row => row.icon_key).sort();
-const files = presets.map(row => exerciseIcon(row).slice(1)).sort();
+const keys = illustrations.map(({key}) => key).sort();
+const files = illustrations.map(({src}) => src.slice(1)).sort();
 const read = path => readFileSync(path, 'utf8');
 
 // Check the small vocabulary emitted by this artist's tool. Its output has
@@ -30,7 +31,14 @@ function checkDrawing(path, expected) {
   }
 }
 
-test('both HIIT editions cover the preset registry and reproduce the editable drawings', () => {
+test('existing HIIT preset artwork still resolves without needing explicit bindings', () => {
+  for (const row of presets) {
+    assert.equal(exerciseIcon(row), illustrationSource(row.icon_key));
+    assert(illustrationSource(row.icon_key));
+  }
+});
+
+test('both character editions cover the illustration registry and reproduce the editable drawings', () => {
   assert.deepEqual(Object.keys(plates).sort(), keys);
   assert.deepEqual(Object.keys(framing).sort(), keys);
   for (const character of characters) {
@@ -43,7 +51,7 @@ test('both HIIT editions cover the preset registry and reproduce the editable dr
   }
 });
 
-test('build and precache contain exactly one complete HIIT edition at the registry URLs', () => {
+test('build and precache contain exactly one complete illustration edition at the registry URLs', () => {
   const isArtwork = file => /^hiit-.*\.svg$/.test(file);
   assert.deepEqual(readdirSync('dist').filter(isArtwork).sort(), files);
   const assets = JSON.parse(read('dist/sw.js').match(/^const ASSETS = (.+);$/m)[1]);

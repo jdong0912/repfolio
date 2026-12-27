@@ -5,7 +5,7 @@ export function photoField(panel, current, existingFile, label = '图片（可�
   renderPreview = (src) => src ? image(src) : '',
   removeLabel = '移除图片',
   styled = false,
-  name,
+  name, emptyPreview, onPreview,
 } = {}) {
   const picker = input(pickerLabel);
   picker.id = 'photo-' + crypto.randomUUID();
@@ -36,11 +36,14 @@ export function photoField(panel, current, existingFile, label = '图片（可�
     },
     styled ? 'equipment-photo-remove' : 'accent'
   );
+  let displayed;
   function show(file) {
+    displayed = file;
     const src = url.get(file);
     preview.replaceChildren(styled && !src
-      ? el('span', 'equipment-photo-empty', current ? '保存后移除' : '未添加')
+      ? (emptyPreview?.() ?? el('span', 'equipment-photo-empty', current ? '保存后移除' : '未添加'))
       : renderPreview(src));
+    onPreview?.(Boolean(src));
     discard.hidden = !key;
     if (styled) choice.textContent = src ? '更换图片' : pickerLabel;
   }
@@ -68,6 +71,7 @@ export function photoField(panel, current, existingFile, label = '图片（可�
     : el('div', '', choice, preview, discard);
   return {
     control,
+    refresh: () => show(displayed),
     save(media) {
       if (replacement) media.set(key, replacement);
       return key ?? null;
