@@ -37,6 +37,7 @@ export function createHiitTimerAudio({
   let context = null, session = null, previousType = null;
   let disposed = false, unlocked = false, attempt = null, cueRun = null;
   let problem = 'idle', rebuild = false, last = null, diagnostic = '';
+  let closing = Promise.resolve(true);
   const voices = new Set();
   const visible = () => !doc || !doc.hidden;
   // Only the bounded, latest failure details in memory. Never collect a stack,
@@ -200,7 +201,21 @@ export function createHiitTimerAudio({
     const ctx = context;
     context = null;
     try { ctx?.removeEventListener?.('statechange', contextChanged); } catch {}
-    try { if (ctx && ctx.state !== 'closed') void Promise.resolve(ctx.close()).catch(() => {}); } catch {}
+    try {
+      if (ctx && ctx.state !== 'closed') {
+        const result = Promise.resolve(ctx.close()).then(()=>ctx.state === 'closed',()=>false).catch(()=>false);
+        // Normal receiver behavior remains nonblocking. Diagnostics must wait for
+        // any requested close before attempting a different native output path.
+        closing = Promise.all([closing,result]).then(flags=>flags.every(Boolean));
+      }
+    } catch { closing = Promise.resolve(false); }
+  }
+  function whenReleased() {
+    const request = closing;
+    return new Promise(resolve=>{
+      const timer = schedule(()=>resolve(false),1000);
+      request.then(released=>{unschedule(timer);resolve(released);});
+    });
   }
   function releaseAudio() {
     closeContext();
@@ -352,10 +367,11 @@ export function createHiitTimerAudio({
     releaseAudio(); diagnostic = '';
   }
   doc?.addEventListener?.('visibilitychange', visibilityChanged);
-  return {unlock,emit,audition,cancelCue,cancel,setEnabled,setVolume,dispose,
+  return {unlock,emit,audition,cancelCue,cancel,setEnabled,setVolume,dispose,whenReleased,
     get ready(){return ready();},
     get status(){return status();},
     get diagnostic(){return diagnostic;},
+    get hasContext(){return context!==null;},
     get enabled(){return on;}
   };
 }

@@ -517,3 +517,18 @@ test('native state reads and non-Error rejection cannot mask the original startu
   assert.equal(f.audio.status,'resume-failed');
   f.audio.dispose();
 });
+
+test('manual comparison wait reports native close completion, rejection and timeout without opening any context',async()=>{
+  for(const mode of ['closed','rejected','pending']) {
+    const f=fixture();await f.audio.unlock();
+    const ctx=f.ctx;
+    ctx.close=()=>mode==='rejected'?Promise.reject(Error('failed')):mode==='pending'?new Promise(()=>{}):(ctx.state='closed',Promise.resolve());
+    f.audio.setEnabled(false);
+    const waiting=f.audio.whenReleased();
+    if(mode==='pending') f.advance(1000);
+    assert.equal(await waiting,mode==='closed');
+    assert.equal(f.instances.length,1,'waiting cannot start a fresh context');
+    assert.equal(f.timers.size,0);
+    f.audio.dispose();
+  }
+});

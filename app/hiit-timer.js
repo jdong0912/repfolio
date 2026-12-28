@@ -5,6 +5,7 @@ import { gymDisplayOrder } from './gym-order.js';
 import { gymTitle } from './model.js';
 import { formatCardioTime } from './cardio-model.js';
 import { hiitHeartRateFields } from './hiit-heart-rate.js';
+import { createAudioProbe } from './hiit-audio-probe.js';
 import {
   snapshotWod, createRun, phaseDuration, phaseSeconds, phaseIdentity, referenceAt, workAfter,
   startRun, pauseRun, resumeRun, finishRun, continueCycle, sampleRun, restoredRun,
@@ -22,7 +23,7 @@ const phaseCopy = {
   'manual-rest':'循环间恢复',
 };
 const noopAudio = () => ({enabled:true,ready:false,status:'unsupported',unlock:async()=>false,emit:()=>false,
-  audition:async()=>'unsupported',cancelCue(){},cancel(){},setEnabled(){},setVolume(){},dispose(){}});
+  audition:async()=>'unsupported',cancelCue(){},cancel(){},setEnabled(){},setVolume(){},dispose(){},whenReleased:async()=>true});
 const mono = () => Math.floor(performance.now());
 // Device-only preference; it does not modify a WOD or any history. Keep
 // a validated in-memory fallback if the browser denies localStorage.
@@ -152,9 +153,15 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
     try { audio = createAudio(soundPreference); }
     catch { audio = noopAudio(); }
     let {enabled,volume} = soundPreference;
+    // The comparison is lazy and belongs only to this open timer. In particular
+    // its direct gesture must not overlap the ordinary receiver's audio graph.
+    let probe = null, probePending = false, probeRefresh = null;
+    const probeUnavailable = ()=>probePending || Boolean(probe?.busy || probe?.blocked);
+    const stopProbe = ()=>probe?.cancel();
     let cueGeneration = 0;
     const scope = new AbortController();
     const listen = {signal:scope.signal};
+    scope.signal.addEventListener('abort',()=>probe?.dispose(),{once:true});
     const {data,media} = current(), lookup = new Map(hiitExercises(data).map(ex=>[ex.id,ex]));
     const urls = photoURLs();
     const p = sheet(plan.name,'取消');
@@ -276,6 +283,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
       return {kind};
     }
     function gestureCue(payload) {
+      if (probeUnavailable()) return;
       // Unlock synchronously within the trusted click. Never delay the clock
       // on audio; emit its boundary only if asynchronous setup is still fresh.
       const g = ++cueGeneration, identity = phaseIdentity(run), status = run.status, at = mono();
@@ -290,7 +298,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
     }
     function toggleAudio() {
       if (!enabled) {
-        enabled = true; audio.setEnabled(true);
+        enabled = true; audio.setEnabled(!probeUnavailable());
         gestureCue(null);
       } else {
         enabled = false; cancelCues(); audio.setEnabled(false);
@@ -312,7 +320,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
       const enable = button(enabled?'已开启':'已关闭',()=>{
         resetAudition();
         toggleAudio(); text(enable,enabled?'已开启':'已关闭'); enable.setAttribute('aria-pressed',String(enabled));
-        level.disabled = listenTone.disabled = !enabled;
+        refreshControls();
       },'timer-sound-toggle');
       enable.setAttribute('aria-pressed',String(enabled));
       const level = input('提示音音量',Math.round(volume*100));
@@ -337,62 +345,201 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
         unsupported:'当前浏览器不支持提示音',
         cancelled:'试听已取消，请重新试听'
       };
+      const comparisons = el('section','timer-audio-compare',el('strong','','对比试听'),
+        el('p','hint','请先暂停其他音乐，依次试听同一种短音（音量 50%），标记是否听到'));
+      setHidden(comparisons,true);
+      const comparePreparation = el('p','hint'); comparePreparation.role='status';
+      const prepareComparison=button('准备对比试听',()=>void prepareComparisons(true),'timer-audio-compare-play');
+      setHidden(comparePreparation,true); setHidden(prepareComparison,true);
+      comparisons.append(comparePreparation,prepareComparison);
+      const rows = [];
+      let compareGeneration = 0, compareReady = false;
+      function refreshControls() {
+        const pending = probePending || Boolean(probe?.busy);
+        enable.disabled = pending;
+        prepareComparison.disabled = !enabled || pending || auditionPending;
+        level.disabled = !enabled || pending;
+        listenTone.disabled = !enabled || probeUnavailable() || auditionPending;
+        for (const row of rows) {
+          row.play.disabled = !enabled || probeUnavailable() || auditionPending || !compareReady;
+          row.yes.disabled = row.no.disabled = pending;
+        }
+      }
+      function clearComparisons() {
+        ++compareGeneration; compareReady=false;
+        setHidden(comparisons,true); setHidden(comparePreparation,true); setHidden(prepareComparison,true);
+        for (const row of rows) {
+          row.result = null; row.heard = null;
+          text(row.output,''); setHidden(row.output,true); setHidden(row.answers,true);
+          row.yes.setAttribute('aria-pressed','false'); row.no.setAttribute('aria-pressed','false');
+        }
+      }
+      function resultCopy(r,heard) {
+        const status = {rendered:'已完成声音处理',rejected:'启动/播放失败',timeout:'超时',
+          blocked:'无法测试',skipped:'系统不支持',unsupported:'系统不支持',cancelled:'已取消','cleanup-failed':'音频资源未释放'}[r.status] ?? '测试未完成';
+        const result = [status+' · '+r.phase,
+          r.error ? r.error.name+(r.error.message?': '+r.error.message:'') : '',
+          'Session: '+r.sessionBefore+(r.sessionBefore!==r.sessionDuring?' → '+r.sessionDuring:'')+
+            (r.sessionAfter&&r.sessionAfter!==r.sessionDuring?' → '+r.sessionAfter:''),
+          (r.contextBefore ? 'Context: '+r.contextBefore+(r.contextAfter&&r.contextAfter!==r.contextBefore?' → '+r.contextAfter:'')+' · ' : '')+
+            'Tap: '+(r.userActivation===true?'yes':r.userActivation===false?'no':'n/a'),
+          Number.isFinite(r.clockMs) ? '音频时钟 '+r.clockMs+'ms' : '',
+          r.cleanup&&r.cleanup!=='released' ? '资源 '+r.cleanup : ''].filter(Boolean);
+        if (heard!==null) result[0]+=' · '+(heard?'听到':'没听到');
+        return result.join('\n');
+      }
+      function addComparison(mode,caption) {
+        const output=el('p','hint timer-audio-compare-result');
+        output.role='status';
+        setHidden(output,true);
+        const row={output,result:null,heard:null};
+        function mark(heard) {
+          if (!row.result || probePending) return;
+          row.heard=heard;
+          row.yes.setAttribute('aria-pressed',String(heard)); row.no.setAttribute('aria-pressed',String(!heard));
+          text(output,resultCopy(row.result,heard));
+        }
+        row.yes=button('听到',()=>mark(true),'timer-audio-heard');
+        row.no=button('没听到',()=>mark(false),'timer-audio-heard');
+        row.yes.setAttribute('aria-label',caption+' · 听到');
+        row.no.setAttribute('aria-label',caption+' · 没听到');
+        row.yes.setAttribute('aria-pressed','false'); row.no.setAttribute('aria-pressed','false');
+        row.answers=el('div','timer-audio-compare-answers',row.yes,row.no);
+        setHidden(row.answers,true);
+        row.play=button(caption,async event=>{
+          if (!event.isTrusted || document.hidden || disposed || !setting.dialog.open || !enabled ||
+              probeUnavailable() || !compareReady || auditionPending || run.status==='running') return;
+          if ([...document.querySelectorAll('audio,video')].some(m=>!m.paused&&!m.ended)) {
+            setHidden(output,false); text(output,'页面内已有媒体播放，请先暂停再对比'); return;
+          }
+          probe ??= createAudioProbe();
+          // Synchronous isolation, then run the alternative native start
+          // within this same trusted event (no awaited work before play/resume).
+          audio.setEnabled(false);
+          probePending=true;
+          const ticket=++compareGeneration;
+          const current=()=>!disposed && setting.dialog.open && ticket===compareGeneration;
+          row.result=null; row.heard=null;
+          row.yes.setAttribute('aria-pressed','false'); row.no.setAttribute('aria-pressed','false');
+          setHidden(row.answers,true); setHidden(output,false); text(output,'正在试听…');
+          refreshControls();
+          try {
+            const trial=await probe.run(mode,event.isTrusted);
+            if (!current()) return;
+            row.result=trial;
+            text(output,resultCopy(trial,null));
+            setHidden(row.answers,['skipped','blocked','unsupported','cancelled'].includes(trial.status));
+          } catch {
+            if(current()) text(output,'对比试听未完成');
+          } finally {
+            probePending=false;
+            // Re-enable the original receiver without unlocking it. The next
+            // normal training/preview gesture still chooses the ordinary policy.
+            if(!disposed) audio.setEnabled(enabled && !probeUnavailable());
+            probeRefresh?.();
+          }
+        },'timer-audio-compare-play');
+        rows.push(row);
+        comparisons.append(el('div','timer-audio-compare-row',row.play,output,row.answers));
+      }
+      addComparison('osc-auto','A · Web Audio（系统默认）');
+      addComparison('osc-ambient','B · Web Audio（环境混音）');
+      addComparison('media-ambient','C · 音频文件（环境混音）');
+      function showComparisons() {
+        setHidden(comparisons,false);
+        // If the ordinary receiver still has an audio context (e.g. timeout),
+        // don't close it merely because someone used the normal preview.
+        // A separate preparation gesture is needed only in this branch.
+        if(audio.hasContext) {
+          setHidden(prepareComparison,false);
+          refreshControls();
+        } else void prepareComparisons(false);
+      }
+      async function prepareComparisons(release) {
+        if(disposed || !setting.dialog.open || probeUnavailable()) return;
+        const ticket=++compareGeneration;
+        probePending=true; compareReady=false;
+        if(release) audio.setEnabled(false);
+        setHidden(prepareComparison,true);
+        setHidden(comparePreparation,false); text(comparePreparation,'正在释放原提示音资源…');
+        refreshControls();
+        try {
+          const released=await audio.whenReleased();
+          if(disposed||!setting.dialog.open||ticket!==compareGeneration) return;
+          compareReady=released; setHidden(comparePreparation,released);
+          if(!released) text(comparePreparation,'原音频资源尚未释放，可关闭计时后重试');
+        } finally {
+          probePending=false;
+          if(release&&!disposed) audio.setEnabled(enabled && !probeUnavailable());
+          probeRefresh?.();
+        }
+      }
       function auditionFeedback(copy, diagnostic = '') {
         text(auditionStatus,copy);
         setHidden(auditionStatus,!copy);
         text(auditionDetail,diagnostic);
         setHidden(auditionDetail,!diagnostic);
       }
-      let auditionGeneration = 0;
+      let auditionGeneration = 0, auditionPending = false;
+      probeRefresh = refreshControls;
       function resetAudition() {
         ++auditionGeneration;
         cancelCues(true);
         auditionFeedback('');
-        listenTone.disabled = !enabled;
+        auditionPending=false;
+        stopProbe(); clearComparisons(); refreshControls();
       }
       // The 300ms staleness window for live timer cues does not apply to an
       // explicit audition while this sheet is open. Its own activation and
       // graph completion deadlines bound the wait.
       async function auditionTone() {
-        if (!enabled || !setting.dialog.open) return;
+        if (!enabled || !setting.dialog.open || probeUnavailable() || auditionPending) return;
         const attempt = ++cueGeneration, request = ++auditionGeneration;
         const currentSheet = ()=>!disposed && setting.dialog.open && request === auditionGeneration;
         const currentAttempt = ()=>currentSheet() &&
           !document.hidden && enabled && attempt === cueGeneration;
-        listenTone.disabled = true;
+        auditionPending=true; clearComparisons(); refreshControls();
         auditionFeedback('正在准备试听…');
         try {
           const unlocked = await audio.unlock();
           if (!currentAttempt()) return;
           if (!unlocked) {
             auditionFeedback(auditionCopy[audio.status] ?? '提示音未就绪，请重试',audio.diagnostic);
+            if (['resume-failed','resume-timeout'].includes(audio.status)) showComparisons();
             return;
           }
           auditionFeedback('正在试听…');
           const outcome = await audio.audition({kind:'work'});
-          if (currentAttempt()) auditionFeedback(auditionCopy[outcome] ?? '提示音未就绪，请重试',
-            ['render-timeout','cue-failed','session-interrupted','context-interrupted','session-policy','context-suspended'].includes(outcome) ? audio.diagnostic : '');
+          if (currentAttempt()) {
+            auditionFeedback(auditionCopy[outcome] ?? '提示音未就绪，请重试',
+              ['render-timeout','cue-failed','session-interrupted','context-interrupted','session-policy','context-suspended'].includes(outcome) ? audio.diagnostic : '');
+            if (['render-timeout','cue-failed'].includes(outcome)) showComparisons();
+          }
         } catch {
           if (currentAttempt()) auditionFeedback('提示音播放请求失败，请重试');
         } finally {
           if (currentSheet()) {
-            listenTone.disabled = !enabled;
+            auditionPending=false; refreshControls();
             if (!currentAttempt() && enabled) auditionFeedback(auditionCopy.cancelled);
             renderNotice();
           }
         }
       }
       const listenTone = button('试听提示音',auditionTone,'primary');
-      listenTone.disabled = !enabled;
+      refreshControls();
       level.oninput = () => {
         resetAudition();
         volume = level.valueAsNumber/100; audio.setVolume(volume); saveSoundPreference(enabled,volume);
         text(pct,level.value+'%'); renderAudio();
       };
       setting.body.append(el('div','timer-sound-row',el('span','','提示音'),enable),
-        el('div','timer-sound-row',level,pct),listenTone,auditionStatus,auditionDetail,
+        el('div','timer-sound-row',level,pct),listenTone,auditionStatus,auditionDetail,comparisons,
         el('p','hint','建议训练前试听。静音模式可能听不到提示音，后台音乐由系统管理'));
-      setting.dialog.addEventListener('close',()=>{resetAudition();overlayOpen=false;renderAudio();renderNotice();},{once:true});
+      if (probe?.blocked) auditionFeedback('音频对比资源尚未释放，请关闭计时后重试');
+      setting.dialog.addEventListener('close',()=>{
+        if(probeRefresh===refreshControls) probeRefresh=null;
+        resetAudition(); overlayOpen=false; renderAudio(); renderNotice();
+      },{once:true});
     }
     function renderNotice() {
       const parts = [];
@@ -542,6 +689,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
       check(true);render();
     }
     function hide() {
+      stopProbe();
       if (run.status === 'running') pause('应用离开前台，已暂停');
       else cancelCues();
     }
