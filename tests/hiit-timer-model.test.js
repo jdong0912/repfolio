@@ -4,7 +4,7 @@ import { validateCardio, maxDuration } from '../app/cardio-model.js';
 import { summarizeWod } from '../app/wod-model.js';
 import { crossedWorkHalfway, buildHiitRecord, snapshotWod, createRun, startRun, phaseDuration, phaseSeconds,
   advanceRun, pauseRun, resumeRun, phaseIdentity, referenceAt, workAfter, continueCycle,
-  finishRun, sampleRun, restoredRun, saveHiitRecord, matchingRecordedRun, hiitSessionKey, hiitSessionMeta,
+  finishRun, sampleRun, restoredRun, reopenManualRun, saveHiitRecord, matchingRecordedRun, hiitSessionKey, hiitSessionMeta,
   maxActiveMs } from '../app/hiit-timer-model.js';
 
 const workout = (overrides={}) => ({
@@ -150,4 +150,25 @@ test('each work occurrence crosses its exact midpoint once, including odd durati
   assert.equal(step(2498),false,'work boundary never replays prior midpoint');
   assert.equal(step(2500),true,'next occurrence, including a repeated exercise id, gets its own midpoint');
   assert.equal(step(2500),false);
+});
+
+test('manual result returns to exact validated paused cursor without crediting review time',()=>{
+  const fixed=workout();
+  for(const elapsed of [1000,3500,7500,12500,19500,22000]) {
+    const pause=pauseRun(advanceRun(fixed,launch(fixed),elapsed));
+    const result=finishRun(pause);
+    assert.deepEqual(reopenManualRun(fixed,restoredRun(fixed,result)),pause);
+    assert.deepEqual(advanceRun(fixed,reopenManualRun(fixed,result),60000),pause);
+    const continued=advanceRun(fixed,resumeRun(reopenManualRun(fixed,result)),125);
+    assert.deepEqual(continued,advanceRun(fixed,resumeRun(pause),125));
+  }
+  const indefinite=workout({cycles:null,cycle_rest_s:null});
+  const rest=pauseRun(advanceRun(indefinite,launch(indefinite),24500));
+  assert.equal(rest.phase.kind,'manual-rest');
+  assert.deepEqual(reopenManualRun(indefinite,finishRun(rest)),rest);
+  const terminal=advanceRun(fixed,launch(fixed),46000);
+  assert.equal(terminal.ended,'complete');
+  assert.equal(reopenManualRun(fixed,terminal),null);
+  assert.equal(reopenManualRun(indefinite,{...finishRun(rest),ended:'limit'}),null);
+  assert.equal(reopenManualRun(fixed,{...finishRun(pauseRun(ready(fixed))),phase_ms:4000,completed_actions:1}),null);
 });

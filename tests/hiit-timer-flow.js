@@ -176,6 +176,21 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await layout(p);await positionLayout(p);await capture?.(p,'stage-rest');
     await p.clock.runFor(2000);
     await countdownVisual(p,'0:03',true,true);
+    // End while running in fixed recovery, then return to exactly the paused
+    // checkpoint. A review interval never reaches the training clock.
+    await btn(timer(p),'结束').tap();
+    const preReview=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('repfolio.hiit-timer.progress.v1')));
+    await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    assert(await btn(timer(p),'返回').isVisible());
+    assert.equal(await timer(p).locator('.timer-result-time').innerText(),'0:12');
+    await p.clock.runFor(5000);
+    await btn(timer(p),'返回').tap();
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(sessionStorage.getItem('repfolio.hiit-timer.progress.v1'))),preReview);
+    await countdownVisual(p,'0:03',true);
+    assert.equal(await timer(p).getAttribute('data-timer-state'),'paused');
+    await p.clock.runFor(2000);
+    await countdownVisual(p,'0:03',true);
+    await btn(timer(p),'继续训练').tap();
     // Simulated lifecycle boundary: uses the app's actual pagehide handler.
     await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
     assert.equal(await timer(p).getAttribute('data-timer-state'),'paused');
@@ -212,6 +227,11 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await p.clock.runFor(21000);
     await p.waitForFunction(()=>document.querySelector('dialog.hiit-timer[open]')?.dataset.timerState==='finished');
     assert.equal(await timer(p).locator('.timer-result-time').innerText(),'0:43');
+    assert.equal(await btn(timer(p),'返回').count(),0,'natural completion has no return-to-countdown action');
+    assert.equal(await btn(timer(p),'关闭').count(),0,'bottom discard is the only destructive path');
+    await timer(p).evaluate(d=>d.dispatchEvent(new Event('cancel',{cancelable:true})));
+    assert.equal(await timer(p).getAttribute('data-timer-state'),'finished');
+
     assert.deepEqual(await timer(p).locator('.timer-result-counts dd').allTextContents(),['2','6']);
     assert.equal(await catalogRevision(p),revision,'completion is not implicit save');
     assert.equal(await timer(p).getByText('将保存到训练记录 · HIIT',{exact:true}).count(),0);
@@ -284,6 +304,25 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await p.clock.runFor(10000);
     await btn(p.locator('dialog[open]').last(),'取消').tap();
     assert.equal(await timer(p).getAttribute('data-timer-state'),'paused','cancelled end confirmation remains paused');
+    // Indefinite recovery returns to elapsed-up paused state too. Keep even
+    // unfinished form values when revisiting the result within this timer.
+    await btn(timer(p),'结束').tap();
+    const manualReview=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('repfolio.hiit-timer.progress.v1')));
+    await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    await timer(p).getByLabel('健身房（可选）',{exact:true}).selectOption('g');
+    await timer(p).getByLabel('平均心率（可选）',{exact:true}).fill('148');
+    await timer(p).locator('[name=zone5_s_minutes]').fill('0');
+    await p.clock.runFor(10000);
+    await btn(timer(p),'返回').tap();
+    assert.equal(await timer(p).getAttribute('data-timer-phase'),'manual-rest');
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(sessionStorage.getItem('repfolio.hiit-timer.progress.v1'))),manualReview);
+    await countdownVisual(p,'0:04',false);
+    await btn(timer(p),'结束').tap();
+    await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    assert.equal(await timer(p).getByLabel('健身房（可选）',{exact:true}).inputValue(),'g');
+    assert.equal(await timer(p).getByLabel('平均心率（可选）',{exact:true}).inputValue(),'148');
+    assert.equal(await timer(p).locator('[name=zone5_s_minutes]').inputValue(),'0');
+    await btn(timer(p),'返回').tap();
     await btn(timer(p),'继续训练').tap();
     await btn(timer(p),'开始下一循环').tap();
     await phase(p,'work',long,'当前动作');
@@ -629,8 +668,28 @@ export async function trainingWodEntryFlow({browser,options,open,openBackup,expo
     await choose();await picker.locator('[data-wod-launch="entry-short"]').tap();await timer(p).waitFor();
     await p.clock.runFor(7000);
     await btn(timer(p),'开始训练').tap();
-    await p.clock.runFor(7000);
+    await p.clock.runFor(1000);
+    await btn(timer(p),'结束').tap();
+    await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    assert(await btn(timer(p),'保存训练记录').isDisabled(),'preparation review cannot create a zero-duration record');
+    assert(await btn(timer(p),'返回').isVisible());
+    await p.clock.runFor(5000);
+    await btn(timer(p),'返回').tap();
+    await countdownVisual(p,'0:02',true);
+    await btn(timer(p),'继续训练').tap();
+    await p.clock.runFor(3000);
+    await countdownVisual(p,'0:03',true,true);
+    await btn(timer(p),'结束').tap();
+    await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    await timer(p).locator('[name=zone5_s_minutes]').fill('0');
+    await p.clock.runFor(8000);
+    await btn(timer(p),'返回').tap();
+    await countdownVisual(p,'0:03',true);
+    await btn(timer(p),'继续训练').tap();
+    await p.clock.runFor(3000);
     await p.waitForFunction(()=>document.querySelector('dialog.hiit-timer[open]')?.dataset.timerState==='finished');
+    assert.equal(await timer(p).locator('[name=zone5_s_minutes]').inputValue(),'0');
+    assert.equal(await timer(p).getByRole('button',{name:'返回',exact:true}).count(),0);
     assert.equal(await p.evaluate(()=>new Date().toISOString().slice(0,10)),'2028-12-29');
     await timer(p).locator('[name=zone5_s_minutes]').fill('0');
     await btn(timer(p),'保存训练记录').tap();await timer(p).waitFor({state:'hidden'});await saved(p);

@@ -197,6 +197,14 @@ export function restoredRun(wod, progress) {
   return {...progress, status:progress.status === 'finished' ? 'finished' : 'paused'};
 }
 
+// Manual completion is a reversible review step; the original cursor and
+// elapsed counters are already in the checkpoint. A natural/limit completion
+// is terminal, and a restored malformed boundary must never resume.
+export function reopenManualRun(wod, run) {
+  if (run.status !== 'finished' || run.ended !== 'manual' || run.elapsed_ms >= maxActiveMs) return null;
+  return restoredRun(wod,{...run,status:'paused',ended:null});
+}
+
 // A normal existing cardio record is the single source for Training/Journey
 // duration and day counts. The namespaced extension is only provenance; no
 // new media paths, derived exercise metrics, or secondary history store.
