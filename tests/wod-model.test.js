@@ -32,7 +32,7 @@ test('new and added Stages start with explicit independent 40/20 timing', () => 
   assert.notEqual(added.id, first.id);
 });
 
-test('WoD timing counts ordered action instances, transition replacement, and finite or manual rest', () => {
+test('WOD timing counts ordered action instances, transition replacement, and finite or manual rest', () => {
   const { wod } = fixture();
   assert.deepEqual(summarizeWod(wod), { stage_count:2, segment_count:8, cycle_s:500, total_s:null, manual_intercycle_rest:true });
   wod.cycles = 3;
@@ -60,7 +60,7 @@ test('three four-action 40/20 Stages with 60s gaps: one cycle 13 minutes, two cy
   wod.cycles=1;assert.equal(summarizeWod(wod).total_s,780);
 });
 
-test('private WoDs are lazy, save ordered instance IDs with duplicates, preserve extensions and clone independently', () => {
+test('private WODs are lazy, save ordered instance IDs with duplicates, preserve extensions and clone independently', () => {
   const { data, wod } = fixture();
   assert.deepEqual(allWods(data),[]);
   assert.deepEqual(data,empty());
@@ -71,7 +71,7 @@ test('private WoDs are lazy, save ordered instance IDs with duplicates, preserve
   wod.stages[0].exercises[0].future = {keep:9};
   const saved = saveWod(data,wod);
   assert.deepEqual(saved,wod);
-  assert.equal(Object.hasOwn(data,'hiit_exercises'),false,'WoD does not materialize exercise projection');
+  assert.equal(Object.hasOwn(data,'hiit_exercises'),false,'WOD does not materialize exercise projection');
   assert(!canImport({data,media}));
   // Editing shallow forms cannot discard opaque fields, ID or the source record.
   const {future, ...edited} = structuredClone(wod);
@@ -113,7 +113,7 @@ test('renamed targets resolve live; deleted target remains stale and same-name r
   validate(data,media);
 });
 
-test('WoD schema validates plans before commit, including malformed timing, missing references and empty stages', () => {
+test('WOD schema validates plans before commit, including malformed timing, missing references and empty stages', () => {
   const {data,wod}=fixture(), conforms = new Ajv().compile(schema);
   assert(conforms({...data,hiit_wods:[wod]}));
   for (const alter of [d=>d.name=' ',d=>d.stages[0].on_s=null,d=>d.stages[0].off_s=-1,d=>d.stage_rest_s=3601,d=>d.cycles=100,d=>d.cycle_rest_s='manual',
@@ -123,16 +123,16 @@ test('WoD schema validates plans before commit, including malformed timing, miss
     const damaged = structuredClone(wod);alter(damaged);
     const invalid={...data,hiit_wods:[damaged]};
     assert(!conforms(invalid));
-    assert.throws(()=>validate(invalid,media),/WoD 格式/);
+    assert.throws(()=>validate(invalid,media),/WOD 格式/);
     assert.throws(()=>saveWod(data,damaged));
     assert.deepEqual(data,empty());
   }
   for (const invalid of [[wod,wod],[{...wod,stages:[wod.stages[0],wod.stages[0]]}],[{...wod,stages:[{...wod.stages[0],exercises:[wod.stages[0].exercises[0],wod.stages[0].exercises[0]]}]}],null,{}]) {
-    assert.throws(()=>validate({...data,hiit_wods:invalid},media),/WoD 格式/);
+    assert.throws(()=>validate({...data,hiit_wods:invalid},media),/WOD 格式/);
   }
 });
 
-test('private WoD ZIP restores losslessly including stale targets, unknown fields, old reader count omission, and rejects seed/count tampering', async () => {
+test('private WOD ZIP restores losslessly including stale targets, unknown fields, old reader count omission, and rejects seed/count tampering', async () => {
   const {data,wod}=fixture();
   wod.future={opaque:['abc',42]};
   saveWod(data,wod);
@@ -153,7 +153,7 @@ test('private WoD ZIP restores losslessly including stale targets, unknown field
   delete manifest.counts.hiit_wods;
   assert.deepEqual((await altered()).data,data,'v8 opaque extension without count');
   manifest.counts.hiit_wods=0;
-  await assert.rejects(altered(),/WoD 数量不符/);
+  await assert.rejects(altered(),/WOD 数量不符/);
   await assert.rejects(pack({data,media,manifest:{kind:'seed'}}),/初始资源包/);
   const emptyPrivate = {...empty(),hiit_wods:[]};
   assert.equal((await read(await pack({data:emptyPrivate,media}))).manifest.counts.hiit_wods,0);
@@ -178,12 +178,12 @@ test('invalid timing cannot be summarized or saved, repeated selections have ind
   stage.exercises.splice(1,0,added);
   assert.equal(stageSegments(stage),5);assert.equal(stagePreview(stage).length,4);
   stage.on_s=null;
-  assert.throws(()=>summarizeWod(wod),/WoD 格式/);
-  assert.throws(()=>saveWod(data,wod),/WoD 格式/);
+  assert.throws(()=>summarizeWod(wod),/WOD 格式/);
+  assert.throws(()=>saveWod(data,wod),/WOD 格式/);
   assert.deepEqual(data,empty());
 });
 
-test('retired experimental WoD format rejects validly hashed archives without touching other data', async () => {
+test('retired experimental WOD format rejects validly hashed archives without touching other data', async () => {
   const {data,wod}=fixture();saveWod(data,wod);
   const files=unzipSync(new Uint8Array(await (await pack({data,media})).arrayBuffer()));
   const manifest=JSON.parse(new TextDecoder().decode(files['manifest.json']));

@@ -178,7 +178,7 @@ export async function unpack(file, verify = verifyPhoto) {
   verifySeed(manifest, data);
   // An older v8 exporter preserves unknown catalog fields but not their counts.
   check((manifest.counts.moments ?? 0) === (data.moments?.length ?? 0), '瞬间数量不符');
-  if (Object.hasOwn(manifest.counts, 'hiit_wods')) check(Object.hasOwn(data, 'hiit_wods') && manifest.counts.hiit_wods === data.hiit_wods.length, 'HIIT WoD 数量不符');
+  if (Object.hasOwn(manifest.counts, 'hiit_wods')) check(Object.hasOwn(data, 'hiit_wods') && manifest.counts.hiit_wods === data.hiit_wods.length, 'HIIT WOD 数量不符');
   if (Object.hasOwn(manifest.counts, 'hiit_exercises')) check(Object.hasOwn(data, 'hiit_exercises') && manifest.counts.hiit_exercises === data.hiit_exercises.length, 'HIIT 动作数量不符');
   if (Object.hasOwn(manifest.counts, 'training_ideas')) check(manifest.counts.training_ideas === (data.training_ideas?.length ?? 0), '训练思路数量不符');
   if (Object.hasOwn(manifest.counts, 'training_plans')) check(manifest.counts.training_plans === (data.training_plans?.length ?? 0), '训练方案数量不符');

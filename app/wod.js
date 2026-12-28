@@ -43,7 +43,7 @@ function finish(panel, label, fn) {
   panel.dialog.querySelector('.bar-tools').append(control);
   return control;
 }
-// WoD sheets own their explicitly raised validation errors. The common
+// WOD sheets own their explicitly raised validation errors. The common
 // sheet still owns rendering and operational errors; input never clears a
 // storage/conflict failure or an unresolved error from a different control.
 function validationFeedback(panel) {
@@ -84,8 +84,8 @@ function lengthSummary(s) {
 export function mountWods(root, current, commit) {
   const list = el('section', 'wod-library');
   list.id = 'hiit-wod-rows';
-  list.setAttribute('aria-label','WoD');
-  const add = primaryCreate('新建 WoD', () => edit(newWod(), '新建 WoD'));
+  list.setAttribute('aria-label','WOD');
+  const add = primaryCreate('新建 WOD', () => edit(newWod()));
   add.id = 'hiit-wod-add';
   root.querySelector('.heading').append(add);
   root.append(list);
@@ -94,20 +94,22 @@ export function mountWods(root, current, commit) {
     add.hidden = list.hidden = !visible;
     if (visible) render();
   }
-  function edit(w, title = '编辑 WoD', existing = null) {
+  function edit(w, existing = null) {
+    // A copy has a new ID and is a new draft, not an edit of its source.
+    const title = existing ? '编辑 WOD' : '新建 WOD';
     editWod({ w, title, current, save: () => commit(data => {
       // Never re-create a record silently if it disappeared while its editor was open.
       if (existing && JSON.stringify(allWods(data).find(row => row.id === existing.id)) !== JSON.stringify(existing))
-        throw new Error('这个 WoD 已有更改，请退出后重新打开');
+        throw new Error('这个 WOD 已有更改，请退出后重新打开');
       saveWod(data, w);
     }) });
   }
   function menu(record) {
     const panel = sheet(record.name, '关闭', 'menu');
     panel.body.append(
-      button('编辑 WoD', () => { panel.dialog.close(); edit(structuredClone(record), '编辑 WoD', record); }, 'menu'),
-      button('复制 WoD', () => { panel.dialog.close(); edit(cloneWod(record), '复制 WoD'); }, 'menu'),
-      button('删除 WoD', () => confirmChange('删除「' + record.name + '」？动作库中的动作会保留。', '删除 WoD',
+      button('编辑 WOD', () => { panel.dialog.close(); edit(structuredClone(record), record); }, 'menu'),
+      button('复制 WOD', () => { panel.dialog.close(); edit(cloneWod(record)); }, 'menu'),
+      button('删除 WOD', () => confirmChange('删除「' + record.name + '」？动作库中的动作会保留。', '删除 WOD',
         () => commit(data => deleteWod(data, record.id))), 'menu danger'));
   }
   function render() {
@@ -120,8 +122,8 @@ export function mountWods(root, current, commit) {
       const bands = el('div', 'wod-empty-art');
       bands.setAttribute('aria-hidden', 'true');
       for (let i = 0; i < 3; i++) bands.append(el('i'), el('b'), el('i'));
-      list.append(el('section', 'wod-empty', bands, el('h2', '', '创建第一个 WoD'),
-        button('新建 WoD', () => edit(newWod(), '新建 WoD'), 'accent')));
+      list.append(el('section', 'wod-empty', bands, el('h2', '', '创建第一个 WOD'),
+        button('新建 WOD', () => edit(newWod()), 'accent')));
       return;
     }
     const lookup = exerciseMap(data);
@@ -129,7 +131,7 @@ export function mountWods(root, current, commit) {
       const s = summarizeWod(record);
       const tile = el('article', 'wod-card');
       const title = el('strong', 'wod-card-name', record.name);
-      const nameButton = tap('', () => edit(structuredClone(record), '编辑 WoD', record), 'wod-card-open');
+      const nameButton = tap('', () => edit(structuredClone(record), record), 'wod-card-open');
       nameButton.dataset.wodId = record.id;
       nameButton.append(title, meta('每次循环 ' + record.stages.length + ' 个 Stage · ' + s.segment_count + ' 个动作 · ' + duration(s.cycle_s)));
       const overflow = more(record.name + '的操作', () => menu(record));
@@ -180,13 +182,13 @@ function editWod({ w, title, current, save }) {
   panel.dialog.addEventListener('cancel', event => { event.preventDefault(); if (panel.dialog.ariaBusy !== 'true') leave(); });
   const saveButton = finish(panel, '保存', () => {
     validation.reset();
-    if (!namedWod()) validation.fail('请填写 WoD 名称',namedWod,name);
+    if (!namedWod()) validation.fail('请填写 WOD 名称',namedWod,name);
     if (!completeStages()) validation.fail('每个 Stage 至少需要一个动作',completeStages);
     return save();
   });
   saveButton.id = 'wod-save';
-  const name = input('WoD 名称', w.name);
-  name.id = 'hiit-wod-name'; name.maxLength = 160; name.placeholder = '为 WoD 命名';
+  const name = input('WOD 名称', w.name);
+  name.id = 'hiit-wod-name'; name.maxLength = 160; name.placeholder = '为 WOD 命名';
   name.autocomplete = 'off'; name.enterKeyHint = 'done';
   name.oninput = event => { w.name = name.value; if (!event.isComposing) validation.refresh(); };
   name.addEventListener('compositionend', () => { w.name = name.value; validation.refresh(); });
@@ -198,7 +200,7 @@ function editWod({ w, title, current, save }) {
     metric('循环次数', cycleCount), metric('循环间恢复', cycleRecovery));
   const summary = meta('');
   const settings = named(button(el('span', 'tool-face', settingsGlyph()),
-    () => wodSettings(w, repaint), 'secondary-tool'), 'WoD 设置');
+    () => wodSettings(w, repaint), 'secondary-tool'), 'WOD 设置');
   const overview = el('div', 'wod-identity', name, settings, config, summary);
   const stages = el('div', 'wod-stage-list');
   stages.setAttribute('role', 'group');
@@ -395,7 +397,7 @@ function selectMode(label, pairs, initial, update) {
   return el('label', 'wod-field wod-select', el('span', '', label), sel);
 }
 function wodSettings(w, repaint) {
-  const p = sheet('WoD 设置');
+  const p = sheet('WOD 设置');
   p.dialog.classList.add('wod-settings');
   const validation = validationFeedback(p);
   const stageGap = numeric(validation, 'Stage 间休息', w.stage_rest_s, 0, 3600, '秒');

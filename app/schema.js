@@ -208,11 +208,11 @@ illustration_key 为可选独立绑定，不改变 icon_key、预设 ID 或名�
 缺失 hiit_exercises 时显示应用当前预置动作，不是私人记录。已有数组但缺失 hiit_exercise_preset_revision（或为 1）时，仅补充第 2 批新增预置动作，不恢复首批被删除的动作，保留同 ID 或规范化同名的私人动作；仅对名称、ID 及 icon_key 均与原 Wall Ball 预设一致的条目将名称改为药球投掷，保留照片及其他字段。
 首次 HIIT 编辑时保存目录及 hiit_exercise_preset_revision=2；修订号为 2 或更高的数组（包括空数组）不会重新添加此批预置动作。
 私人 HIIT 目录及预设修订号仅进入完整备份，manifest.counts.hiit_exercises 为存储数组长度。与力量动作库无关。
-data/catalog.json 可含私人 hiit_wods 数组：每套 WoD 含稳定 id、name、stage_rest_s (0–3600 秒)、cycles (1–99 或 null 手动结束)、cycle_rest_s (0–3600 秒或 null 手动继续) 及有序 stages。
-每个 Stage 含稳定 id、on_s（1–3600 整数秒）、off_s（0–3600 整数秒）、有序 exercises（1–99 个，每个实例按顺序执行一次）。每个 WoD 包含 1–99 个 Stage。实验性旧 WoD 格式已经所有者授权停用，不再支持读取；不影响其他 catalog v8 内容与历史无 WoD 的备份。
+data/catalog.json 可含私人 hiit_wods 数组：每套 WOD 含稳定 id、name、stage_rest_s (0–3600 秒)、cycles (1–99 或 null 手动结束)、cycle_rest_s (0–3600 秒或 null 手动继续) 及有序 stages。
+每个 Stage 含稳定 id、on_s（1–3600 整数秒）、off_s（0–3600 整数秒）、有序 exercises（1–99 个，每个实例按顺序执行一次）。每个 WOD 包含 1–99 个 Stage。实验性旧 WOD 格式已经所有者授权停用，不再支持读取；不影响其他 catalog v8 内容与历史无 WOD 的备份。
 每个动作实例含独立 id、exercise_id（关联 HIIT 动作稳定 ID）、name 名称快照；实时按 ID 解析名称与插画或图片，失效引用保留快照、不按名称重绑，不保存任何新媒体路径。同一动作可在多个实例出现。
-仅在同一 Stage 的连续动作之间应用 off_s；Stage 之间仅应用 stage_rest_s；循环之间仅应用 cycle_rest_s，末次循环结束后无休息。WoD 是方案而非训练记录。
-私人 WoD 仅进入完整备份，manifest.counts.hiit_wods 为存储数组长度；旧 v8 写入者可能保留字段而省略该数量。
+仅在同一 Stage 的连续动作之间应用 off_s；Stage 之间仅应用 stage_rest_s；循环之间仅应用 cycle_rest_s，末次循环结束后无休息。WOD 是方案而非训练记录。
+私人 WOD 仅进入完整备份，manifest.counts.hiit_wods 为存储数组长度；旧 v8 写入者可能保留字段而省略该数量。
 data/catalog.json 可含 training_plans（独立训练方案，非训练记录或思路）。gym_id=null 且 gym_name='' 表示未指定健身房；非空 gym_id 与名称快照可保留已删除的场馆。
 items 为有序训练项，warmup_sets、work_sets 为非负整数，candidates 为非空平级择一候选，共用组数。
 候选 action_id、equipment_id、cable_definition_id 区分独立动作、器械用法和具体绳索站用法；name/use 为名称快照，保留已失效引用，不含媒体。
