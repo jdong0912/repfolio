@@ -2,7 +2,6 @@
 #journey-heading { margin-inline-start: var(--primary-title-start); }
 .journey-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .journey-tabs { margin-top: 11px; }
-.journey-tabs button { min-height: 35px; }
 .journey-body > .moment-album { margin-block: 0 20px; }
 .journey-body { --journey-accent: #354966; font-variant-numeric: tabular-nums; }
 

@@ -506,6 +506,53 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       else await grids.last().scrollIntoViewIfNeeded();
       assert.equal(await catalogRevision(p),revision);
       console.log('Primary tab title baselines '+engine+' '+width+'px: equal at 0/37px insets, sort, stickiness, scroll restoration');
+      // Main segmented controls share the Journey visual dimensions, while
+      // their actual buttons remain unobstructed 44px touch targets. Check at
+      // the primary portrait size without changing the smaller chart control.
+      if(width===390){
+        await p.setViewportSize({width:440,height:956});await settleResize();
+        const samples=[];
+        for(const tab of ['plans','hiit','journey']){
+          await p.locator('#open-'+tab).tap();
+          await p.locator('#'+tab+'-view:visible').waitFor();
+          await scroll(0);
+          const group=p.locator('#'+tab+'-view header .plan-segments').first();
+          await group.waitFor();
+          const measure=()=>group.evaluate(g=>{
+            const r=g.getBoundingClientRect(), track=getComputedStyle(g,'::before');
+            const buttons=[...g.querySelectorAll(':scope > button')];
+            const current=buttons.find(b=>b.getAttribute('aria-pressed')==='true');
+            const selected=getComputedStyle(current,'::before'), b=current.getBoundingClientRect();
+            return {
+              width:r.width,track:r.height-parseFloat(track.top)-parseFloat(track.bottom),
+              pill:b.height-parseFloat(selected.top)-parseFloat(selected.bottom),
+              font:getComputedStyle(current).fontSize,targets:buttons.map(n=>{
+                const q=n.getBoundingClientRect(),x=q.left+q.width/2;
+                const hit=y=>n.contains(document.elementFromPoint(x,y));
+                return [q.width,q.height,hit(q.top+1),hit(q.bottom-1)];
+              }),
+              iconCount:g.querySelectorAll('svg').length,
+            };
+          });
+          const sample=await measure();
+          samples.push(sample);
+          near(sample.track,41,tab+' painted track');
+          near(sample.pill,35,tab+' painted selection');
+          assert(sample.targets.every(([w,h,top,bottom])=>w>=44&&h>=44&&top&&bottom),tab+' touch edges stay reachable');
+          assert.equal(sample.iconCount,tab==='journey'?0:2);
+          const buttons=group.locator(':scope > button');
+          await buttons.nth(1).tap();
+          assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'true');
+          near((await measure()).pill,35,tab+' second selected pill');
+          await buttons.nth(0).tap();
+          assert.equal(await buttons.nth(0).getAttribute('aria-pressed'),'true');
+          if(tab==='journey')near(await p.locator('.journey-mode button').first().evaluate(b=>b.getBoundingClientRect().height),30,'secondary trend control remains compact');
+          if(process.env.REPFOLIO_SEGMENT_SHOTS)await p.screenshot({path:join(process.env.REPFOLIO_SEGMENT_SHOTS,engine+'-'+tab+'-440.png'),animations:'disabled'});
+        }
+        assert(samples.every(s=>s.font===samples[0].font),'consistent segment label size');
+        console.log('Top-level Plan/HIIT/Journey segments: 41px track, 35px selection, 44px actual hit targets, identical labels at 440x956');
+        await p.setViewportSize({width,height:740});await settleResize();
+      }
       // Optional synthetic stress capture for review. The stored duration
       // bound permits individually safe values whose sum exceeds MAX_SAFE;
       // test real display/geometry using two valid completed sessions.
