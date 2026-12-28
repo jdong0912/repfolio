@@ -88,6 +88,8 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await p.locator('#hiit-add').isVisible(),false);
     assert.equal(await p.locator('#hiit-wod-add').isVisible(),true);
     await p.locator('#hiit-wod-rows').getByRole('heading',{name:'创建第一个 WoD'}).waitFor();
+    assert.equal(await p.locator('.wod-empty p').count(),0);
+    assert(await p.locator('.wod-empty').getByRole('button',{name:'新建 WoD',exact:true}).isVisible());
     assert.equal(await search(p).isVisible(),false);
     assert.equal(await p.locator('#hiit-rows').isVisible(),false);
     assert.equal(await p.locator('#hiit-current').isVisible(),true);
@@ -207,6 +209,9 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await wodTab.tap();
     await p.locator('#hiit-wod-add').tap();
     const nameField=panel(p).locator('#hiit-wod-name');
+    assert.equal(await nameField.getAttribute('aria-label'),'WoD 名称');
+    assert.equal(await panel(p).locator('.wod-identity > label').count(),0);
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').isVisible(),false);
     await nameField.fill(wodName);
     // Canceling an unsaved draft should require explicit discard.
     const beforeDraft=await catalogRevision(p);
@@ -219,6 +224,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const engineIds=['单车','滑雪机','Assault Bike','冲刺'].map(key=>stableIds[key]);
     const strengthIds=['壶铃摇摆','壶铃 Plank Pull-through','壶铃俄罗斯转体','壶铃单手仰卧起坐'].map(key=>stableIds[key]);
     await choose(p,engineIds);
+    assert.match(await panel(p).locator('.wod-identity .wod-meta').innerText(),/^每轮 4 段/);
     await panel(p).locator('#wod-add-stage').tap();
     await choose(p,strengthIds);
     await panel(p).locator('#wod-add-stage').tap();

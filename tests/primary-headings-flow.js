@@ -546,7 +546,17 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
           near((await measure()).pill,35,tab+' second selected pill');
           await buttons.nth(0).tap();
           assert.equal(await buttons.nth(0).getAttribute('aria-pressed'),'true');
-          if(tab==='journey')near(await p.locator('.journey-mode button').first().evaluate(b=>b.getBoundingClientRect().height),30,'secondary trend control remains compact');
+          if(tab==='journey'){
+            near(await p.locator('.journey-mode button').first().evaluate(b=>b.getBoundingClientRect().height),30,'secondary trend control remains compact');
+            const hero=await p.locator('.journey-number').evaluate(n=>({
+              digits:parseFloat(getComputedStyle(n.querySelector('strong')).fontSize),
+              unit:parseFloat(getComputedStyle(n.querySelector('small')).fontSize),
+              feature:n.parentElement.getBoundingClientRect().height,
+            }));
+            near(hero.digits,75.2,'three-digit lifetime count uses the refined scale');
+            near(hero.unit,16,'lifetime count unit unchanged');
+            near(hero.feature,92,'lifetime feature keeps its reserved height');
+          }
           if(process.env.REPFOLIO_SEGMENT_SHOTS)await p.screenshot({path:join(process.env.REPFOLIO_SEGMENT_SHOTS,engine+'-'+tab+'-440.png'),animations:'disabled'});
         }
         assert(samples.every(s=>s.font===samples[0].font),'consistent segment label size');

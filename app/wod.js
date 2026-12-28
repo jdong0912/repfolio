@@ -88,7 +88,6 @@ export function mountWods(root, current, commit) {
       bands.setAttribute('aria-hidden', 'true');
       for (let i = 0; i < 3; i++) bands.append(el('i'), el('b'), el('i'));
       list.append(el('section', 'wod-empty', bands, el('h2', '', '创建第一个 WoD'),
-        el('p', '', '把动作排成 Stage，保存自己的间歇节奏'),
         button('新建 WoD', () => edit(newWod(), '新建 WoD'), 'accent')));
       return;
     }
@@ -148,8 +147,7 @@ function editWod({ w, title, current, save }) {
   name.autocomplete = 'off'; name.enterKeyHint = 'done';
   name.oninput = () => { w.name = name.value; };
   const summary = meta('');
-  const overview = el('div', 'wod-identity', el('label', 'wod-kicker', 'WoD 名称'), name, summary);
-  overview.querySelector('label').htmlFor = name.id;
+  const overview = el('div', 'wod-identity', name, summary);
   const rhythm = button('', () => timingSettings(w, repaint), 'wod-rhythm');
   rhythm.id = 'wod-rhythm'; named(rhythm, '修改默认节奏');
   const cycle = button('', () => cycleSettings(w, repaint), 'wod-cycle');
@@ -171,7 +169,8 @@ function editWod({ w, title, current, save }) {
     urls.release();
     const { data, media } = current(), lookup = exerciseMap(data);
     const summaryValue = summarizeWod(w);
-    summary.textContent = summaryValue.segment_count ? '每轮 ' + summaryValue.segment_count + ' 段 · ' + lengthSummary(w) : '尚未添加动作';
+    summary.hidden = !summaryValue.segment_count;
+    summary.textContent = summaryValue.segment_count ? '每轮 ' + summaryValue.segment_count + ' 段 · ' + lengthSummary(w) : '';
     rhythm.replaceChildren(cue('工作', w.work_s + 's'), cue('段间休息', w.rest_s + 's'), cue('Stage 间', w.stage_rest_s + 's'), arrow());
     cycle.replaceChildren(el('span', '', '循环'), meta(w.cycles == null ? '手动结束' : w.cycles + ' 轮'),
       ...(w.cycles === 1 ? [] : [meta(w.cycle_rest_s == null ? '手动继续' : '轮间 ' + w.cycle_rest_s + 's')]), arrow());
