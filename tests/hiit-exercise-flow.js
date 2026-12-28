@@ -210,7 +210,8 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await p.locator('#hiit-wod-add').tap();
     const nameField=panel(p).locator('#hiit-wod-name');
     assert.equal(await nameField.getAttribute('aria-label'),'WoD 名称');
-    assert.equal(await panel(p).locator('.wod-identity > label').count(),0);
+    assert.equal(await panel(p).locator('.wod-identity label').count(),0);
+    assert.equal(await panel(p).locator('.wod-timing-group').count(),0);
     assert.equal(await panel(p).locator('.wod-identity .wod-meta').isVisible(),false);
     await nameField.fill(wodName);
     // Canceling an unsaved draft should require explicit discard.
@@ -233,12 +234,18 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).locator('#wod-repeats').fill('4');
     await panel(p).getByLabel('节奏',{exact:true}).selectOption('custom');
     await panel(p).getByLabel('工作',{exact:true}).fill('30');
-    await panel(p).getByLabel('段间休息',{exact:true}).fill('15');
+    await panel(p).getByLabel('动作间休息',{exact:true}).fill('15');
     await btn(panel(p),'完成').tap();
-    await panel(p).getByRole('button',{name:'修改默认节奏'}).tap();
+    const settings=()=>panel(p).getByRole('button',{name:'WoD 设置',exact:true});
+    assert.equal(await settings().evaluate(b=>b.getBoundingClientRect().height),44);
+    await settings().tap();
+    await panel(p).getByLabel('工作',{exact:true}).fill('99');
+    await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
+    await btn(panel(p),'取消').tap();
+    await settings().tap();
+    assert.equal(await panel(p).getByLabel('工作',{exact:true}).inputValue(),'40');
+    assert.equal(await panel(p).getByLabel('循环次数',{exact:true}).inputValue(),'manual');
     await panel(p).getByLabel('工作',{exact:true}).fill('45');
-    await btn(panel(p),'完成').tap();
-    await panel(p).getByRole('button',{name:'设置循环'}).tap();
     await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
     await panel(p).getByLabel('轮数',{exact:true}).fill('2');
     await panel(p).getByLabel('轮间恢复',{exact:true}).selectOption('fixed');

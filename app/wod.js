@@ -20,7 +20,14 @@ function thumb(exercise, media, urls) {
 }
 function displayName(ref, lookup) { return lookup.get(ref.exercise_id)?.name ?? ref.name; }
 function exerciseMap(data) { return new Map(hiitExercises(data).map(ex => [ex.id, ex])); }
-function cue(tag, value) { return el('span', 'wod-metric', el('small', '', tag), el('strong', '', value)); }
+function settingsGlyph() {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', 'M4 8h3m5 0h8M4 16h8m5 0h3M12 8a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Zm5 8a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z');
+  svg.append(path);
+  return svg;
+}
 function more(label, fn) {
   // A glyph rather than typographic bullets: no font-dependent letter spacing.
   const dots = el('span', 'wod-dots', el('i'), el('i'), el('i'));
@@ -147,11 +154,9 @@ function editWod({ w, title, current, save }) {
   name.autocomplete = 'off'; name.enterKeyHint = 'done';
   name.oninput = () => { w.name = name.value; };
   const summary = meta('');
-  const overview = el('div', 'wod-identity', name, summary);
-  const rhythm = button('', () => timingSettings(w, repaint), 'wod-rhythm');
-  rhythm.id = 'wod-rhythm'; named(rhythm, '修改默认节奏');
-  const cycle = button('', () => cycleSettings(w, repaint), 'wod-cycle');
-  cycle.id = 'wod-cycle'; named(cycle, '设置循环');
+  const settings = named(button(el('span', 'tool-face', settingsGlyph()),
+    () => wodSettings(w, repaint), 'secondary-tool'), 'WoD 设置');
+  const overview = el('div', 'wod-identity', el('div', 'wod-name-stack', name, summary), settings);
   const stages = el('div', 'wod-stage-list');
   const count = el('span', 'wod-count');
   const addStage = button('＋ 添加 Stage', () => {
@@ -159,7 +164,7 @@ function editWod({ w, title, current, save }) {
     stages.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }, 'wod-add-stage');
   addStage.id = 'wod-add-stage';
-  panel.body.append(overview, el('div', 'wod-timing-group', rhythm, cycle),
+  panel.body.append(overview,
     el('div', 'wod-group-title', el('h3', '', 'Stages'), count), stages, addStage);
   const urls = photoURLs();
   panel.dialog.addEventListener('close', () => urls.release(), { once: true });
@@ -171,9 +176,6 @@ function editWod({ w, title, current, save }) {
     const summaryValue = summarizeWod(w);
     summary.hidden = !summaryValue.segment_count;
     summary.textContent = summaryValue.segment_count ? '每轮 ' + summaryValue.segment_count + ' 段 · ' + lengthSummary(w) : '';
-    rhythm.replaceChildren(cue('工作', w.work_s + 's'), cue('段间休息', w.rest_s + 's'), cue('Stage 间', w.stage_rest_s + 's'), arrow());
-    cycle.replaceChildren(el('span', '', '循环'), meta(w.cycles == null ? '手动结束' : w.cycles + ' 轮'),
-      ...(w.cycles === 1 ? [] : [meta(w.cycle_rest_s == null ? '手动继续' : '轮间 ' + w.cycle_rest_s + 's')]), arrow());
     count.textContent = w.stages.length;
     const cards = w.stages.map((stage, i) => {
       const isOpen = openStage === stage.id;
@@ -243,20 +245,11 @@ function selectMode(label, pairs, initial, update) {
   sel.onchange = () => update(sel.value);
   return el('label', 'wod-field wod-select', el('span', '', label), sel);
 }
-function timingSettings(w, repaint) {
-  const p = sheet('默认节奏');
+function wodSettings(w, repaint) {
+  const p = sheet('WoD 设置');
   const work = numeric('工作', w.work_s, 1, 3600, '秒');
-  const rest = numeric('段间休息', w.rest_s, 0, 3600, '秒');
-  const gap = numeric('Stage 间休息', w.stage_rest_s, 0, 3600, '秒');
-  p.body.append(el('div', 'wod-fields', work.row, rest.row, gap.row),
-    el('p', 'wod-note', 'Stage 结束后只计 Stage 间休息；最后一个 Stage 后只计轮间休息，不叠加'));
-  finish(p, '完成', () => {
-    const values = { work_s: work.read(), rest_s: rest.read(), stage_rest_s: gap.read() };
-    Object.assign(w, values); p.dialog.close(); repaint();
-  });
-}
-function cycleSettings(w, repaint) {
-  const p = sheet('循环设置');
+  const rest = numeric('动作间休息', w.rest_s, 0, 3600, '秒');
+  const stageGap = numeric('Stage 间休息', w.stage_rest_s, 0, 3600, '秒');
   const times = numeric('轮数', w.cycles ?? 2, 1, 99, '轮');
   const gap = numeric('轮间休息', w.cycle_rest_s ?? 60, 0, 3600, '秒');
   let manual = w.cycles == null, wait = w.cycle_rest_s == null;
@@ -269,18 +262,23 @@ function cycleSettings(w, repaint) {
   const gapMode = selectMode('轮间恢复', [['manual', '手动继续'], ['fixed', '定时休息']],
     wait ? 'manual' : 'fixed', v => { wait = v === 'manual'; visibility(); });
   times.n.oninput = visibility; visibility();
-  p.body.append(el('div', 'wod-fields', loops, times.row, gapMode, gap.row));
+  p.body.append(el('div', 'wod-group-title', el('h3', '', '默认节奏')),
+    el('div', 'wod-fields', work.row, rest.row, stageGap.row),
+    el('div', 'wod-group-title', el('h3', '', '循环')),
+    el('div', 'wod-fields', loops, times.row, gapMode, gap.row),
+    el('p', 'wod-note', 'Stage 结束后只计 Stage 间休息；最后一个 Stage 后只计轮间休息，不叠加'));
   finish(p, '完成', () => {
     const cycles = manual ? null : times.read();
-    const gapSeconds = cycles === 1 ? w.cycle_rest_s : wait ? null : gap.read();
-    w.cycles = cycles; w.cycle_rest_s = gapSeconds; p.dialog.close(); repaint();
+    const values = { work_s: work.read(), rest_s: rest.read(), stage_rest_s: stageGap.read(),
+      cycles, cycle_rest_s: cycles === 1 ? w.cycle_rest_s : wait ? null : gap.read() };
+    Object.assign(w, values); p.dialog.close(); repaint();
   });
 }
 function stageSettings(w, stage, index, repaint) {
   const p = sheet('Stage ' + stageLetter(index) + ' 设置');
   const times = numeric('顺序重复', stage.repeats, 1, 99, '次'); times.n.id = 'wod-repeats';
   const t = effectiveStageTiming(w, stage);
-  const work = numeric('工作', t.work_s, 1, 3600, '秒'), rest = numeric('段间休息', t.rest_s, 0, 3600, '秒');
+  const work = numeric('工作', t.work_s, 1, 3600, '秒'), rest = numeric('动作间休息', t.rest_s, 0, 3600, '秒');
   let inherit = stage.work_s == null && stage.rest_s == null;
   const mode = selectMode('节奏', [['default', '使用默认节奏'], ['custom', '自定义']],
     inherit ? 'default' : 'custom', value => {
