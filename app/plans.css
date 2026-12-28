@@ -5,20 +5,36 @@
 .plan-segments { display:flex;padding:3px;background:var(--well);box-shadow:var(--rim);border-radius:22px; }
 .plan-segments button { flex:1;padding:7px;border-radius:20px;font-size:.88rem;font-weight:600; }
 .plan-segments button[aria-pressed=true] { color:var(--blue);background:white;box-shadow:0 1px 3px #172e541f; }
+/* Top-level selectors on Plan, HIIT and Journey have a 41px painted
+   capsule with a 35px selected surface, centered in 44px real touch targets.
+   Secondary selectors (e.g. Journey chart and plan edit types) retain their
+   original dimensions and styling. */
+.plan-header .plan-segments, .journey-tabs {
+  position:relative;isolation:isolate;padding:0;background:none;box-shadow:none;
+  --segment-track:var(--well);--segment-track-shadow:var(--rim);
+  --segment-selected:white;--segment-selected-shadow:0 1px 3px #172e541f;
+}
 .plan-header .plan-segments {
-  background:linear-gradient(120deg,#eceff4,#f2f4f7 32%,#e9edf3);
-  box-shadow:inset 0 0 0 1px #333e5310,inset 0 2px 3px #23354e05;
-  padding:0;border-radius:24px;
+  --segment-track:linear-gradient(120deg,#eceff4,#f2f4f7 32%,#e9edf3);
+  --segment-track-shadow:inset 0 0 0 1px #333e5310,inset 0 2px 3px #23354e05;
+  --segment-selected:linear-gradient(160deg,#fff,#fcfdff);
+  --segment-selected-shadow:0 2px 5px #19335512,inset 0 0 0 1px #fff,0 1px 1px #14234210;
 }
-.plan-header .plan-segments button {
+.plan-header .plan-segments::before, .journey-tabs::before {
+  content:'';position:absolute;inset:1.5px 0;z-index:-1;border-radius:22px;
+  background:var(--segment-track);box-shadow:var(--segment-track-shadow);pointer-events:none;
+}
+.plan-header .plan-segments button, .journey-tabs button {
   display:flex;align-items:center;justify-content:center;gap:7px;
-  position:relative;isolation:isolate;min-height:44px;color:#566376;font-size:.94rem;
+  position:relative;isolation:isolate;min-height:44px;font-size:.88rem;
 }
-.plan-header .plan-segments button[aria-pressed=true] { color:var(--blue);background:none;box-shadow:none; }
-.plan-header .plan-segments button[aria-pressed=true]::before {
-  content:'';position:absolute;inset:3px;z-index:-1;border-radius:20px;
-  background:linear-gradient(160deg,#fff,#fcfdff);
-  box-shadow:0 2px 5px #19335512,inset 0 0 0 1px #fff,0 1px 1px #14234210;
+.plan-header .plan-segments button { color:#566376; }
+.plan-header .plan-segments button[aria-pressed=true], .journey-tabs button[aria-pressed=true] {
+  color:var(--blue);background:none;box-shadow:none;
+}
+.plan-header .plan-segments button[aria-pressed=true]::before, .journey-tabs button[aria-pressed=true]::before {
+  content:'';position:absolute;inset:4.5px 3px;z-index:-1;border-radius:20px;
+  background:var(--segment-selected);box-shadow:var(--segment-selected-shadow);pointer-events:none;
 }
 .plan-header .plan-segments svg { width:17px;height:17px;stroke-width:1.8; }
 .plan-link { color:var(--blue);font-size:.88rem;min-height:40px; }

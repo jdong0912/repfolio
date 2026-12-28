@@ -86,6 +86,8 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await wodTab.getAttribute('aria-pressed'),'true');
     assert.equal(await exercisesTab.getAttribute('aria-pressed'),'false');
     assert.equal(await p.locator('#hiit-add').isVisible(),false);
+    assert.equal(await p.locator('#hiit-wod-add').isVisible(),true);
+    await p.locator('#hiit-wod-rows').getByRole('heading',{name:'创建第一个 WoD'}).waitFor();
     assert.equal(await search(p).isVisible(),false);
     assert.equal(await p.locator('#hiit-rows').isVisible(),false);
     assert.equal(await p.locator('#hiit-current').isVisible(),true);
@@ -105,7 +107,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await rows(p).count(),preset.length);
     assert.equal(await catalogRevision(p),initialRevision,'looking at the default list never writes data');
 
-    // A long exercise list keeps its own position while the blank WoD is at
+    // A long exercise list keeps its own position while a fresh WoD list is at
     // the top. Neither this UI state nor the selected mode enters a backup.
     const offset = await p.locator('#content').evaluate(node => {
       node.scrollTop=70;return node.scrollTop;
@@ -183,6 +185,94 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await edit(p,renamedPreset);
     await upload(p,'dist/icon-192.png');await save(p,saved);
     assert.equal(await rowId(p,renamedPreset),stableIds['划船机']);
+    // Exercise references live in reusable WoD plans: they support ordered
+    // multi-select, repeats and stage timing without changing the exercise library.
+    const wodName='全身间歇循环';
+    const wodRows=q=>q.locator('#hiit-wod-rows [data-wod-id]');
+    const openWod=(q,name=wodName)=>wodRows(q).filter({hasText:name}).tap();
+    const stage=q=>q.locator('dialog[open] .wod-stage');
+    const rowIds=async q=>q.locator('dialog[open] .wod-picked-exercise').evaluateAll(items=>items.map(item=>item.dataset.wodExerciseId));
+    const choose=async(q,ids)=>{
+      await panel(q).locator('.wod-add-exercise').tap();
+      for(const id of ids)await panel(q).locator('.wod-pick-option[data-exercise-id="'+id+'"]').tap();
+      await btn(panel(q),'完成').tap();
+      await q.locator('.wod-picker[open]').waitFor({state:'detached'});
+      assert.deepEqual(await rowIds(q),ids);
+    };
+    const shot=async(q,name)=>{
+      if(!process.env.REPFOLIO_WOD_SHOTS)return;
+      await q.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].filter(i=>i.getBoundingClientRect().width>0).map(i=>i.decode().catch(()=>{})));});
+      await q.screenshot({path:process.env.REPFOLIO_WOD_SHOTS+'/'+name+'.png',animations:'disabled'});
+    };
+    await wodTab.tap();
+    await p.locator('#hiit-wod-add').tap();
+    const nameField=panel(p).locator('#hiit-wod-name');
+    await nameField.fill(wodName);
+    // Canceling an unsaved draft should require explicit discard.
+    const beforeDraft=await catalogRevision(p);
+    await btn(panel(p),'取消').tap();
+    await btn(panel(p),'放弃修改').tap();await saved(p);
+    assert.equal(await catalogRevision(p),beforeDraft);
+    assert.equal(await wodRows(p).count(),0);
+    await p.locator('#hiit-wod-add').tap();
+    await nameField.fill(wodName);
+    const engineIds=['单车','滑雪机','Assault Bike','冲刺'].map(key=>stableIds[key]);
+    const strengthIds=['壶铃摇摆','壶铃 Plank Pull-through','壶铃俄罗斯转体','壶铃单手仰卧起坐'].map(key=>stableIds[key]);
+    await choose(p,engineIds);
+    await panel(p).locator('#wod-add-stage').tap();
+    await choose(p,strengthIds);
+    await panel(p).locator('#wod-add-stage').tap();
+    await choose(p,[stableIds['药球投掷']]);
+    await btn(panel(p),'Stage 设置').tap();
+    await panel(p).locator('#wod-repeats').fill('4');
+    await panel(p).getByLabel('节奏',{exact:true}).selectOption('custom');
+    await panel(p).getByLabel('工作',{exact:true}).fill('30');
+    await panel(p).getByLabel('段间休息',{exact:true}).fill('15');
+    await btn(panel(p),'完成').tap();
+    await panel(p).getByRole('button',{name:'修改默认节奏'}).tap();
+    await panel(p).getByLabel('工作',{exact:true}).fill('45');
+    await btn(panel(p),'完成').tap();
+    await panel(p).getByRole('button',{name:'设置循环'}).tap();
+    await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
+    await panel(p).getByLabel('轮数',{exact:true}).fill('2');
+    await panel(p).getByLabel('轮间恢复',{exact:true}).selectOption('fixed');
+    await panel(p).getByLabel('轮间休息',{exact:true}).fill('75');
+    await btn(panel(p),'完成').tap();
+    await panel(p).locator('#wod-save').tap();await saved(p);
+    const wodId=await wodRows(p).filter({hasText:wodName}).getAttribute('data-wod-id');
+    assert.ok(wodId);
+    // Copy creates a draft with independent IDs, and a smaller single-stage
+    // variant can be saved, canceled deletion, and then explicitly deleted.
+    const menu=q=>q.locator('#hiit-wod-rows [data-wod-menu="'+wodId+'"]');
+    await menu(p).tap();await btn(panel(p),'复制 WoD').tap();
+    await panel(p).locator('#hiit-wod-name').fill('短程耐力练习');
+    for(let i=2;i>0;i--){
+      await stage(p).nth(i).locator('.wod-stage-toggle').tap();
+      await btn(panel(p),'Stage 设置').tap();
+      await btn(panel(p),'移除 Stage').tap();
+      await btn(panel(p),'移除 Stage').tap();
+    }
+    await panel(p).locator('#wod-save').tap();await saved(p);
+    const cloneId=await wodRows(p).filter({hasText:'短程耐力练习'}).getAttribute('data-wod-id');
+    assert.notEqual(cloneId,wodId);
+    assert.equal(await wodRows(p).count(),2);
+    await shot(p,'wods-list');
+    await openWod(p);
+    assert.deepEqual(await rowIds(p),engineIds,'original plan is independent of copied draft');
+    await shot(p,'wods-editor');
+    await stage(p).nth(1).locator('.wod-stage-toggle').tap();
+    assert.deepEqual(await rowIds(p),strengthIds);
+    await shot(p,'wods-expanded');
+    await btn(panel(p),'取消').tap();await saved(p);
+    const cloneMenu=p.locator('#hiit-wod-rows [data-wod-menu="'+cloneId+'"]');
+    await cloneMenu.tap();await btn(panel(p),'删除 WoD').tap();
+    await btn(panel(p),'取消').tap();
+    if(await panel(p).isVisible())await btn(panel(p),'关闭').tap();
+    await saved(p);
+    assert.equal(await wodRows(p).count(),2);
+    await cloneMenu.tap();await btn(panel(p),'删除 WoD').tap();await btn(panel(p),'删除 WoD').tap();await saved(p);
+    assert.equal(await wodRows(p).count(),1);
+    await exercisesTab.tap();
     await edit(p,'药球投掷');
     await btn(panel(p),'删除动作').tap();
     await btn(panel(p),'取消').tap();
@@ -203,9 +293,25 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await row(p,'药球投掷').count(),0);
     await assertArtwork(p,renamed,'/hiit-ski-erg.svg');
     assert.equal(await imageWidth(row(p,renamedPreset).locator('img')),192);
+    await btn(p.getByRole('group',{name:'HIIT 内容'}),'WoD').tap();
+    assert.equal(await wodRows(p).filter({hasText:wodName}).getAttribute('data-wod-id'),wodId);
+    await openWod(p);
+    assert.deepEqual(await rowIds(p),engineIds);
+    await stage(p).last().locator('.wod-stage-toggle').tap();
+    assert.deepEqual(await rowIds(p),[stableIds['药球投掷']]);
+    await panel(p).locator('.wod-picked-exercise').getByText('已删除',{exact:true}).waitFor();
+    await btn(panel(p),'取消').tap();await saved(p);
     await connect(context);
     const exported=await exportBackup(p);
-    const {hiit_exercises:exercises,hiit_exercise_preset_revision:presetRevision,...unchanged}=exported.snapshot.data;
+    const {hiit_exercises:exercises,hiit_exercise_preset_revision:presetRevision,hiit_wods:wods,...unchanged}=exported.snapshot.data;
+    assert.equal(wods.length,1);
+    const w=wods[0];
+    assert.equal(w.id,wodId);
+    assert.equal(w.name,wodName);
+    assert.deepEqual([w.work_s,w.rest_s,w.stage_rest_s,w.cycles,w.cycle_rest_s],[45,20,60,2,75]);
+    assert.deepEqual(w.stages.map(s=>[s.repeats,s.work_s,s.rest_s,s.exercises.map(e=>e.exercise_id)]),
+      [[1,null,null,engineIds],[1,null,null,strengthIds],[4,30,15,[stableIds['药球投掷']]]]);
+    assert.equal(w.stages[2].exercises[0].name,'药球投掷','deletion preserves the reference and readable snapshot');
     assert.equal(presetRevision,2);
     assert.deepEqual(unchanged,old.data,'HIIT leaves other catalog tables and extension fields intact');
     assert.equal(exercises.length,preset.length);
@@ -234,6 +340,13 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
       assert.equal(await row(q,'药球投掷').count(),0);
       await assertArtwork(q,renamed,'/hiit-ski-erg.svg');
       assert.equal(await imageWidth(row(q,renamedPreset).locator('img')),192);
+      await btn(q.getByRole('group',{name:'HIIT 内容'}),'WoD').tap();
+      assert.equal(await wodRows(q).filter({hasText:wodName}).getAttribute('data-wod-id'),wodId);
+      await openWod(q);
+      assert.deepEqual(await rowIds(q),engineIds);
+      await stage(q).last().locator('.wod-stage-toggle').tap();
+      await panel(q).locator('.wod-picked-exercise').getByText('已删除',{exact:true}).waitFor();
+      await btn(panel(q),'取消').tap();await saved(q);
       const roundtrip=await exportBackup(q);
       const before=unzipSync(exported.bytes),after=unzipSync(roundtrip.bytes);
       const substantive=files=>Object.keys(files).filter(k=>k.startsWith('data/')||k.startsWith('media/')||k.startsWith('moments/')).sort();

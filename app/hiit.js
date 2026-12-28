@@ -5,6 +5,8 @@ import { illustrationField } from './illustration-field.js';
 import { photoURLs } from './photos.js';
 import { hiitExercises, filteredExercises, saveExercise, deleteExercise, exerciseIcon } from './hiit-model.js';
 
+import { mountWods } from './wod.js';
+
 export function mountHiit(root, current, commit) {
   const content = document.getElementById('content');
   const add = primaryCreate('添加 HIIT 动作', () => editExercise());
@@ -38,9 +40,11 @@ export function mountHiit(root, current, commit) {
   });
   header.append(sections, toolbar);
   root.append(rows);
+  const wods = mountWods(root, current, commit);
   function displayMode() {
     const exercises = mode === 'exercises';
     add.hidden = toolbar.hidden = rows.hidden = !exercises;
+    wods.show(!exercises);
     for (const [key, control] of switches)
       control.setAttribute('aria-pressed', String(mode === key));
   }
@@ -128,6 +132,7 @@ export function mountHiit(root, current, commit) {
       displayMode();
     }
     const { data, media } = current();
+    if (mode === 'wod') wods.render();
     const result = filteredExercises(data, search.value);
     const ids = new Set(result.map(exercise => exercise.id));
     for (const [id, entry] of visible) {

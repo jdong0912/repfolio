@@ -3,6 +3,7 @@ import { validatePlans, emptyPlanPreference } from './plan-model.js';
 import { cableBuiltins, cableDirectory, cableOriginalBuiltins, catalogEquipment, genericCableStation, isCableStation, normalizeCableName } from './cable-catalog.js';
 import { validateCardio } from './cardio-model.js';
 import { validateHiitExercises } from './hiit-model.js';
+import { validateWods } from './wod-model.js';
 import { validWorkoutDate, validateWorkouts, workoutImages } from './workout-model.js';
 
 // The catalog format is independent of the IndexedDB and ZIP versions.
@@ -36,13 +37,14 @@ const isDayOrderMap = value => isRecord(value) && Object.prototype.toString.call
 const metadata = new Set(['version', 'format', 'schema_version', 'catalog_revision', 'status']);
 export const importUnavailable = '本机已有资料，只能在空白库导入。已有资料不会被覆盖。';
 export function canImport({ data, media }) {
-  return media.size === 0 && !Object.hasOwn(data, 'hiit_exercises') && collections.every((key) => data[key].length === 0) &&
+  return media.size === 0 && !Object.hasOwn(data, 'hiit_exercises') &&
+    (!Object.hasOwn(data, 'hiit_wods') || (Array.isArray(data.hiit_wods) && data.hiit_wods.length === 0)) && collections.every((key) => data[key].length === 0) &&
     (data.cable_definitions?.length ?? 0) === 0 && (data.cable_metadata?.length ?? 0) === 0 &&
     (data.cable_station_notes?.length ?? 0) === 0 && (data.calendar_color_rules?.length ?? 0) === 0 &&
     (!Object.hasOwn(data, 'session_day_order') || (isDayOrderMap(data.session_day_order) &&
       Object.entries(data.session_day_order).every(([date, refs]) => date.length === 10 && validWorkoutDate(date) && Array.isArray(refs) && refs.length === 0))) &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) || emptyPlanPreference(key,data[key]) ||
-      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules' || key === 'session_day_order' || key === 'training_ideas' || key === 'training_plans') &&
+      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules' || key === 'session_day_order' || key === 'training_ideas' || key === 'training_plans' || key === 'hiit_wods') &&
     (!Object.hasOwn(data, 'training_ideas') || (Array.isArray(data.training_ideas) && data.training_ideas.length === 0)) &&
     (!Object.hasOwn(data, 'training_plans') || (Array.isArray(data.training_plans) && data.training_plans.length === 0)) &&
     (data.cardio?.length ?? 0) === 0 &&
@@ -206,6 +208,7 @@ export function validate(data, media) {
     for (const rule of rules) check(required(rule.pattern) && rule.pattern.length <= 120 && required(rule.color),
       '日历颜色规则格式无效');
   }
+  if (Object.hasOwn(data, 'hiit_wods')) validateWods(data.hiit_wods);
   if (Object.hasOwn(data, 'hiit_exercises')) validateHiitExercises(data.hiit_exercises);
   if (Object.hasOwn(data, 'hiit_exercise_preset_revision'))
     check(Object.hasOwn(data, 'hiit_exercises') && Number.isSafeInteger(data.hiit_exercise_preset_revision) &&

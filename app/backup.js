@@ -24,6 +24,7 @@ export function backups({ current, captureBackup, importInitial, capacity }) {
     ' 家健身房 · ' +
     ((data.workouts?.length ?? 0) + (data.cardio?.length ?? 0)) +
     ' 次训练 · ' +
+    (Object.hasOwn(data, 'hiit_wods') ? data.hiit_wods.length + ' 套 WoD · ' : '') +
     (Object.hasOwn(data, 'hiit_exercises') ? data.hiit_exercises.length + ' 个 HIIT 动作 · ' : '') +
     (data.training_ideas?.length ? data.training_ideas.length + ' 套训练思路 · ' : '') +
     (data.training_plans?.length ? data.training_plans.length + ' 套训练方案 · ' : '') +

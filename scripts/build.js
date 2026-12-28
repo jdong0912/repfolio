@@ -19,7 +19,7 @@ const app = [
   'index.html',
   'style.css',
   'main.js',
-  'hiit.js', 'hiit-model.js', 'hiit.css', 'icon-hiit.svg',
+  'hiit.js', 'hiit-model.js', 'wod.js', 'wod-model.js', 'hiit.css', 'icon-hiit.svg',
   'illustration-registry.js', 'illustration-field.js',
   ...artworkFiles.keys(),
   'journey.js', 'journey-model.js',
