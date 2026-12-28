@@ -370,10 +370,12 @@ function editWod({ w, title, current, save }) {
   repaint();
 }
 
-function numeric(validation, label, v, min, max, unit) {
+function numeric(validation, label, v, min, max, unit, showCaption = true) {
   const n = input(label, v);
   n.type = 'number'; n.inputMode = 'numeric'; n.min = min; n.max = max; n.step = 1; n.required = true;
-  const row = el('label', 'wod-field', el('span', '', label), n, meta(unit));
+  // Mode-dependent values already have a visible parent option above them.
+  // Keep the separate numeric row and its own accessible input name.
+  const row = el('label', 'wod-field', ...(showCaption ? [el('span', '', label)] : []), n, meta(unit));
   n.addEventListener('input', validation.refresh);
   n.addEventListener('change', validation.refresh);
   return { n, row, read() {
@@ -394,8 +396,8 @@ function wodSettings(w, repaint) {
   p.dialog.classList.add('wod-settings');
   const validation = validationFeedback(p);
   const stageGap = numeric(validation, 'Stage 间休息', w.stage_rest_s, 0, 3600, '秒');
-  const times = numeric(validation, '次数', w.cycles ?? 2, 1, 99, '次');
-  const gap = numeric(validation, '循环间休息', w.cycle_rest_s ?? 60, 0, 3600, '秒');
+  const times = numeric(validation, '次数', w.cycles ?? 1, 1, 99, '次', false);
+  const gap = numeric(validation, '循环间休息', w.cycle_rest_s ?? 60, 0, 3600, '秒', false);
   let manual = w.cycles == null, wait = w.cycle_rest_s == null;
   function visibility() {
     const single = !manual && times.n.valueAsNumber === 1;
@@ -411,7 +413,7 @@ function wodSettings(w, repaint) {
     el('div', 'wod-fields', stageGap.row),
     el('div', 'wod-group-title', el('h3', '', '循环')),
     el('div', 'wod-fields', loops, times.row, gapMode, gap.row),
-    el('p', 'wod-note', 'Stage 之间只计 Stage 间休息', el('br'), '循环之间只计循环间休息，不叠加'));
+    el('p', 'wod-note', 'Stage 间与循环间仅计对应休息，不叠加'));
   finish(p, '完成', () => {
     validation.reset();
     const cycles = manual ? null : times.read();

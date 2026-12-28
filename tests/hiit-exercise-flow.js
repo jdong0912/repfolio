@@ -281,7 +281,8 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 2 个动作 · 2:20');
     await panel(p).getByRole('button',{name:'WoD 设置',exact:true}).tap();
     await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
-    await panel(p).getByLabel('次数',{exact:true}).fill('1');await btn(panel(p),'完成').tap();
+    assert.equal(await panel(p).getByLabel('次数',{exact:true}).inputValue(),'1');
+    assert.equal(await panel(p).getByLabel('循环间恢复',{exact:true}).isVisible(),false);await btn(panel(p),'完成').tap();
     assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 2 个动作 · 2:20 · 全程 2:20');
     assert.equal(await catalogRevision(p),beforeDraft,'correcting validation does not save the draft');
     // Canceling an unsaved draft should require explicit discard.
@@ -403,15 +404,26 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const cyclesField=panel(p).getByLabel('次数',{exact:true}), recoverySelect=panel(p).getByLabel('循环间恢复',{exact:true});
     const recoveryField=panel(p).getByLabel('循环间休息',{exact:true});
     assert.deepEqual(await cyclesSelect.locator('option').allTextContents(),['不预设','固定次数']);
+    const restNote=panel(p).locator('.wod-note');assert.equal(await restNote.innerText(),'Stage 间与循环间仅计对应休息，不叠加');
+    assert(await restNote.evaluate(n=>n.getBoundingClientRect().height<=parseFloat(getComputedStyle(n).lineHeight)+.5&&n.scrollWidth<=n.clientWidth),'rest note naturally fits one line at 440px');
     await gapField.fill('3601');await btn(panel(p),'完成').tap();
     await assertError(p,'Stage 间休息应为 0–3600 的整数');await assertFieldError(p,gapField);
     await gapField.fill('99');await assertError(p,'');
-    await cyclesSelect.selectOption('fixed');await cyclesField.fill('0');await btn(panel(p),'完成').tap();
+    await cyclesSelect.selectOption('fixed');
+    assert.equal(await cyclesField.inputValue(),'1');assert.equal(await recoverySelect.isVisible(),false);
+    assert.equal(await cyclesField.evaluate(n=>n.parentElement.textContent),'次');
+    assert(await cyclesField.evaluate(n=>{const row=n.parentElement,prior=row.previousElementSibling;return prior.querySelector('select')?.getAttribute('aria-label')==='循环次数'&&row.getBoundingClientRect().top>=prior.getBoundingClientRect().bottom;}),'count stays on its own conditional row');
+    await cyclesField.fill('0');await btn(panel(p),'完成').tap();
     await assertError(p,'次数应为 1–99 的整数');await assertFieldError(p,cyclesField);
     await gapField.fill('98');await assertError(p,'次数应为 1–99 的整数');
     await cyclesSelect.selectOption('manual');await assertError(p,'');assert.equal(await cyclesField.isVisible(),false);
     await cyclesSelect.selectOption('fixed');await cyclesField.fill('2');
-    await recoverySelect.selectOption('fixed');await recoveryField.fill('-1');await btn(panel(p),'完成').tap();
+    await recoverySelect.selectOption('fixed');
+    assert.equal(await recoveryField.inputValue(),'60');
+    assert.equal(await recoveryField.evaluate(n=>n.parentElement.textContent),'秒');
+    assert(await recoveryField.evaluate(n=>{const row=n.parentElement,prior=row.previousElementSibling;return prior.querySelector('select')?.getAttribute('aria-label')==='循环间恢复'&&row.getBoundingClientRect().top>=prior.getBoundingClientRect().bottom;}),'timed recovery stays on its own conditional row');
+    assert(await panel(p).evaluate(d=>{const boxes=[...d.querySelectorAll('.wod-field input')].map(n=>n.getBoundingClientRect());return boxes.every(b=>Math.abs(b.right-boxes[0].right)<.5); }),'numeric values keep the established right alignment');
+    await recoveryField.fill('-1');await btn(panel(p),'完成').tap();
     await assertError(p,'循环间休息应为 0–3600 的整数');await assertFieldError(p,recoveryField);
     await recoverySelect.selectOption('manual');await assertError(p,'');assert.equal(await recoveryField.isVisible(),false);
     await recoverySelect.selectOption('fixed');await btn(panel(p),'完成').tap();
@@ -465,7 +477,10 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const menu=q=>q.locator('#hiit-wod-rows [data-wod-menu="'+wodId+'"]');
     await menu(p).tap();await btn(panel(p),'复制 WoD').tap();
     await panel(p).locator('#hiit-wod-name').fill('短程耐力练习');
-    await settings().tap();await panel(p).getByLabel('循环次数',{exact:true}).selectOption('manual');await btn(panel(p),'完成').tap();
+    await settings().tap();
+    assert.equal(await panel(p).getByLabel('次数',{exact:true}).inputValue(),'2');
+    assert.equal(await panel(p).getByLabel('循环间休息',{exact:true}).inputValue(),'75');
+    await panel(p).getByLabel('循环次数',{exact:true}).selectOption('manual');await btn(panel(p),'完成').tap();
     assert.deepEqual(await panel(p).locator('.wod-config-value').allTextContents(),['60s','不预设','75s']);
     for(let i=2;i>0;i--){
       await stage(p).nth(i).locator('.wod-stage-toggle').tap();
