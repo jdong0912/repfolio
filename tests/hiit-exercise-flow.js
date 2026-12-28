@@ -214,6 +214,8 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await panel(p).locator('.wod-timing-group').count(),0);
     assert.equal(await panel(p).getByRole('heading',{name:'Stages',exact:true}).count(),0);
     assert.equal(await panel(p).locator('.wod-identity .wod-meta').isVisible(),false);
+    assert.deepEqual(await panel(p).locator('.wod-config-meta').allTextContents(),['Stage 间休息 60s','手动结束 · 轮间手动继续']);
+    assert.match(await stage(p).first().locator('.wod-stage-toggle').innerText(),/ON — \/ OFF — · 0 个动作/);
     await nameField.fill(wodName);
     // Canceling an unsaved draft should require explicit discard.
     const beforeDraft=await catalogRevision(p);
@@ -232,34 +234,90 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const engineIds=['单车','滑雪机','Assault Bike','冲刺'].map(key=>stableIds[key]);
     const strengthIds=['壶铃摇摆','壶铃 Plank Pull-through','壶铃俄罗斯转体','壶铃单手仰卧起坐'].map(key=>stableIds[key]);
     await choose(p,engineIds);
-    assert.match(await panel(p).locator('.wod-identity .wod-meta').innerText(),/^每轮 4 段/);
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每轮 4 个动作');
+    await panel(p).locator('#wod-save').tap();
+    await panel(p).getByRole('alert').filter({hasText:'请设置 Stage A 的 ON 和 OFF 时间'}).waitFor();
+    assert.equal(await catalogRevision(p),beforeDraft);
+    async function setTiming(target,on,off) {
+      await target.locator('.wod-stage-setup').tap();
+      await panel(p).getByLabel('ON（工作）',{exact:true}).fill(String(on));
+      await panel(p).getByLabel('OFF（动作间休息）',{exact:true}).fill(String(off));
+      await btn(panel(p),'完成').tap();
+    }
+    await setTiming(stage(p).first(),45,20);
+    const beforeReorder = await catalogRevision(p);
+    async function dragHandles(from,to,after=false){
+      const a=await from.boundingBox(), b=await to.boundingBox();
+      const start={x:Math.round(a.x+a.width/2),y:Math.round(a.y+a.height/2)};
+      const end={x:start.x,y:Math.round(b.y+b.height/2+(after?5:-5))};
+      const engine=browser.browserType().name();
+      const client=engine==='chromium'?await context.newCDPSession(p):p._connection.toImpl(p).delegate._pageProxySession;
+      let last=[];
+      async function touch(type,point){
+        const points=point?[{...point,id:1}]:[];
+        const actual=engine==='webkit'&&type==='touchEnd'&&!points.length?last:points;
+        last=points;await client.send('Input.dispatchTouchEvent',{type,touchPoints:actual});
+      }
+      await touch('touchStart',start);
+      for(let i=1;i<=7;i++)await touch('touchMove',{x:start.x,y:Math.round(start.y+i*(end.y-start.y)/7)});
+      await touch('touchEnd');if(engine==='chromium')await client.detach();
+    }
+    await panel(p).getByRole('button',{name:'排序动作',exact:true}).tap();
+    let handles=panel(p).locator('.gym-sort-grip');
+    assert.equal(await handles.count(),4);
+    await dragHandles(handles.first(),handles.last(),true);
+    engineIds.push(engineIds.shift());
+    assert.deepEqual(await rowIds(p),engineIds);
+    await panel(p).getByRole('button',{name:'完成排序',exact:true}).tap();
+    assert.equal(await handles.count(),0);
+    assert.equal(await catalogRevision(p),beforeReorder,'sorting only changes the draft');
+    assert.match(await panel(p).locator('.wod-identity .wod-meta').innerText(),/^每轮 4 个动作/);
     await panel(p).locator('#wod-add-stage').tap();
     await choose(p,strengthIds);
+    await setTiming(stage(p).last(),40,0);
     await panel(p).locator('#wod-add-stage').tap();
     await choose(p,[stableIds['药球投掷']]);
+    const ballIds=Array(4).fill(stableIds['药球投掷']);
+    for(let i=0;i<3;i++){
+      await panel(p).getByRole('button',{name:'药球投掷的操作',exact:true}).last().tap();
+      await btn(panel(p),'复制动作').tap();
+    }
+    assert.deepEqual(await rowIds(p),ballIds);
+    assert.equal(new Set(await panel(p).locator('.wod-picked-exercise').evaluateAll(rs=>rs.map(r=>r.dataset.wodInstanceId))).size,4);
     const stageSetup=stage(p).last().locator('.wod-stage-setup');
     assert.equal(await stageSetup.evaluate(b=>b.getBoundingClientRect().height),44);
     await stageSetup.tap();
-    await panel(p).getByLabel('执行遍数',{exact:true}).fill('4');
-    await panel(p).getByLabel('节奏',{exact:true}).selectOption('custom');
-    await panel(p).getByLabel('工作',{exact:true}).fill('30');
-    await panel(p).getByLabel('动作间休息',{exact:true}).fill('15');
+    assert.equal(await panel(p).getByLabel('执行遍数',{exact:true}).count(),0);
+    assert.equal(await panel(p).getByLabel('节奏',{exact:true}).count(),0);
+    assert.equal(await panel(p).getByLabel('ON（工作）',{exact:true}).inputValue(),'');
+    await panel(p).getByLabel('ON（工作）',{exact:true}).fill('30');
+    await panel(p).getByLabel('OFF（动作间休息）',{exact:true}).fill('15');
     await btn(panel(p),'完成').tap();
     const settings=()=>panel(p).getByRole('button',{name:'WoD 设置',exact:true});
     assert.equal(await settings().evaluate(b=>b.getBoundingClientRect().height),44);
     await settings().tap();
-    await panel(p).getByLabel('工作',{exact:true}).fill('99');
+    await panel(p).getByLabel('Stage 间休息',{exact:true}).fill('99');
     await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
     await btn(panel(p),'取消').tap();
     await settings().tap();
-    assert.equal(await panel(p).getByLabel('工作',{exact:true}).inputValue(),'40');
+    assert.equal(await panel(p).getByLabel('Stage 间休息',{exact:true}).inputValue(),'60');
     assert.equal(await panel(p).getByLabel('循环次数',{exact:true}).inputValue(),'manual');
-    await panel(p).getByLabel('工作',{exact:true}).fill('45');
     await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
     await panel(p).getByLabel('轮数',{exact:true}).fill('2');
     await panel(p).getByLabel('轮间恢复',{exact:true}).selectOption('fixed');
     await panel(p).getByLabel('轮间休息',{exact:true}).fill('75');
     await btn(panel(p),'完成').tap();
+    assert.deepEqual(await panel(p).locator('.wod-config-meta').allTextContents(),['Stage 间休息 60s','循环 2 轮 · 轮间 75s']);
+    assert.match(await stage(p).last().locator('.wod-stage-toggle').innerText(),/ON 30s \/ OFF 15s · 4 个动作/);
+    const originalStageIds=await stage(p).evaluateAll(rs=>rs.map(r=>r.dataset.stageId));
+    await panel(p).getByRole('button',{name:'排序 Stage',exact:true}).tap();
+    handles=panel(p).locator('.gym-sort-grip');
+    assert.equal(await handles.count(),3);
+    await dragHandles(handles.nth(1),handles.first());
+    assert.deepEqual(await stage(p).evaluateAll(rs=>rs.map(r=>r.dataset.stageId)),[originalStageIds[1],originalStageIds[0],originalStageIds[2]]);
+    await panel(p).getByRole('button',{name:'完成排序',exact:true}).tap();
+    assert.equal(await handles.count(),0);
+    assert.equal(await catalogRevision(p),beforeReorder);
     await panel(p).locator('#wod-save').tap();await saved(p);
     const wodId=await wodRows(p).filter({hasText:wodName}).getAttribute('data-wod-id');
     assert.ok(wodId);
@@ -280,10 +338,10 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await wodRows(p).count(),2);
     await shot(p,'wods-list');
     await openWod(p);
-    assert.deepEqual(await rowIds(p),engineIds,'original plan is independent of copied draft');
+    assert.deepEqual(await rowIds(p),strengthIds,'original plan is independent of copied draft');
     await shot(p,'wods-editor');
     await stage(p).nth(1).locator('.wod-stage-toggle').tap();
-    assert.deepEqual(await rowIds(p),strengthIds);
+    assert.deepEqual(await rowIds(p),engineIds);
     await shot(p,'wods-expanded');
     await btn(panel(p),'取消').tap();await saved(p);
     const cloneMenu=p.locator('#hiit-wod-rows [data-wod-menu="'+cloneId+'"]');
@@ -318,10 +376,10 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await btn(p.getByRole('group',{name:'HIIT 内容'}),'WoD').tap();
     assert.equal(await wodRows(p).filter({hasText:wodName}).getAttribute('data-wod-id'),wodId);
     await openWod(p);
-    assert.deepEqual(await rowIds(p),engineIds);
+    assert.deepEqual(await rowIds(p),strengthIds);
     await stage(p).last().locator('.wod-stage-toggle').tap();
-    assert.deepEqual(await rowIds(p),[stableIds['药球投掷']]);
-    await panel(p).locator('.wod-picked-exercise').getByText('已删除',{exact:true}).waitFor();
+    assert.deepEqual(await rowIds(p),ballIds);
+    await panel(p).locator('.wod-picked-exercise').getByText('已删除',{exact:true}).first().waitFor();
     await btn(panel(p),'取消').tap();await saved(p);
     await connect(context);
     const exported=await exportBackup(p);
@@ -330,9 +388,10 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const w=wods[0];
     assert.equal(w.id,wodId);
     assert.equal(w.name,wodName);
-    assert.deepEqual([w.work_s,w.rest_s,w.stage_rest_s,w.cycles,w.cycle_rest_s],[45,20,60,2,75]);
-    assert.deepEqual(w.stages.map(s=>[s.repeats,s.work_s,s.rest_s,s.exercises.map(e=>e.exercise_id)]),
-      [[1,null,null,engineIds],[1,null,null,strengthIds],[4,30,15,[stableIds['药球投掷']]]]);
+    assert.deepEqual([w.stage_rest_s,w.cycles,w.cycle_rest_s],[60,2,75]);
+    assert(!Object.hasOwn(w,'work_s')&&!Object.hasOwn(w,'rest_s'));
+    assert.deepEqual(w.stages.map(s=>[s.on_s,s.off_s,s.exercises.map(e=>e.exercise_id)]),
+      [[40,0,strengthIds],[45,20,engineIds],[30,15,ballIds]]);
     assert.equal(w.stages[2].exercises[0].name,'药球投掷','deletion preserves the reference and readable snapshot');
     assert.equal(presetRevision,2);
     assert.deepEqual(unchanged,old.data,'HIIT leaves other catalog tables and extension fields intact');
@@ -365,15 +424,44 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
       await btn(q.getByRole('group',{name:'HIIT 内容'}),'WoD').tap();
       assert.equal(await wodRows(q).filter({hasText:wodName}).getAttribute('data-wod-id'),wodId);
       await openWod(q);
-      assert.deepEqual(await rowIds(q),engineIds);
+      assert.deepEqual(await rowIds(q),strengthIds);
       await stage(q).last().locator('.wod-stage-toggle').tap();
-      await panel(q).locator('.wod-picked-exercise').getByText('已删除',{exact:true}).waitFor();
+      await panel(q).locator('.wod-picked-exercise').getByText('已删除',{exact:true}).first().waitFor();
       await btn(panel(q),'取消').tap();await saved(q);
       const roundtrip=await exportBackup(q);
       const before=unzipSync(exported.bytes),after=unzipSync(roundtrip.bytes);
       const substantive=files=>Object.keys(files).filter(k=>k.startsWith('data/')||k.startsWith('media/')||k.startsWith('moments/')).sort();
       assert.deepEqual(substantive(after),substantive(before));
       for(const name of substantive(before))assert.deepEqual(after[name],before[name],name);
+      // The owner retired the experimental WoD format only. A stale local
+      // installation must fail closed with a specific message, leaving all
+      // unrelated records and media untouched and offering no global reset.
+      const inspectLegacy=write=>q.evaluate(({write,photo})=>new Promise((resolve,reject)=>{
+        const req=indexedDB.open('repfolio',2);
+        req.onerror=()=>reject(req.error);
+        req.onsuccess=()=>{
+          const db=req.result,tx=db.transaction(['state','media'],write?'readwrite':'readonly');
+          const records=tx.objectStore('state'),entry=records.get('current'),img=tx.objectStore('media').get(photo);
+          let record;
+          entry.onsuccess=()=>{
+            record=entry.result;
+            if(write){
+              for(const wod of record.data.hiit_wods){
+                wod.work_s=40;wod.rest_s=20;
+                wod.stages=wod.stages.map(({on_s,off_s,...s})=>({...s,repeats:1,work_s:on_s,rest_s:off_s}));
+              }
+              records.put(record,'current');
+            }
+          };
+          tx.oncomplete=()=>{db.close();resolve({record,photoBytes:img.result.bytes.byteLength});};
+          tx.onabort=()=>{db.close();reject(tx.error);};
+        };
+      }),{write,photo});
+      const legacy=await inspectLegacy(true);
+      await q.reload();
+      await q.getByText(/旧版 WoD 格式已停用/).waitFor();
+      assert.equal(await q.getByRole('button',{name:'抹掉旧版资料',exact:true}).count(),0);
+      assert.deepEqual(await inspectLegacy(false),legacy);
     } finally {await fresh.close();}
   } finally {
     await connect(context);
