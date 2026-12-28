@@ -178,11 +178,11 @@
   box-shadow: var(--silver-rim);
 }
 .hiit-entry-hero .hiit-entry-title { margin: 0; font-size: 1.8rem; letter-spacing: -.035em; }
-.hiit-duration-caption, .hiit-heart-rate legend {
+.hiit-duration-caption, .hiit-heart-rate legend, .hiit-section-caption {
   margin: 0 0 7px; padding: 0; font-size: .89rem; font-weight: 650; color: #304158;
 }
 .hiit-duration-caption { display: block; margin: 4px 0 0; font-size: .8rem; }
-.hiit-entry-hero small, .hiit-heart-rate small, .hiit-entry-context small {
+.hiit-entry-hero small, .hiit-heart-rate small, .hiit-entry-context small, .hiit-section-caption small {
   margin-inline-start: 6px; font-size: .75rem; font-weight: 450; color: #64758a;
 }
 .hiit-entry-hero .cardio-duration-inputs {
@@ -205,6 +205,7 @@
 }
 .hiit-entry-hero .hiit-time-unit:last-child input { width: 48px; }
 .hiit-time-unit input::placeholder, .hiit-heart-rate input::placeholder { color: #748390; opacity: 1; }
+.hiit-time-unit input:focus::placeholder, .hiit-heart-rate input:focus::placeholder { color: transparent; opacity: 0; }
 .hiit-heart-rate { margin: 0; padding: 0; border: 0; min-width: 0; }
 .hiit-heart-panel, .hiit-entry-context {
   background: #f5f7fa; border-radius: 16px; padding-inline: 14px;

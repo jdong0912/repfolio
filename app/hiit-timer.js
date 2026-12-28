@@ -615,7 +615,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
       const note = duration_s ? null : el('p','timer-notice','不足 1 秒，尚无可保存的计时时长');
       p.body.replaceChildren(headline,
         el('div','timer-result-fields',
-          ...(gyms.length ? [field('健身房（可选）',gym)] : []),heartRate.control),
+          ...(gyms.length ? [field(el('span','hiit-section-caption','健身房',el('small','','可选')),gym)] : []),heartRate.control),
         el('div','timer-result-actions',save,button('不保存',confirmDiscard,'timer-secondary danger'),...(note?[note]:[])));
       resultTitle.tabIndex = -1;
       resultTitle.focus({preventScroll:true});
