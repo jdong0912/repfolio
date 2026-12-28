@@ -204,6 +204,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
     const controls = el('div','timer-controls',next,notice,el('div','timer-buttons',primary,alternate),live);
     p.body.append(position,face,controls);
     let paintedHero = null, paintedNext = null, paintedPhase = null, paintedStatus = null;
+    let lastCountdownBeat = null, alternateBeat = false;
     const updateArtwork = (host,ref,last)=>{
       const key = ref?.exercise_id ?? null;
       if (last === key) return key;
@@ -378,10 +379,25 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
         text(live, run.status === 'paused' ? '已暂停' : run.status === 'running' ? phaseCopy[phase.kind]+' · '+ref?.name : '');
         paintedPhase = identity; paintedStatus = run.status;
       }
-      const displayed = timerTime(run.status==='ready'?plan.stages[0].on_s:phaseSeconds(plan,run));
+      const second = run.status==='ready'?plan.stages[0].on_s:phaseSeconds(plan,run);
+      const duration = phaseDuration(plan,phase);
+      const finalSeconds = run.status!=='ready' && duration!==null && second>=1 && second<=3;
+      digits.classList.toggle('timer-final-seconds',finalSeconds);
+      // Render runs every 125ms. Emit at most one visual beat per displayed
+      // second AND phase, independent of audio. Consuming a paused second
+      // also prevents resume/recovery from replaying it.
+      const beat = finalSeconds ? identity+':'+second : null;
+      if (beat!==lastCountdownBeat) {
+        lastCountdownBeat = beat;
+        if (beat && run.status==='running' && !document.hidden) {
+          alternateBeat = !alternateBeat;
+          digits.dataset.countdownPulse = alternateBeat?'a':'b';
+        }
+      }
+      if (!beat || run.status!=='running' || document.hidden) delete digits.dataset.countdownPulse;
+      const displayed = timerTime(second);
       text(digits,displayed);
       digits.classList.toggle('timer-long-digits',displayed.length>5);
-      const duration = phaseDuration(plan,phase);
       track.classList.toggle('is-indeterminate',duration===null);
       if (duration) track.firstElementChild.style.transform = 'scaleX(' + Math.max(0, 1-run.phase_ms/duration) + ')';
       renderNotice();
