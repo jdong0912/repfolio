@@ -321,6 +321,8 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
       const auditionStatus = el('p','hint');
       auditionStatus.setAttribute('role','status');
       setHidden(auditionStatus,true);
+      const auditionDetail = el('p','hint timer-audio-diagnostic');
+      setHidden(auditionDetail,true);
       const auditionCopy = {
         rendered:'试听已完成，请确认是否听到。若无声音，可关闭再开启提示音重试',
         'zero-volume':'提示音音量为 0',
@@ -335,9 +337,11 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
         unsupported:'当前浏览器不支持提示音',
         cancelled:'试听已取消，请重新试听'
       };
-      function auditionFeedback(copy) {
+      function auditionFeedback(copy, diagnostic = '') {
         text(auditionStatus,copy);
         setHidden(auditionStatus,!copy);
+        text(auditionDetail,diagnostic);
+        setHidden(auditionDetail,!diagnostic);
       }
       let auditionGeneration = 0;
       function resetAudition() {
@@ -361,12 +365,13 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
           const unlocked = await audio.unlock();
           if (!currentAttempt()) return;
           if (!unlocked) {
-            auditionFeedback(auditionCopy[audio.status] ?? '提示音未就绪，请重试');
+            auditionFeedback(auditionCopy[audio.status] ?? '提示音未就绪，请重试',audio.diagnostic);
             return;
           }
           auditionFeedback('正在试听…');
           const outcome = await audio.audition({kind:'work'});
-          if (currentAttempt()) auditionFeedback(auditionCopy[outcome] ?? '提示音未就绪，请重试');
+          if (currentAttempt()) auditionFeedback(auditionCopy[outcome] ?? '提示音未就绪，请重试',
+            ['render-timeout','cue-failed','session-interrupted','context-interrupted','session-policy','context-suspended'].includes(outcome) ? audio.diagnostic : '');
         } catch {
           if (currentAttempt()) auditionFeedback('提示音播放请求失败，请重试');
         } finally {
@@ -385,7 +390,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
         text(pct,level.value+'%'); renderAudio();
       };
       setting.body.append(el('div','timer-sound-row',el('span','','提示音'),enable),
-        el('div','timer-sound-row',level,pct),listenTone,auditionStatus,
+        el('div','timer-sound-row',level,pct),listenTone,auditionStatus,auditionDetail,
         el('p','hint','建议训练前试听。静音模式可能听不到提示音，后台音乐由系统管理'));
       setting.dialog.addEventListener('close',()=>{resetAudition();overlayOpen=false;renderAudio();renderNotice();},{once:true});
     }
