@@ -270,6 +270,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await btn(panel(p),'取消').tap();await assertError(p,'每个 Stage 至少需要一个动作');
     await panel(p).locator('#wod-add-stage').tap();
     await choose(p,[stableIds['划船机']]);await assertError(p,'每个 Stage 至少需要一个动作');
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 1 个动作','incomplete schedule has no duration');
     await stage(p).first().locator('.wod-stage-toggle').tap();
     await choose(p,[stableIds['滑雪机']]);await assertError(p,'');
     await panel(p).locator('#wod-add-stage').tap();await panel(p).locator('#wod-save').tap();
@@ -277,6 +278,11 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await stage(p).last().locator('.wod-stage-setup').tap();
     await btn(panel(p),'移除 Stage').tap();await btn(panel(p),'移除 Stage').tap();
     await assertError(p,'');
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 2 个动作 · 2:20');
+    await panel(p).getByRole('button',{name:'WoD 设置',exact:true}).tap();
+    await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
+    await panel(p).getByLabel('次数',{exact:true}).fill('1');await btn(panel(p),'完成').tap();
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 2 个动作 · 2:20 · 全程 2:20');
     assert.equal(await catalogRevision(p),beforeDraft,'correcting validation does not save the draft');
     // Canceling an unsaved draft should require explicit discard.
     await btn(panel(p),'取消').tap();
@@ -417,10 +423,15 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await panel(p).getByLabel('循环次数',{exact:true}).inputValue(),'manual');
     await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
     await panel(p).getByLabel('次数',{exact:true}).fill('2');
+    await btn(panel(p),'完成').tap();
+    assert.deepEqual(await panel(p).locator('.wod-config-value').allTextContents(),['60s','2 次','手动继续']);
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 12 个动作 · 11:25');
+    await settings().tap();
     await panel(p).getByLabel('循环间恢复',{exact:true}).selectOption('fixed');
     await panel(p).getByLabel('循环间休息',{exact:true}).fill('75');
     await btn(panel(p),'完成').tap();
     assert.deepEqual(await panel(p).locator('.wod-config-value').allTextContents(),['60s','2 次','75s']);
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 12 个动作 · 11:25 · 全程 24:05');
     assert.match(await stage(p).last().locator('.wod-stage-toggle').innerText(),/ON 30s \/ OFF 15s · 4 个动作/);
     const originalStageIds=await stage(p).evaluateAll(rs=>rs.map(r=>r.dataset.stageId));
     const checkStageFooter=async()=>assert(await panel(p).evaluate(d=>{
@@ -443,9 +454,11 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).locator('#wod-save').tap();await saved(p);
     const wodId=await wodRows(p).filter({hasText:wodName}).getAttribute('data-wod-id');
     assert.ok(wodId);
+    assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-open .wod-meta').innerText(),'每次循环 3 个 Stage · 12 个动作');
     assert.deepEqual(await counts(p),['18','1']);
     assert.equal(await p.locator('#hiit-wod-rows > .wod-card:first-child').count(),1,'the WoD list starts directly with a card');
     assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-foot .wod-meta').first().innerText(),'循环 2 次');
+    assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-foot .wod-meta').last().innerText(),'每次循环 11:25 · 全程 24:05');
     // Copy creates a draft with independent IDs, and a smaller single-stage
     // variant can be saved, canceled deletion, and then explicitly deleted.
     const menu=q=>q.locator('#hiit-wod-rows [data-wod-menu="'+wodId+'"]');
@@ -463,6 +476,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const cloneId=await wodRows(p).filter({hasText:'短程耐力练习'}).getAttribute('data-wod-id');
     assert.notEqual(cloneId,wodId);
     assert.equal(await p.locator('.wod-card').filter({hasText:'短程耐力练习'}).locator('.wod-card-foot .wod-meta').first().innerText(),'循环至手动结束');
+    assert.equal(await p.locator('.wod-card').filter({hasText:'短程耐力练习'}).locator('.wod-card-foot .wod-meta').last().innerText(),'每次循环 2:40');
     assert.equal(await wodRows(p).count(),2);
     assert.deepEqual(await counts(p),['18','2']);
     await shot(p,'wods-list');

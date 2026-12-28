@@ -78,7 +78,8 @@ function validationFeedback(panel) {
   return { reset, refresh, fail };
 }
 function lengthSummary(s, cycleLabel = true) {
-  return s.total_s == null ? (cycleLabel ? '每次循环 ' : '') + duration(s.cycle_s) : '全程 ' + duration(s.total_s);
+  const cycle = (cycleLabel ? '每次循环 ' : '') + duration(s.cycle_s);
+  return cycle + (s.total_s == null ? '' : ' · 全程 ' + duration(s.total_s));
 }
 export function mountWods(root, current, commit) {
   const list = el('section', 'wod-library');
@@ -130,7 +131,7 @@ export function mountWods(root, current, commit) {
       const title = el('strong', 'wod-card-name', record.name);
       const nameButton = tap('', () => edit(structuredClone(record), '编辑 WoD', record), 'wod-card-open');
       nameButton.dataset.wodId = record.id;
-      nameButton.append(title, meta(record.stages.length + ' 个 Stage · 每次循环 ' + s.segment_count + ' 个动作'));
+      nameButton.append(title, meta('每次循环 ' + record.stages.length + ' 个 Stage · ' + s.segment_count + ' 个动作'));
       const overflow = more(record.name + '的操作', () => menu(record));
       overflow.dataset.wodMenu = record.id;
       tile.append(el('div', 'wod-card-head', nameButton, overflow));
@@ -274,7 +275,8 @@ function editWod({ w, title, current, save }) {
     cycleRecovery.textContent = w.cycles === 1 ? '不适用' : w.cycle_rest_s == null ? '手动继续' : w.cycle_rest_s + 's';
     const summaryValue = summarizeWod(w);
     summary.hidden = !summaryValue.segment_count;
-    summary.textContent = summaryValue.segment_count ? '每次循环 ' + summaryValue.segment_count + ' 个动作 · ' + lengthSummary(summaryValue, false) : '';
+    summary.textContent = summaryValue.segment_count ? '每次循环 ' + summaryValue.segment_count + ' 个动作' +
+      (completeStages() ? ' · ' + lengthSummary(summaryValue, false) : '') : '';
     if (sorting?.kind === 'stages') {
       const cards = w.stages.map((stage,i) => {
         const strip = el('span','wod-collapsed-strip');
