@@ -1,4 +1,6 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
+import {railstrikeReference} from './hiit-railstrike-reference.js';
 import assert from 'node:assert/strict';
 import {createHiitTimerAudio} from '../app/hiit-timer-audio.js';
 
@@ -36,7 +38,7 @@ function fixture({session = new Session(), manualResume = false, rejectResume = 
   }
   class Context extends EventTarget {
     state = 'suspended'; currentTime = 5; destination = {};
-    oscs = []; gains = []; resumeCalls = 0; closeCalls = 0;
+    sources = []; gains = []; resumeCalls = 0; closeCalls = 0;
     constructor() { super(); if (failureStep === 'construct') throw error; this.typeAtCreation = session?.type; instances.push(this); }
     changeState(next) { this.state = next; this.dispatchEvent(new Event('statechange')); }
     resume() {
@@ -51,15 +53,20 @@ function fixture({session = new Session(), manualResume = false, rejectResume = 
       return Promise.resolve();
     }
     close() { this.closeCalls++; this.changeState('closed'); return Promise.resolve(); }
-    createOscillator() {
-      const osc = {
-        frequency: new Param(), starts: [], stops: [], disconnections: 0,
+    createBuffer(channels,length,sampleRate) {
+      assert.equal(channels,1);
+      const data=new Float32Array(length);
+      return {length,sampleRate,duration:length/sampleRate,getChannelData:()=>data};
+    }
+    createBufferSource() {
+      const source = {
+        starts: [], stops: [], disconnections: 0,
         connect(node) { this.target = node; },
         disconnect() { this.disconnections++; },
         start(t) { this.starts.push(t); },
         stop(t) { this.stops.push(t); }
       };
-      this.oscs.push(osc); return osc;
+      this.sources.push(source); return source;
     }
     createGain() {
       const gain = {gain: new Param(), disconnections: 0,
@@ -87,18 +94,18 @@ test('audio is lazy and ambient is requested before the first context', async ()
   assert.equal(await unlocked, true);
   assert.equal(f.audio.ready, true);
   assert.equal(f.audio.emit({kind:'work'}), true);
-  assert.equal(f.ctx.oscs.length, 1);
-  assert.equal(f.ctx.oscs[0].type, 'sine');
-  assert.ok(f.ctx.oscs[0].starts[0] >= f.ctx.currentTime);
-  assert.ok(f.ctx.oscs[0].stops[0] - f.ctx.currentTime < .3);
-  assert.ok(f.ctx.gains[0].gain.calls.every(([,v]) => v >= 0 && v <= .175));
-  assert.equal(f.ctx.gains[0].gain.calls.at(-1)[1], 0);
+  assert.equal(f.ctx.sources.length, 1);
+  assert.equal(f.ctx.sources[0].buffer.length,railstrikeReference.work.frames);
+  assert.ok(f.ctx.sources[0].starts[0] >= f.ctx.currentTime);
+  assert.ok(f.ctx.sources[0].stops[0] - f.ctx.currentTime < .3);
+  assert.ok(f.ctx.gains[0].gain.calls.every(([,v]) => v === 1));
+  assert.equal(f.ctx.gains[0].gain.calls.length,1);
   assert.equal(await f.audio.unlock(), true);
   assert.equal(f.instances.length, 1);
   f.audio.dispose();
   assert.equal(f.ctx.closeCalls, 1);
   assert.equal(f.session.type, 'auto');
-  assert.equal(f.ctx.oscs[0].disconnections, 1);
+  assert.equal(f.ctx.sources[0].disconnections, 1);
   assert.equal(f.audio.ready, false);
   assert.equal(await f.audio.unlock(), false);
   f.audio.dispose();
@@ -109,36 +116,44 @@ test('each supported transition has a bounded waveform and only the newest cue m
   const f = fixture();
   await f.audio.unlock();
   for (const kind of ['work','halfway','rest','stage-rest','cycle-rest','manual-rest','complete','countdown']) {
-    const before = f.ctx.oscs.length;
+    const before = f.ctx.sources.length;
     const event = {kind, seconds:2};
     assert.equal(f.audio.emit(event), true, kind);
-    const newNodes = f.ctx.oscs.slice(before);
-    assert.ok(newNodes.length >= 1 && newNodes.length <= (kind==='halfway'?5:2));
-    assert.ok(newNodes.every(osc => osc.stops[0] - f.ctx.currentTime < .45));
-    assert.ok(f.ctx.oscs.slice(0,before).every(osc => osc.disconnections === 1));
+    const newNodes = f.ctx.sources.slice(before);
+    assert.equal(newNodes.length,1);
+    const node=newNodes[0], frames=railstrikeReference[kind].frames;
+    assert.equal(node.buffer.length,frames,kind);
+    assert.equal(node.buffer.sampleRate,48000);
+    assert.ok(Math.abs(node.stops[0]-node.starts[0]-frames/48000)<1e-8);
+    const bytes=Buffer.alloc(frames*2);
+    node.buffer.getChannelData(0).forEach((v,i)=>bytes.writeInt16LE(v*32768,i*2));
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),railstrikeReference[kind].sha256,kind);
+    assert.ok(f.ctx.sources.slice(0,before).every(source => source.disconnections === 1));
     assert.equal(f.audio.emit(event), false, 'repeat render must not restart cue');
-    f.ctx.currentTime += .5;
+    f.ctx.currentTime += 1;
   }
   assert.equal(f.audio.emit({kind:'countdown',seconds:0}), false);
   assert.equal(f.audio.emit({kind:'not-a-cue'}), false);
   assert.equal(f.audio.emit({kind:'constructor'}), false);
   f.audio.cancel();
-  assert.ok(f.ctx.oscs.every(osc => osc.disconnections === 1));
+  assert.ok(f.ctx.sources.every(source => source.disconnections === 1));
   f.audio.dispose();
 });
 
-test('completed oscillator disconnects both nodes; cancel stops all remaining nodes', async () => {
-  const f = fixture();
+test('completed buffer source disconnects both nodes; cancel stops a subsequent cue', async () => {
+  const f=fixture();
   await f.audio.unlock();
   f.audio.emit({kind:'complete'});
-  const [first,second] = f.ctx.oscs;
+  const first=f.ctx.sources[0];
   first.onended();
-  assert.equal(first.disconnections, 1);
-  assert.equal(f.ctx.gains[0].disconnections, 1);
+  assert.equal(first.disconnections,1);
+  assert.equal(f.ctx.gains[0].disconnections,1);
+  f.audio.emit({kind:'halfway'});
+  const second=f.ctx.sources[1];
   f.audio.cancel();
-  assert.equal(first.disconnections, 1);
-  assert.equal(second.disconnections, 1);
-  assert.equal(second.stops.at(-1), undefined);
+  assert.equal(first.disconnections,1);
+  assert.equal(second.disconnections,1);
+  assert.equal(second.stops.at(-1),undefined);
   f.audio.dispose();
 });
 
@@ -151,7 +166,7 @@ test('muting releases the context and page audio policy; enabling requires a new
   f.audio.emit({kind:'work'});
   const first = f.ctx;
   f.audio.setEnabled(false);
-  assert.equal(first.oscs[0].disconnections, 1);
+  assert.equal(first.sources[0].disconnections, 1);
   assert.equal(first.closeCalls, 1);
   assert.equal(f.session.type, 'auto');
   assert.equal(f.audio.emit({kind:'rest'}), false);
@@ -163,7 +178,7 @@ test('muting releases the context and page audio policy; enabling requires a new
   assert.equal(f.audio.emit({kind:'work'}), false);
   f.audio.setVolume(5);
   assert.equal(f.audio.emit({kind:'work'}), true);
-  assert.ok(f.ctx.gains[0].gain.calls.every(([,v]) => v <= .35));
+  assert.ok(f.ctx.gains[0].gain.calls.every(([,v]) => v === 2));
   f.audio.setVolume(NaN);
   f.audio.dispose();
 });
@@ -173,16 +188,16 @@ test('hidden page cancels future pulse, drops hidden events, never replays them'
   await f.audio.unlock();
   f.audio.emit({kind:'cycle-rest'});
   f.doc.hide(true);
-  assert.ok(f.ctx.oscs.every(osc => osc.disconnections === 1));
-  const n = f.ctx.oscs.length;
+  assert.ok(f.ctx.sources.every(source => source.disconnections === 1));
+  const n = f.ctx.sources.length;
   assert.equal(f.audio.emit({kind:'work'}), false);
   assert.equal(await f.audio.unlock(), false);
   f.doc.hide(false);
-  assert.equal(f.ctx.oscs.length,n);
+  assert.equal(f.ctx.sources.length,n);
   assert.equal(f.audio.emit({kind:'countdown', seconds:2}), false);
   assert.equal(await f.audio.unlock(),true);
   assert.equal(f.audio.emit({kind:'countdown', seconds:2}), true);
-  assert.equal(f.ctx.oscs.length,n+1);
+  assert.equal(f.ctx.sources.length,n+1);
   f.audio.dispose();
 });
 
@@ -192,7 +207,7 @@ test('interrupted session or suspended context cannot emit; fresh user gesture r
   f.audio.emit({kind:'stage-rest'});
   f.session.change({state:'interrupted'});
   assert.equal(f.audio.ready,false);
-  assert.ok(f.ctx.oscs.every(osc => osc.disconnections === 1));
+  assert.ok(f.ctx.sources.every(source => source.disconnections === 1));
   assert.equal(await f.audio.unlock(),false);
   f.session.change({state:'inactive'});
   assert.equal(f.audio.emit({kind:'work'}),false);
@@ -265,20 +280,46 @@ test('missing API or activation failure is fail-quiet; never promote to playback
   refused.audio.dispose();
 });
 
-test('halfway is five rapid quieter identical-pitch pulses distinct from countdown', async () => {
+test('halfway delivers exactly seven equally spaced impacts; countdown overlap never cuts the volley', async () => {
   const f=fixture();
   await f.audio.unlock();
   assert.equal(f.audio.emit({kind:'halfway'}),true);
-  assert.equal(f.ctx.oscs.length,5);
-  for(const osc of f.ctx.oscs) {
-    assert.equal(osc.frequency.calls[0][1],900);
-    assert.equal(osc.frequency.calls[1][1],900);
-    assert.ok(Math.abs(osc.stops[0]-osc.starts[0]-.045)<1e-8);
+  assert.equal(f.ctx.sources.length,1);
+  const source=f.ctx.sources[0], samples=source.buffer.getChannelData(0);
+  const step=4752, duration=4128; // 99ms onsets, 86ms strike, total 680ms
+  assert.equal(samples.length,32640);
+  const energies=[];
+  for(let i=0;i<7;i++) {
+    const hit=samples.subarray(i*step,i*step+duration);
+    const power=hit.reduce((sum,v)=>sum+v*v,0);
+    assert.ok(power>1);
+    energies.push(power);
+    if(i<6) assert.ok(samples.subarray(i*step+duration,(i+1)*step).every(v=>v===0));
   }
-  for(let i=1;i<5;i++) assert.ok(Math.abs(f.ctx.oscs[i].starts[0]-f.ctx.oscs[i-1].stops[0]-.04)<1e-8);
-  assert.ok(f.ctx.oscs[4].stops[0]-f.ctx.oscs[0].starts[0]<.4);
-  assert.ok(f.ctx.gains.every(g=>g.gain.calls.every(([,v])=>v<=.35*.5*.57)));
+  assert.ok(Math.max(...energies)/Math.min(...energies)<1.01);
+  f.ctx.currentTime+=.5;
+  assert.equal(f.audio.emit({kind:'countdown',seconds:1}),false);
+  assert.equal(source.disconnections,0);
+  f.ctx.currentTime+=.2;
+  assert.equal(f.audio.emit({kind:'countdown',seconds:1}),true);
+  assert.equal(source.disconnections,1);
+  assert.equal(f.ctx.sources.length,2);
   f.audio.dispose();
+});
+
+test('phase or natural finish cancels a short-ON midpoint without delaying the transition', async () => {
+  for(const kind of ['work','rest','stage-rest','cycle-rest','manual-rest','complete']) {
+    const f=fixture(); await f.audio.unlock(); f.audio.emit({kind:'halfway'});
+    const old=f.ctx.sources[0], late=old.onended;
+    f.ctx.currentTime+=.5;
+    f.audio.cancelCue();
+    assert.equal(f.audio.emit({kind}),true);
+    assert.equal(old.disconnections,1);
+    assert.ok(f.ctx.sources[1].starts[0]-f.ctx.currentTime<.009);
+    late(); // already dispatched completion from cancelled half
+    assert.equal(f.ctx.sources[1].disconnections,0);
+    f.audio.dispose();
+  }
 });
 
 test('late resume across prepare and work boundaries enables future cues, never replays old ones', async () => {
@@ -296,10 +337,10 @@ test('late resume across prepare and work boundaries enables future cues, never 
   ctx.finishResume();
   assert.equal(f.audio.ready,true);
   assert.equal(f.audio.status,'ready');
-  assert.equal(ctx.oscs.length,0);
+  assert.equal(ctx.sources.length,0);
   f.audio.cancelCue(); // ON -> OFF
   assert.equal(f.audio.emit({kind:'rest'}),true);
-  assert.equal(ctx.oscs.length,1);
+  assert.equal(ctx.sources.length,1);
   assert.equal(f.instances.length,1);
   f.audio.dispose();
   assert.equal(f.timers.size,0);
@@ -326,7 +367,7 @@ test('hung resume is bounded; repeated taps share one attempt and retry rebuilds
   next.finishResume();
   assert.equal(await retry,true);
   assert.equal(f.audio.status,'ready');
-  assert.equal(next.oscs.length,0);
+  assert.equal(next.sources.length,0);
   f.audio.dispose();
   assert.equal(next.closeCalls,1);
   assert.equal(f.timers.size,0);
@@ -346,16 +387,16 @@ test('audition reports graph completion, missing completion, retry, mute and can
   const f=fixture();
   await f.audio.unlock();
   const first=f.audio.audition();
-  f.ctx.oscs.at(-1).onended();
+  f.ctx.sources.at(-1).onended();
   assert.equal(await first,'rendered');
   const stalled=f.audio.audition();
   const old=f.ctx;
-  assert.equal(old.oscs.length,2,'explicit repeat is a fresh request');
+  assert.equal(old.sources.length,2,'explicit repeat is a fresh request');
   f.advance(1000);
   assert.equal(await stalled,'render-timeout');
   assert.equal(f.audio.status,'render-timeout');
   assert.equal(f.audio.ready,false);
-  assert.equal(old.oscs[1].disconnections,1);
+  assert.equal(old.sources[1].disconnections,1);
   assert.equal(f.instances.length,1,'no retry without a fresh gesture');
   assert.equal(await f.audio.unlock(),true);
   assert.notEqual(f.ctx,old);
@@ -417,39 +458,38 @@ test('ordinary workout detects an unretired live cue without preview, drops stal
   const f=fixture(); await f.audio.unlock();
   const old=f.ctx;
   assert.equal(f.audio.emit({kind:'countdown',seconds:3}),true);
-  const late=old.oscs[0].onended;
+  const late=old.sources[0].onended;
   f.advance(700);
   assert.equal(f.audio.ready,true);
-  f.advance(55);
+  f.advance(60);
   assert.equal(old.state,'running','native state can lie while render clock is stopped');
   assert.equal(f.audio.status,'render-timeout');
-  assert.equal(old.oscs[0].disconnections,1);
+  assert.equal(old.sources[0].disconnections,1);
   assert.equal(old.gains[0].disconnections,1);
   old.currentTime+=10; late(); // already queued callback from the old graph
   assert.equal(f.audio.emit({kind:'work'}),false);
   assert.equal(f.instances.length,1);
   assert.equal(await f.audio.unlock(),true);
   assert.notEqual(f.ctx,old); assert.equal(old.closeCalls,1);
-  assert.equal(f.ctx.oscs.length,0,'no expired countdown or start replayed');
+  assert.equal(f.ctx.sources.length,0,'no expired countdown or start replayed');
   assert.equal(f.audio.emit({kind:'rest'}),true);
-  f.ctx.oscs[0].onended(); f.advance(10000);
+  f.ctx.sources[0].onended(); f.advance(10000);
   assert.equal(f.audio.ready,true); assert.equal(f.timers.size,0);
   f.audio.dispose();
 });
 
-test('whole five-pulse halfway and final two-pulse completion use the last pulse deadline', async () => {
+test('complete seven-hit halfway and natural-finish buffers use full duration for watchdog', async () => {
   for (const kind of ['halfway','complete']) {
     for (const lastEnds of [true,false]) {
       const f=fixture(); await f.audio.unlock(); f.audio.emit({kind});
-      const oscs=f.ctx.oscs; assert.equal(oscs.length,kind==='halfway'?5:2);
-      // All but the last pulse have ended; the final highlight must not be clipped.
-      for(const o of oscs.slice(0,-1)) o.onended();
-      f.advance(1000);
-      assert.equal(f.audio.ready,true); assert.equal(oscs.at(-1).disconnections,0);
-      if(lastEnds) oscs.at(-1).onended();
-      f.advance(1000);
+      const sources=f.ctx.sources; assert.equal(sources.length,1);
+      const source=sources[0], deadline=Math.ceil((.008+source.buffer.duration)*1000)+650;
+      f.advance(deadline-1);
+      assert.equal(f.audio.ready,true); assert.equal(source.disconnections,0);
+      if(lastEnds) source.onended();
+      f.advance(1);
       assert.equal(f.audio.status,lastEnds?'ready':'render-timeout');
-      assert.ok(oscs.every(o=>o.disconnections===1)); assert.equal(f.timers.size,0);
+      assert.equal(source.disconnections,1); assert.equal(f.timers.size,0);
       f.audio.dispose();
     }
   }
@@ -458,17 +498,17 @@ test('whole five-pulse halfway and final two-pulse completion use the last pulse
 test('superseded and lifecycle-cancelled live watchdogs cannot invalidate later cues', async () => {
   for(const operation of ['phase','supersede','pause','mute','hide','dispose']) {
     const f=fixture(); await f.audio.unlock(); f.audio.emit({kind:'halfway'});
-    const late=f.ctx.oscs.map(o=>o.onended);
+    const late=f.ctx.sources.map(o=>o.onended);
     if(operation==='phase') f.audio.cancelCue();
     if(operation==='supersede') f.audio.emit({kind:'rest'});
     if(operation==='pause') f.audio.cancel();
     if(operation==='mute') f.audio.setEnabled(false);
     if(operation==='hide') f.doc.hide(true);
     if(operation==='dispose') f.audio.dispose();
-    assert.ok(f.ctx.oscs.slice(0,5).every(o=>o.disconnections===1));
+    assert.ok(f.ctx.sources.slice(0,1).every(o=>o.disconnections===1));
     if(operation==='phase') f.audio.emit({kind:'work'});
     late.forEach(fn=>fn());
-    if(operation==='supersede'||operation==='phase') f.ctx.oscs.at(-1).onended();
+    if(operation==='supersede'||operation==='phase') f.ctx.sources.at(-1).onended();
     f.advance(5000);
     assert.notEqual(f.audio.status,'render-timeout',operation);
     assert.equal(f.timers.size,0); f.audio.dispose();
@@ -504,7 +544,7 @@ test('diagnostic does not expose stack or identifiers and clears when a fresh ge
   f.failNext(null);
   assert.equal(await f.audio.unlock(),true);
   assert.equal(f.audio.diagnostic,'');
-  const preview=f.audio.audition(); f.ctx.oscs.at(-1).onended();
+  const preview=f.audio.audition(); f.ctx.sources.at(-1).onended();
   assert.equal(await preview,'rendered'); assert.equal(f.audio.diagnostic,'');
   f.audio.dispose();
 });
