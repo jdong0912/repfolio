@@ -190,7 +190,7 @@ function editWod({ w, title, current, save }) {
         const timing = effectiveStageTiming(w, stage);
         const settings = tap('', () => stageSettings(w, stage, i, repaint), 'wod-stage-setup');
         named(settings, 'Stage 设置');
-        settings.append(el('span', '', '顺序 × ' + stage.repeats),
+        settings.append(el('span', '', '执行 ' + stage.repeats + ' 遍'),
           meta(stage.work_s == null && stage.rest_s == null ? '默认节奏' : timing.work_s + 's / ' + timing.rest_s + 's'), arrow());
         card.append(settings);
         stage.exercises.forEach((ref, j) => {
@@ -276,7 +276,7 @@ function wodSettings(w, repaint) {
 }
 function stageSettings(w, stage, index, repaint) {
   const p = sheet('Stage ' + stageLetter(index) + ' 设置');
-  const times = numeric('顺序重复', stage.repeats, 1, 99, '次'); times.n.id = 'wod-repeats';
+  const times = numeric('执行遍数', stage.repeats, 1, 99, '遍'); times.n.id = 'wod-repeats';
   const t = effectiveStageTiming(w, stage);
   const work = numeric('工作', t.work_s, 1, 3600, '秒'), rest = numeric('动作间休息', t.rest_s, 0, 3600, '秒');
   let inherit = stage.work_s == null && stage.rest_s == null;
@@ -286,7 +286,7 @@ function stageSettings(w, stage, index, repaint) {
     });
   work.row.hidden = rest.row.hidden = inherit;
   p.body.append(el('div', 'wod-fields', times.row, mode, work.row, rest.row),
-    el('p', 'wod-note', '按所选动作的顺序完成一遍，再重复整个序列'));
+    el('p', 'wod-note', '按动作列表从头到尾执行一遍，再重复整套动作'));
   function back() { p.dialog.close(); repaint(); }
   finish(p, '完成', () => {
     const v = { repeats: times.read(), work_s: inherit ? null : work.read(), rest_s: inherit ? null : rest.read() };

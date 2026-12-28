@@ -231,7 +231,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).locator('#wod-add-stage').tap();
     await choose(p,[stableIds['药球投掷']]);
     await btn(panel(p),'Stage 设置').tap();
-    await panel(p).locator('#wod-repeats').fill('4');
+    await panel(p).getByLabel('执行遍数',{exact:true}).fill('4');
     await panel(p).getByLabel('节奏',{exact:true}).selectOption('custom');
     await panel(p).getByLabel('工作',{exact:true}).fill('30');
     await panel(p).getByLabel('动作间休息',{exact:true}).fill('15');
