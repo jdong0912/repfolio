@@ -5,7 +5,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
   const context = await testDevice(browser, { ...options, viewport: { width: 320, height: 545 } });
   const name = (p, label) => p.getByRole('button', { name: label, exact: true });
   const plus = (p) => name(p, '新建训练');
-  const strength = (p) => name(p, '力量训练');
+  const strength = (p) => name(p, '自由力量训练');
   const records = (p) => p.locator('.workout-record');
   const editor = (p) => p.locator('#records-view.workout-open');
   // Native popovers are visible before their queued toggle handler moves focus.
@@ -17,20 +17,19 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
   async function count(p, quantity) {
     await p.waitForFunction((n) => document.querySelectorAll('.workout-record').length === n, quantity);
   }
-  const orderedLabels=['力量训练','有氧','基于方案'];
+  const orderedLabels=['自由力量训练','按方案训练','手动记录有氧','按 WOD 训练'];
   async function assertOrder(p) {
     const menu=p.locator('.workout-type-menu'),buttons=menu.getByRole('button');
     assert.equal(await buttons.count(),orderedLabels.length);
     for(let i=0;i<orderedLabels.length;i++)
       assert.equal(await buttons.nth(i).and(name(p,orderedLabels[i])).count(),1,'accessible menu order '+orderedLabels[i]);
     const rects=await buttons.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
-    assert(rects.every((r,i)=>r.x>=0&&r.right<=p.viewportSize().width+1&&(!i||r.top>=rects[i-1].bottom-1)),
+    assert(rects.every((r,i)=>r.height>=44&&r.x>=0&&r.right<=p.viewportSize().width+1&&(!i||r.top>=rects[i-1].bottom-1)),
       'visual order and fit match accessible order');
   }
   async function keyboardOrder(p) {
     await plus(p).focus();await plus(p).press('Enter');await focused(p,strength(p));await assertOrder(p);
-    await p.keyboard.press('Tab');await focused(p,name(p,'有氧'));
-    await p.keyboard.press('Tab');await focused(p,name(p,'基于方案'));
+    await p.keyboard.press('Tab');await focused(p,name(p,'按方案训练'));
   }
 
   try {
@@ -41,7 +40,7 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     await plus(p).tap();
     await strength(p).waitFor();
     assert.equal(await plus(p).getAttribute('aria-expanded'), 'true');
-    assert.equal(await p.locator('.workout-type-menu button').count(), 3);
+    assert.equal(await p.locator('.workout-type-menu button').count(), 4);
     await assertOrder(p);
     assert.equal(await p.locator('dialog[open]').count(), 0);
     const trigger = await plus(p).boundingBox();
@@ -116,12 +115,12 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
     for(const [width,height] of [[320,545],[390,844],[430,932]]){
       await p.setViewportSize({width,height});
       await plus(p).tap();await assertOrder(p);
-      await name(p,'有氧').tap();
+      await name(p,'手动记录有氧').tap();
       await p.getByRole('heading',{name:'选择有氧项目',exact:true}).waitFor();
       await name(p,'‹ 训练').tap();await count(p,quantity);
 
       await plus(p).tap();await assertOrder(p);
-      await name(p,'基于方案').tap();
+      await name(p,'按方案训练').tap();
       const picker=p.locator('dialog.plan-training-picker[open]');
       await picker.getByRole('heading',{name:'选择训练方案',exact:true}).waitFor();
       await name(p,'取消').tap();await picker.waitFor({state:'hidden'});
@@ -133,14 +132,31 @@ export async function workoutTypeFlow({ browser, options, open, disconnect, conn
       await count(p,quantity);
 
       await plus(p).focus();await plus(p).press('Enter');await focused(p,strength(p));await assertOrder(p);
-      await p.keyboard.press('Tab');await focused(p,name(p,'有氧'));
+      await p.keyboard.press('Tab');await focused(p,name(p,'按方案训练'));
+      await p.keyboard.press('Tab');await focused(p,name(p,'手动记录有氧'));
       await p.keyboard.press('Enter');await p.getByRole('heading',{name:'选择有氧项目',exact:true}).waitFor();
       await name(p,'‹ 训练').tap();await count(p,quantity);
+
+      await plus(p).focus();await plus(p).press('Enter');await focused(p,strength(p));
+      for (const label of ['按方案训练','手动记录有氧','按 WOD 训练']) {
+        await p.keyboard.press('Tab');await focused(p,name(p,label));
+      }
+      await p.keyboard.press('Enter');
+      const wodPicker=p.locator('dialog.wod-launch-picker[open]');
+      await wodPicker.getByRole('heading',{name:'选择 WOD',exact:true}).waitFor();
+      await wodPicker.getByText('还没有 WOD').waitFor();
+      await name(p,'取消').tap();await wodPicker.waitFor({state:'hidden'});
+      await count(p,quantity);
 
       await plus(p).focus();await plus(p).press('Enter');await focused(p,strength(p));
       await p.keyboard.press('Enter');await editor(p).waitFor();
       await name(p,'返回训练记录').tap();await count(p,++quantity);
     }
+    // Empty WOD management is an intentional navigation, not an empty run.
+    await plus(p).tap();await name(p,'按 WOD 训练').tap();
+    await name(p,'前往 WOD').tap();
+    await p.locator('#hiit-wod-rows').getByText('创建第一个 WOD').waitFor();
+    await name(p.locator('nav'),'训练').tap();await count(p,quantity);
   } finally {
     await connect(context);
     await context.close();

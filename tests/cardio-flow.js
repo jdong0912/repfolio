@@ -31,7 +31,7 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
   const title = (p, name) => p.getByRole('heading', { name, exact: true }).waitFor();
   const create = async (p, type) => {
     await click(p, '新建训练');
-    await click(p, '有氧');
+    await click(p, '手动记录有氧');
     await click(p, type);
     await title(p, type);
     assert.equal(await p.locator('dialog[open]').count(), 0);
@@ -120,7 +120,7 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     }
 
     await click(p, '新建训练');
-    await click(p, '有氧');
+    await click(p, '手动记录有氧');
     const hiitRow = btn(p, 'HIIT');
     await hiitRow.scrollIntoViewIfNeeded();
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -128,11 +128,13 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     assert.equal(await hiitGlyph.getAttribute('viewBox'), '0 0 24 24');
     assert.equal(await hiitGlyph.getAttribute('aria-hidden'), 'true');
     assert.ok(await hiitGlyph.locator('path').evaluate((n) => n.getTotalLength()) > 0);
+    assert.equal(await hiitGlyph.locator('path').getAttribute('d'),await p.locator('#open-hiit svg path').getAttribute('d'));
+    assert.equal(await hiitGlyph.locator('circle').getAttribute('r'),'8.3');
     await hiitRow.click();
     await title(p, 'HIIT');
     assert.deepEqual(await form.locator('input').evaluateAll((nodes) => nodes.map((n) => n.name)),
       ['minutes', 'seconds', 'avg_hr_bpm', 'zone5_s_minutes', 'zone5_s_seconds',
-        'zone4_s_minutes', 'zone4_s_seconds', 'zone3_s_minutes', 'zone3_s_seconds', 'brand', 'date']);
+        'zone4_s_minutes', 'zone4_s_seconds', 'zone3_s_minutes', 'zone3_s_seconds', 'date']);
     assert.equal(await form.locator('[name=minutes]').evaluate((n) => n.validationMessage), '');
     await click(p, '保存');
     assert.match(await form.locator('[name=minutes]').evaluate((n) => n.validationMessage), /大于 0/);
@@ -194,7 +196,7 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     assert.deepEqual(await p.locator('.cardio-metrics dd').allTextContents(), ['14:57','152 bpm','2:30','0:00']);
     await click(p, '‹ 训练');
     await click(p, '新建训练');
-    await click(p, '有氧');
+    await click(p, '手动记录有氧');
     const hyroxRow = btn(p, 'HYROX');
     await hyroxRow.scrollIntoViewIfNeeded();
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -213,7 +215,7 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     await day(p, hiitDate).locator('[data-cardio]').filter({ hasText: /^HYROX$/ }).waitFor();
     assert.deepEqual((await p.locator('.workout-record-name').allTextContents()).sort(), ['HIIT', 'HYROX']);
     await click(p, '新建训练');
-    await click(p, '有氧');
+    await click(p, '手动记录有氧');
     const kickboxingRow = btn(p, '踢拳');
     await kickboxingRow.scrollIntoViewIfNeeded();
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

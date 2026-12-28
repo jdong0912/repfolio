@@ -3,7 +3,8 @@ import { photoURLs } from './photos.js';
 import { hiitExercises, exerciseIcon } from './hiit-model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { gymTitle } from './model.js';
-import { parseCardioMetric, parseCardioZoneDuration, formatCardioTime } from './cardio-model.js';
+import { formatCardioTime } from './cardio-model.js';
+import { hiitHeartRateFields } from './hiit-heart-rate.js';
 import {
   snapshotWod, createRun, phaseDuration, phaseSeconds, phaseIdentity, referenceAt, workAfter,
   startRun, pauseRun, resumeRun, finishRun, continueCycle, sampleRun, restoredRun,
@@ -85,7 +86,7 @@ function stayAwake(onChange) {
 
 // One recoverable per-tab execution draft. These checkpoints are not personal
 // training records; no IndexedDB write occurs until the user explicitly saves.
-export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio = noopAudio}) {
+export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()=>{}, createAudio = noopAudio}) {
   let active = null, pending = null, storedId = null, checkpointFailed = false;
   let soundPreference = readSoundPreference();
   function saveSoundPreference(enabled,volume) {
@@ -503,44 +504,12 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
       const gyms = gymDisplayOrder(current().data);
       const gym = el('select'); named(gym,'健身房（可选）'); gym.add(new Option('未选择',''));
       for (const g of gyms) gym.add(new Option(gymTitle(g),g.id));
-      const hr = input('平均心率（可选）');
-      hr.type='text'; hr.inputMode='numeric'; hr.maxLength=3;
-      const metricInput=(label,max)=>{
-        const control=input(label);
-        control.inputMode='numeric';control.maxLength=max;
-        return control;
-      };
-      const unit=(control,label)=>el('label','timer-metric-unit',control,el('span','',label));
-      const zones=[5,4,3].map(zone=>{
-        const label='Zone '+zone+' 时长';
-        return {key:'zone'+zone+'_s',label,minutes:metricInput(label+'（分钟）',4),seconds:metricInput(label+'（秒）',2)};
-      });
-      const hrFields=el('fieldset','timer-heart-rate',
-        el('legend','','心率（可选）'),
-        el('div','timer-metric-row',el('span','','平均心率'),el('div','timer-metric-inputs',unit(hr,'bpm'))),
-        ...zones.map(z=>el('div','timer-metric-row',el('span','',z.label),
-          el('div','timer-metric-inputs',unit(z.minutes,'分'),unit(z.seconds,'秒')))));
-      for (const z of zones) for (const control of [z.minutes,z.seconds]) {
-        control.oninput=()=>{z.minutes.setCustomValidity('');z.seconds.setCustomValidity('');};
-      }
+      const heartRate=hiitHeartRateFields();
       const save = button('保存训练记录',()=>{
         if (!duration_s || saving) return;
-        let avgHr;
-        // Report input validation before sheet.run makes its fields inert.
-        try { avgHr = parseCardioMetric(hr.value,'avg_hr_bpm'); }
-        catch (e) { hr.setCustomValidity(e.message); hr.reportValidity(); return; }
-        hr.setCustomValidity('');
-        const zoneDetails={};
-        for (const z of zones) {
-          try {
-            const value=parseCardioZoneDuration(z.minutes.value,z.seconds.value,z.key);
-            if (value!==undefined) zoneDetails[z.key]=value;
-          } catch(e) {
-            const target=e.part==='minutes'?z.minutes:z.seconds;
-            target.setCustomValidity(e.message);target.reportValidity();return;
-          }
-          z.minutes.setCustomValidity('');z.seconds.setCustomValidity('');
-        }
+        const values=heartRate.read();
+        if (!values) return;
+        const {avg_hr_bpm:avgHr,...zoneDetails}=values;
         const selectedId = gym.value;
         return p.run(async()=>{
           saving=true;
@@ -555,15 +524,15 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
             });
             discardOnClose = true; clear();
             if (p.dialog.open) p.dialog.close();
+            onSaved(run.date);
           } finally { saving=false; }
         });
       },'primary timer-primary');
-      hr.oninput = ()=>{hr.setCustomValidity('');};
       save.disabled = !duration_s;
       const note = duration_s ? null : el('p','timer-notice','不足 1 秒，尚无可保存的计时时长');
       p.body.replaceChildren(headline,
         el('div','timer-result-fields',
-          ...(gyms.length ? [field('健身房（可选）',gym)] : []),hrFields),
+          ...(gyms.length ? [field('健身房（可选）',gym)] : []),heartRate.control),
         el('div','timer-result-actions',save,button('不保存',confirmDiscard,'timer-secondary danger'),...(note?[note]:[])));
       resultTitle.tabIndex = -1;
       resultTitle.focus({preventScroll:true});

@@ -137,3 +137,8 @@ dialog.wod-editor:modal { margin:auto;min-height:min(100dvh,var(--visible-height
 .wod-stage-sort-caption { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px; }
 .wod-stage-sort-caption > strong { font-size:.98rem; }
 .wod-stage-sort-caption .wod-collapsed-strip { grid-column:1 / -1;margin:0; }
+
+.wod-launch-row { display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:start;padding:13px 6px;min-height:64px;border-bottom:1px solid var(--line); }
+.wod-launch-copy { display:grid;gap:5px;min-width:0;overflow-wrap:anywhere; }
+.wod-launch-copy strong { font-size:1.1rem;font-weight:700; }
+.wod-launch-row .arrow { flex:none;margin-right:6px; }

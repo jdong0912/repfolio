@@ -281,3 +281,87 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await context.close();
   }
 }
+
+
+// Entry-point acceptance: choose (not start), leave the calendar untouched on
+// cancellation, persist the start date across midnight, and share one draft.
+export async function trainingWodEntryFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision,capture}) {
+  const context=await testDevice(browser,{...options,viewport:{width:440,height:956},timezoneId:'UTC'});
+  const p=await open(context);
+  const short={id:'entry-short',name:'Midnight WOD',stage_rest_s:0,cycles:1,cycle_rest_s:0,
+    stages:[{id:'entry-stage',on_s:4,off_s:0,exercises:[{id:'entry-ex',exercise_id:'hiit-rower',name:'划船机'}]}]};
+  const data={...empty(),hiit_wods:[short,first],
+    cardio:[{id:'legacy-hiit',type:'hiit',date:'2028-12-27',created_at:Date.parse('2028-12-27T10:00:00Z'),duration_s:360,
+      brand:'Legacy brand',avg_hr_bpm:145,zone5_s:0,zone4_s:90}]};
+  try {
+    await openBackup(p); const file=await pack({data,media:new Map()});
+    await pick(p,Buffer.from(await file.arrayBuffer()));await btn(p,'确认导入').tap();await saved(p);
+    await p.clock.install({time:new Date('2028-12-28T23:59:40Z')});
+    await p.clock.pauseAt(new Date('2028-12-28T23:59:51Z'));
+    if (await p.locator('#open-records').isVisible()) await btn(p.locator('nav'),'训练').tap();
+    const day=date=>p.locator('.workout-day[data-date="'+date+'"]');
+    await day('2028-12-27').tap();
+    assert.equal(await day('2028-12-27').getAttribute('aria-pressed'),'true');
+    const scroll=await p.locator('#content').evaluate(n=>n.scrollTop);
+    const revision=await catalogRevision(p);
+    const picker=p.locator('dialog.wod-launch-picker[open]');
+    const choose=async()=>{
+      await btn(p,'新建训练').tap();await btn(p,'按 WOD 训练').tap();await picker.waitFor();
+    };
+    await choose();
+    assert.equal(await picker.locator('[data-wod-launch]').count(),2);
+    await capture?.(p,'wod-picker');
+    await picker.locator('[data-wod-launch="entry-short"]').tap();await timer(p).waitFor();
+    assert.equal(await timer(p).getAttribute('data-timer-state'),'ready');
+    await btn(timer(p),'取消').tap();await timer(p).waitFor({state:'hidden'});
+    assert.equal(await day('2028-12-27').getAttribute('aria-pressed'),'true');
+    assert.equal(await p.locator('#content').evaluate(n=>n.scrollTop),scroll);
+    assert.equal(await catalogRevision(p),revision);
+    await choose();await picker.locator('[data-wod-launch="entry-short"]').tap();await timer(p).waitFor();
+    await p.clock.runFor(7000);
+    await btn(timer(p),'开始训练').tap();
+    await p.clock.runFor(7000);
+    await p.waitForFunction(()=>document.querySelector('dialog.hiit-timer[open]')?.dataset.timerState==='finished');
+    assert.equal(await p.evaluate(()=>new Date().toISOString().slice(0,10)),'2028-12-29');
+    await timer(p).locator('[name=zone5_s_minutes]').fill('0');
+    await btn(timer(p),'保存训练记录').tap();await timer(p).waitFor({state:'hidden'});await saved(p);
+    await p.waitForFunction(()=>document.querySelector('.workout-day[data-date="2028-12-28"]')?.getAttribute('aria-pressed')==='true');
+    await p.locator('.workout-record').filter({hasText:'Midnight WOD'}).waitFor();
+    const backup=await exportBackup(p);
+    const record=backup.snapshot.data.cardio.find(r=>r.id!=='legacy-hiit');
+    assert.equal(record.date,'2028-12-28');
+    assert.equal(record.duration_s,4);assert.equal(record.zone5_s,0);
+    assert.equal(backup.snapshot.data.cardio.length,2);
+    // Edit the prior manual record; its brand isn't requested but survives.
+    if (await p.locator('#open-records').isVisible()) await btn(p.locator('nav'),'训练').tap();
+    await day('2028-12-27').tap();
+    await p.locator('.workout-record').filter({hasText:'HIIT'}).tap();
+    await btn(p,'编辑').tap();
+    assert.equal(await p.locator('.hiit-heart-rate').count(),1);
+    assert.equal(await p.locator('.cardio-form [name=brand]').count(),0);
+    await capture?.(p,'manual-hiit');
+    assert.equal(await p.locator('.cardio-form [name=zone5_s_minutes]').inputValue(),'0');
+    await p.locator('.cardio-form [name=zone4_s_minutes]').fill('2');
+    await p.locator('.cardio-form [name=zone4_s_seconds]').fill('');
+    await btn(p,'保存').tap();await btn(p,'‹ 训练').tap();
+    const updated=await exportBackup(p);
+    const legacy=updated.snapshot.data.cardio.find(r=>r.id==='legacy-hiit');
+    assert.equal(legacy.brand,'Legacy brand');assert.equal(legacy.zone5_s,0);assert.equal(legacy.zone4_s,120);
+    // A pending run begun in the HIIT tab must be the only launch choice.
+    await btn(p.locator('nav'),'HIIT').tap();
+    await btn(p.getByRole('group',{name:'HIIT 内容'}),'WOD').tap();
+    await p.locator('[data-wod-start="entry-short"]').tap();await timer(p).waitFor();
+    await btn(timer(p),'开始训练').tap();await p.clock.runFor(4000);
+    await p.reload();await p.locator('#records-view .workout-calendar').waitFor();
+    await choose();
+    assert.equal(await picker.locator('[data-wod-launch]').count(),0);
+    await btn(picker,'返回计时').tap();await timer(p).waitFor();
+    await btn(timer(p),'结束').tap();
+    await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    await btn(timer(p),'不保存').tap();await btn(p.locator('dialog[open]').last(),'不保存').tap();
+    await timer(p).waitFor({state:'hidden'});
+    await choose();assert.equal(await picker.locator('[data-wod-launch]').count(),2);
+    await btn(picker,'取消').tap();
+    const final=await exportBackup(p);assert.equal(final.snapshot.data.cardio.length,2);
+  } finally {await context.close();}
+}

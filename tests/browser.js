@@ -2276,8 +2276,9 @@ const scenarios = {
     });
   },
   async hiitTimerFlow() {
-    const { hiitTimerFlow } = await import('./hiit-timer-flow.js');
+    const { hiitTimerFlow, trainingWodEntryFlow } = await import('./hiit-timer-flow.js');
     await hiitTimerFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision});
+    await trainingWodEntryFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision});
   },
 };
 

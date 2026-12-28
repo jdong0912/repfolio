@@ -119,7 +119,7 @@ async function checkGymLists(p, orderedIds) {
   await btn(p,'‹ 训练').tap();
 
   await btn(p,'新建训练').tap();
-  await btn(p,'有氧').tap();
+  await btn(p,'手动记录有氧').tap();
   await p.locator('.cardio-list').getByRole('button',{name:'爬坡',exact:true}).tap();
   assert.deepEqual(await options(cardio), [['','未选择'], ...activeOptions]);
   assert.equal(await cardio.inputValue(), '');

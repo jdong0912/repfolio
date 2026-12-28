@@ -169,7 +169,7 @@ export async function cableFlow({ browser, options, base, open, openBackup, expo
 
     await tap(p, '训练');
     await tap(p, '新建训练');
-    await tap(p, '力量训练');
+    await tap(p, '自由力量训练');
     await tap(p, '添加动作');
     await input(p, '搜索品牌、器械或动作').fill('臂屈伸');
     await panel(p).locator('[data-picker-group="machine:synthetic-cable-a"]').tap();

@@ -183,7 +183,7 @@ export async function freeWeightFlow({ browser, options, open, openBackup, expor
 
     await exact(p, '训练').tap();
     await exact(p, '新建训练').tap();
-    await exact(p, '力量训练').tap();
+    await exact(p, '自由力量训练').tap();
     await exact(p, '添加动作').tap();
     const picker = p.locator('.workout-picker');
     assert.deepEqual(await picker.locator('.catalog-group-heading').allTextContents(),
