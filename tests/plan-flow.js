@@ -87,6 +87,16 @@ export async function planFlow({browser,options,open,openBackup,pick,saved,expor
         assert.equal(await page.locator('#plans-view > .plan-section').count(),0);
         const intro=page.locator('.plan-intro');
         assert.equal(await intro.evaluate(e=>getComputedStyle(e).borderBottomWidth),'1px');
+        assert(await intro.evaluate(e=>{
+          const rem=parseFloat(getComputedStyle(document.documentElement).fontSize), near=(a,b)=>Math.abs(a-b)<.1;
+          const size=(n,pseudo)=>parseFloat(getComputedStyle(n,pseudo).fontSize),box=e.getBoundingClientRect();
+          const rows=[...document.querySelectorAll('#plans-view .plan-day-row')];
+          return near(size(e.querySelector('.plan-name h2')),1.8*rem)&&near(size(e.querySelector('.plan-meta')),.86*rem)&&box.height>=108&&
+            rows.every(row=>{const marker=row.querySelector('.plan-day-mark'),b=marker.getBoundingClientRect(),stats=row.querySelector('.plan-row-stats');
+              return near(size(row.querySelector('.plan-day-name')),.97*rem)&&near(size(marker,'::before'),.87*rem)&&
+                b.width>=38&&b.height>=38&&row.getBoundingClientRect().height>=63&&near(size(stats),.82*rem)&&near(size(stats.querySelector('b')),.95*rem)&&
+                [...stats.querySelectorAll('span + span b')].every(n=>near(size(n),.82*rem));});
+        }),'overview emphasis is refined without changing secondary type or row/badge targets');
         assert.match(await intro.innerText(),/个训练日/);
         assert.equal(await intro.locator('.plan-sort-trigger').count(),0);
         assert.equal(await head.locator('.plan-sort-trigger').count(),sort?1:0);
