@@ -25,8 +25,8 @@ export function mountHiit(root, current, commit) {
   const scrolled = new Map();
   let mode = 'exercises';
   const switches = [
-    ['exercises', '动作', 'M4 5h2m3 0h11M4 12h2m3 0h11M4 19h2m3 0h11'],
-    ['wod', 'WoD', 'M9 5H6v16h12V5h-3M9 3h6v4H9zM9 12h6m-6 4h6'],
+    ['exercises', '动作', 'M15.7 4.4a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0ZM12.5 8 8 9.5l-2 3M12.5 8l3.5 4 4-1M12.5 8l-3 6 5 3 1 4M9.5 14l-3 4H3.5'],
+    ['wod', 'WoD', 'M2.5 17h1V7h4v10H10V4h4v13h2.5V7h4v10h1'],
   ].map(([key, title, path]) => {
     const control = button(title, () => switchMode(key));
     const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');

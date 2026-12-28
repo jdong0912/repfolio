@@ -88,6 +88,8 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await p.locator('#hiit-add').isVisible(),false);
     assert.equal(await p.locator('#hiit-wod-add').isVisible(),true);
     await p.locator('#hiit-wod-rows').getByRole('heading',{name:'创建第一个 WoD'}).waitFor();
+    assert.equal(await p.locator('.wod-empty p').count(),0);
+    assert(await p.locator('.wod-empty').getByRole('button',{name:'新建 WoD',exact:true}).isVisible());
     assert.equal(await search(p).isVisible(),false);
     assert.equal(await p.locator('#hiit-rows').isVisible(),false);
     assert.equal(await p.locator('#hiit-current').isVisible(),true);
@@ -207,9 +209,20 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await wodTab.tap();
     await p.locator('#hiit-wod-add').tap();
     const nameField=panel(p).locator('#hiit-wod-name');
+    assert.equal(await nameField.getAttribute('aria-label'),'WoD 名称');
+    assert.equal(await panel(p).locator('.wod-identity label').count(),0);
+    assert.equal(await panel(p).locator('.wod-timing-group').count(),0);
+    assert.equal(await panel(p).getByRole('heading',{name:'Stages',exact:true}).count(),0);
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').isVisible(),false);
     await nameField.fill(wodName);
     // Canceling an unsaved draft should require explicit discard.
     const beforeDraft=await catalogRevision(p);
+    await btn(panel(p),'取消').tap();
+    const keepEditing=btn(panel(p),'继续编辑');
+    assert(await keepEditing.evaluate(b=>parseFloat(getComputedStyle(b).paddingInlineStart)>=12&&b.getBoundingClientRect().height>=44));
+    assert.equal(await panel(p).locator('.wod-discard-choices button').count(),2);
+    await keepEditing.tap();
+    assert.equal(await nameField.inputValue(),wodName);
     await btn(panel(p),'取消').tap();
     await btn(panel(p),'放弃修改').tap();await saved(p);
     assert.equal(await catalogRevision(p),beforeDraft);
@@ -219,20 +232,29 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const engineIds=['单车','滑雪机','Assault Bike','冲刺'].map(key=>stableIds[key]);
     const strengthIds=['壶铃摇摆','壶铃 Plank Pull-through','壶铃俄罗斯转体','壶铃单手仰卧起坐'].map(key=>stableIds[key]);
     await choose(p,engineIds);
+    assert.match(await panel(p).locator('.wod-identity .wod-meta').innerText(),/^每轮 4 段/);
     await panel(p).locator('#wod-add-stage').tap();
     await choose(p,strengthIds);
     await panel(p).locator('#wod-add-stage').tap();
     await choose(p,[stableIds['药球投掷']]);
-    await btn(panel(p),'Stage 设置').tap();
-    await panel(p).locator('#wod-repeats').fill('4');
+    const stageSetup=stage(p).last().locator('.wod-stage-setup');
+    assert.equal(await stageSetup.evaluate(b=>b.getBoundingClientRect().height),44);
+    await stageSetup.tap();
+    await panel(p).getByLabel('执行遍数',{exact:true}).fill('4');
     await panel(p).getByLabel('节奏',{exact:true}).selectOption('custom');
     await panel(p).getByLabel('工作',{exact:true}).fill('30');
-    await panel(p).getByLabel('段间休息',{exact:true}).fill('15');
+    await panel(p).getByLabel('动作间休息',{exact:true}).fill('15');
     await btn(panel(p),'完成').tap();
-    await panel(p).getByRole('button',{name:'修改默认节奏'}).tap();
+    const settings=()=>panel(p).getByRole('button',{name:'WoD 设置',exact:true});
+    assert.equal(await settings().evaluate(b=>b.getBoundingClientRect().height),44);
+    await settings().tap();
+    await panel(p).getByLabel('工作',{exact:true}).fill('99');
+    await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
+    await btn(panel(p),'取消').tap();
+    await settings().tap();
+    assert.equal(await panel(p).getByLabel('工作',{exact:true}).inputValue(),'40');
+    assert.equal(await panel(p).getByLabel('循环次数',{exact:true}).inputValue(),'manual');
     await panel(p).getByLabel('工作',{exact:true}).fill('45');
-    await btn(panel(p),'完成').tap();
-    await panel(p).getByRole('button',{name:'设置循环'}).tap();
     await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
     await panel(p).getByLabel('轮数',{exact:true}).fill('2');
     await panel(p).getByLabel('轮间恢复',{exact:true}).selectOption('fixed');
@@ -248,7 +270,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).locator('#hiit-wod-name').fill('短程耐力练习');
     for(let i=2;i>0;i--){
       await stage(p).nth(i).locator('.wod-stage-toggle').tap();
-      await btn(panel(p),'Stage 设置').tap();
+      await stage(p).nth(i).locator('.wod-stage-setup').tap();
       await btn(panel(p),'移除 Stage').tap();
       await btn(panel(p),'移除 Stage').tap();
     }

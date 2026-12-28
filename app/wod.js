@@ -20,7 +20,14 @@ function thumb(exercise, media, urls) {
 }
 function displayName(ref, lookup) { return lookup.get(ref.exercise_id)?.name ?? ref.name; }
 function exerciseMap(data) { return new Map(hiitExercises(data).map(ex => [ex.id, ex])); }
-function cue(tag, value) { return el('span', 'wod-metric', el('small', '', tag), el('strong', '', value)); }
+function settingsGlyph() {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', 'M4 8h3m5 0h8M4 16h8m5 0h3M12 8a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Zm5 8a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z');
+  svg.append(path);
+  return svg;
+}
 function more(label, fn) {
   // A glyph rather than typographic bullets: no font-dependent letter spacing.
   const dots = el('span', 'wod-dots', el('i'), el('i'), el('i'));
@@ -88,7 +95,6 @@ export function mountWods(root, current, commit) {
       bands.setAttribute('aria-hidden', 'true');
       for (let i = 0; i < 3; i++) bands.append(el('i'), el('b'), el('i'));
       list.append(el('section', 'wod-empty', bands, el('h2', '', '创建第一个 WoD'),
-        el('p', '', '把动作排成 Stage，保存自己的间歇节奏'),
         button('新建 WoD', () => edit(newWod(), '新建 WoD'), 'accent')));
       return;
     }
@@ -133,7 +139,12 @@ function editWod({ w, title, current, save }) {
   function leave() {
     if (initial === JSON.stringify(w)) return panel.dialog.close();
     const check = sheet('放弃修改？', '继续编辑');
-    check.body.append(button('放弃修改', () => { check.dialog.close(); panel.dialog.close(); }, 'menu danger'));
+    check.dialog.classList.add('wod-discard');
+    const tools = check.dialog.querySelector('.bar-tools');
+    const keep = tools.querySelector('button');
+    check.body.append(el('div', 'wod-discard-choices', keep,
+      button('放弃修改', () => { check.dialog.close(); panel.dialog.close(); }, 'danger')));
+    tools.remove();
   }
   panel.dialog.querySelector('.bar-tools button').onclick = leave;
   panel.dialog.addEventListener('cancel', event => { event.preventDefault(); if (panel.dialog.ariaBusy !== 'true') leave(); });
@@ -148,21 +159,18 @@ function editWod({ w, title, current, save }) {
   name.autocomplete = 'off'; name.enterKeyHint = 'done';
   name.oninput = () => { w.name = name.value; };
   const summary = meta('');
-  const overview = el('div', 'wod-identity', el('label', 'wod-kicker', 'WoD 名称'), name, summary);
-  overview.querySelector('label').htmlFor = name.id;
-  const rhythm = button('', () => timingSettings(w, repaint), 'wod-rhythm');
-  rhythm.id = 'wod-rhythm'; named(rhythm, '修改默认节奏');
-  const cycle = button('', () => cycleSettings(w, repaint), 'wod-cycle');
-  cycle.id = 'wod-cycle'; named(cycle, '设置循环');
+  const settings = named(button(el('span', 'tool-face', settingsGlyph()),
+    () => wodSettings(w, repaint), 'secondary-tool'), 'WoD 设置');
+  const overview = el('div', 'wod-identity', el('div', 'wod-name-stack', name, summary), settings);
   const stages = el('div', 'wod-stage-list');
-  const count = el('span', 'wod-count');
+  stages.setAttribute('role', 'group');
+  stages.setAttribute('aria-label', 'Stages');
   const addStage = button('＋ 添加 Stage', () => {
     const s = newStage(); w.stages.push(s); openStage = s.id; repaint();
     stages.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }, 'wod-add-stage');
   addStage.id = 'wod-add-stage';
-  panel.body.append(overview, el('div', 'wod-timing-group', rhythm, cycle),
-    el('div', 'wod-group-title', el('h3', '', 'Stages'), count), stages, addStage);
+  panel.body.append(overview, stages, addStage);
   const urls = photoURLs();
   panel.dialog.addEventListener('close', () => urls.release(), { once: true });
   let openStage = w.stages[0]?.id;
@@ -171,27 +179,23 @@ function editWod({ w, title, current, save }) {
     urls.release();
     const { data, media } = current(), lookup = exerciseMap(data);
     const summaryValue = summarizeWod(w);
-    summary.textContent = summaryValue.segment_count ? '每轮 ' + summaryValue.segment_count + ' 段 · ' + lengthSummary(w) : '尚未添加动作';
-    rhythm.replaceChildren(cue('工作', w.work_s + 's'), cue('段间休息', w.rest_s + 's'), cue('Stage 间', w.stage_rest_s + 's'), arrow());
-    cycle.replaceChildren(el('span', '', '循环'), meta(w.cycles == null ? '手动结束' : w.cycles + ' 轮'),
-      ...(w.cycles === 1 ? [] : [meta(w.cycle_rest_s == null ? '手动继续' : '轮间 ' + w.cycle_rest_s + 's')]), arrow());
-    count.textContent = w.stages.length;
+    summary.hidden = !summaryValue.segment_count;
+    summary.textContent = summaryValue.segment_count ? '每轮 ' + summaryValue.segment_count + ' 段 · ' + lengthSummary(w) : '';
     const cards = w.stages.map((stage, i) => {
       const isOpen = openStage === stage.id;
       const card = el('section', 'wod-stage'); card.dataset.stageId = stage.id;
       const total = stage.exercises.length * stage.repeats;
       const tog = tap('', () => { openStage = isOpen ? null : stage.id; repaint(); }, 'wod-stage-toggle');
       tog.setAttribute('aria-expanded', String(isOpen));
-      tog.append(el('strong', '', 'Stage ' + stageLetter(i)),
-        meta(total + ' 段'), arrow());
-      card.append(tog);
+      const details = [stage.repeats > 1 ? '执行 ' + stage.repeats + ' 遍' : null,
+        stage.work_s != null || stage.rest_s != null ? '自定义' : null, total + ' 段'].filter(Boolean);
+      tog.append(el('strong', '', 'Stage ' + stageLetter(i)), meta(details.join(' · ')), arrow());
+      const settings = named(button(el('span', 'tool-face', settingsGlyph()),
+        () => stageSettings(w, stage, i, repaint), 'secondary-tool wod-stage-setup'), 'Stage ' + stageLetter(i) + ' 设置');
+      const header = el('div', 'wod-stage-head', tog, settings);
+      header.classList.toggle('expanded', isOpen);
+      card.append(header);
       if (isOpen) {
-        const timing = effectiveStageTiming(w, stage);
-        const settings = tap('', () => stageSettings(w, stage, i, repaint), 'wod-stage-setup');
-        named(settings, 'Stage 设置');
-        settings.append(el('span', '', '顺序 × ' + stage.repeats),
-          meta(stage.work_s == null && stage.rest_s == null ? '默认节奏' : timing.work_s + 's / ' + timing.rest_s + 's'), arrow());
-        card.append(settings);
         stage.exercises.forEach((ref, j) => {
           const ex = lookup.get(ref.exercise_id);
           const main = tap('', () => pickExercise(current, chosen => {
@@ -244,20 +248,11 @@ function selectMode(label, pairs, initial, update) {
   sel.onchange = () => update(sel.value);
   return el('label', 'wod-field wod-select', el('span', '', label), sel);
 }
-function timingSettings(w, repaint) {
-  const p = sheet('默认节奏');
+function wodSettings(w, repaint) {
+  const p = sheet('WoD 设置');
   const work = numeric('工作', w.work_s, 1, 3600, '秒');
-  const rest = numeric('段间休息', w.rest_s, 0, 3600, '秒');
-  const gap = numeric('Stage 间休息', w.stage_rest_s, 0, 3600, '秒');
-  p.body.append(el('div', 'wod-fields', work.row, rest.row, gap.row),
-    el('p', 'wod-note', 'Stage 结束后只计 Stage 间休息；最后一个 Stage 后只计轮间休息，不叠加'));
-  finish(p, '完成', () => {
-    const values = { work_s: work.read(), rest_s: rest.read(), stage_rest_s: gap.read() };
-    Object.assign(w, values); p.dialog.close(); repaint();
-  });
-}
-function cycleSettings(w, repaint) {
-  const p = sheet('循环设置');
+  const rest = numeric('动作间休息', w.rest_s, 0, 3600, '秒');
+  const stageGap = numeric('Stage 间休息', w.stage_rest_s, 0, 3600, '秒');
   const times = numeric('轮数', w.cycles ?? 2, 1, 99, '轮');
   const gap = numeric('轮间休息', w.cycle_rest_s ?? 60, 0, 3600, '秒');
   let manual = w.cycles == null, wait = w.cycle_rest_s == null;
@@ -270,18 +265,23 @@ function cycleSettings(w, repaint) {
   const gapMode = selectMode('轮间恢复', [['manual', '手动继续'], ['fixed', '定时休息']],
     wait ? 'manual' : 'fixed', v => { wait = v === 'manual'; visibility(); });
   times.n.oninput = visibility; visibility();
-  p.body.append(el('div', 'wod-fields', loops, times.row, gapMode, gap.row));
+  p.body.append(el('div', 'wod-group-title', el('h3', '', '默认节奏')),
+    el('div', 'wod-fields', work.row, rest.row, stageGap.row),
+    el('div', 'wod-group-title', el('h3', '', '循环')),
+    el('div', 'wod-fields', loops, times.row, gapMode, gap.row),
+    el('p', 'wod-note', 'Stage 结束后只计 Stage 间休息；最后一个 Stage 后只计轮间休息，不叠加'));
   finish(p, '完成', () => {
     const cycles = manual ? null : times.read();
-    const gapSeconds = cycles === 1 ? w.cycle_rest_s : wait ? null : gap.read();
-    w.cycles = cycles; w.cycle_rest_s = gapSeconds; p.dialog.close(); repaint();
+    const values = { work_s: work.read(), rest_s: rest.read(), stage_rest_s: stageGap.read(),
+      cycles, cycle_rest_s: cycles === 1 ? w.cycle_rest_s : wait ? null : gap.read() };
+    Object.assign(w, values); p.dialog.close(); repaint();
   });
 }
 function stageSettings(w, stage, index, repaint) {
   const p = sheet('Stage ' + stageLetter(index) + ' 设置');
-  const times = numeric('顺序重复', stage.repeats, 1, 99, '次'); times.n.id = 'wod-repeats';
+  const times = numeric('执行遍数', stage.repeats, 1, 99, '遍'); times.n.id = 'wod-repeats';
   const t = effectiveStageTiming(w, stage);
-  const work = numeric('工作', t.work_s, 1, 3600, '秒'), rest = numeric('段间休息', t.rest_s, 0, 3600, '秒');
+  const work = numeric('工作', t.work_s, 1, 3600, '秒'), rest = numeric('动作间休息', t.rest_s, 0, 3600, '秒');
   let inherit = stage.work_s == null && stage.rest_s == null;
   const mode = selectMode('节奏', [['default', '使用默认节奏'], ['custom', '自定义']],
     inherit ? 'default' : 'custom', value => {
@@ -289,7 +289,7 @@ function stageSettings(w, stage, index, repaint) {
     });
   work.row.hidden = rest.row.hidden = inherit;
   p.body.append(el('div', 'wod-fields', times.row, mode, work.row, rest.row),
-    el('p', 'wod-note', '按所选动作的顺序完成一遍，再重复整个序列'));
+    el('p', 'wod-note', '按动作列表从头到尾执行一遍，再重复整套动作'));
   function back() { p.dialog.close(); repaint(); }
   finish(p, '完成', () => {
     const v = { repeats: times.read(), work_s: inherit ? null : work.read(), rest_s: inherit ? null : rest.read() };

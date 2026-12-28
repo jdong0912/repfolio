@@ -33,7 +33,7 @@
 .journey-value { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; line-height: 1; min-width: 0; }
 .journey-value small { font-size: .75rem; font-weight: 450; flex: none; }
 .journey-value strong { font-weight: 650; letter-spacing: -.01em; }
-.journey-number { font-size: min(5.36rem,calc(84cqi / var(--digits))); gap: 7px; }
+.journey-number { font-size: min(4.7rem,calc(74cqi / var(--digits))); gap: 7px; }
 .journey-number strong { font-weight: 690; letter-spacing: -.035em; }
 .journey-number small { font-size: 1rem; font-weight: 560; }
 .journey-total-duration { text-align: end; min-width: 0; padding-block: 21px 7px; }
@@ -52,7 +52,7 @@
 .journey-breakdown .journey-hours { font-size: clamp(12px,calc(33cqi / var(--digits)),1.03rem); gap: 3px; color: var(--journey-accent); }
 .journey-hours strong { font-weight: 560; }
 @container (max-width: 335px) {
-  .journey-number { gap: 4px; font-size: calc(78cqi / var(--digits)); }
+  .journey-number { gap: 4px; font-size: calc(69cqi / var(--digits)); }
   .journey-total-duration .journey-value { gap: 4px; font-size: min(1.94rem,calc(47cqi / var(--digits))); }
   .journey-breakdown > div { column-gap: 8px; }
   .journey-breakdown .journey-value { font-size: clamp(.81rem,calc(24cqi / var(--digits)),1.46rem); gap: 3px; }
@@ -136,7 +136,7 @@
 @media (max-height: 920px) {
   .journey-cover { padding-block: 14px; }
   .journey-feature { margin-block: 4px 9px; min-height: 80px; }
-  .journey-number { font-size: min(4.85rem,calc(78cqi / var(--digits))); }
+  .journey-number { font-size: min(4.25rem,calc(69cqi / var(--digits))); }
   .journey-breakdown { padding-top: 11px; }
   .journey-trends { margin-top: 19px; --plot-height: max(58px,3.7rem); --plot-gap: 10px; }
   .journey-trend-period { margin-block: 6px 9px; }
