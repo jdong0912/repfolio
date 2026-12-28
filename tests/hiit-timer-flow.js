@@ -124,7 +124,14 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await capture?.(p,'finished');
     await p.clock.resume();
     await timer(p).getByLabel('健身房（可选）',{exact:true}).selectOption('g');
-    await timer(p).getByLabel('平均心率（可选）',{exact:true}).fill('153');
+    const heartRate=timer(p).getByLabel('平均心率（可选）',{exact:true});
+    await heartRate.fill('301');
+    await btn(timer(p),'保存训练记录').tap();
+    assert(await heartRate.evaluate(n=>!n.validity.valid && n.validationMessage.includes('平均心率') && !n.closest('.body').inert),
+      'invalid optional heart rate is reported while the field is interactive');
+    assert.equal(await catalogRevision(p),revision);
+    await heartRate.fill('153');
+    assert(await heartRate.evaluate(n=>n.validity.valid && !n.validationMessage),'correcting input clears its validation error');
     await btn(timer(p),'保存训练记录').tap();await saved(p);
     assert.equal(await p.locator('.wod-timer-resume').isVisible(),false);
     // Explicitly ended indefinite recovery: upcoming work uses missing-ref

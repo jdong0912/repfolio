@@ -474,27 +474,30 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
       for (const g of gyms) gym.add(new Option(gymTitle(g),g.id));
       const hr = input('平均心率（可选）');
       hr.type='text'; hr.inputMode='numeric'; hr.maxLength=3; hr.placeholder='bpm';
-      const save = button('保存训练记录',()=>p.run(async()=>{
+      const save = button('保存训练记录',()=>{
         if (!duration_s || saving) return;
         let avgHr;
+        // Report input validation before sheet.run makes its fields inert.
         try { avgHr = parseCardioMetric(hr.value,'avg_hr_bpm'); }
         catch (e) { hr.setCustomValidity(e.message); hr.reportValidity(); return; }
         hr.setCustomValidity('');
         const selectedId = gym.value;
-        saving=true;
-        try {
-          // The commit owns actual local persistence/conflict handling.
-          // Resolve the optional gym again within the write; do not attach
-          // a stale ID or fabricate a replacement from its name.
-          await commit(draft=>{
-            const selected = selectedId ? draft.gyms.find(g=>g.id===selectedId) : null;
-            if (selectedId && !selected) throw new Error('所选健身房已不存在，请重新选择');
-            saveHiitRecord(draft,plan,run,{gym:selected,avgHr});
-          });
-          discardOnClose = true; clear();
-          if (p.dialog.open) p.dialog.close();
-        } finally { saving=false; }
-      }),'primary timer-primary');
+        return p.run(async()=>{
+          saving=true;
+          try {
+            // The commit owns actual local persistence/conflict handling.
+            // Resolve the optional gym again within the write; do not attach
+            // a stale ID or fabricate a replacement from its name.
+            await commit(draft=>{
+              const selected = selectedId ? draft.gyms.find(g=>g.id===selectedId) : null;
+              if (selectedId && !selected) throw new Error('所选健身房已不存在，请重新选择');
+              saveHiitRecord(draft,plan,run,{gym:selected,avgHr});
+            });
+            discardOnClose = true; clear();
+            if (p.dialog.open) p.dialog.close();
+          } finally { saving=false; }
+        });
+      },'primary timer-primary');
       hr.oninput = ()=>{hr.setCustomValidity('');};
       save.disabled = !duration_s;
       const note = el('p','timer-notice',duration_s?'将保存到训练记录 · HIIT':'不足 1 秒，尚无可保存的计时时长');
