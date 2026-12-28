@@ -135,18 +135,21 @@ export function mountWods(root, current, commit) {
       const overflow = more(record.name + '的操作', () => menu(record));
       overflow.dataset.wodMenu = record.id;
       tile.append(el('div', 'wod-card-head', nameButton, overflow));
-      // Show each Stage's actual sequence, not stock category art. Long plans stay compact.
+      // Preserve the complete ordered sequence, including repeated exercises.
+      // The responsive strip wraps; the editor's collapsed preview stays compact.
       const preview = tap('', nameButton.onclick, 'wod-preview');
       named(preview, '查看' + record.name + '的 Stage');
-      for (const [i, stage] of record.stages.slice(0, 3).entries()) {
+      for (const [i, stage] of record.stages.entries()) {
         const strip = el('span', 'wod-strip');
-        for (const ref of stagePreview(stage)) strip.append(thumb(lookup.get(ref.exercise_id), media, urls));
-        if (stageSegments(stage) > 4) strip.append(meta('+' + (stageSegments(stage) - 4)));
+        for (const ref of stage.exercises) {
+          const art = thumb(lookup.get(ref.exercise_id), media, urls);
+          art.firstElementChild.loading = 'lazy';
+          strip.append(art);
+        }
         if (stageSegments(stage) === 1) strip.append(el('span', 'wod-single', displayName(stage.exercises[0], lookup)));
         preview.append(el('span', 'wod-preview-row', el('span', 'wod-stage-mark', stageLetter(i)),
           strip, el('span','wod-preview-meta',meta(timingLabel(stage)),meta(stageSegments(stage) + ' 个动作'))));
       }
-      if (record.stages.length > 3) preview.append(meta('另有 ' + (record.stages.length - 3) + ' 个 Stage'));
       tile.append(preview, el('div', 'wod-card-foot',
         meta(cycleCountLabel(record.cycles)),
         ...(s.total_s == null ? [] : [meta('全程 ' + duration(s.total_s))])));

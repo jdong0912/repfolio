@@ -223,6 +223,22 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
       await q.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].filter(i=>i.getBoundingClientRect().width>0).map(i=>i.decode().catch(()=>{})));});
       await q.screenshot({path:process.env.REPFOLIO_WOD_SHOTS+'/'+name+'.png',animations:'disabled'});
     };
+    const cardPreview = (q,name) => q.locator('.wod-card').filter({hasText:name}).locator('.wod-preview');
+    const assertPreview = async (q,name,expected) => {
+      const actual=await cardPreview(q,name).locator('.wod-preview-row').evaluateAll(rows=>rows.map(row=>{
+        const r=row.getBoundingClientRect(),strip=row.querySelector('.wod-strip').getBoundingClientRect();
+        const timing=row.querySelector('.wod-preview-meta'),m=timing.getBoundingClientRect();
+        const imgs=[...row.querySelectorAll('.wod-thumb img')],boxes=imgs.map(img=>img.getBoundingClientRect());
+        return { sources:imgs.map(img=>img.getAttribute('src').startsWith('blob:')?'photo':img.getAttribute('src')),
+          lines:new Set(boxes.map(b=>Math.round(b.top))).size, left:strip.left,right:m.right,
+          fits:strip.right<=m.left+.1&&m.right<=r.right+.1&&m.bottom<=r.bottom+.1&&strip.bottom<=r.bottom+.1&&
+            [...timing.children].every(n=>n.scrollWidth<=n.clientWidth+1)&&
+            boxes.every(b=>b.width===38&&b.height===38&&b.left>=strip.left-.1&&b.right<=strip.right+.1&&b.top>=strip.top-.1&&b.bottom<=strip.bottom+.1) };
+      }));
+      assert.deepEqual(actual.map(r=>r.sources),expected,'all illustrations preserve the stored Stage and action sequence');
+      assert(actual.every(r=>r.fits&&Math.abs(r.left-actual[0].left)<.1&&Math.abs(r.right-actual[0].right)<.1),'preview wraps within shared illustration and timing rails');
+      return actual.map(r=>r.lines);
+    };
     await wodTab.tap();
     await p.locator('#hiit-wod-add').tap();
     const nameField=panel(p).locator('#hiit-wod-name');
@@ -472,6 +488,9 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await p.locator('#hiit-wod-rows > .wod-card:first-child').count(),1,'the WoD list starts directly with a card');
     assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-foot .wod-meta').first().innerText(),'循环 2 次');
     assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-foot .wod-meta').last().innerText(),'全程 24:05');
+    const icons=ids=>ids.map(id=>'/'+id+'.svg');
+    assert.deepEqual(await assertPreview(p,wodName,[icons(strengthIds),icons(engineIds),icons(ballIds)]),[1,1,1],'four illustrations fit a single row at 440px');
+    assert.equal(await p.locator('.wod-card-name').first().evaluate(n=>parseFloat(getComputedStyle(n).fontSize)),20);
     // Copy creates a draft with independent IDs, and a smaller single-stage
     // variant can be saved, canceled deletion, and then explicitly deleted.
     const menu=q=>q.locator('#hiit-wod-rows [data-wod-menu="'+wodId+'"]');
@@ -623,14 +642,38 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
         req.onsuccess=()=>{
           const db=req.result,tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),item=store.get('current');
           item.onsuccess=()=>{
-            const record=item.result,stage=record.data.hiit_wods.find(w=>w.id===id).stages[0];
+            const record=item.result,wod=record.data.hiit_wods.find(w=>w.id===id),stage=wod.stages[0];
             stage.exercises=Array.from({length:98},(_,i)=>({...stage.exercises[0],id:'capacity-instance-'+i}));
+            // More than three Stages and more than four exercises must not
+            // truncate the list. Include repeated rows and personal photos.
+            const choices=record.data.hiit_exercises.filter(e=>e.image||e.id==='hiit-ski-erg'||e.id==='hiit-bike');
+            for(const [i,count] of [1,5,8,99].entries()){
+              const seq=Array.from({length:count},(_,j)=>{
+                const e=choices[j%choices.length];
+                return {id:'preview-'+i+'-'+j,exercise_id:e.id,name:e.name};
+              });
+              wod.stages.push({id:'preview-stage-'+i,on_s:3600,off_s:3600,exercises:seq});
+            }
             record.revision++;store.put(record,'current');
           };
           tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(tx.error);};
         };
       }),wodId);
-      await q.reload();await nav(q);await btn(q.getByRole('group',{name:'HIIT 内容'}),'WoD').tap();await openWod(q,conflictName);
+      await q.reload();await nav(q);await btn(q.getByRole('group',{name:'HIIT 内容'}),'WoD').tap();
+      const choices=exercises.filter(e=>e.image||e.id==='hiit-ski-erg'||e.id==='hiit-bike');
+      const expectedPreview=[Array(98).fill(icons(strengthIds)[0]),icons(engineIds),Array(4).fill('/icon-hiit.svg'),
+        ...[1,5,8,99].map(n=>Array.from({length:n},(_,i)=>choices[i%choices.length].image?'photo':'/'+choices[i%choices.length].id+'.svg'))];
+      const lines=await assertPreview(q,conflictName,expectedPreview);
+      assert(lines[0]>1&&lines[3]===1&&lines[5]>1&&lines[6]>1);
+      const personal=cardPreview(q,conflictName).locator('img[src^="blob:"]').first();
+      await personal.scrollIntoViewIfNeeded();assert.equal(await imageWidth(personal),192);
+      const lastArt=cardPreview(q,conflictName).locator('img').last();
+      await lastArt.scrollIntoViewIfNeeded();assert.ok(await imageWidth(lastArt)>0,'the last of 99 illustrations loads when scrolled into view');
+      await q.setViewportSize({width:320,height:750});
+      const narrowLines=await assertPreview(q,conflictName,expectedPreview);
+      assert(narrowLines[6]>lines[6],'the narrow layout wraps rather than shrinking or clipping illustrations');
+      await q.setViewportSize(view.viewport);
+      await openWod(q,conflictName);
       const capacityRevision=await catalogRevision(q);
       assert.equal((await rowIds(q)).length,98);
       await panel(q).locator('.wod-add-exercise').tap();
