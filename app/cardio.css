@@ -214,8 +214,12 @@
   display: flex; justify-content: space-between; align-items: center; min-width: 0; gap: 8px;
 }
 .hiit-average, .hiit-entry-context .field { min-height: 50px; font-size: .95rem; font-weight: 550; }
-.hiit-average-value { display: flex; align-items: center; gap: 3px; font-size: .81rem; color: #596b80; font-weight: 450; }
-.hiit-heart-rate .hiit-average-value input { width: 50px; }
+.hiit-average-value {
+  display: flex; align-items: center; gap: 3px; padding-inline: 4px 9px;
+  background: white; border-radius: 10px; box-shadow: var(--rim);
+  font-size: .81rem; color: #596b80; font-weight: 450;
+}
+.hiit-heart-rate .hiit-average-value input { width: 50px; min-height: 44px; }
 .hiit-heart-rate input { color: #203147; font-size: max(1rem, 16px); font-weight: 580; }
 .hiit-zone-heading { border-top: 1px solid var(--line); padding-top: 10px; color: #33455d; font-size: .9rem; font-weight: 550; }
 .hiit-zone-heading > :last-child { color: #627289; font-size: .76rem; font-weight: 450; }
