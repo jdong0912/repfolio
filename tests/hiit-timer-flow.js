@@ -152,6 +152,9 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await capture?.(p,'finished');
     await p.clock.resume();
     await timer(p).getByLabel('健身房（可选）',{exact:true}).selectOption('g');
+    assert(await timer(p).locator('.hiit-heart-rate input').evaluateAll(nodes=>nodes.length===7 && nodes.every(n=>{
+      const r=n.getBoundingClientRect();return r.width>=44 && r.height>=44;
+    })));
     const heartRate=timer(p).getByLabel('平均心率（可选）',{exact:true});
     await heartRate.fill('301');
     await btn(timer(p),'保存训练记录').tap();
