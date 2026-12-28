@@ -3,11 +3,11 @@ import { photoURLs } from './photos.js';
 import { hiitExercises, exerciseIcon } from './hiit-model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { gymTitle } from './model.js';
-import { parseCardioMetric, formatCardioTime } from './cardio-model.js';
+import { parseCardioMetric, parseCardioZoneDuration, formatCardioTime } from './cardio-model.js';
 import {
   snapshotWod, createRun, phaseDuration, phaseSeconds, phaseIdentity, referenceAt, workAfter,
   startRun, pauseRun, resumeRun, finishRun, continueCycle, sampleRun, restoredRun,
-  matchingRecordedRun, saveHiitRecord,
+  matchingRecordedRun, saveHiitRecord, crossedWorkHalfway,
 } from './hiit-timer-model.js';
 
 const planKey = 'repfolio.hiit-timer.plan.v1';
@@ -16,9 +16,9 @@ const soundKey = 'repfolio.hiit-timer.sound.v1';
 const defaultSound = () => ({enabled:true,volume:.5});
 const stageName = i => 'Stage ' + (i < 26 ? String.fromCharCode(65+i) : i+1);
 const phaseCopy = {
-  prepare:['READY','准备开始'],work:['ON','动作时间'],rest:['OFF','动作间休息'],
-  'stage-rest':['Stage 间休息','REST'],'cycle-rest':['循环间恢复','REST'],
-  'manual-rest':['循环间恢复','手动继续'],
+  prepare:'准备开始',work:'ON',rest:'OFF',
+  'stage-rest':'Stage 间休息','cycle-rest':'循环间恢复',
+  'manual-rest':'循环间恢复',
 };
 const noopAudio = () => ({enabled:true,ready:false,unlock:async()=>false,emit:()=>false,
   cancel(){},setEnabled(){},setVolume(){},dispose(){}});
@@ -33,6 +33,7 @@ function readSoundPreference() {
   } catch { return defaultSound(); }
 }
 const text = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+const artBounds = new Map();
 const named = (node,label) => { node.setAttribute('aria-label',label); return node; };
 const setHidden = (node, hidden) => { node.hidden = hidden; };
 const timerTime = seconds => seconds >= 3600
@@ -178,9 +179,8 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
     const position = el('div','timer-position',cycle,stage);
     const phaseLabel = el('strong','timer-phase-label');
     const phaseDetail = el('span','timer-phase-detail');
-        const digits = el('div','timer-digits','00:03');
+    const digits = el('div','timer-digits','00:03');
     digits.setAttribute('role','timer'); digits.setAttribute('aria-label','当前阶段时间');
-    const timeCaption = el('span','timer-time-caption');
     const track = el('div','timer-track',el('i'));
     track.setAttribute('aria-hidden','true');
     const currentLabel = el('span','timer-exercise-label');
@@ -192,14 +192,15 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
     const nextTiming = el('span','timer-next-timing');
     const next = el('div','timer-next',nextArt,el('div','timer-next-copy',nextLabel,nextName),nextTiming);
     const face = el('section','timer-face',
-      el('div','timer-phase',phaseLabel,phaseDetail),digits,timeCaption,track,
+      el('div','timer-phase',phaseLabel,phaseDetail),digits,track,
       el('div','timer-exercise',currentLabel,exerciseName,hero));
     const primary = button('开始训练',mainAction,'primary timer-primary');
     const alternate = button('暂停恢复',()=>pause(''),'timer-secondary');
     const live = el('p','timer-live');
     live.role = 'status';
     const notice = el('p','timer-notice');
-    const controls = el('div','timer-controls',next,el('div','timer-buttons',primary,alternate),notice,live);
+    notice.role = 'status';
+    const controls = el('div','timer-controls',next,notice,el('div','timer-buttons',primary,alternate),live);
     p.body.append(position,face,controls);
     let paintedHero = null, paintedNext = null, paintedPhase = null, paintedStatus = null;
     const updateArtwork = (host,ref,last)=>{
@@ -216,7 +217,45 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
         host.classList.toggle('is-placeholder',missing && isHero);
         if (isHero) placeholder.hidden = !missing;
       }
+      // Only packaged, same-origin illustrations have an intentional transparent
+      // canvas. Measure its occupied vertical extent at display scale, then
+      // shift/scale the intact SVG within the timer. Personal photos always
+      // use ordinary contain; no pixels or stored references are modified.
+      if (host === hero) {
+        art.addEventListener('load',()=> {
+          if (hero.firstElementChild !== art) return;
+          hero.style.removeProperty('--art-top');
+          hero.style.removeProperty('--art-height');
+          if (art.getAttribute('src') !== fallback || fallback === '/icon-hiit.svg') return;
+          const apply = ({top,height})=>{
+            hero.style.setProperty('--art-top',String(top));
+            hero.style.setProperty('--art-height',String(height));
+          };
+          if (artBounds.has(fallback)) return apply(artBounds.get(fallback));
+          try {
+            const size = 128, canvas = document.createElement('canvas');
+            canvas.width = canvas.height = size;
+            const ctx = canvas.getContext('2d',{willReadFrequently:true});
+            if (!ctx) return;
+            ctx.drawImage(art,0,0,size,size);
+            const pixels = ctx.getImageData(0,0,size,size).data;
+            let top = size, bottom = 0;
+            for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+              if (pixels[(y*size+x)*4+3]) { top=Math.min(top,y);bottom=Math.max(bottom,y+1); }
+            }
+            if (bottom <= top) return;
+            // Preserve an extra sample pixel around bounding edges.
+            top=Math.max(0,top-1);bottom=Math.min(size,bottom+1);
+            const bounds = {top:top/size,height:(bottom-top)/size};
+            artBounds.set(fallback,bounds);
+            apply(bounds);
+          } catch { /* unsupported image readback: intact square contain fallback */ }
+        });
+      }
       if (src) art.addEventListener('error',()=>{art.src=fallback;state(fallback==='/icon-hiit.svg');},{once:true});
+      if (host === hero) {
+        host.style.removeProperty('--art-top');host.style.removeProperty('--art-height');
+      }
       host.replaceChildren(art,...(host===hero?[placeholder]:[]));
       state(!src && fallback==='/icon-hiit.svg');
       return key;
@@ -289,13 +328,11 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
     function renderNotice() {
       const parts = [];
       if (interruption) parts.push(interruption);
-      else if (run.status === 'ready') parts.push('保持前台与亮屏 · 点扬声器试听');
-      else if (run.status === 'running' && wake.state !== 'held') parts.push('请保持屏幕点亮');
-      else if (run.status === 'running') parts.push('保持亮屏中 · 切到后台会暂停');
-      else parts.push('暂停时间不计入记录');
+      if (run.status === 'running' && wake.state === 'failed') parts.push('无法自动保持亮屏，请勿锁屏');
       if (enabled && run.status === 'running' && !audio.ready) parts.push('提示音未就绪，仅视觉提示');
       if (checkpointFailed) parts.push('暂不能恢复关闭后的计时');
-      text(notice,parts.join(' · '));
+      text(notice,parts.join('\n'));
+      setHidden(notice,!parts.length);
     }
     function render() {
       if (disposed || result) return;
@@ -314,37 +351,30 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
         p.dialog.dataset.timerPhase = phase.kind;
         text(cycle,(phase.kind==='cycle-rest'||phase.kind==='manual-rest'?'下一循环 ':'循环 ')+(positionPhase.cycle+1)+(plan.cycles == null?'':' / '+plan.cycles));
         text(stage,stageName(positionPhase.stage)+' · '+(isWork?'动作 ':'下一动作 ')+(positionPhase.action+1)+' / '+plan.stages[positionPhase.stage].exercises.length);
-        text(phaseLabel,run.status==='paused'?'已暂停':phaseCopy[phase.kind][0]);
-        text(phaseDetail,run.status==='paused'?phaseCopy[phase.kind][0]+' · '+phaseCopy[phase.kind][1]:run.status==='ready'?'准备就绪':phaseCopy[phase.kind][1]);
+        text(phaseLabel,run.status==='paused'?'已暂停':run.status==='ready'?'准备就绪':phaseCopy[phase.kind]);
+        const detail = run.status==='paused'?phaseCopy[phase.kind]:phase.kind==='manual-rest'?'已休息':'';
+        text(phaseDetail,detail);
+        setHidden(phaseDetail,!detail);
+        digits.setAttribute('aria-label',run.status==='ready'?'首个动作时长':phase.kind==='manual-rest'?'已休息时间':'当前阶段剩余时间');
         text(currentLabel,isWork?'当前动作':(phase.kind==='prepare'?'首个动作':'下一动作')+' · ON '+plan.stages[positionPhase.stage].on_s+'s');
         text(exerciseName,ref?.name ?? '');
         exerciseName.classList.toggle('timer-name-long',(ref?.name.length ?? 0)>32);
         exerciseName.classList.toggle('timer-name-very-long',(ref?.name.length ?? 0)>70);
-        text(timeCaption,run.status==='ready'?'首个动作时长 · 启动后准备 3 秒':run.status==='paused'?'训练计时已暂停':phase.kind==='manual-rest'?'已恢复':isWork?'本动作剩余':'剩余时间');
         paintedHero = updateArtwork(hero,ref,paintedHero);
-        const paused = run.status === 'paused';
-        let nextCaption;
-        if (following) nextCaption = '接下来 · '+stageName(followingPhase.stage);
-        else if (isWork) nextCaption = '最后一个动作';
-        else if (phase.kind==='manual-rest') nextCaption = paused?'继续后手动开始下一循环':'恢复完成后开始下一循环';
-        else if (phase.kind==='prepare') nextCaption = run.status==='ready'
-          ? plan.stages.length+' 个 Stage · '+(plan.cycles===null?'循环至手动结束':'循环 '+plan.cycles+' 次')
-          : paused?'继续后恢复准备倒计时':'准备结束即开始';
-        else nextCaption = paused?'继续后恢复倒计时':'休息结束即开始';
-        text(nextLabel,nextCaption);
+        text(nextLabel,following?'接下来 · '+stageName(followingPhase.stage):'');
+        setHidden(next,!following);
         text(nextName,following?.name ?? '');
         text(nextTiming,following?'ON '+plan.stages[followingPhase.stage].on_s+'s':'');
         setHidden(nextTiming,!following);
         paintedNext = updateArtwork(nextArt,following,paintedNext);
         setHidden(nextArt,!following);
         setHidden(nextName,!following);
-        next.classList.toggle('timer-next-simple',!following);
         text(primary,run.status==='ready'?'开始训练':run.status==='paused'?'继续训练':phase.kind==='manual-rest'?'开始下一循环':'暂停');
         setHidden(alternate,run.status!=='running'||phase.kind!=='manual-rest');
         text(closeControl,run.status==='ready'?'取消':'结束');
         renderAudio();
         // Speak phase/name changes only; do not announce every timer tick.
-        text(live, run.status === 'paused' ? '已暂停' : run.status === 'running' ? phaseCopy[phase.kind].join(' ')+' · '+ref?.name : '');
+        text(live, run.status === 'paused' ? '已暂停' : run.status === 'running' ? phaseCopy[phase.kind]+' · '+ref?.name : '');
         paintedPhase = identity; paintedStatus = run.status;
       }
       const displayed = timerTime(run.status==='ready'?plan.stages[0].on_s:phaseSeconds(plan,run));
@@ -385,6 +415,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
         const changed = oldId !== phaseIdentity(run);
         const second = phaseSeconds(plan,run);
         if (!quiet && changed) { cancelCues(); cue({kind:run.phase.kind}); }
+        else if (!quiet && crossedWorkHalfway(plan,old,run)) cue({kind:'halfway'});
         else if (!quiet && oldSecond !== second && second >= 1 && second <= 3 &&
           phaseDuration(plan,run.phase)!==null) cue({kind:'countdown',seconds:second});
       }
@@ -447,7 +478,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
       pause('');
       if (run.status === 'finished') return;
       overlayOpen = true;
-      const confirm = sheet('结束本次 HIIT？','返回计时');
+      const confirm = sheet('结束本次 HIIT？','取消');
       confirm.body.append(el('p','hint','已暂停，结束后可选择保存实际计时时长'),
         button('结束训练',()=>{
           run = finishRun(run); check(true); confirm.dialog.close(); render();
@@ -473,7 +504,25 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
       const gym = el('select'); named(gym,'健身房（可选）'); gym.add(new Option('未选择',''));
       for (const g of gyms) gym.add(new Option(gymTitle(g),g.id));
       const hr = input('平均心率（可选）');
-      hr.type='text'; hr.inputMode='numeric'; hr.maxLength=3; hr.placeholder='bpm';
+      hr.type='text'; hr.inputMode='numeric'; hr.maxLength=3;
+      const metricInput=(label,max)=>{
+        const control=input(label);
+        control.inputMode='numeric';control.maxLength=max;
+        return control;
+      };
+      const unit=(control,label)=>el('label','timer-metric-unit',control,el('span','',label));
+      const zones=[5,4,3].map(zone=>{
+        const label='Zone '+zone+' 时长';
+        return {key:'zone'+zone+'_s',label,minutes:metricInput(label+'（分钟）',4),seconds:metricInput(label+'（秒）',2)};
+      });
+      const hrFields=el('fieldset','timer-heart-rate',
+        el('legend','','心率（可选）'),
+        el('div','timer-metric-row',el('span','','平均心率'),el('div','timer-metric-inputs',unit(hr,'bpm'))),
+        ...zones.map(z=>el('div','timer-metric-row',el('span','',z.label),
+          el('div','timer-metric-inputs',unit(z.minutes,'分'),unit(z.seconds,'秒')))));
+      for (const z of zones) for (const control of [z.minutes,z.seconds]) {
+        control.oninput=()=>{z.minutes.setCustomValidity('');z.seconds.setCustomValidity('');};
+      }
       const save = button('保存训练记录',()=>{
         if (!duration_s || saving) return;
         let avgHr;
@@ -481,6 +530,17 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
         try { avgHr = parseCardioMetric(hr.value,'avg_hr_bpm'); }
         catch (e) { hr.setCustomValidity(e.message); hr.reportValidity(); return; }
         hr.setCustomValidity('');
+        const zoneDetails={};
+        for (const z of zones) {
+          try {
+            const value=parseCardioZoneDuration(z.minutes.value,z.seconds.value,z.key);
+            if (value!==undefined) zoneDetails[z.key]=value;
+          } catch(e) {
+            const target=e.part==='minutes'?z.minutes:z.seconds;
+            target.setCustomValidity(e.message);target.reportValidity();return;
+          }
+          z.minutes.setCustomValidity('');z.seconds.setCustomValidity('');
+        }
         const selectedId = gym.value;
         return p.run(async()=>{
           saving=true;
@@ -491,7 +551,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
             await commit(draft=>{
               const selected = selectedId ? draft.gyms.find(g=>g.id===selectedId) : null;
               if (selectedId && !selected) throw new Error('所选健身房已不存在，请重新选择');
-              saveHiitRecord(draft,plan,run,{gym:selected,avgHr});
+              saveHiitRecord(draft,plan,run,{gym:selected,avgHr,...zoneDetails});
             });
             discardOnClose = true; clear();
             if (p.dialog.open) p.dialog.close();
@@ -500,11 +560,11 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, createAudio 
       },'primary timer-primary');
       hr.oninput = ()=>{hr.setCustomValidity('');};
       save.disabled = !duration_s;
-      const note = el('p','timer-notice',duration_s?'将保存到训练记录 · HIIT':'不足 1 秒，尚无可保存的计时时长');
+      const note = duration_s ? null : el('p','timer-notice','不足 1 秒，尚无可保存的计时时长');
       p.body.replaceChildren(headline,
         el('div','timer-result-fields',
-          ...(gyms.length ? [field('健身房（可选）',gym)] : []),field('平均心率（可选）',hr)),
-        el('div','timer-result-actions',save,button('不保存',confirmDiscard,'timer-secondary danger'),note));
+          ...(gyms.length ? [field('健身房（可选）',gym)] : []),hrFields),
+        el('div','timer-result-actions',save,button('不保存',confirmDiscard,'timer-secondary danger'),...(note?[note]:[])));
       resultTitle.tabIndex = -1;
       resultTitle.focus({preventScroll:true});
     }

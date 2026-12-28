@@ -1,6 +1,9 @@
 import { check, isRecord, newId } from './model.js';
 import { localWorkoutDate, validWorkoutDate, workoutOrder } from './workout-model.js';
 
+export const maxDuration = 599999;
+export const cardioZoneFields = Object.freeze(['zone5_s', 'zone4_s', 'zone3_s']);
+
 // Built into the app; these IDs, metric keys and units are the backup contract.
 const metrics = Object.freeze({
   distance_km: Object.freeze({ label: '距离', unit: 'km', max: 9999, decimals: 3 }),
@@ -11,6 +14,9 @@ const metrics = Object.freeze({
   elevation_m: Object.freeze({ label: '爬升', unit: 'm', max: 99999, decimals: 1 }),
   power_w: Object.freeze({ label: '平均功率', unit: 'W', max: 9999, decimals: 1 }),
   avg_hr_bpm: Object.freeze({ label: '平均心率', unit: 'bpm', max: 300, min: 1, decimals: 0 }),
+  zone5_s: Object.freeze({ label: 'Zone 5 时长', unit: '', max: maxDuration, decimals: 0 }),
+  zone4_s: Object.freeze({ label: 'Zone 4 时长', unit: '', max: maxDuration, decimals: 0 }),
+  zone3_s: Object.freeze({ label: 'Zone 3 时长', unit: '', max: maxDuration, decimals: 0 }),
 });
 export const cardioMetrics = metrics;
 export const cardioTypes = Object.freeze(Object.fromEntries([
@@ -23,9 +29,9 @@ export const cardioTypes = Object.freeze(Object.fromEntries([
   ['hiit', 'HIIT', []],
   ['hyrox', 'HYROX', []],
   ['kickboxing', '踢拳', []],
-].map(([id, label, fields]) => [id, Object.freeze({ label, fields: Object.freeze([...fields, 'avg_hr_bpm']) })])));
+].map(([id, label, fields]) => [id, Object.freeze({ label,
+  fields: Object.freeze([...fields, 'avg_hr_bpm', ...(id === 'hiit' ? cardioZoneFields : [])]) })])));
 const validId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(v);
-export const maxDuration = 599999;
 
 export function createCardio(type, now = new Date()) {
   check(Object.hasOwn(cardioTypes, type), '有氧项目无效');
@@ -35,6 +41,8 @@ export function formatCardioTime(seconds) {
   const minutes = Math.floor(seconds / 60);
   return minutes + ':' + String(seconds % 60).padStart(2, '0');
 }
+export const formatCardioZoneDuration = formatCardioTime;
+
 export function cardioDerived(record) {
   const { distance_km: d, duration_s: t, type } = record;
   if (!(d > 0 && t > 0)) return null;
@@ -63,6 +71,23 @@ export function parseCardioMetric(raw, key) {
       ' 之间的' + (field.decimals ? '数值，最多 ' + field.decimals + ' 位小数' : '整数'));
   }
   return n === 0 ? 0 : n;
+}
+
+// Two optional numeric components preserve the distinction between a missing
+// external measurement and an explicitly measured zero. Bounds match normal
+// recorded durations; no imposed zone definitions or total-time sum constraint.
+export function parseCardioZoneDuration(minutesRaw, secondsRaw, key) {
+  check(cardioZoneFields.includes(key), '心率区间无效');
+  const minutes = minutesRaw.trim(), seconds = secondsRaw.trim();
+  if (!minutes && !seconds) return undefined;
+  const label = metrics[key].label;
+  if (minutes && !/^\d{1,4}$/.test(minutes)) {
+    throw Object.assign(new Error(label + '分钟数请输入 0–9999 的整数'), { part: 'minutes' });
+  }
+  if (seconds && (!/^\d{1,2}$/.test(seconds) || Number(seconds) > 59)) {
+    throw Object.assign(new Error(label + '秒数请输入 0–59 的整数'), { part: 'seconds' });
+  }
+  return Number(minutes) * 60 + Number(seconds);
 }
 
 export function validateCardio(data) {

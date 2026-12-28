@@ -93,12 +93,12 @@ test('audio is lazy and ambient is requested before the first context', async ()
 test('each supported transition has a bounded waveform and only the newest cue may play', async () => {
   const f = fixture();
   await f.audio.unlock();
-  for (const kind of ['work','rest','stage-rest','cycle-rest','manual-rest','complete','countdown']) {
+  for (const kind of ['work','halfway','rest','stage-rest','cycle-rest','manual-rest','complete','countdown']) {
     const before = f.ctx.oscs.length;
     const event = {kind, seconds:2};
     assert.equal(f.audio.emit(event), true, kind);
     const newNodes = f.ctx.oscs.slice(before);
-    assert.ok(newNodes.length >= 1 && newNodes.length <= 2);
+    assert.ok(newNodes.length >= 1 && newNodes.length <= (kind==='halfway'?5:2));
     assert.ok(newNodes.every(osc => osc.stops[0] - f.ctx.currentTime < .45));
     assert.ok(f.ctx.oscs.slice(0,before).every(osc => osc.disconnections === 1));
     assert.equal(f.audio.emit(event), false, 'repeat render must not restart cue');
@@ -241,4 +241,20 @@ test('missing API or activation failure is fail-quiet; never promote to playback
   assert.equal(await refused.audio.unlock(),false);
   assert.equal(refused.instances.length,0);
   refused.audio.dispose();
+});
+
+test('halfway is five rapid quieter identical-pitch pulses distinct from countdown', async () => {
+  const f=fixture();
+  await f.audio.unlock();
+  assert.equal(f.audio.emit({kind:'halfway'}),true);
+  assert.equal(f.ctx.oscs.length,5);
+  for(const osc of f.ctx.oscs) {
+    assert.equal(osc.frequency.calls[0][1],900);
+    assert.equal(osc.frequency.calls[1][1],900);
+    assert.ok(Math.abs(osc.stops[0]-osc.starts[0]-.045)<1e-8);
+  }
+  for(let i=1;i<5;i++) assert.ok(Math.abs(f.ctx.oscs[i].starts[0]-f.ctx.oscs[i-1].stops[0]-.04)<1e-8);
+  assert.ok(f.ctx.oscs[4].stops[0]-f.ctx.oscs[0].starts[0]<.4);
+  assert.ok(f.ctx.gains.every(g=>g.gain.calls.every(([,v])=>v<=.35*.5*.57)));
+  f.audio.dispose();
 });

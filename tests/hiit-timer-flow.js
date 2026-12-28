@@ -24,6 +24,13 @@ const second = {
     {id:'photo-instance',exercise_id:'custom-exercise',name:'自定义动作'},
   ]}],
 };
+const box = {
+  id:'timer-box',name:'Box Jump',stage_rest_s:0,cycles:1,cycle_rest_s:0,
+  stages:[{id:'stage-box',on_s:40,off_s:20,exercises:[
+    {id:'row-before-box',exercise_id:'hiit-rower',name:'划船机'},
+    {id:'box-instance',exercise_id:'hiit-box-jump',name:'Box Jump'},
+  ]}],
+};
 const btn=(target,name)=>target.getByRole('button',{name,exact:true}).last();
 const timer=p=>p.locator('dialog.hiit-timer[open]');
 const phase = async (p,kind,name,label) => {
@@ -37,22 +44,36 @@ const phase = async (p,kind,name,label) => {
 const layout = async p => assert(await timer(p).evaluate(d=>{
   const clock=d.querySelector('.timer-digits'),primary=d.querySelector('.timer-primary'),art=d.querySelector('.timer-artwork');
   const t=clock.getBoundingClientRect(), b=primary.getBoundingClientRect(), a=art.getBoundingClientRect();
+  const name=d.querySelector('.timer-exercise-name').getBoundingClientRect();
+  const image=art.querySelector('img'), i=image.getBoundingClientRect();
+  const top=Number(art.style.getPropertyValue('--art-top')||0), height=Number(art.style.getPropertyValue('--art-height')||1);
+  const paintedTop=i.top+i.height*top, paintedBottom=paintedTop+i.height*height;
   return d.scrollWidth<=d.clientWidth+1 && d.scrollHeight<=d.clientHeight+2 &&
     t.width>0 && t.top<a.top && parseFloat(getComputedStyle(clock).fontSize)>=100 &&
-    a.width>=200 && a.height>=180 && b.height>=56 && b.bottom<=innerHeight && b.top>a.bottom;
+    a.width>=200 && a.height>=120 && b.height>=56 && b.bottom<=innerHeight && b.top>a.bottom && paintedTop>=name.bottom-1 && paintedBottom<=a.bottom+1;
 }),'440×956 timer has no overflow or overlap and the primary target is reachable');
 
-export async function hiitTimerFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision, capture=undefined}) {
-  const context=await testDevice(browser,{...options,viewport:{width:440,height:956}});
+export async function hiitTimerFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision, capture=undefined, viewport={width:440,height:956}}) {
+  const context=await testDevice(browser,{...options,viewport});
+  // Controlled success and explicit failure allow both warning and ordinary
+  // foreground layouts to be exercised consistently in headless browsers.
+  await context.addInitScript(()=>{
+    Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{
+      const lease=new EventTarget();lease.released=false;
+      lease.release=async()=>{lease.released=true;lease.dispatchEvent(new Event('release'));};
+      return lease;
+    }}});
+  });
   const p=await open(context);
-  const data={...empty(),hiit_wods:[first,second],
+  const data={...empty(),hiit_wods:[first,second,box],
     hiit_exercise_preset_revision:2,hiit_exercises:[
       {id:'hiit-rower',name:'划船机',icon_key:'rower',image:null},
       {id:'hiit-ski-erg',name:'滑雪机',icon_key:'ski-erg',image:null},
-      {id:'custom-exercise',name:'自定义动作',icon_key:'default',image:'media/hiit-synthetic.png'},
+      {id:'hiit-box-jump',name:'Box Jump',icon_key:'box-jump',image:null},
+      {id:'custom-exercise',name:'自定义动作',icon_key:'default',image:'media/hiit-synthetic.jpg'},
     ],gyms:[{id:'g',name:'测试馆',city:'北京'}]};
-  const mediaBytes=await readFile('dist/icon-192.png');
-  const file=await pack({data,media:new Map([['media/hiit-synthetic.png',new Blob([mediaBytes],{type:'image/png'})]])});
+  const mediaBytes=await readFile('tests/capacity-preview.jpg');
+  const file=await pack({data,media:new Map([['media/hiit-synthetic.jpg',new Blob([mediaBytes],{type:'image/jpeg'})]])});
   try {
     await openBackup(p);await pick(p,Buffer.from(await file.arrayBuffer()));
     await btn(p,'确认导入').tap();await saved(p);
@@ -78,10 +99,16 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await btn(timer(p),'开始训练').tap();
     await p.clock.runFor(3000);
     await phase(p,'work','划船机','当前动作');
+    assert.equal(await timer(p).locator('.timer-phase').innerText().then(s=>s.trim()),'ON');
+    assert.equal(await timer(p).locator('.timer-phase-detail').isVisible(),false);
+    assert.equal(await timer(p).locator('.timer-notice').isVisible(),false,'healthy foreground run has no routine footer');
     await layout(p);await capture?.(p,'on');
     assert.equal(await catalogRevision(p),revision,'start and execution are temporary, not training records');
     await p.clock.runFor(4000);
     await phase(p,'rest','划船机','下一动作 · ON 4s');
+    assert.equal(await timer(p).locator('.timer-phase').innerText().then(s=>s.trim()),'OFF');
+    assert.equal(await timer(p).locator('.timer-next').isVisible(),false);
+    assert.equal(await timer(p).getByText('休息结束即开始',{exact:true}).count(),0);
     await layout(p);await capture?.(p,'off');
     await p.clock.runFor(2000);
     await phase(p,'work','划船机','当前动作');
@@ -121,6 +148,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     assert.equal(await timer(p).locator('.timer-result-time').innerText(),'0:43');
     assert.deepEqual(await timer(p).locator('.timer-result-counts dd').allTextContents(),['2','6']);
     assert.equal(await catalogRevision(p),revision,'completion is not implicit save');
+    assert.equal(await timer(p).getByText('将保存到训练记录 · HIIT',{exact:true}).count(),0);
     await capture?.(p,'finished');
     await p.clock.resume();
     await timer(p).getByLabel('健身房（可选）',{exact:true}).selectOption('g');
@@ -131,6 +159,18 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
       'invalid optional heart rate is reported while the field is interactive');
     assert.equal(await catalogRevision(p),revision);
     await heartRate.fill('153');
+    const zone4Seconds=timer(p).getByLabel('Zone 4 时长（秒）',{exact:true});
+    await zone4Seconds.fill('60');await btn(timer(p),'保存训练记录').tap();
+    assert(await zone4Seconds.evaluate(n=>!n.validity.valid && n.validationMessage.includes('Zone 4') && !n.closest('.body').inert));
+    assert.equal(await catalogRevision(p),revision);
+    await zone4Seconds.fill('23');
+    await timer(p).getByLabel('Zone 5 时长（分钟）',{exact:true}).fill('0');
+    await capture?.(p,'result-metrics');
+    await timer(p).evaluate(d=>{d.style.paddingBlockStart='60px';d.style.paddingBlockEnd='34px';});
+    const saveRect=await btn(timer(p),'保存训练记录').boundingBox();
+    assert(saveRect.y+saveRect.height<=viewport.height && saveRect.height>=56);
+    await capture?.(p,'result-safe-area');
+    await timer(p).evaluate(d=>{d.style.removeProperty('padding-block-start');d.style.removeProperty('padding-block-end');});
     assert(await heartRate.evaluate(n=>n.validity.valid && !n.validationMessage),'correcting input clears its validation error');
     await btn(timer(p),'保存训练记录').tap();await saved(p);
     assert.equal(await p.locator('.wod-timer-resume').isVisible(),false);
@@ -146,6 +186,10 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await p.clock.runFor(5000);
     await phase(p,'work','自定义动作','当前动作');
     assert.match(await timer(p).locator('.timer-artwork img').getAttribute('src'),/^blob:/);
+    assert(await timer(p).locator('.timer-artwork img').evaluate(n=>n.naturalWidth>n.naturalHeight &&
+      getComputedStyle(n).objectFit==='contain' && !n.parentElement.style.getPropertyValue('--art-top')),
+      'non-square personal photo is never optically shifted/cropped');
+    await layout(p);await capture?.(p,'photo');
     await p.clock.runFor(2000);
     await phase(p,'manual-rest',long,'下一动作 · ON 2s');
     assert.equal(await timer(p).locator('.timer-digits').innerText(),'0:00');
@@ -155,7 +199,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await btn(timer(p),'结束').tap();
     assert.equal(await timer(p).getAttribute('data-timer-state'),'paused');
     await p.clock.runFor(10000);
-    await btn(p.locator('dialog[open]').last(),'返回计时').tap();
+    await btn(p.locator('dialog[open]').last(),'取消').tap();
     assert.equal(await timer(p).getAttribute('data-timer-state'),'paused','cancelled end confirmation remains paused');
     await btn(timer(p),'继续训练').tap();
     await btn(timer(p),'开始下一循环').tap();
@@ -170,23 +214,52 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await btn(timer(p),'不保存').tap();
     await btn(p.locator('dialog[open]').last(),'不保存').tap();await saved(p);
     assert.equal(await catalogRevision(p),savedRevision,'discard never creates another cardio entry');
+    // Tall bundled master (painted nearly to the bottom of its 1000² canvas).
+    // Audio denied intentionally, foreground/visibility behavior is unchanged.
+    await p.evaluate(()=>{
+      Object.defineProperty(window,'AudioContext',{configurable:true,value:class {constructor(){throw Error('denied');}}});
+      Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{request:async()=>{throw Error('denied');}}});
+    });
+    await launch(box.id);
+    await btn(timer(p),'提示音与试听').tap();
+    await btn(p.locator('dialog[open]').last(),'已关闭').tap();
+    await btn(p.locator('dialog[open]').last(),'完成').tap();
+    await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
+    await btn(timer(p),'开始训练').tap();
+    await capture?.(p,'preparing');
+    await p.clock.runFor(43000);
+    await phase(p,'rest','Box Jump','下一动作 · ON 40s');
+    assert(await timer(p).getByText('提示音未就绪，仅视觉提示',{exact:false}).isVisible());
+    assert(await timer(p).getByText('无法自动保持亮屏，请勿锁屏',{exact:false}).isVisible());
+    await layout(p);await capture?.(p,'box-dual-warning');
+    await timer(p).evaluate(d=>{d.style.paddingBlockStart='60px';d.style.paddingBlockEnd='34px';});
+    await layout(p);await capture?.(p,'box-safe-area');
+    await timer(p).evaluate(d=>{d.style.removeProperty('padding-block-start');d.style.removeProperty('padding-block-end');});
+    await btn(timer(p),'结束').tap();await capture?.(p,'end-confirm');
+    await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    await p.clock.resume();
+    await btn(timer(p),'不保存').tap();await btn(p.locator('dialog[open]').last(),'不保存').tap();await saved(p);
+    assert.equal(await catalogRevision(p),savedRevision);
     // Existing Training row and detail use the saved WOD snapshot, while its
     // day/calendar category and Journey statistics remain ordinary HIIT.
     await btn(p.locator('nav'),'训练').tap();
     const row=p.locator('.workout-record').filter({hasText:'HIIT · Classic 4X3'});
     await row.waitFor();await row.tap();
     await p.locator('#records-view').getByText('Classic 4X3',{exact:true}).waitFor();
-    assert(await p.getByText('按计划完成',{exact:true}).isVisible());
+    assert.equal(await p.getByText('完整循环',{exact:true}).count(),0);
+    assert.equal(await p.getByText('计时结束方式',{exact:true}).count(),0);
+    assert(await p.getByText('Zone 4 时长',{exact:true}).isVisible());
     await btn(p,'‹ 训练').tap();
     const backup=await exportBackup(p);
     assert.equal(backup.snapshot.data.cardio.length,1);
     const record=backup.snapshot.data.cardio[0];
     assert.equal(record.type,'hiit');assert.equal(record.duration_s,43);
     assert.equal(record.gym_id,'g');assert.equal(record.avg_hr_bpm,153);
+    assert.equal(record.zone5_s,0);assert.equal(record.zone4_s,23);assert(!Object.hasOwn(record,'zone3_s'));
     assert.deepEqual(record[hiitSessionKey],{format:'repfolio/hiit-session@1',wod_id:first.id,wod_name:first.name,
       completed_cycles:2,completed_actions:6,ended:'complete'});
-    assert.deepEqual(backup.snapshot.data.hiit_wods,[first,second]);
-    assert.equal(createHash('sha256').update(Buffer.from(await backup.snapshot.media.get('media/hiit-synthetic.png').arrayBuffer())).digest('hex'),
+    assert.deepEqual(backup.snapshot.data.hiit_wods,[first,second,box]);
+    assert.equal(createHash('sha256').update(Buffer.from(await backup.snapshot.media.get('media/hiit-synthetic.jpg').arrayBuffer())).digest('hex'),
       createHash('sha256').update(mediaBytes).digest('hex'),'timer does not duplicate, orphan, or modify media');
     assert.equal(await p.evaluate(()=>sessionStorage.getItem('repfolio.hiit-timer.progress.v1')),null);
     // Exercise the real full-backup restore into a genuinely empty device,
@@ -201,7 +274,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
       await restored.locator('.workout-record').filter({hasText:'HIIT · Classic 4X3'}).waitFor();
       const secondBackup=await exportBackup(restored);
       assert.deepEqual(secondBackup.snapshot.data,backup.snapshot.data);
-      assert.equal(createHash('sha256').update(Buffer.from(await secondBackup.snapshot.media.get('media/hiit-synthetic.png').arrayBuffer())).digest('hex'),
+      assert.equal(createHash('sha256').update(Buffer.from(await secondBackup.snapshot.media.get('media/hiit-synthetic.jpg').arrayBuffer())).digest('hex'),
         createHash('sha256').update(mediaBytes).digest('hex'));
     } finally { await fresh.close(); }
   } finally {

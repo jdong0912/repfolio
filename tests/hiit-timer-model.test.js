@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateCardio, maxDuration } from '../app/cardio-model.js';
 import { summarizeWod } from '../app/wod-model.js';
-import { buildHiitRecord, snapshotWod, createRun, startRun, phaseDuration, phaseSeconds,
+import { crossedWorkHalfway, buildHiitRecord, snapshotWod, createRun, startRun, phaseDuration, phaseSeconds,
   advanceRun, pauseRun, resumeRun, phaseIdentity, referenceAt, workAfter, continueCycle,
   finishRun, sampleRun, restoredRun, saveHiitRecord, matchingRecordedRun, hiitSessionKey, hiitSessionMeta,
   maxActiveMs } from '../app/hiit-timer-model.js';
@@ -105,14 +105,16 @@ test('overflow ends exactly at existing cardio limit and is never recorded as co
 test('record is actual integral seconds, not planned length; uses normal HIIT cardio and idempotent stable id',()=>{
   const w=workout(), draft={cardio:[]};
   const run=finishRun(advanceRun(w,ready(w),4950));
-  const record=buildHiitRecord(w,run,{gym:{id:'gym',name:'场馆'},avgHr:150});
+  const record=buildHiitRecord(w,run,{gym:{id:'gym',name:'场馆'},avgHr:150,zone5_s:0,zone4_s:23});
   assert.equal(record.duration_s,4);assert.equal(record.type,'hiit');
   assert.equal(record[hiitSessionKey].ended,'manual');
   assert.equal(record[hiitSessionKey].completed_actions,1);
   assert.equal(record[hiitSessionKey].completed_cycles,0);
   assert.equal(record.date,'2027-01-01');assert.equal(record.gym_id,'gym');
   assert.equal(record.avg_hr_bpm,150);
-  assert.equal(saveHiitRecord(draft,w,run,{gym:{id:'gym',name:'场馆'},avgHr:150}),true);
+  assert.equal(record.zone5_s,0);assert.equal(record.zone4_s,23);assert(!Object.hasOwn(record,'zone3_s'));
+  assert.throws(()=>buildHiitRecord(w,run,{zone3_s:-1}),/心率区间/);
+  assert.equal(saveHiitRecord(draft,w,run,{gym:{id:'gym',name:'场馆'},avgHr:150,zone5_s:0,zone4_s:23}),true);
   assert.equal(saveHiitRecord(draft,w,run),false);
   assert.deepEqual(draft.cardio,[record]);validateCardio(draft);
   assert.equal(matchingRecordedRun(draft,w,run),true);
@@ -131,4 +133,21 @@ test('snapshot uses exact live identity and retains stale readable name without 
   assert.equal(snapshot.stages[1].exercises[0].exercise_id,'deleted-exercise');
   assert.equal(snapshot.stages[1].exercises[0].name,'旧动作');
   assert.equal(w.stages[0].exercises[0].name,'划船机');
+});
+
+test('each work occurrence crosses its exact midpoint once, including odd durations and paused resume',()=>{
+  const w=workout();w.stages[0].on_s=5;w.stages[0].off_s=0;
+  let r=ready(w);
+  const step=delta=>{const previous=r;r=advanceRun(w,r,delta);return crossedWorkHalfway(w,previous,r);};
+  assert.equal(step(2499),false);
+  const before= r; r=pauseRun(r);
+  assert.equal(crossedWorkHalfway(w,before,r),false);
+  r=resumeRun(r);
+  assert.equal(step(1),true);
+  r=resumeRun(pauseRun(r));assert.equal(step(1),false);
+  const restored=restoredRun(w,r);r=resumeRun(restored);
+  assert.equal(step(1),false,'reload after midpoint never replays');
+  assert.equal(step(2498),false,'work boundary never replays prior midpoint');
+  assert.equal(step(2500),true,'next occurrence, including a repeated exercise id, gets its own midpoint');
+  assert.equal(step(2500),false);
 });
