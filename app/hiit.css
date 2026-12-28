@@ -32,16 +32,20 @@
 .wod-library > .wod-card:first-child { margin-top:5px; }
 .wod-card-head { display:flex;align-items:flex-start;justify-content:space-between;padding:4px 5px 4px 15px;background:var(--silver);box-shadow:var(--silver-rim); }
 .wod-card-open { min-width:0;flex:1;display:grid;gap:4px;text-align:start;padding:9px 0; }
-.wod-card-name { font-size:1.13rem;letter-spacing:-.02em;line-height:1.3;overflow-wrap:anywhere; }
+.wod-card-name { font-size:1.25rem;letter-spacing:-.02em;line-height:1.3;overflow-wrap:anywhere; }
 .wod-more { display:grid;place-items:center; }
 .wod-dots { display:flex;align-items:center;justify-content:center;gap:2.5px; }
 .wod-dots i { width:3px;height:3px;background:currentColor;border-radius:50%; }
-.wod-single { font-size:.84rem;font-weight:520;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
-.wod-preview .wod-strip { min-width:0; }
+.wod-single { flex:1 1 3rem;min-width:0;font-size:.84rem;font-weight:520;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+/* Shared tracks keep each Stage on the same illustration and timing rails.
+   Thumbnail rows grow vertically rather than hiding part of the sequence. */
 .wod-preview { display:block;width:100%;padding:3px 14px;text-align:start; }
-.wod-preview-row { display:flex;align-items:center;min-height:44px;gap:12px; }
+.wod-preview-row { display:flex;align-items:flex-start;min-height:46px;gap:10px;padding-block:4px; }
 .wod-preview-row + .wod-preview-row { border-top:1px solid var(--line); }
-.wod-preview-meta { margin-left:auto;display:grid;gap:1px;text-align:right; }
+.wod-preview .wod-stage-mark { margin-block-start:8px; }
+.wod-preview .wod-strip { flex:1 1 0;min-width:0;flex-wrap:wrap; }
+.wod-preview .wod-thumb { width:38px;height:38px; }
+.wod-preview-meta { flex:0 0 min(7.5rem,42%);min-width:0;min-height:38px;display:grid;align-content:center;gap:1px;text-align:right;overflow-wrap:anywhere; }
 .wod-preview-meta .wod-meta { font-size:.72rem; }
 .wod-stage-mark { flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#edf1f7;color:#45546d;font-size:.74rem;font-weight:680; }
 .wod-strip,.wod-collapsed-strip { display:flex;align-items:center;gap:6px; }
