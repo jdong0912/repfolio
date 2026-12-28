@@ -307,6 +307,20 @@ test('halfway delivers exactly seven equally spaced impacts; countdown overlap n
   f.audio.dispose();
 });
 
+test('approved manual recovery replacement is two dry impacts without a sustained latch tail', async () => {
+  const f=fixture(); await f.audio.unlock();
+  assert.equal(f.audio.emit({kind:'manual-rest'}),true);
+  const samples=f.ctx.sources[0].buffer.getChannelData(0);
+  assert.equal(samples.length,12816);
+  // 139ms hit, 16ms gap, 112ms hit. The previous evolving noise layer is gone.
+  const first=samples.subarray(0,6672), gap=samples.subarray(6672,7440), second=samples.subarray(7440);
+  assert.ok(first.some(v=>Math.abs(v)>.1));
+  assert.ok(gap.every(v=>v===0));
+  assert.ok(second.some(v=>Math.abs(v)>.1));
+  assert.ok(Math.abs(Math.max(...samples.map(Math.abs))-.3824)<.001);
+  f.audio.dispose();
+});
+
 test('phase or natural finish cancels a short-ON midpoint without delaying the transition', async () => {
   for(const kind of ['work','rest','stage-rest','cycle-rest','manual-rest','complete']) {
     const f=fixture(); await f.audio.unlock(); f.audio.emit({kind:'halfway'});

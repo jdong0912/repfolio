@@ -71,8 +71,7 @@ def impact(fam,seed,dur,h=.6,weight=.8,open_=1):
  direct+=.104*tap(direct,.0118)+.065*tap(direct,.0186)
  return norm(edge(direct,a=.0009,d=min(.010,dur/6)))
 def texture(fam,seed,dur,kind):
- # 'air' is a broad, rapidly decaying weight release; 'latch' has a distinct
- # press-then-catch envelope. No tonal interval cues or speech.
+ # 'air' is a broad, rapidly decaying weight release. No tonal interval cues or speech.
  t=tvec(dur); r=np.random.default_rng(seed)
  a=shaped_noise(r,t,270 if fam=='A' else 520,1750 if fam=='A' else 2580)
  b=shaped_noise(r,t,1450,4100)
@@ -80,9 +79,6 @@ def texture(fam,seed,dur,kind):
   blend=np.exp(-t/.026)
   sh=(1-np.exp(-t/.006))*np.exp(-t/.054)
   x=sh*(a+.58*b*blend)
- elif kind=='latch':
-  sh=(1-np.exp(-t/.018))*(.34+.66*t/dur)
-  x=sh*(.80*a*(.35+.65*np.square(np.cos(2*np.pi*59*t)))+.28*b)
  else:
   x=(.8*a+.27*b)*(1-np.exp(-t/.016))*np.exp(-t/.072)
  return norm(edge(x,.003,.011))
@@ -110,7 +106,9 @@ def make(f):
  cue['rest']=pressure(brake,-8.4)
  cue['stage-rest']=pressure(at([(0,.88*brake),(.132,h(229,.112,.71,.73,.73,.80))]),-8.4)
  cue['cycle-rest']=pressure(at([(0,.78*brake),(.245,h(240,.227,.36,1,1.46,.98)),(.251,.26*tex(18,.16,'wide'))]),-8.2)
- cue['manual-rest']=pressure(at([(0,.72*brake),(.054,.53*tex(359,.237,'latch')),(.292,h(238,.071,.88,.25,.54,.80))]),-8.35)
+ # Approved replacement B-two-hit: two dry impacts, no separately
+ # sustained latch/exhale layer. Only this cue differs from the initial set.
+ cue['manual-rest']=pressure(at([(0,h(227,.139,.43,1,.91,.85)),(.155,h(238,.112,.82,.75,.82,1.0))]),-8.35)
  # The only broad resolved slam. Quick paired approach, then one planted landing.
  cue['complete']=pressure(at([(0,h(248,.077,.89,.51,.70,.68)),(.092,h(205,.074,.93,.48,.72,.71)),(.237,h(219,.33,.69,1,1.94,1.06)),(.256,.42*tex(390,.24,'wide'))]),-6.6)
  return cue,step,d
