@@ -51,6 +51,11 @@
 dialog.wod-editor:modal { margin:auto;min-height:min(100dvh,var(--visible-height,100dvh));max-height:min(100dvh,var(--visible-height,100dvh));border-radius:0;padding-block-start:env(safe-area-inset-top); }
 .wod-editor .bar { margin-bottom:13px; }
 .wod-editor .bar h2 { font-size:1.04rem; }
+.wod-discard > .bar { justify-content:center;border-bottom:0;padding:20px 0 8px;margin-bottom:8px; }
+.wod-discard > .bar h2 { font-size:1.12rem;text-align:center; }
+.wod-discard-choices { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
+.wod-discard-choices button { min-height:48px;padding:10px 12px;border-radius:14px;background:var(--well);font-size:.94rem; }
+.wod-discard-choices button.danger { background:#fff1f2; }
 .wod-editor .wod-identity { display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:17px;background:var(--silver);box-shadow:var(--silver-rim); }
 .wod-name-stack { display:grid;min-width:0;gap:3px; }
 .wod-identity input { width:100%;min-width:0;min-height:35px;border:none;background:transparent;padding:0;letter-spacing:-.025em;font-size:1.42rem;font-weight:680;color:#1e2e44; }

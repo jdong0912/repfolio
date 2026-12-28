@@ -218,6 +218,12 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     // Canceling an unsaved draft should require explicit discard.
     const beforeDraft=await catalogRevision(p);
     await btn(panel(p),'取消').tap();
+    const keepEditing=btn(panel(p),'继续编辑');
+    assert(await keepEditing.evaluate(b=>parseFloat(getComputedStyle(b).paddingInlineStart)>=12&&b.getBoundingClientRect().height>=44));
+    assert.equal(await panel(p).locator('.wod-discard-choices button').count(),2);
+    await keepEditing.tap();
+    assert.equal(await nameField.inputValue(),wodName);
+    await btn(panel(p),'取消').tap();
     await btn(panel(p),'放弃修改').tap();await saved(p);
     assert.equal(await catalogRevision(p),beforeDraft);
     assert.equal(await wodRows(p).count(),0);

@@ -139,7 +139,12 @@ function editWod({ w, title, current, save }) {
   function leave() {
     if (initial === JSON.stringify(w)) return panel.dialog.close();
     const check = sheet('放弃修改？', '继续编辑');
-    check.body.append(button('放弃修改', () => { check.dialog.close(); panel.dialog.close(); }, 'menu danger'));
+    check.dialog.classList.add('wod-discard');
+    const tools = check.dialog.querySelector('.bar-tools');
+    const keep = tools.querySelector('button');
+    check.body.append(el('div', 'wod-discard-choices', keep,
+      button('放弃修改', () => { check.dialog.close(); panel.dialog.close(); }, 'danger')));
+    tools.remove();
   }
   panel.dialog.querySelector('.bar-tools button').onclick = leave;
   panel.dialog.addEventListener('cancel', event => { event.preventDefault(); if (panel.dialog.ariaBusy !== 'true') leave(); });
