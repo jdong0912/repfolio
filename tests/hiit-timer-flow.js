@@ -5,6 +5,7 @@ import { pack } from '../app/archive.js';
 import { empty } from '../app/model.js';
 import { hiitSessionKey } from '../app/hiit-timer-model.js';
 import { testDevice } from './test-device.js';
+import {railstrikeReference} from './hiit-railstrike-reference.js';
 
 const first = {
   id:'timer-fixed',name:'Classic 4X3',stage_rest_s:5,cycles:2,cycle_rest_s:7,
@@ -30,6 +31,47 @@ const box = {
     {id:'row-before-box',exercise_id:'hiit-rower',name:'划船机'},
     {id:'box-instance',exercise_id:'hiit-box-jump',name:'Box Jump'},
   ]}],
+};
+// Real native Web Audio DSP against independent approved master hashes.
+async function railstrikeRender(p) {
+  const result=await p.evaluate(async reference=>{
+    const {createHiitTimerAudio}=await import('/hiit-timer-audio.js');
+    const rate=48000, lead=384;
+    const out={};
+    for(const [kind,{frames}] of Object.entries(reference)) {
+      const native=new OfflineAudioContext(1,lead+frames+256,rate);
+      // Only readiness/close adapted. All audio nodes and DSP are native.
+      class OfflineAdapter extends EventTarget {
+        state='running';
+        destination=native.destination;
+        get currentTime(){return native.currentTime;}
+        createBuffer(...v){return native.createBuffer(...v);}
+        createBufferSource(){return native.createBufferSource();}
+        createGain(){return native.createGain();}
+        close(){this.state='closed';return Promise.resolve();}
+      }
+      const audio=createHiitTimerAudio({navigator:{},document:{hidden:false},AudioContext:OfflineAdapter});
+      if(!await audio.unlock()||!audio.emit({kind,seconds:3})) throw Error('native offline render setup failed: '+kind);
+      const wave=(await native.startRendering()).getChannelData(0);
+      audio.dispose();
+      const pcm=new DataView(new ArrayBuffer(frames*2));
+      for(let i=0;i<frames;i++) pcm.setInt16(i*2,Math.round(wave[lead+i]*32768),true);
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pcm.buffer)),
+        v=>v.toString(16).padStart(2,'0')).join('');
+      out[kind]={digest,quiet:wave.slice(0,lead).every(v=>v===0)&&wave.slice(lead+frames).every(v=>v===0)};
+    }
+    return out;
+  },railstrikeReference);
+  for(const [kind,{sha256}] of Object.entries(railstrikeReference)) {
+    assert.equal(result[kind].digest,sha256,'native PCM vs audition: '+kind);
+    assert.equal(result[kind].quiet,true,'native schedule bounds: '+kind);
+  }
+}
+const collisionLengths=[1,2,3,4,5,6,7,8,10,20,40];
+const collisions={
+  id:'timer-collision',name:'Cue collision checks',stage_rest_s:0,cycles:1,cycle_rest_s:0,
+  stages:collisionLengths.map(on_s=>({id:'cue-stage-'+on_s,on_s,off_s:0,
+    exercises:[{id:'cue-exercise-'+on_s,exercise_id:'hiit-rower',name:'划船机'}]})),
 };
 const btn=(target,name)=>target.getByRole('button',{name,exact:true}).last();
 const timer=p=>p.locator('dialog.hiit-timer[open]');
@@ -103,7 +145,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     }}});
   });
   const p=await open(context);
-  const data={...empty(),hiit_wods:[first,second,box],
+  const data={...empty(),hiit_wods:[first,second,box,collisions],
     hiit_exercise_preset_revision:2,hiit_exercises:[
       {id:'hiit-rower',name:'划船机',icon_key:'rower',image:null},
       {id:'hiit-ski-erg',name:'滑雪机',icon_key:'ski-erg',image:null},
@@ -115,6 +157,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
   try {
     await openBackup(p);await pick(p,Buffer.from(await file.arrayBuffer()));
     await btn(p,'确认导入').tap();await saved(p);
+    await railstrikeRender(p);
     await btn(p.locator('nav'),'HIIT').tap();
     await btn(p.getByRole('group',{name:'HIIT 内容'}),'WOD').tap();
     const revision=await catalogRevision(p);
@@ -377,9 +420,13 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
           return new Promise(resolve=>{this.release=()=>{this.change('running');resolve();};});
         }
         close(){this.closed++;this.change('closed');return Promise.resolve();}
-        createOscillator(){
+        createBuffer(channels,length,sampleRate){
+          const data=new Float32Array(length);
+          return {length,duration:length/sampleRate,sampleRate,getChannelData:()=>data};
+        }
+        createBufferSource(){
           const ctx=this;
-          return {frequency:{setValueAtTime(){},linearRampToValueAtTime(){}},
+          return {
             connect(){},disconnect(){clearTimeout(this.timer);},
             start(){ctx.tones++;},
             stop(at){
@@ -409,7 +456,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     assert.deepEqual(await p.evaluate(()=>timerAudioProbe.counts()),[{resume:1,closed:0,tones:0}],
       'late activation must not replay READY or ON cues');
     await p.clock.runFor(20000);
-    assert.equal(await p.evaluate(()=>timerAudioProbe.counts()[0].tones),5,'future halfway cue plays after late activation');
+    assert.equal(await p.evaluate(()=>timerAudioProbe.counts()[0].tones),1,'future halfway cue plays after late activation');
     await btn(timer(p),'暂停').tap();
     await btn(timer(p),'提示音与试听').tap();
     const soundSheet=p.locator('dialog[open]').last();
@@ -463,6 +510,67 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await p.clock.resume();
     await btn(timer(p),'不保存').tap(); await btn(p.locator('dialog[open]').last(),'不保存').tap(); await saved(p);
     assert.equal(await catalogRevision(p),savedRevision,'live watchdog does not modify history');
+
+    // Real WOD/start/tick path at short and normal ON lengths. Trace native
+    // output scheduling against Playwright's foreground virtual clock.
+    await p.evaluate(()=>{
+      const records=[];
+      class CueTraceContext extends EventTarget {
+        state='running'; destination={};
+        get currentTime(){return performance.now()/1000;}
+        createBuffer(channels,length,sampleRate){
+          const data=new Float32Array(length);
+          return {length,duration:length/sampleRate,getChannelData:()=>data};
+        }
+        createBufferSource(){
+          const ctx=this;
+          return {connect(){},disconnect(){clearTimeout(this.timer);},
+            start(at){this.row={frames:this.buffer.length,at,finished:false,cancelled:false};records.push(this.row);},
+            stop(at){
+              clearTimeout(this.timer);
+              if(at===undefined){if(!this.row.finished)this.row.cancelled=true;return;}
+              this.timer=setTimeout(()=>{this.row.finished=true;this.onended?.();},Math.max(0,(at-ctx.currentTime)*1000));
+            }};
+        }
+        createGain(){return {gain:{setValueAtTime(){}},connect(){},disconnect(){}};}
+        close(){this.state='closed';return Promise.resolve();}
+      }
+      Object.defineProperty(window,'AudioContext',{configurable:true,value:CueTraceContext});
+      window.cueTrace=records;
+    });
+    await launch(collisions.id);
+    await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
+    await btn(timer(p),'开始训练').tap();
+    await p.clock.runFor(3000);
+    await phase(p,'work','划船机','当前动作');
+    for(const len of collisionLengths){
+      await p.clock.runFor(len*1000);
+      if(len!==40) assert.equal(await timer(p).getAttribute('data-timer-phase'),'work');
+    }
+    await timer(p).locator('.timer-result-title').waitFor();
+    assert.deepEqual(await timer(p).locator('.timer-result-counts dd').allTextContents(),['1',String(collisionLengths.length)]);
+    await p.clock.runFor(750); // final 567ms cue settles after natural finish
+    const traces=await p.evaluate(()=>cueTrace);
+    const work=traces.filter(x=>x.frames===railstrikeReference.work.frames);
+    const halves=traces.filter(x=>x.frames===railstrikeReference.halfway.frames);
+    const finish=traces.filter(x=>x.frames===railstrikeReference.complete.frames);
+    assert.equal(work.length,collisionLengths.length);
+    assert.equal(halves.length,collisionLengths.length);
+    assert.equal(finish.length,1);
+    assert.equal(finish[0].finished,true);
+    let at=work[0].at;
+    for(let i=0;i<collisionLengths.length;i++){
+      const len=collisionLengths[i];
+      assert.ok(Math.abs(work[i].at-at)<.126,'ON boundary drift');
+      assert.ok(Math.abs(halves[i].at-(at+len/2))<.126,'midpoint crossing');
+      assert.equal(halves[i].finished,len!==1,'full seven-hit volley whenever interval permits');
+      assert.equal(halves[i].cancelled,len===1);
+      at+=len;
+    }
+    assert.ok(Math.abs(finish[0].at-at)<.126,'final boundary never waits for audio');
+    await p.clock.resume();
+    await btn(timer(p),'不保存').tap();await btn(p.locator('dialog[open]').last(),'不保存').tap();await saved(p);
+    assert.equal(await catalogRevision(p),savedRevision);
 
     // Explicit preview shows the actual native exception only after a failure;
     // distinguishing constructor vs rejected resume must not affect data or sound policy.
@@ -606,7 +714,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     assert.equal(record.zone5_s,0);assert.equal(record.zone4_s,23);assert(!Object.hasOwn(record,'zone3_s'));
     assert.deepEqual(record[hiitSessionKey],{format:'repfolio/hiit-session@1',wod_id:first.id,wod_name:first.name,
       completed_cycles:2,completed_actions:6,ended:'complete'});
-    assert.deepEqual(backup.snapshot.data.hiit_wods,[first,second,box]);
+    assert.deepEqual(backup.snapshot.data.hiit_wods,[first,second,box,collisions]);
     assert.equal(createHash('sha256').update(Buffer.from(await backup.snapshot.media.get('media/hiit-synthetic.jpg').arrayBuffer())).digest('hex'),
       createHash('sha256').update(mediaBytes).digest('hex'),'timer does not duplicate, orphan, or modify media');
     assert.equal(await p.evaluate(()=>sessionStorage.getItem('repfolio.hiit-timer.progress.v1')),null);

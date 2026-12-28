@@ -1,21 +1,24 @@
 // Short, original, non-musical UI cues. No media elements, external assets, microphone,
 // audio-focus escalation, speech synthesis, silent buffers, or background playback tricks.
-// Each pulse: [offset seconds, duration seconds, initial Hz, final Hz, relative peak].
-const pulses = {
-  countdown: [[0, .064, 1120, 1120, .66]],
-  work: [[0, .19, 780, 1450, 1]],
-  halfway: Array.from({length:5},(_,i)=>[i*.085, .045, 900, 900, .57]),
-  rest: [[0, .19, 900, 530, .9]],
-  'stage-rest': [[0, .095, 820, 560, .85], [.135, .12, 820, 560, .85]],
-  'cycle-rest': [[0, .14, 650, 400, .85], [.19, .14, 650, 400, .85]],
-  'manual-rest': [[0, .13, 700, 500, .85], [.19, .19, 700, 500, .85]],
-  complete: [[0, .16, 1250, 760, .9], [.22, .16, 760, 500, .9]]
-};
-const maxPeak = .35;
+import {railstrikePCM, railstrikeSampleRate} from './hiit-timer-samples.js';
+
+// Approved Railstrike audition masters, signed little-endian 16-bit mono.
+// Decode one bounded buffer per cue/context synchronously; no fetch or decoder
+// Promise can race unlock, phase transition, or disposal. 50% = audition gain.
+function createCueBuffer(context, kind) {
+  const bytes = atob(railstrikePCM[kind]);
+  const buffer = context.createBuffer(1, bytes.length / 2, railstrikeSampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    const sample = bytes.charCodeAt(i*2) | bytes.charCodeAt(i*2+1) << 8;
+    data[i] = (sample < 32768 ? sample : sample - 65536) / 32768;
+  }
+  return buffer;
+}
 const bounded = (n) => Math.max(0, Math.min(1, n));
 const activationDeadlineMs = 1500;
-// A suspended render clock cannot retire its own oscillator. Use foreground wall
-// time, allowing event dispatch to lag behind the longest scheduled pulse.
+// A suspended render clock cannot retire its own source. Use foreground wall
+// time, allowing event dispatch to lag behind the complete cue.
 const cueLead = .008;
 const completionSlackMs = 650;
 
@@ -38,7 +41,7 @@ export function createHiitTimerAudio({
   let disposed = false, unlocked = false, attempt = null, cueRun = null;
   let problem = 'idle', rebuild = false, last = null, diagnostic = '';
   let closing = Promise.resolve(true);
-  const voices = new Set();
+  const voices = new Set(), buffers = new Map();
   const visible = () => !doc || !doc.hidden;
   // Only the bounded, latest failure details in memory. Never collect a stack,
   // route/device IDs, URL, user metadata, training data or telemetry.
@@ -111,11 +114,11 @@ export function createHiitTimerAudio({
   }
   function stopVoices() {
     for (const voice of voices) {
-      voice.osc.onended = null;
-      try { voice.osc.stop(); } catch {}
-      // Immediate disconnection also cancels future tones on a suspended render clock.
-      try { voice.osc.disconnect(); } catch {}
-      try { voice.gain.disconnect(); } catch {}
+      voice.source.onended = null;
+      try { voice.source.stop(); } catch {}
+      // Immediate disconnection also cancels future audio on a suspended render clock.
+      try { voice.source.disconnect(); } catch {}
+      try { voice.gain?.disconnect(); } catch {}
     }
     voices.clear();
     settleCue(cueRun,'cancelled');
@@ -199,7 +202,7 @@ export function createHiitTimerAudio({
   function closeContext() {
     cancel();
     const ctx = context;
-    context = null;
+    context = null; buffers.clear();
     try { ctx?.removeEventListener?.('statechange', contextChanged); } catch {}
     try {
       if (ctx && ctx.state !== 'closed') {
@@ -283,57 +286,56 @@ export function createHiitTimerAudio({
   }
   function startCue(event, done) {
     const kind = event?.kind;
-    if (!Object.hasOwn(pulses,kind) ||
+    if (!Object.hasOwn(railstrikePCM,kind) ||
         (kind === 'countdown' && ![3,2,1].includes(event.seconds))) return false;
     if (!ready() || !level) return false;
     const now = context.currentTime;
     const key = kind === 'countdown' ? kind + event.seconds : kind;
     if (last?.key === key && now-last.time < .2) return false;
-    // Latest event wins. Never accumulate delayed beeps.
+    // A midpoint volley is indivisible whenever the ON interval permits it.
+    // Visual countdown is independent. Skip an overlapping countdown rather
+    // than chopping the seven hits; a real phase/finish still wins immediately.
+    if (kind === 'countdown' && cueRun?.kind === 'halfway' && now < cueRun.end) return false;
+    // Latest other event wins. Never accumulate delayed sounds.
     stopVoices();
     last = {key,time:now};
     diagnostic = '';
     const before = nativeState();
-    const notes = pulses[kind];
-    const endOffset = notes.reduce((max,[at,duration])=>Math.max(max,at+duration),0);
-    let remaining = notes.length;
-    const run = {done,timer:null};
-    cueRun = run;
-    run.timer = schedule(()=>{
-      if (cueRun !== run) return;
-      recordFailure('render-timeout',before);
-      settleCue(run,'render-timeout');
-      // Disconnect even if the context claims running: otherwise these stale
-      // starts may sound later when the platform's render clock finally resumes.
-      invalidate('render-timeout'); rebuild = true;
-    },Math.ceil((cueLead+endOffset)*1000)+completionSlackMs);
     try {
-      const base = now + cueLead;
-      for (const [offset,duration,f0,f1,relativePeak] of notes) {
-        const t = base+offset, end = t+duration;
-        const osc = context.createOscillator(), gain = context.createGain();
-        const voice = {osc,gain};
-        voices.add(voice);
-        osc.onended = () => {
-          if (!voices.delete(voice)) return;
-          osc.onended = null;
-          osc.disconnect(); gain.disconnect();
-          if (--remaining === 0) settleCue(run,'rendered');
-        };
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(f0,t);
-        osc.frequency.linearRampToValueAtTime(f1,end);
-        gain.gain.setValueAtTime(0,t);
-        gain.gain.linearRampToValueAtTime(maxPeak*level*relativePeak,t+.009);
-        gain.gain.setValueAtTime(maxPeak*level*relativePeak,end-.024);
-        gain.gain.linearRampToValueAtTime(0,end);
-        osc.connect(gain); gain.connect(context.destination);
-        osc.start(t); osc.stop(end);
+      let buffer = buffers.get(kind);
+      if (!buffer) {
+        buffer = createCueBuffer(context,kind);
+        buffers.set(kind,buffer);
       }
+      // Read the clock after synchronous first-use buffer preparation.
+      const base = context.currentTime + cueLead, end = base + buffer.duration;
+      const run = {kind,end,done,timer:null};
+      cueRun = run;
+      run.timer = schedule(()=>{
+        if (cueRun !== run) return;
+        recordFailure('render-timeout',before);
+        settleCue(run,'render-timeout');
+        // A stalled clock must not play this cue later.
+        invalidate('render-timeout'); rebuild = true;
+      },Math.ceil((cueLead+buffer.duration)*1000)+completionSlackMs);
+      const source = context.createBufferSource();
+      const voice = {source,gain:null};
+      voices.add(voice);
+      const gain = voice.gain = context.createGain();
+      source.buffer = buffer;
+      source.onended = () => {
+        if (!voices.delete(voice)) return;
+        source.onended = null;
+        source.disconnect(); gain.disconnect();
+        settleCue(run,'rendered');
+      };
+      gain.gain.setValueAtTime(2*level,base);
+      source.connect(gain); gain.connect(context.destination);
+      source.start(base); source.stop(end);
       return true;
     } catch (error) {
       recordFailure('cue',before,error);
-      settleCue(run,'cue-failed');
+      settleCue(cueRun,'cue-failed');
       invalidate('cue-failed'); rebuild = true;
       return false;
     }
