@@ -14,7 +14,7 @@
 }
 .cardio-page { padding: .45rem 0 1.5rem; }
 /* Echo the calendar tracks with a cooler teal edge for cardio only. */
-.cardio-page h1:not(.cardio-detail-title), .cardio-detail-hero {
+.cardio-page h1:not(.cardio-detail-title, .hiit-entry-title), .cardio-detail-hero {
   position: relative;
   isolation: isolate;
   margin: 4px 0 14px;
@@ -41,7 +41,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.cardio-page h1:not(.cardio-detail-title)::after, .cardio-detail-hero::after {
+.cardio-page h1:not(.cardio-detail-title, .hiit-entry-title)::after, .cardio-detail-hero::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -163,21 +163,93 @@
 .cardio-history-metrics > span:first-child { color: #296563; font-weight: 650; }
 .cardio-history-metrics > span + span::before { content: "·"; padding-right: .4rem; color: #8594a8; }
 
-.hiit-heart-rate { margin:10px 0 0;padding:0;border:0;min-width:0; }
-.hiit-heart-rate legend { font-weight:650;font-size:.9rem;padding:0 0 5px; }
-.hiit-metric-row { display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:49px;padding:3px 11px;background:#f2f5f8;border-bottom:1px solid #e2e8f1; }
-.hiit-metric-row:first-of-type { border-radius:14px 14px 0 0; }
-.hiit-metric-row:last-child { border-radius:0 0 14px 14px;border-bottom:0; }
-.hiit-metric-row > :is(span,label) { font-size:.97rem;font-weight:570; }
-.hiit-metric-inputs { display:flex;align-items:center;gap:7px; }
-.hiit-metric-unit { display:flex;align-items:center;gap:4px;color:#50637b;font-size:.85rem; }
-.hiit-metric-unit input { width:55px;min-width:0;height:44px;border-radius:9px;border:1px solid #e1e7ef;background:white;color:#172943;box-sizing:border-box;padding:4px 5px;text-align:center;font-size:1rem;font-variant-numeric:tabular-nums; }
-.hiit-metric-row:first-of-type input { width:78px; }
-
-.cardio-form .hiit-heart-rate { margin:0; }
-.hiit-metric-inputs { flex:none; }
-@media(max-width:365px) {
-  .hiit-metric-unit input { width:45px; }
-  .hiit-metric-row { gap:4px;padding-inline:8px; }
-  .hiit-metric-inputs { gap:5px; }
+/* One time readout, not two full-width form fields. The native controls
+   remain separate minute/second inputs, in the same order as their labels. */
+.hiit-entry-form { gap: 16px; }
+.hiit-entry-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 15px 16px;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 100% 100%, #dceceb, transparent 65%), var(--silver);
+  box-shadow: var(--silver-rim);
+}
+.hiit-entry-hero .hiit-entry-title { margin: 0; font-size: 1.8rem; letter-spacing: -.035em; }
+.hiit-duration-caption, .hiit-heart-rate legend {
+  margin: 0 0 7px; padding: 0; font-size: .89rem; font-weight: 650; color: #304158;
+}
+.hiit-duration-caption { display: block; margin: 4px 0 0; font-size: .8rem; }
+.hiit-entry-hero small, .hiit-heart-rate small, .hiit-entry-context small {
+  margin-inline-start: 6px; font-size: .75rem; font-weight: 450; color: #64758a;
+}
+.hiit-entry-hero .cardio-duration-inputs {
+  display: flex; align-items: center; gap: 2px;
+  background: #ffffffd9; box-shadow: var(--rim); border-radius: 12px;
+  padding-inline: 4px;
+}
+.hiit-entry-hero .hiit-time-unit {
+  display: flex; align-items: baseline; gap: 1px; color: #516977;
+  font-size: .78rem; font-weight: 500; padding-inline-end: 6px;
+}
+.hiit-time-unit input, .hiit-heart-rate input {
+  appearance: none; margin: 0; border: 0; border-radius: 7px; background: transparent;
+  box-shadow: none; font-variant-numeric: tabular-nums; text-align: center;
+  line-height: 1.2; min-width: 0; min-height: 48px; padding: 0;
+}
+.hiit-entry-hero .hiit-time-unit input {
+  color: #1d5355; background: transparent; font-size: 1.4rem; font-weight: 650;
+  width: 4ch; min-width: 48px; letter-spacing: -.025em;
+}
+.hiit-entry-hero .hiit-time-unit:last-child input { width: 48px; }
+.hiit-time-unit input::placeholder, .hiit-heart-rate input::placeholder { color: #748390; opacity: 1; }
+.hiit-heart-rate { margin: 0; padding: 0; border: 0; min-width: 0; }
+.hiit-heart-panel, .hiit-entry-context {
+  background: #f5f7fa; border-radius: 16px; padding-inline: 14px;
+  box-shadow: var(--rim);
+}
+.hiit-average, .hiit-zone-heading, .hiit-entry-context .field {
+  display: flex; justify-content: space-between; align-items: center; min-width: 0; gap: 8px;
+}
+.hiit-average, .hiit-entry-context .field { min-height: 50px; font-size: .95rem; font-weight: 550; }
+.hiit-average-value {
+  display: flex; align-items: center; gap: 3px; padding-inline: 4px 9px;
+  background: white; border-radius: 10px; box-shadow: var(--rim);
+  font-size: .81rem; color: #596b80; font-weight: 450;
+}
+.hiit-heart-rate .hiit-average-value input { width: 50px; min-height: 44px; }
+.hiit-heart-rate input { color: #203147; font-size: max(1rem, 16px); font-weight: 580; }
+.hiit-zone-heading { border-top: 1px solid var(--line); padding-top: 10px; color: #33455d; font-size: .9rem; font-weight: 550; }
+.hiit-zone-heading > :last-child { color: #627289; font-size: .76rem; font-weight: 450; }
+.hiit-zones { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; padding-block: 10px 12px; }
+.hiit-zone { min-width: 0; }
+.hiit-zone-title { display: block; font-size: .78rem; font-weight: 610; color: #596a80; padding-inline-start: 3px; margin-bottom: 3px; }
+.hiit-zone-value {
+  display: grid; grid-template-columns: minmax(0,1.1fr) auto minmax(0,1fr); align-items: center;
+  background: white; border-radius: 10px; box-shadow: var(--rim);
+}
+.hiit-zone-value input { width: 100%; }
+.hiit-colon { color: #67788b; font-variant-numeric: tabular-nums; }
+.timer-result-fields .hiit-heart-rate { margin-top: 12px; }
+.hiit-entry-context .field { display: grid; grid-template-columns: minmax(85px,.36fr) minmax(0,1fr); }
+.hiit-entry-context .field + .field { border-top: 1px solid var(--line); }
+.hiit-entry-context .field :is(select,input) {
+  width: 100%; min-width: 0; max-width: 100%; min-height: 48px; margin: 0;
+  padding: 0 3px; box-shadow: none; border: 0; border-radius: 6px;
+  background-color: transparent; color: #364e68; text-align: start; font-weight: 450;
+}
+/* Avoid iOS date controls' intrinsic face stretching the grid column. Keep
+   native date selection, and constrain its own value as well as its border. */
+.hiit-entry-context .field input[type=date] { appearance: none; height: 48px; padding-block: 12px; line-height: 24px; }
+.hiit-entry-context input[type=date]::-webkit-date-and-time-value { text-align: start; }
+.hiit-entry-context .field select { padding-inline-end: 21px; background-position: right 5px center, right 0 center; }
+.hiit-entry-form .cardio-submit { margin: 0; }
+@media (max-width: 409px) {
+  .hiit-heart-panel { padding-inline: 12px; }
+  .hiit-zones { display: block; padding-block: 4px 8px; }
+  .hiit-zone { display: flex; align-items: center; justify-content: space-between; }
+  .hiit-zone-title { margin: 0; padding: 0; font-size: .88rem; }
+  .hiit-zone-value { width: 110px; background: transparent; box-shadow: none; }
 }

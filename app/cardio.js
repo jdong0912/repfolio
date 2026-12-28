@@ -77,13 +77,17 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     returnCalendar(date);
   }
 
-  function page(title, backLabel, body, action = '', detailDate = null) {
+  function page(title, backLabel, body, action = '', { detailDate, formIdentity } = {}) {
     const heading = el('h1', '', title);
     heading.id = 'records-heading';
     heading.tabIndex = -1;
     const goBack = button('‹ ' + backLabel, back, 'cardio-back accent');
     let hero = heading;
-    if (detailDate) {
+    if (formIdentity) {
+      heading.className = 'hiit-entry-title';
+      formIdentity.prepend(heading);
+      hero = '';
+    } else if (detailDate) {
       heading.classList.add('cardio-detail-title');
       const time = el('time', '', readableDate(detailDate));
       time.dateTime = detailDate;
@@ -161,7 +165,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
         r.gym_name ? el('span', 'cardio-tag', r.gym_name) : '') : '';
       const list = el('dl', 'cardio-metrics', ...items.map(([label, value]) =>
         el('div', '', el('dt', '', label), el('dd', '', value))));
-      return page(cardioDisplayName(r), backLabel, el('div', '', facts, list, remove), edit, r.date);
+      return page(cardioDisplayName(r), backLabel, el('div', '', facts, list, remove), edit, { detailDate:r.date });
     });
   }
 
@@ -196,7 +200,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
       key, control(key, record[key], { inputMode: cardioMetrics[key].decimals ? 'decimal' : 'numeric' }),
     ]);
     const entry = (name, input) => field(name, input);
-    const legend = el('legend', '', '时长（必填）');
+    const legend = heartRate ? el('span', 'hiit-duration-caption', '训练时长', el('small', '', '必填')) : el('legend', '', '时长（必填）');
     legend.id = durationLabel;
     minutes.setAttribute('aria-describedby', durationLabel);
     seconds.setAttribute('aria-describedby', durationLabel);
@@ -206,15 +210,38 @@ export function mountCardio(root, { current, write, returnCalendar }) {
       minutes.setCustomValidity('');
       seconds.setCustomValidity('');
     });
-    const duration = el('fieldset', 'cardio-duration', legend,
-      el('div', 'cardio-duration-inputs', entry('分钟', minutes), entry('秒', seconds)));
     const save = el('button', 'primary cardio-submit', '保存');
     save.type = 'submit';
+    let formIdentity, duration;
+    if (heartRate) {
+      form.classList.add('hiit-entry-form');
+      formIdentity = el('div', 'hiit-entry-identity', legend);
+      const unit = (node, label, name) => {
+        node.placeholder = '00';
+        node.setAttribute('aria-label', name);
+        return el('label', 'hiit-time-unit', node, el('span', '', label));
+      };
+      duration = el('div', 'hiit-entry-hero', formIdentity,
+        el('div', 'cardio-duration-inputs', unit(minutes, '分', '分钟'), unit(seconds, '秒', '秒')));
+      duration.setAttribute('role', 'group');
+      duration.setAttribute('aria-labelledby', durationLabel);
+    } else {
+      duration = el('fieldset', 'cardio-duration', legend,
+        el('div', 'cardio-duration-inputs', entry('分钟', minutes), entry('秒', seconds)));
+    }
+    const context = [entry('日期', date)];
+    if (gyms.length || record.gym_id) {
+      const gymEntry = entry('健身房（可选）', gym);
+      if (heartRate) {
+        gym.setAttribute('aria-label', '健身房（可选）');
+        gymEntry.replaceChildren(el('span', '', '健身房', el('small', '', '可选')), gym);
+      }
+      context.push(gymEntry);
+    }
     form.append(duration, ...metrics.map(([key, input]) => {
       const m = cardioMetrics[key];
       return entry(m.label + (m.unit ? '（' + m.unit + '）' : ''), input);
-    }), ...(heartRate?[heartRate.control]:[]), ...(brand?[entry('设备品牌（可选）',brand)]:[]), entry('日期', date),
-    ...(gyms.length || record.gym_id ? [entry('健身房（可选）', gym)] : []), error, save);
+    }), ...(heartRate?[heartRate.control]:[]), ...(brand?[entry('设备品牌（可选）',brand)]:[]), ...(heartRate?[el('div','hiit-entry-context',...context)]:context), error, save);
     form.addEventListener('input', (ev) => {
       ev.target.setCustomValidity?.('');
       error.textContent = '';
@@ -294,7 +321,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     };
     const history = button('历史', () => showHistory(record.type, '记录', editing ? record.id : undefined),
       'accent cardio-history-link');
-    return page(cardioDisplayName(record), editing ? '详情' : '项目', form, history);
+    return page(cardioDisplayName(record), editing ? '详情' : '项目', form, history, {formIdentity});
   }
 
   return {

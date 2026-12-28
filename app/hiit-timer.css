@@ -56,8 +56,9 @@ dialog.hiit-timer:modal {
 .hiit-timer > .body { flex:1;display:flex;flex-direction:column;min-height:0; }
 .timer-position {
   display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;
-  padding:7px 4px 13px;color:#52637a;font-size:.87rem;font-weight:600;
+  padding:7px 4px 13px;color:#52637a;font-size:.96rem;font-weight:600;
 }
+.timer-position > span { min-width:0;max-width:100%;overflow-wrap:anywhere; }
 .timer-stage { text-align:right;margin-inline-start:auto; }
 
 /* The clock remains dark, high-contrast and large at every phase. The
@@ -96,7 +97,7 @@ dialog.hiit-timer:modal {
 }
 .timer-name-long { font-size:1.42rem !important; }
 .timer-name-very-long { font-size:1.12rem !important; }
-.timer-exercise-label { font-size:.98rem;letter-spacing:.045em;font-weight:630;color:var(--timer-dim); }
+.timer-exercise-label { font-size:1.06rem;letter-spacing:.045em;font-weight:630;color:var(--timer-dim); }
 .timer-exercise-name {
   min-width:0;max-width:100%;font-size:clamp(1.35rem,6.8vw,1.9rem);font-weight:710;
   line-height:1.18;letter-spacing:-.025em;overflow-wrap:anywhere;margin:0;
@@ -130,7 +131,7 @@ dialog.hiit-timer:modal {
 .timer-next-copy { flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere; }
 .timer-next-label { color:#65748a;font-weight:530;font-size:.77rem; }
 .timer-next-name { font-size:1rem;font-weight:650; }
-.timer-next-timing { flex:none;font-size:.79rem;font-weight:600;color:#50637b; }
+.timer-next-timing { flex:none;font-size:.87rem;font-weight:600;color:#50637b; }
 .timer-buttons { display:flex;gap:8px;align-items:stretch; }
 .timer-primary {
   flex:1;min-height:60px;border-radius:17px;font-size:1.2rem;font-weight:660;

@@ -53,6 +53,26 @@ const layout = async p => assert(await timer(p).evaluate(d=>{
     a.width>=200 && a.height>=120 && b.height>=56 && b.bottom<=innerHeight && b.top>a.bottom && paintedTop>=name.bottom-1 && paintedBottom<=a.bottom+1;
 }),'440×956 timer has no overflow or overlap and the primary target is reachable');
 
+// Progress is core status, not explanatory copy. Keep its larger type across
+// execution phases, including two-line wrapping when the available width is small.
+const positionLayout=async p=>{
+  const original=p.viewportSize();
+  try {
+    for (const width of [original.width,320]){
+      if (width!==p.viewportSize().width) await p.setViewportSize({...original,width});
+      assert(await timer(p).locator('.timer-position').evaluate(row=>{
+        const r=row.getBoundingClientRect(), [cycle,stage]=row.children;
+        const c=cycle.getBoundingClientRect(), s=stage.getBoundingClientRect();
+        const within=x=>x.left>=r.left-1 && x.right<=r.right+1 && x.top>=r.top-1 && x.bottom<=r.bottom+1;
+        return parseFloat(getComputedStyle(row).fontSize)>=15 && within(c) && within(s) &&
+          (c.bottom<=s.top+1 || c.right<=s.left+1);
+      }), 'cycle and Stage status stay readable and contained');
+    }
+  } finally {
+    if (p.viewportSize().width!==original.width) await p.setViewportSize(original);
+  }
+};
+
 export async function hiitTimerFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision, capture=undefined, viewport={width:440,height:956}}) {
   const context=await testDevice(browser,{...options,viewport});
   // Controlled success and explicit failure allow both warning and ordinary
@@ -84,7 +104,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await launch(first.id);
     assert.equal(await timer(p).locator('.timer-digits').innerText(),'0:04');
     assert.equal(await timer(p).locator('.timer-exercise-name').innerText(),'划船机');
-    await layout(p);await capture?.(p,'ready');
+    await layout(p);await positionLayout(p);await capture?.(p,'ready');
     await btn(timer(p),'提示音与试听').tap();
     await btn(p.locator('dialog[open]').last(),'试听提示音').tap();
     assert(await p.getByText('静音模式可能听不到提示音',{exact:false}).isVisible());
@@ -102,27 +122,27 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     assert.equal(await timer(p).locator('.timer-phase').innerText().then(s=>s.trim()),'ON');
     assert.equal(await timer(p).locator('.timer-phase-detail').isVisible(),false);
     assert.equal(await timer(p).locator('.timer-notice').isVisible(),false,'healthy foreground run has no routine footer');
-    await layout(p);await capture?.(p,'on');
+    await layout(p);await positionLayout(p);await capture?.(p,'on');
     assert.equal(await catalogRevision(p),revision,'start and execution are temporary, not training records');
     await p.clock.runFor(4000);
     await phase(p,'rest','划船机','下一动作 · ON 4s');
     assert.equal(await timer(p).locator('.timer-phase').innerText().then(s=>s.trim()),'OFF');
     assert.equal(await timer(p).locator('.timer-next').isVisible(),false);
     assert.equal(await timer(p).getByText('休息结束即开始',{exact:true}).count(),0);
-    await layout(p);await capture?.(p,'off');
+    await layout(p);await positionLayout(p);await capture?.(p,'off');
     await p.clock.runFor(2000);
     await phase(p,'work','划船机','当前动作');
     assert.match(await timer(p).locator('.timer-stage').innerText(),/动作 2 \/ 2/);
     await p.clock.runFor(4000);
     await phase(p,'stage-rest','滑雪机','下一动作 · ON 3s');
-    await layout(p);await capture?.(p,'stage-rest');
+    await layout(p);await positionLayout(p);await capture?.(p,'stage-rest');
     // Simulated lifecycle boundary: uses the app's actual pagehide handler.
     await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
     assert.equal(await timer(p).getAttribute('data-timer-state'),'paused');
     const remaining=await timer(p).locator('.timer-digits').innerText();
     await p.clock.runFor(12000);
     assert.equal(await timer(p).locator('.timer-digits').innerText(),remaining,'hidden elapsed must not advance the clock');
-    await layout(p);await capture?.(p,'paused');
+    await layout(p);await positionLayout(p);await capture?.(p,'paused');
     await p.clock.resume();
     await open(context,p); // actual app reload; current page sessionStorage remains
     await btn(p.locator('nav'),'HIIT').tap();
@@ -142,7 +162,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await phase(p,'work','滑雪机','当前动作');
     await p.clock.runFor(3000);
     await phase(p,'cycle-rest','划船机','下一动作 · ON 4s');
-    await layout(p);await capture?.(p,'cycle-rest');
+    await layout(p);await positionLayout(p);await capture?.(p,'cycle-rest');
     await p.clock.runFor(25000);
     await p.waitForFunction(()=>document.querySelector('dialog.hiit-timer[open]')?.dataset.timerState==='finished');
     assert.equal(await timer(p).locator('.timer-result-time').innerText(),'0:43');
@@ -152,6 +172,9 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await capture?.(p,'finished');
     await p.clock.resume();
     await timer(p).getByLabel('健身房（可选）',{exact:true}).selectOption('g');
+    assert(await timer(p).locator('.hiit-heart-rate input').evaluateAll(nodes=>nodes.length===7 && nodes.every(n=>{
+      const r=n.getBoundingClientRect();return r.width>=44 && r.height>=44;
+    })));
     const heartRate=timer(p).getByLabel('平均心率（可选）',{exact:true});
     await heartRate.fill('301');
     await btn(timer(p),'保存训练记录').tap();

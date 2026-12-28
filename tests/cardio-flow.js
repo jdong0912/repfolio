@@ -135,6 +135,19 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     assert.deepEqual(await form.locator('input').evaluateAll((nodes) => nodes.map((n) => n.name)),
       ['minutes', 'seconds', 'avg_hr_bpm', 'zone5_s_minutes', 'zone5_s_seconds',
         'zone4_s_minutes', 'zone4_s_seconds', 'zone3_s_minutes', 'zone3_s_seconds', 'date']);
+    // Both responsive arrangements keep the native date and every numeric touch target inside the form.
+    for (const width of [440,320]) {
+      await p.setViewportSize({width,height:width===440?956:545});
+      assert(await form.evaluate((node)=>{
+        const frame=node.getBoundingClientRect();
+        return [...node.querySelectorAll('input')].every(input=>{
+          const r=input.getBoundingClientRect();
+          return r.left>=frame.left-1 && r.right<=frame.right+1 && r.width>=44 && r.height>=44;
+        });
+      }));
+      const tops=await form.locator('[name$="_minutes"]').evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().top)));
+      assert.equal(new Set(tops).size,width===440?1:3);
+    }
     assert.equal(await form.locator('[name=minutes]').evaluate((n) => n.validationMessage), '');
     await click(p, '保存');
     assert.match(await form.locator('[name=minutes]').evaluate((n) => n.validationMessage), /大于 0/);
