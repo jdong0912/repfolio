@@ -73,6 +73,24 @@ const positionLayout=async p=>{
   }
 };
 
+const countdownVisual=async (p,digits,red,beat=false,motion=true)=>{
+  const clock=timer(p).locator('.timer-digits');
+  assert.equal(await clock.innerText(),digits);
+  const v=await clock.evaluate(n=>{
+    const style=getComputedStyle(n);
+    return {red:style.color==='rgb(197, 31, 54)',beat:n.dataset.countdownPulse,
+      animation:style.animationName,iterations:style.animationIterationCount,duration:style.animationDuration};
+  });
+  assert.equal(v.red,red,'only final finite countdown digits are red');
+  assert.equal(Boolean(v.beat),beat,'one beat on each new active second');
+  if (beat && motion) {
+    assert.match(v.animation,/^timer-countdown-beat-[ab]$/);
+    assert.equal(v.iterations,'1');
+    assert.equal(v.duration,'0.26s');
+  } else assert.equal(v.animation,'none');
+  return v.beat;
+};
+
 export async function hiitTimerFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision, capture=undefined, viewport={width:440,height:956}}) {
   const context=await testDevice(browser,{...options,viewport});
   // Controlled success and explicit failure allow both warning and ordinary
@@ -102,7 +120,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     const revision=await catalogRevision(p);
     const launch=async id=>{await p.locator('[data-wod-start="'+id+'"]').tap();await timer(p).waitFor();};
     await launch(first.id);
-    assert.equal(await timer(p).locator('.timer-digits').innerText(),'0:04');
+    await countdownVisual(p,'0:04',false);
     assert.equal(await timer(p).locator('.timer-exercise-name').innerText(),'划船机');
     await layout(p);await positionLayout(p);await capture?.(p,'ready');
     await btn(timer(p),'提示音与试听').tap();
@@ -117,29 +135,52 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await p.clock.install({time:new Date()});
     await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
     await btn(timer(p),'开始训练').tap();
-    await p.clock.runFor(3000);
+    const prepareBeat=await countdownVisual(p,'0:03',true,true);
+    await p.clock.runFor(375);
+    assert.equal(await countdownVisual(p,'0:03',true,true),prepareBeat,'125ms renders do not replay a pulse');
+    await p.clock.runFor(625);
+    assert.notEqual(await countdownVisual(p,'0:02',true,true),prepareBeat);
+    await p.clock.runFor(1000);
+    await countdownVisual(p,'0:01',true,true);
+    await p.clock.runFor(1000);
     await phase(p,'work','划船机','当前动作');
+    await countdownVisual(p,'0:04',false);
     assert.equal(await timer(p).locator('.timer-phase').innerText().then(s=>s.trim()),'ON');
     assert.equal(await timer(p).locator('.timer-phase-detail').isVisible(),false);
     assert.equal(await timer(p).locator('.timer-notice').isVisible(),false,'healthy foreground run has no routine footer');
     await layout(p);await positionLayout(p);await capture?.(p,'on');
     assert.equal(await catalogRevision(p),revision,'start and execution are temporary, not training records');
-    await p.clock.runFor(4000);
+    await p.clock.runFor(1000);
+    await countdownVisual(p,'0:03',true,true);
+    await p.clock.runFor(1000);
+    await countdownVisual(p,'0:02',true,true);
+    await p.clock.runFor(1000);
+    const finalWorkBeat=await countdownVisual(p,'0:01',true,true);
+    await p.emulateMedia({reducedMotion:'reduce'});
+    await p.clock.runFor(1000);
     await phase(p,'rest','划船机','下一动作 · ON 4s');
+    assert.notEqual(await countdownVisual(p,'0:02',true,true,false),finalWorkBeat);
     assert.equal(await timer(p).locator('.timer-phase').innerText().then(s=>s.trim()),'OFF');
     assert.equal(await timer(p).locator('.timer-next').isVisible(),false);
     assert.equal(await timer(p).getByText('休息结束即开始',{exact:true}).count(),0);
     await layout(p);await positionLayout(p);await capture?.(p,'off');
-    await p.clock.runFor(2000);
+    await p.clock.runFor(1000);
+    await countdownVisual(p,'0:01',true,true,false);
+    await p.clock.runFor(1000);
     await phase(p,'work','划船机','当前动作');
+    await p.emulateMedia({reducedMotion:'no-preference'});
+    await countdownVisual(p,'0:04',false);
     assert.match(await timer(p).locator('.timer-stage').innerText(),/动作 2 \/ 2/);
     await p.clock.runFor(4000);
     await phase(p,'stage-rest','滑雪机','下一动作 · ON 3s');
     await layout(p);await positionLayout(p);await capture?.(p,'stage-rest');
+    await p.clock.runFor(2000);
+    await countdownVisual(p,'0:03',true,true);
     // Simulated lifecycle boundary: uses the app's actual pagehide handler.
     await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
     assert.equal(await timer(p).getAttribute('data-timer-state'),'paused');
     const remaining=await timer(p).locator('.timer-digits').innerText();
+    await countdownVisual(p,'0:03',true);
     await p.clock.runFor(12000);
     assert.equal(await timer(p).locator('.timer-digits').innerText(),remaining,'hidden elapsed must not advance the clock');
     await layout(p);await positionLayout(p);await capture?.(p,'paused');
@@ -158,12 +199,17 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     // Reinstall/pause the time controller for deterministic continued ticks.
     await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
     await btn(timer(p),'继续训练').tap();
-    await p.clock.runFor(5000);
+    await countdownVisual(p,'0:03',true);
+    await p.clock.runFor(3000);
     await phase(p,'work','滑雪机','当前动作');
+    await countdownVisual(p,'0:03',true,true);
     await p.clock.runFor(3000);
     await phase(p,'cycle-rest','划船机','下一动作 · ON 4s');
     await layout(p);await positionLayout(p);await capture?.(p,'cycle-rest');
-    await p.clock.runFor(25000);
+    await countdownVisual(p,'0:07',false);
+    await p.clock.runFor(4000);
+    await countdownVisual(p,'0:03',true,true);
+    await p.clock.runFor(21000);
     await p.waitForFunction(()=>document.querySelector('dialog.hiit-timer[open]')?.dataset.timerState==='finished');
     assert.equal(await timer(p).locator('.timer-result-time').innerText(),'0:43');
     assert.deepEqual(await timer(p).locator('.timer-result-counts dd').allTextContents(),['2','6']);
@@ -200,6 +246,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     // Explicitly ended indefinite recovery: upcoming work uses missing-ref
     // name snapshot and generic fallback, then a real stored personal photo.
     await launch(second.id);
+    await countdownVisual(p,'0:02',false);
     assert(await timer(p).locator('.timer-sound-button.is-muted').isVisible(),'muting survives the next WOD run');
     assert.equal(await timer(p).locator('.timer-exercise-name').innerText(),long);
     assert.equal(await timer(p).locator('.timer-artwork img').getAttribute('src'),'/icon-hiit.svg');
@@ -208,6 +255,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await btn(timer(p),'开始训练').tap();
     await p.clock.runFor(5000);
     await phase(p,'work','自定义动作','当前动作');
+    await countdownVisual(p,'0:02',true,true);
     assert.match(await timer(p).locator('.timer-artwork img').getAttribute('src'),/^blob:/);
     assert(await timer(p).locator('.timer-artwork img').evaluate(n=>n.naturalWidth>n.naturalHeight &&
       getComputedStyle(n).objectFit==='contain' && !n.parentElement.style.getPropertyValue('--art-top')),
@@ -216,8 +264,10 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await p.clock.runFor(2000);
     await phase(p,'manual-rest',long,'下一动作 · ON 2s');
     assert.equal(await timer(p).locator('.timer-digits').innerText(),'0:00');
-    await p.clock.runFor(4200);
-    assert.equal(await timer(p).locator('.timer-digits').innerText(),'0:04');
+    await p.clock.runFor(3000);
+    await countdownVisual(p,'0:03',false);
+    await p.clock.runFor(1200);
+    await countdownVisual(p,'0:04',false);
     assert(await btn(timer(p),'开始下一循环').isVisible());await layout(p);await capture?.(p,'manual-rest');
     await btn(timer(p),'结束').tap();
     assert.equal(await timer(p).getAttribute('data-timer-state'),'paused');

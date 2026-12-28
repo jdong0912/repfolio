@@ -84,6 +84,22 @@ dialog.hiit-timer:modal {
   white-space:nowrap;color:var(--timer-ink);padding:0 .04em .04em 0;
 }
 .timer-digits.timer-long-digits { font-size:clamp(3rem,18vw,5.2rem);letter-spacing:-.05em; }
+/* One short impact per last-three countdown second. The number stays red
+   and legible between beats; transform does not resize the clock's layout.
+   Alternating equivalent names restarts even at a boundary from 1s to 1s. */
+.timer-digits.timer-final-seconds { color:#c51f36; }
+@media (prefers-reduced-motion: no-preference) {
+  .timer-digits[data-countdown-pulse] { animation:timer-countdown-beat-a 260ms cubic-bezier(.2,.75,.3,1) 1; }
+  .timer-digits[data-countdown-pulse=b] { animation-name:timer-countdown-beat-b; }
+  @keyframes timer-countdown-beat-a {
+    0% { transform:scale(1.065); }
+    100% { transform:scale(1); }
+  }
+  @keyframes timer-countdown-beat-b {
+    0% { transform:scale(1.065); }
+    100% { transform:scale(1); }
+  }
+}
 .timer-track { align-self:center;width:min(88%,348px);height:5px;border-radius:4px;overflow:hidden;background:var(--timer-rail);margin:4px 0 17px; }
 .timer-track.is-indeterminate { visibility:hidden; }
 .timer-track > i { display:block;width:100%;height:100%;transform-origin:left center;background:var(--timer-accent);border-radius:4px; }
