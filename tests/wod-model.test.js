@@ -8,7 +8,7 @@ import { pack, unpack, estimateArchive } from '../app/archive.js';
 import { schema } from '../app/schema.js';
 import { fingerprint } from '../app/zip-store.js';
 import { hiitExercises, saveExercise, deleteExercise } from '../app/hiit-model.js';
-import { allWods, newWod, newStage, makeExerciseRef, resolveExerciseRef, summarizeWod, saveWod, deleteWod, cloneWod, duplicateExerciseRef, stageSegments, stagePreview, UnsupportedWodFormat } from '../app/wod-model.js';
+import { allWods, newWod, newStage, makeExerciseRef, resolveExerciseRef, summarizeWod, saveWod, deleteWod, cloneWod, stageSegments, stagePreview, UnsupportedWodFormat } from '../app/wod-model.js';
 
 const media = new Map();
 const read = file => unpack(file, async () => {});
@@ -21,6 +21,16 @@ const fixture = () => {
   wod.stages.push({ ...newStage(), on_s:40,off_s:20,exercises:Array.from({length:4},()=>makeExerciseRef(exercises[4])) });
   return { data, wod };
 };
+
+test('new and added Stages start with explicit independent 40/20 timing', () => {
+  const wod = newWod(), first = wod.stages[0];
+  assert.deepEqual([first.on_s, first.off_s], [40,20]);
+  first.on_s = 25; first.off_s = 0;
+  const added = newStage(), other = newWod().stages[0];
+  assert.deepEqual([added.on_s,added.off_s,other.on_s,other.off_s], [40,20,40,20]);
+  assert.deepEqual([first.on_s,first.off_s], [25,0]);
+  assert.notEqual(added.id, first.id);
+});
 
 test('WoD timing counts ordered action instances, transition replacement, and finite or manual rest', () => {
   const { wod } = fixture();
@@ -148,19 +158,17 @@ test('private WoD ZIP restores losslessly including stale targets, unknown field
 });
 
 
-test('unspecified timing never yields a duration or saves, explicit copies have independent IDs', () => {
+test('invalid timing cannot be summarized or saved, repeated selections have independent IDs', () => {
   const {data,wod}=fixture();
   const stage=wod.stages[0];
-  const original=stage.exercises[0];original.future={opaque:1};
-  const copy=duplicateExerciseRef(original);
-  assert.notEqual(copy.id,original.id);
-  assert.equal(copy.exercise_id,original.exercise_id);
-  assert.deepEqual(copy.future,original.future);
-  stage.exercises.splice(1,0,copy);
+  const original=stage.exercises[0];
+  const added=makeExerciseRef({id:original.exercise_id,name:original.name});
+  assert.notEqual(added.id,original.id);
+  assert.equal(added.exercise_id,original.exercise_id);
+  stage.exercises.splice(1,0,added);
   assert.equal(stageSegments(stage),5);assert.equal(stagePreview(stage).length,4);
   stage.on_s=null;
-  assert.equal(summarizeWod(wod).cycle_s,null);
-  assert.equal(summarizeWod(wod).total_s,null);
+  assert.throws(()=>summarizeWod(wod),/WoD 格式/);
   assert.throws(()=>saveWod(data,wod),/WoD 格式/);
   assert.deepEqual(data,empty());
 });

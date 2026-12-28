@@ -53,9 +53,9 @@ export function postDragTap(dialog,{active=()=>dialog.open,busy=()=>dialog.ariaB
 // The same dedicated grip/gesture as the plan and gym managers, but state
 // belongs to the selected day's inline list. Each drop persists immediately;
 // retaining live DOM nodes preserves focus and avoids a new scroll surface.
-function circleMinus(){
+export function circleMinus(){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
   const path=document.createElementNS(svg.namespaceURI,'path');
   path.setAttribute('d','M12 21a9 9 0 1 0 0-18 9 9 0 1 0 0 18ZM7 12h10');svg.append(path);
   return svg;

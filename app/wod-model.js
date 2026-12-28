@@ -19,7 +19,9 @@ const uniqueRows = (rows, min, max) => {
   }
 };
 export const allWods = data => data.hiit_wods ?? [];
-export const newStage = () => ({ id: id(), on_s: null, off_s: null, exercises: [] });
+// New Stages start at the built-in 40/20 rhythm. Each Stage owns its
+// explicit timings; editing one never changes another or a saved WoD.
+export const newStage = () => ({ id: id(), on_s: 40, off_s: 20, exercises: [] });
 export const newWod = () => ({
   id: id(), name: '', stage_rest_s: 60,
   cycles: null, cycle_rest_s: null, stages: [newStage()],
@@ -27,10 +29,7 @@ export const newWod = () => ({
 export const makeExerciseRef = row => ({ id: id(), exercise_id: row.id, name: row.name });
 export const stageSegments = stage => stage.exercises.length;
 export const stagePreview = (stage, limit = 4) => stage.exercises.slice(0,limit);
-export const timingsReady = stage => integer(stage.on_s,1,3600) && integer(stage.off_s,0,3600);
-export function duplicateExerciseRef(ref) {
-  return { ...structuredClone(ref), id: id() };
-}
+const validTimings = stage => integer(stage.on_s,1,3600) && integer(stage.off_s,0,3600);
 export const resolveExerciseRef = (data, ref) => hiitExercises(data).find(row => row.id === ref.exercise_id) ?? null;
 
 // Only the initial experimental WoD format was retired with the owner's
@@ -49,7 +48,7 @@ export function validateWods(wods) {
     uniqueRows(wod.stages, 1, 99);
     for (const stage of wod.stages) {
       if (Object.hasOwn(stage,'repeats') || Object.hasOwn(stage,'work_s') || Object.hasOwn(stage,'rest_s')) throw new UnsupportedWodFormat();
-      requireValid(timingsReady(stage));
+      requireValid(validTimings(stage));
       uniqueRows(stage.exercises, 1, 99);
       for (const entry of stage.exercises) requireValid(validId(entry.exercise_id) && validName(entry.name));
     }
@@ -60,17 +59,16 @@ export function validateWods(wods) {
 // apply only within a Stage; transition rests replace the last work-to-work
 // rest. There is no rest after the last segment of the last cycle.
 export function summarizeWod(wod) {
-  let segment_count = 0, cycle_s = 0, configured = true;
+  let segment_count = 0, cycle_s = 0;
   for (const stage of wod.stages) {
     const n = stageSegments(stage);
     segment_count += n;
-    if (!timingsReady(stage)) { configured = false; continue; }
+    requireValid(validTimings(stage));
     cycle_s += n * stage.on_s + Math.max(0, n - 1) * stage.off_s;
   }
   cycle_s += Math.max(0, wod.stages.length - 1) * wod.stage_rest_s;
-  if (!configured) cycle_s = null;
   const manual_intercycle_rest = wod.cycles !== 1 && wod.cycle_rest_s === null;
-  const total_s = cycle_s === null || wod.cycles === null || manual_intercycle_rest
+  const total_s = wod.cycles === null || manual_intercycle_rest
     ? null : cycle_s * wod.cycles + (wod.cycles - 1) * (wod.cycle_rest_s ?? 0);
   return { stage_count: wod.stages.length, segment_count, cycle_s, total_s, manual_intercycle_rest };
 }

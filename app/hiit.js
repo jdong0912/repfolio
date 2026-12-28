@@ -6,6 +6,7 @@ import { photoURLs } from './photos.js';
 import { hiitExercises, filteredExercises, saveExercise, deleteExercise, exerciseIcon } from './hiit-model.js';
 
 import { mountWods } from './wod.js';
+import { allWods } from './wod-model.js';
 
 export function mountHiit(root, current, commit) {
   const content = document.getElementById('content');
@@ -24,19 +25,36 @@ export function mountHiit(root, current, commit) {
   sections.setAttribute('aria-label', 'HIIT 内容');
   const scrolled = new Map();
   let mode = 'exercises';
+  // Handoff-approved navigation glyphs: 阿扣 head + folded Stage route.
+  // The shapes share the existing 17px currentColor segment styling.
   const switches = [
-    ['exercises', '动作', 'M15.7 4.4a1.8 1.8 0 1 1-3.6 0 1.8 1.8 0 0 1 3.6 0ZM12.5 8 8 9.5l-2 3M12.5 8l3.5 4 4-1M12.5 8l-3 6 5 3 1 4M9.5 14l-3 4H3.5'],
-    ['wod', 'WoD', 'M2.5 17h1V7h4v10H10V4h4v13h2.5V7h4v10h1'],
-  ].map(([key, title, path]) => {
+    ['exercises', '动作', [
+      ['path', {d:'M8.8 6c1.2-2.1 3.3-3.2 5-3 1.3.1 2 .9 2.2 2.7 M2.9 9.8c0-2.2 1.3-3.4 3.5-3.7 3.7-.5 8.1-.5 11.4 0 2 .3 3.3 1.5 3.3 3.5v6.3c0 2.3-1.4 3.7-3.7 4-3.5.5-7.4.5-10.7 0-2.4-.3-3.8-1.7-3.8-4Z M3.2 9.6q8.7-1.8 17.5-.1'}],
+      ['circle', {cx:10.1,cy:14.3,r:1.25,fill:'currentColor',stroke:'none'}],
+      ['circle', {cx:16.5,cy:14.1,r:1.25,fill:'currentColor',stroke:'none'}],
+    ]],
+    ['wod', 'WoD', [
+      ['path', {d:'M6.8 5.7h9.7a3.7 3.7 0 0 1 0 7.4h-9a2.7 2.7 0 0 0 0 5.4H17'}],
+      ['rect', {x:2.6,y:3.4,width:4.5,height:4.5,rx:1.3,fill:'currentColor',stroke:'none'}],
+      ['rect', {x:16.6,y:16.3,width:4.5,height:4.5,rx:1.3,fill:'currentColor',stroke:'none'}],
+    ]],
+  ].map(([key, title, shapes]) => {
     const control = button(title, () => switchMode(key));
     const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');
-    const glyph = document.createElementNS(icon.namespaceURI,'path');
     icon.setAttribute('viewBox','0 0 24 24');
     icon.setAttribute('aria-hidden','true');
-    glyph.setAttribute('d',path);icon.append(glyph);
+    icon.setAttribute('focusable','false');
+    for (const [tag, attrs] of shapes) {
+      const glyph = document.createElementNS(icon.namespaceURI,tag);
+      for (const [name,value] of Object.entries(attrs)) glyph.setAttribute(name,value);
+      icon.append(glyph);
+    }
+    const count = el('span','hiit-segment-count');
+    count.setAttribute('aria-hidden','true');
     control.prepend(icon);
+    control.append(count);
     sections.append(control);
-    return [key, control];
+    return [key, control, count];
   });
   header.append(sections, toolbar);
   root.append(rows);
@@ -132,6 +150,15 @@ export function mountHiit(root, current, commit) {
       displayMode();
     }
     const { data, media } = current();
+    // Totals belong to the two complete libraries, not the filtered results.
+    const counts = {exercises:hiitExercises(data).length,wod:allWods(data).length};
+    for (const [key, control, count] of switches) {
+      const n = String(counts[key]);
+      if (count.textContent !== n) {
+        count.textContent = n;
+        control.setAttribute('aria-description',n + (key === 'exercises' ? ' 个动作' : ' 个 WoD'));
+      }
+    }
     if (mode === 'wod') wods.render();
     const result = filteredExercises(data, search.value);
     const ids = new Set(result.map(exercise => exercise.id));

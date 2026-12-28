@@ -2,10 +2,10 @@ import { el, button, primaryCreate, sheet, confirmChange, image, input } from '.
 import { photoURLs } from './photos.js';
 import { exerciseIcon, hiitExercises, filteredExercises } from './hiit-model.js';
 import { catalogSearch, bindCatalogSearch } from './list.js';
-import { gripIcon, orderGesture, sortIcon } from './list-order.js';
-import { postDragTap } from './day-order-sheet.js';
-import { allWods, newWod, newStage, makeExerciseRef, timingsReady,
-  summarizeWod, saveWod, deleteWod, cloneWod, duplicateExerciseRef, stageSegments, stagePreview } from './wod-model.js';
+import { gripIcon, listEditIcon, orderGesture, sortIcon } from './list-order.js';
+import { circleMinus, postDragTap } from './day-order-sheet.js';
+import { allWods, newWod, newStage, makeExerciseRef,
+  summarizeWod, saveWod, deleteWod, cloneWod, stageSegments, stagePreview } from './wod-model.js';
 
 const stageLetter = i => i < 26 ? String.fromCharCode(65 + i) : String(i + 1);
 const duration = seconds => [Math.floor(seconds / 60), String(seconds % 60).padStart(2, '0')].join(':');
@@ -13,8 +13,8 @@ const tap = (label, fn, cls = '') => button(label, fn, cls);
 const named = (node, label) => { node.setAttribute('aria-label', label); return node; };
 const arrow = () => el('i', 'arrow');
 const meta = text => el('span', 'wod-meta', text);
-const timingLabel = ({on_s,off_s}) => 'ON ' + (on_s == null ? '—' : on_s + 's') +
-  ' / OFF ' + (off_s == null ? '—' : off_s + 's');
+const cycleCountLabel = cycles => cycles == null ? '不限次数' : '循环 ' + cycles + ' 次';
+const timingLabel = ({on_s,off_s}) => 'ON ' + on_s + 's / OFF ' + off_s + 's';
 function thumb(exercise, media, urls) {
   const fallback = exercise ? exerciseIcon(exercise) : '/icon-hiit.svg';
   const src = exercise && urls.get(media.get(exercise.image));
@@ -43,13 +43,13 @@ function finish(panel, label, fn) {
   panel.dialog.querySelector('.bar-tools').append(control);
   return control;
 }
-function lengthSummary(w) {
-  const s = summarizeWod(w);
-  return s.total_s == null ? '单轮 ' + duration(s.cycle_s) : '全程 ' + duration(s.total_s);
+function lengthSummary(s, cycleLabel = true) {
+  return s.total_s == null ? (cycleLabel ? '每次循环 ' : '') + duration(s.cycle_s) : '全程 ' + duration(s.total_s);
 }
 export function mountWods(root, current, commit) {
   const list = el('section', 'wod-library');
   list.id = 'hiit-wod-rows';
+  list.setAttribute('aria-label','WoD');
   const add = primaryCreate('新建 WoD', () => edit(newWod(), '新建 WoD'));
   add.id = 'hiit-wod-add';
   root.querySelector('.heading').append(add);
@@ -90,15 +90,13 @@ export function mountWods(root, current, commit) {
       return;
     }
     const lookup = exerciseMap(data);
-    const heading = el('div', 'wod-group-title', el('h2', '', '我的 WoD'), el('span', 'wod-count', String(all.length)));
-    list.append(heading);
     for (const record of all) {
       const s = summarizeWod(record);
       const tile = el('article', 'wod-card');
       const title = el('strong', 'wod-card-name', record.name);
       const nameButton = tap('', () => edit(structuredClone(record), '编辑 WoD', record), 'wod-card-open');
       nameButton.dataset.wodId = record.id;
-      nameButton.append(title, meta(record.stages.length + ' 个 Stage · 每轮 ' + s.segment_count + ' 个动作'));
+      nameButton.append(title, meta(record.stages.length + ' 个 Stage · 每次循环 ' + s.segment_count + ' 个动作'));
       const overflow = more(record.name + '的操作', () => menu(record));
       overflow.dataset.wodMenu = record.id;
       tile.append(el('div', 'wod-card-head', nameButton, overflow));
@@ -115,8 +113,8 @@ export function mountWods(root, current, commit) {
       }
       if (record.stages.length > 3) preview.append(meta('另有 ' + (record.stages.length - 3) + ' 个 Stage'));
       tile.append(preview, el('div', 'wod-card-foot',
-        meta(record.cycles == null ? '手动结束' : record.cycles + ' 轮循环'),
-        meta(lengthSummary(record))));
+        meta(cycleCountLabel(record.cycles)),
+        meta(lengthSummary(s))));
       list.append(tile);
     }
   }
@@ -142,11 +140,6 @@ function editWod({ w, title, current, save }) {
   const saveButton = finish(panel, '保存', () => {
     if (!w.name.trim()) { name.focus(); throw new Error('请填写 WoD 名称'); }
     if (!w.stages.length || w.stages.some(s => !s.exercises.length)) throw new Error('每个 Stage 至少需要一个动作');
-    const missing = w.stages.findIndex(s => !timingsReady(s));
-    if (missing !== -1) {
-      sorting = null; openStage = w.stages[missing].id; repaint();
-      throw new Error('请设置 Stage ' + stageLetter(missing) + ' 的 ON 和 OFF 时间');
-    }
     return save();
   });
   saveButton.id = 'wod-save';
@@ -154,12 +147,16 @@ function editWod({ w, title, current, save }) {
   name.id = 'hiit-wod-name'; name.maxLength = 160; name.placeholder = '为 WoD 命名';
   name.autocomplete = 'off'; name.enterKeyHint = 'done';
   name.oninput = () => { w.name = name.value; };
-  const rhythmSummary = el('span', 'wod-config-meta');
-  const cycleSummary = el('span', 'wod-config-meta');
+  const stageRest = el('dd', 'wod-config-value');
+  const cycleCount = el('dd', 'wod-config-value');
+  const cycleRecovery = el('dd', 'wod-config-value');
+  const metric = (label,value) => el('div', 'wod-config-item', el('dt', 'wod-config-label', label), value);
+  const config = el('dl', 'wod-config-grid', metric('Stage 间休息', stageRest),
+    metric('循环次数', cycleCount), metric('循环间恢复', cycleRecovery));
   const summary = meta('');
   const settings = named(button(el('span', 'tool-face', settingsGlyph()),
     () => wodSettings(w, repaint), 'secondary-tool'), 'WoD 设置');
-  const overview = el('div', 'wod-identity', el('div', 'wod-name-stack', name, rhythmSummary, cycleSummary, summary), settings);
+  const overview = el('div', 'wod-identity', name, settings, config, summary);
   const stages = el('div', 'wod-stage-list');
   stages.setAttribute('role', 'group');
   stages.setAttribute('aria-label', 'Stages');
@@ -183,10 +180,11 @@ function editWod({ w, title, current, save }) {
     container.replaceChildren(add);
     container.classList.toggle('can-sort', permitted || active);
     if (permitted || active) {
-      const control = named(button(active ? '完成' : sortIcon(), () => {
+      const actionManager = option.kind === 'actions';
+      const control = named(button(active ? '完成' : actionManager ? listEditIcon() : sortIcon(), () => {
         sorting = active ? null : option;
         repaint();
-      }, active ? 'wod-sort-done' : 'plan-sort-trigger'), active ? '完成排序' : option.kind === 'stages' ? '排序 Stage' : '排序动作');
+      }, active ? 'wod-sort-done' : 'plan-sort-trigger'), active ? actionManager ? '完成动作管理' : '完成排序' : actionManager ? '管理动作' : '排序 Stage');
       container.append(control);
     }
   }
@@ -208,6 +206,7 @@ function editWod({ w, title, current, save }) {
       grip:'.gym-sort-grip', singleTouch:true, enabled:() => Boolean(sorting) && panel.dialog.ariaBusy !== 'true' });
     for (const row of list.children) {
       const grip = row.querySelector('.gym-sort-grip');
+      if (!grip) continue;
       grip.onkeydown = e => {
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
         e.preventDefault();
@@ -230,13 +229,12 @@ function editWod({ w, title, current, save }) {
       !sorting && w.stages.length > 1);
     urls.release();
     const { data, media } = current(), lookup = exerciseMap(data);
-    rhythmSummary.textContent = 'Stage 间休息 ' + w.stage_rest_s + 's';
-    const cycles = w.cycles == null ? '手动结束' : '循环 ' + w.cycles + ' 轮';
-    const recovery = w.cycles === 1 ? '' : w.cycle_rest_s == null ? ' · 轮间手动继续' : ' · 轮间 ' + w.cycle_rest_s + 's';
-    cycleSummary.textContent = cycles + recovery;
+    stageRest.textContent = w.stage_rest_s + 's';
+    cycleCount.textContent = w.cycles == null ? cycleCountLabel(w.cycles) : w.cycles + ' 次';
+    cycleRecovery.textContent = w.cycles === 1 ? '不适用' : w.cycle_rest_s == null ? '手动继续' : w.cycle_rest_s + 's';
     const summaryValue = summarizeWod(w);
     summary.hidden = !summaryValue.segment_count;
-    summary.textContent = summaryValue.segment_count ? '每轮 ' + summaryValue.segment_count + ' 个动作' + (w.stages.every(timingsReady) ? ' · ' + lengthSummary(w) : '') : '';
+    summary.textContent = summaryValue.segment_count ? '每次循环 ' + summaryValue.segment_count + ' 个动作 · ' + lengthSummary(summaryValue, false) : '';
     if (sorting?.kind === 'stages') {
       const cards = w.stages.map((stage,i) => {
         const strip = el('span','wod-collapsed-strip');
@@ -269,13 +267,32 @@ function editWod({ w, title, current, save }) {
       card.append(header);
       if (isOpen) {
         const actionList = el('div','wod-action-list');
-        const sortingActions = sorting?.kind === 'actions' && sorting.id === stage.id;
+        const managingActions = sorting?.kind === 'actions' && sorting.id === stage.id;
         stage.exercises.forEach((ref, j) => {
           const ex = lookup.get(ref.exercise_id);
-          if (sortingActions) {
-            const caption = el('div','wod-exercise-main',thumb(ex,media,urls),el('span','',displayName(ref,lookup)),...(!ex?[meta('已删除')]:[]));
-            const grip = named(button(gripIcon(),null,'gym-sort-grip'),'调整 '+displayName(ref,lookup)+' 的顺序');
-            const row = el('div','wod-picked-exercise gym-sort-item',caption,grip);
+          const label = displayName(ref,lookup);
+          if (managingActions) {
+            const erase = named(button(circleMinus(), () => {
+              // A prior drag reorders the draft without recreating these rows.
+              // Delete by stable instance ID, never the captured render index.
+              const index = stage.exercises.findIndex(item => item.id === ref.id);
+              if (index === -1) return;
+              const next = stage.exercises[index+1] ?? stage.exercises[index-1];
+              const focused = document.activeElement === erase;
+              stage.exercises.splice(index,1);
+              if (!stage.exercises.length) sorting = null;
+              repaint();
+              announce('已移除 ' + label);
+              if (focused) {
+                const target = next ? stages.querySelector('[data-wod-instance-id="'+next.id+'"] .wod-action-remove') :
+                  stages.querySelector('[data-stage-id="'+stage.id+'"] .wod-add-exercise');
+                target?.focus({preventScroll:true});
+              }
+            }, 'wod-action-remove'), '移除' + label);
+            const caption = el('div','wod-exercise-main',thumb(ex,media,urls),el('span','',label),...(!ex?[meta('已删除')]:[]));
+            const row = el('div', 'wod-picked-exercise gym-sort-item wod-manage-row', erase, caption);
+            if (total > 1) row.append(named(button(gripIcon(),null,'gym-sort-grip'),'调整 '+label+' 的顺序'));
+            else row.classList.add('wod-manage-single');
             row.dataset.wodExerciseId = ref.exercise_id;
             row.dataset.wodInstanceId = row.dataset.sortId = ref.id;
             actionList.append(row); return;
@@ -283,30 +300,20 @@ function editWod({ w, title, current, save }) {
           const main = tap('', () => pickExercise(current, chosen => {
             const next = makeExerciseRef(chosen[0]); stage.exercises[j] = { ...ref, exercise_id: next.exercise_id, name: next.name }; repaint();
           }, true), 'wod-exercise-main');
-          named(main, '更换' + displayName(ref, lookup));
-          main.append(thumb(ex, media, urls), el('span', '', displayName(ref, lookup)), ...(!ex ? [meta('已删除')] : []));
-          const opts = more(displayName(ref, lookup) + '的操作', () => {
-            const p = sheet(displayName(ref, lookup), '关闭', 'menu');
-            const close = () => { p.dialog.close(); repaint(); };
-            const copy = button('复制动作', () => {
-              stage.exercises.splice(j + 1, 0, duplicateExerciseRef(ref)); close();
-            }, 'menu');
-            copy.disabled = stage.exercises.length >= 99;
-            p.body.append(copy,
-              button('移除动作', () => { stage.exercises.splice(j, 1); close(); }, 'menu danger'));
-          });
-          const row = el('div', 'wod-picked-exercise', main, opts); row.dataset.wodExerciseId = ref.exercise_id; row.dataset.wodInstanceId = ref.id;
+          named(main, '更换' + label);
+          main.append(thumb(ex, media, urls), el('span', '', label), ...(!ex ? [meta('已删除')] : []));
+          const row = el('div', 'wod-picked-exercise', main); row.dataset.wodExerciseId = ref.exercise_id; row.dataset.wodInstanceId = ref.id;
           actionList.append(row);
         });
         card.append(actionList);
-        if (sortingActions) { activeList = actionList; activeItems = stage.exercises; }
+        if (managingActions && total > 1) { activeList = actionList; activeItems = stage.exercises; }
         const append = tap('＋ 添加动作', () => pickExercise(current, chosen => {
           if (stage.exercises.length + chosen.length > 99) throw new Error('每个 Stage 最多可添加 99 个动作');
           stage.exercises.push(...chosen.map(makeExerciseRef)); repaint();
         }), 'wod-add-exercise');
         append.disabled = Boolean(sorting) || stage.exercises.length >= 99;
         const controls = el('div','wod-sort-footer wod-action-footer');
-        footer(controls,append,{kind:'actions',id:stage.id},sortingActions,!sorting && stage.exercises.length>1);
+        footer(controls,append,{kind:'actions',id:stage.id},managingActions,!sorting && total>0);
         card.append(controls);
       } else {
         const strip = el('span', 'wod-collapsed-strip');
@@ -343,23 +350,23 @@ function wodSettings(w, repaint) {
   const p = sheet('WoD 设置');
   p.dialog.classList.add('wod-settings');
   const stageGap = numeric('Stage 间休息', w.stage_rest_s, 0, 3600, '秒');
-  const times = numeric('轮数', w.cycles ?? 2, 1, 99, '轮');
-  const gap = numeric('轮间休息', w.cycle_rest_s ?? 60, 0, 3600, '秒');
+  const times = numeric('次数', w.cycles ?? 2, 1, 99, '次');
+  const gap = numeric('循环间休息', w.cycle_rest_s ?? 60, 0, 3600, '秒');
   let manual = w.cycles == null, wait = w.cycle_rest_s == null;
   function visibility() {
     const single = !manual && times.n.valueAsNumber === 1;
     times.row.hidden = manual; gapMode.hidden = single; gap.row.hidden = single || wait;
   }
-  const loops = selectMode('循环次数', [['manual', '手动结束'], ['fixed', '固定轮数']],
+  const loops = selectMode('循环次数', [['manual', '不限次数'], ['fixed', '固定次数']],
     manual ? 'manual' : 'fixed', v => { manual = v === 'manual'; visibility(); });
-  const gapMode = selectMode('轮间恢复', [['manual', '手动继续'], ['fixed', '定时休息']],
+  const gapMode = selectMode('循环间恢复', [['manual', '手动继续'], ['fixed', '定时休息']],
     wait ? 'manual' : 'fixed', v => { wait = v === 'manual'; visibility(); });
   times.n.oninput = visibility; visibility();
   p.body.append(el('div', 'wod-group-title', el('h3', '', 'Stage')),
     el('div', 'wod-fields', stageGap.row),
     el('div', 'wod-group-title', el('h3', '', '循环')),
     el('div', 'wod-fields', loops, times.row, gapMode, gap.row),
-    el('p', 'wod-note', 'Stage 之间只计 Stage 间休息', el('br'), '循环之间只计轮间休息，不叠加'));
+    el('p', 'wod-note', 'Stage 之间只计 Stage 间休息', el('br'), '循环之间只计循环间休息，不叠加'));
   finish(p, '完成', () => {
     const cycles = manual ? null : times.read();
     const values = { stage_rest_s: stageGap.read(),
