@@ -82,6 +82,7 @@ dialog.hiit-timer:modal {
   font-family:inherit;font-feature-settings:'tnum' 1;font-size:clamp(4.15rem,27.5vw,7.625rem);
   font-weight:700;line-height:1.04;letter-spacing:-.065em;text-align:center;
   white-space:nowrap;color:var(--timer-ink);padding:0 .04em .04em 0;
+  align-self:center;max-width:100%;
 }
 .timer-digits.timer-long-digits { font-size:clamp(3rem,18vw,5.2rem);letter-spacing:-.05em; }
 /* One short impact per last-three countdown second. The number stays red
@@ -93,11 +94,11 @@ dialog.hiit-timer:modal {
   .timer-digits[data-countdown-pulse] { animation:timer-countdown-beat-a 260ms cubic-bezier(.2,.75,.3,1) 1; }
   .timer-digits[data-countdown-pulse=b] { animation-name:timer-countdown-beat-b; }
   @keyframes timer-countdown-beat-a {
-    0% { transform:scale(1.065);filter:brightness(1.15); }
+    0% { transform:scale(1.12);filter:brightness(1.15); }
     100% { transform:scale(1);filter:brightness(1); }
   }
   @keyframes timer-countdown-beat-b {
-    0% { transform:scale(1.065);filter:brightness(1.15); }
+    0% { transform:scale(1.12);filter:brightness(1.15); }
     100% { transform:scale(1);filter:brightness(1); }
   }
 }

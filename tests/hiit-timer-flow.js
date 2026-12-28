@@ -221,6 +221,16 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     assert(await timer(p).locator('.hiit-heart-rate input').evaluateAll(nodes=>nodes.length===7 && nodes.every(n=>{
       const r=n.getBoundingClientRect();return r.width>=44 && r.height>=44;
     })));
+    assert(await timer(p).locator('.timer-result-fields').evaluate(n=>{
+      const gym=n.querySelector('.hiit-section-caption'),heart=n.querySelector('legend');
+      const type=e=>{const s=getComputedStyle(e);return [s.fontSize,s.fontWeight,s.color].join(':');};
+      return type(gym)===type(heart) && type(gym.querySelector('small'))===type(heart.querySelector('small'));
+    }), 'the optional field captions have one visual hierarchy');
+    assert(await timer(p).locator('.hiit-heart-rate input').evaluateAll(nodes=>nodes.every(n=>{
+      const placeholder=n.placeholder;
+      n.focus();const empty=n.value==='' && document.activeElement===n;
+      n.blur();return empty && n.value==='' && n.placeholder===placeholder;
+    })));
     const heartRate=timer(p).getByLabel('平均心率（可选）',{exact:true});
     await heartRate.fill('301');
     await btn(timer(p),'保存训练记录').tap();

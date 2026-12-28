@@ -148,6 +148,11 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
       const tops=await form.locator('[name$="_minutes"]').evaluateAll(nodes=>nodes.map(n=>Math.round(n.getBoundingClientRect().top)));
       assert.equal(new Set(tops).size,width===440?1:3);
     }
+    assert(await form.locator('.hiit-time-unit input, .hiit-heart-rate input').evaluateAll(nodes=>nodes.length===9 && nodes.every(n=>{
+      const placeholder=n.placeholder;
+      n.focus();const empty=n.value==='' && document.activeElement===n;
+      n.blur();return empty && n.value==='' && n.placeholder===placeholder;
+    })));
     assert.equal(await form.locator('[name=minutes]').evaluate((n) => n.validationMessage), '');
     await click(p, '保存');
     assert.match(await form.locator('[name=minutes]').evaluate((n) => n.validationMessage), /大于 0/);
