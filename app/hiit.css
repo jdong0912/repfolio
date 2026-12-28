@@ -22,6 +22,8 @@
 .wod-group-title { display:flex;align-items:center;gap:8px;min-height:42px;margin-top:10px; }
 .wod-group-title h2,.wod-group-title h3 { color:#28374b;font-size:1rem;letter-spacing:-.015em; }
 .wod-group-title::after { content:'';flex:1;border-top:1px solid var(--line);margin-left:3px; }
+.wod-settings .wod-group-title { min-height:32px; }
+.wod-settings .wod-group-title::after { display:none; }
 .wod-count { border-radius:12px;padding:1px 8px;color:var(--secondary-ink);background:var(--well);font-size:.77rem;font-weight:600; }
 .wod-empty { margin:24px auto 0;padding:32px 18px 14px;text-align:center; }
 .wod-empty-art { display:flex;align-items:center;justify-content:center;gap:3px;width:78px;height:58px;margin:0 auto 16px;border-radius:16px;background:var(--silver);box-shadow:var(--silver-rim); }
@@ -41,7 +43,8 @@
 .wod-preview { display:block;width:100%;padding:3px 14px;text-align:start; }
 .wod-preview-row { display:flex;align-items:center;min-height:44px;gap:12px; }
 .wod-preview-row + .wod-preview-row { border-top:1px solid var(--line); }
-.wod-preview-row > .wod-meta:last-child { margin-left:auto;white-space:nowrap; }
+.wod-preview-meta { margin-left:auto;display:grid;gap:1px;text-align:right; }
+.wod-preview-meta .wod-meta { font-size:.72rem; }
 .wod-stage-mark { flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#edf1f7;color:#45546d;font-size:.74rem;font-weight:680; }
 .wod-strip,.wod-collapsed-strip { display:flex;align-items:center;gap:6px; }
 .wod-thumb { display:inline-flex;flex:none;align-items:center;justify-content:center;width:34px;height:34px;overflow:hidden;border-radius:8px;background:#f6f8fb; }
@@ -58,13 +61,15 @@ dialog.wod-editor:modal { margin:auto;min-height:min(100dvh,var(--visible-height
 .wod-discard-choices button.danger { background:#fff1f2; }
 .wod-editor .wod-identity { display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:17px;background:var(--silver);box-shadow:var(--silver-rim); }
 .wod-name-stack { display:grid;min-width:0;gap:3px; }
+.wod-config-meta { color:#40536e;font-size:.8rem;font-weight:570;line-height:1.4; }
+.wod-name-stack > .wod-meta { margin-top:2px; font-size:.75rem; }
 .wod-identity input { width:100%;min-width:0;min-height:35px;border:none;background:transparent;padding:0;letter-spacing:-.025em;font-size:1.42rem;font-weight:680;color:#1e2e44; }
 .wod-stage-list { margin-top:12px; }
 .wod-stage { border:1px solid #dce3ec;border-radius:15px;overflow:hidden;margin-bottom:9px; }
 .wod-stage-head { display:flex;align-items:center;padding-inline-end:3px; }
 .wod-stage-toggle { flex:1;min-width:0;min-height:45px;display:flex;align-items:center;gap:8px;text-align:left;padding:5px 4px 5px 12px; }
-.wod-stage-toggle strong { font-size:.98rem;font-weight:660; }
-.wod-stage-toggle .wod-meta { margin-left:auto;text-align:right; }
+.wod-stage-toggle strong { flex:none;font-size:.98rem;font-weight:660; }
+.wod-stage-toggle .wod-meta { margin-left:auto;text-align:right;font-size:.75rem; }
 .wod-stage-toggle .arrow { transform:rotate(45deg);margin-right:3px; }
 .wod-stage-toggle[aria-expanded=true] .arrow { transform:rotate(-135deg); }
 .wod-stage-head.expanded { background:#f3f6fa;border-bottom:1px solid var(--line); }
@@ -92,3 +97,22 @@ dialog.wod-editor:modal { margin:auto;min-height:min(100dvh,var(--visible-height
 .wod-pick-option strong { min-width:0;flex:1;overflow-wrap:anywhere;font-size:.92rem;font-weight:580; }
 .wod-check { flex:none;display:grid;place-items:center;width:22px;height:22px;border:1.4px solid #a4acb9;border-radius:50%;color:white;font-size:.76rem; }
 .wod-pick-option[aria-pressed=true] .wod-check { background:var(--blue);border-color:var(--blue); }
+
+/* Draft-only reorder reuses the exact grip/marker/drag behavior of the Plan
+   and Gym managers. Only the active list owns handles and a positioned track. */
+.wod-sort-footer { display:grid;align-items:center; }
+.wod-sort-footer.can-sort { grid-template-columns:44px minmax(0,1fr) 48px; }
+.wod-sort-footer.can-sort > :first-child { grid-column:2; }
+.wod-sort-footer.can-sort > :last-child { grid-column:3;justify-self:center; }
+.wod-action-footer { border-top:1px solid var(--line); }
+.wod-action-footer .wod-add-exercise { border-top:0; }
+.wod-stage-footer { border-radius:13px;background:var(--well); }
+.wod-sort-footer button:disabled { opacity:.42; }
+.wod-sort-done { color:var(--blue);min-width:44px;min-height:44px;font-size:.84rem; }
+.wod-sort-list { position:relative; }
+.wod-sort-list .gym-sort-item { scroll-margin-block:0; }
+.wod-sort-list .wod-picked-exercise { display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:5px; }
+.wod-stage-sort-row { padding:8px 3px 8px 12px; }
+.wod-stage-sort-caption { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px; }
+.wod-stage-sort-caption > strong { font-size:.98rem; }
+.wod-stage-sort-caption .wod-collapsed-strip { grid-column:1 / -1;margin:0; }

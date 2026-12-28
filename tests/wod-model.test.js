@@ -6,8 +6,9 @@ import { unzipSync, zipSync } from 'fflate';
 import { empty, validate, canImport } from '../app/model.js';
 import { pack, unpack, estimateArchive } from '../app/archive.js';
 import { schema } from '../app/schema.js';
+import { fingerprint } from '../app/zip-store.js';
 import { hiitExercises, saveExercise, deleteExercise } from '../app/hiit-model.js';
-import { allWods, newWod, newStage, makeExerciseRef, resolveExerciseRef, effectiveStageTiming, summarizeWod, saveWod, deleteWod, cloneWod } from '../app/wod-model.js';
+import { allWods, newWod, newStage, makeExerciseRef, resolveExerciseRef, summarizeWod, saveWod, deleteWod, cloneWod, duplicateExerciseRef, stageSegments, stagePreview, UnsupportedWodFormat } from '../app/wod-model.js';
 
 const media = new Map();
 const read = file => unpack(file, async () => {});
@@ -15,28 +16,27 @@ const fixture = () => {
   const data = empty(), wod = newWod();
   wod.name = 'Synthetic intervals';
   const exercises = hiitExercises(data);
+  Object.assign(wod.stages[0],{on_s:40,off_s:20});
   wod.stages[0].exercises = exercises.slice(0, 4).map(makeExerciseRef);
-  wod.stages.push({ ...newStage(), repeats:4, exercises:[makeExerciseRef(exercises[4])] });
+  wod.stages.push({ ...newStage(), on_s:40,off_s:20,exercises:Array.from({length:4},()=>makeExerciseRef(exercises[4])) });
   return { data, wod };
 };
 
-test('WoD timing counts work segments, repeated sequence, transition replacement, and finite or manual rest', () => {
+test('WoD timing counts ordered action instances, transition replacement, and finite or manual rest', () => {
   const { wod } = fixture();
   assert.deepEqual(summarizeWod(wod), { stage_count:2, segment_count:8, cycle_s:500, total_s:null, manual_intercycle_rest:true });
   wod.cycles = 3;
   wod.cycle_rest_s = 90;
   assert.equal(summarizeWod(wod).total_s, 1680);
-  wod.stages[1].work_s = 30;
-  wod.stages[1].rest_s = 0;
-  assert.deepEqual(effectiveStageTiming(wod,wod.stages[0]), {work_s:40,rest_s:20});
-  assert.deepEqual(effectiveStageTiming(wod,wod.stages[1]), {work_s:30,rest_s:0});
+  wod.stages[1].on_s = 30;
+  wod.stages[1].off_s = 0;
   assert.deepEqual(summarizeWod(wod), { stage_count:2, segment_count:8, cycle_s:400, total_s:1380, manual_intercycle_rest:false });
   wod.cycle_rest_s = null;
   assert.equal(summarizeWod(wod).total_s,null);
   wod.cycles = 1;
   assert.equal(summarizeWod(wod).total_s,400);
   assert.equal(summarizeWod(wod).manual_intercycle_rest,false);
-  wod.stages = [{...newStage(),work_s:1,rest_s:3600,exercises:wod.stages[0].exercises.slice(0,1)}];
+  wod.stages = [{...newStage(),on_s:1,off_s:3600,exercises:wod.stages[0].exercises.slice(0,1)}];
   assert.equal(summarizeWod(wod).total_s,1,'one work segment with no trailing rest');
 });
 
@@ -96,8 +96,8 @@ test('renamed targets resolve live; deleted target remains stale and same-name r
 test('WoD schema validates plans before commit, including malformed timing, missing references and empty stages', () => {
   const {data,wod}=fixture(), conforms = new Ajv().compile(schema);
   assert(conforms({...data,hiit_wods:[wod]}));
-  for (const alter of [d=>d.name=' ',d=>d.work_s=0,d=>d.rest_s=-1,d=>d.stage_rest_s=3601,d=>d.cycles=100,d=>d.cycle_rest_s='manual',
-    d=>d.stages=[],d=>d.stages[0].repeats=1.5,d=>d.stages[0].rest_s=undefined,d=>d.stages[0].work_s=0,
+  for (const alter of [d=>d.name=' ',d=>d.stages[0].on_s=null,d=>d.stages[0].off_s=-1,d=>d.stage_rest_s=3601,d=>d.cycles=100,d=>d.cycle_rest_s='manual',
+    d=>d.stages=[],d=>d.stages[0].on_s=1.5,d=>d.stages[0].off_s=undefined,d=>d.stages[0].on_s=0,
     d=>d.stages[0].exercises=[],d=>d.stages[0].exercises[0].exercise_id='bad/path',d=>d.stages[0].exercises[0].name='',
   ]) {
     const damaged = structuredClone(wod);alter(damaged);
@@ -145,4 +145,38 @@ test('private WoD ZIP restores losslessly including stale targets, unknown field
   assert(!Object.hasOwn(historic.data,'hiit_wods'));
   assert.deepEqual(allWods(historic.data),[]);
   assert.deepEqual((await read(await pack(historic))).data,historic.data);
+});
+
+
+test('unspecified timing never yields a duration or saves, explicit copies have independent IDs', () => {
+  const {data,wod}=fixture();
+  const stage=wod.stages[0];
+  const original=stage.exercises[0];original.future={opaque:1};
+  const copy=duplicateExerciseRef(original);
+  assert.notEqual(copy.id,original.id);
+  assert.equal(copy.exercise_id,original.exercise_id);
+  assert.deepEqual(copy.future,original.future);
+  stage.exercises.splice(1,0,copy);
+  assert.equal(stageSegments(stage),5);assert.equal(stagePreview(stage).length,4);
+  stage.on_s=null;
+  assert.equal(summarizeWod(wod).cycle_s,null);
+  assert.equal(summarizeWod(wod).total_s,null);
+  assert.throws(()=>saveWod(data,wod),/WoD 格式/);
+  assert.deepEqual(data,empty());
+});
+
+test('retired experimental WoD format rejects validly hashed archives without touching other data', async () => {
+  const {data,wod}=fixture();saveWod(data,wod);
+  const files=unzipSync(new Uint8Array(await (await pack({data,media})).arrayBuffer()));
+  const manifest=JSON.parse(new TextDecoder().decode(files['manifest.json']));
+  const raw=JSON.parse(new TextDecoder().decode(files['data/catalog.json']));
+  const old=raw.hiit_wods[0];old.work_s=40;old.rest_s=20;
+  old.stages=old.stages.map(({on_s,off_s,...s})=>({...s,work_s:on_s,rest_s:off_s,repeats:1}));
+  assert.throws(()=>validate({...data,hiit_wods:[old]},media),UnsupportedWodFormat);
+  assert(!new Ajv().compile(schema)({...data,hiit_wods:[old]}));
+  files['data/catalog.json']=new TextEncoder().encode(JSON.stringify(raw));
+  manifest.files['data/catalog.json']=(await fingerprint(new Blob([files['data/catalog.json']]),'data/catalog.json')).sha;
+  files['manifest.json']=new TextEncoder().encode(JSON.stringify(manifest));
+  await assert.rejects(read(new Blob([zipSync(files,{level:0})])),UnsupportedWodFormat);
+  assert.deepEqual(data.hiit_wods,[wod]);
 });

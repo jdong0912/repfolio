@@ -1,5 +1,6 @@
 import { loadInitialSnapshot, loadBackupSnapshot, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
 import { library } from './list.js';
+import { UnsupportedWodFormat } from './wod-model.js';
 import { mountJourney } from './journey.js';
 import { mountHiit } from './hiit.js';
 import { mountPlans } from './plans.js';
@@ -337,6 +338,10 @@ start().catch((error) => {
   // If the database cannot load, navigation is still disabled. Keep recovery
   // controls on the visible launch screen; never initialize an empty catalog.
   const status = document.getElementById('startup-status') ?? document.getElementById('records-view');
+  if (error instanceof UnsupportedWodFormat) {
+    status.replaceChildren(hint(error.message), button('重试', () => location.reload(), 'menu accent'));
+    return;
+  }
   if (error instanceof IncompatibleLocalData) {
     const reset = () => {
       const panel = sheet('抹掉旧版资料');
