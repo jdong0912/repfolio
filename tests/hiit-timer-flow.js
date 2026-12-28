@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { pack } from '../app/archive.js';
+import { empty } from '../app/model.js';
+import { hiitSessionKey } from '../app/hiit-timer-model.js';
+import { testDevice } from './test-device.js';
+
+const first = {
+  id:'timer-fixed',name:'Classic 4X3',stage_rest_s:5,cycles:2,cycle_rest_s:7,
+  stages:[
+    {id:'stage-a',on_s:4,off_s:2,exercises:[
+      {id:'r1',exercise_id:'hiit-rower',name:'划船机'},
+      {id:'r2',exercise_id:'hiit-rower',name:'划船机'},
+    ]},
+    {id:'stage-b',on_s:3,off_s:0,exercises:[{id:'s1',exercise_id:'hiit-ski-erg',name:'滑雪机'}]},
+  ],
+};
+const long = '单臂高举负重弓步走与转体稳定训练（Left / Right Alternating）';
+const second = {
+  id:'timer-manual',name:'Long WOD Title 需要保留的完整训练名称示例',stage_rest_s:0,cycles:null,cycle_rest_s:null,
+  stages:[{id:'stage-one',on_s:2,off_s:0,exercises:[
+    {id:'deleted-instance',exercise_id:'deleted-exercise',name:long},
+    {id:'photo-instance',exercise_id:'custom-exercise',name:'自定义动作'},
+  ]}],
+};
+const btn=(target,name)=>target.getByRole('button',{name,exact:true}).last();
+const timer=p=>p.locator('dialog.hiit-timer[open]');
+const phase = async (p,kind,name,label) => {
+  const t=timer(p);
+  await p.waitForFunction(k=>document.querySelector('dialog.hiit-timer[open]')?.dataset.timerPhase===k,kind);
+  assert.equal(await t.locator('.timer-exercise-name').innerText(),name);
+  assert.equal(await t.locator('.timer-exercise-label').innerText(),label);
+  const image=t.locator('.timer-artwork img');
+  assert(await image.evaluate(async im=>{await im.decode();return im.naturalWidth>0;}));
+};
+const layout = async p => assert(await timer(p).evaluate(d=>{
+  const clock=d.querySelector('.timer-digits'),primary=d.querySelector('.timer-primary'),art=d.querySelector('.timer-artwork');
+  const t=clock.getBoundingClientRect(), b=primary.getBoundingClientRect(), a=art.getBoundingClientRect();
+  return d.scrollWidth<=d.clientWidth+1 && d.scrollHeight<=d.clientHeight+2 &&
+    t.width>0 && t.top<a.top && parseFloat(getComputedStyle(clock).fontSize)>=100 &&
+    a.width>=200 && a.height>=180 && b.height>=56 && b.bottom<=innerHeight && b.top>a.bottom;
+}),'440×956 timer has no overflow or overlap and the primary target is reachable');
+
+export async function hiitTimerFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision, capture=undefined}) {
+  const context=await testDevice(browser,{...options,viewport:{width:440,height:956}});
+  const p=await open(context);
+  const data={...empty(),hiit_wods:[first,second],
+    hiit_exercise_preset_revision:2,hiit_exercises:[
+      {id:'hiit-rower',name:'划船机',icon_key:'rower',image:null},
+      {id:'hiit-ski-erg',name:'滑雪机',icon_key:'ski-erg',image:null},
+      {id:'custom-exercise',name:'自定义动作',icon_key:'default',image:'media/hiit-synthetic.png'},
+    ],gyms:[{id:'g',name:'测试馆',city:'北京'}]};
+  const mediaBytes=await readFile('dist/icon-192.png');
+  const file=await pack({data,media:new Map([['media/hiit-synthetic.png',new Blob([mediaBytes],{type:'image/png'})]])});
+  try {
+    await openBackup(p);await pick(p,Buffer.from(await file.arrayBuffer()));
+    await btn(p,'确认导入').tap();await saved(p);
+    await btn(p.locator('nav'),'HIIT').tap();
+    await btn(p.getByRole('group',{name:'HIIT 内容'}),'WOD').tap();
+    const revision=await catalogRevision(p);
+    const launch=async id=>{await p.locator('[data-wod-start="'+id+'"]').tap();await timer(p).waitFor();};
+    await launch(first.id);
+    assert.equal(await timer(p).locator('.timer-digits').innerText(),'0:04');
+    assert.equal(await timer(p).locator('.timer-exercise-name').innerText(),'划船机');
+    await layout(p);await capture?.(p,'ready');
+    await btn(timer(p),'提示音与试听').tap();
+    await btn(p.locator('dialog[open]').last(),'试听提示音').tap();
+    assert(await p.getByText('静音模式可能听不到提示音',{exact:false}).isVisible());
+    await p.locator('dialog[open]').last().getByRole('slider',{name:'提示音音量'}).fill('25');
+    await btn(p.locator('dialog[open]').last(),'已开启').tap();
+    await btn(p.locator('dialog[open]').last(),'完成').tap();
+    assert(await timer(p).locator('.timer-sound-button.is-muted').isVisible());
+    // Freeze Playwright's clock while advancing actual timer callbacks, not its
+    // DOM/model state. This keeps the test short and deterministic in both engines.
+    await p.clock.install({time:new Date()});
+    await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
+    await btn(timer(p),'开始训练').tap();
+    await p.clock.runFor(3000);
+    await phase(p,'work','划船机','当前动作');
+    await layout(p);await capture?.(p,'on');
+    assert.equal(await catalogRevision(p),revision,'start and execution are temporary, not training records');
+    await p.clock.runFor(4000);
+    await phase(p,'rest','划船机','下一动作 · ON 4s');
+    await layout(p);await capture?.(p,'off');
+    await p.clock.runFor(2000);
+    await phase(p,'work','划船机','当前动作');
+    assert.match(await timer(p).locator('.timer-stage').innerText(),/动作 2 \/ 2/);
+    await p.clock.runFor(4000);
+    await phase(p,'stage-rest','滑雪机','下一动作 · ON 3s');
+    await layout(p);await capture?.(p,'stage-rest');
+    // Simulated lifecycle boundary: uses the app's actual pagehide handler.
+    await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+    assert.equal(await timer(p).getAttribute('data-timer-state'),'paused');
+    const remaining=await timer(p).locator('.timer-digits').innerText();
+    await p.clock.runFor(12000);
+    assert.equal(await timer(p).locator('.timer-digits').innerText(),remaining,'hidden elapsed must not advance the clock');
+    await layout(p);await capture?.(p,'paused');
+    await p.clock.resume();
+    await open(context,p); // actual app reload; current page sessionStorage remains
+    await btn(p.locator('nav'),'HIIT').tap();
+    assert(await p.locator('.wod-timer-resume').isVisible(),'pending session is visible immediately in WOD mode after reload');
+    await btn(p,'返回计时').tap();
+    assert.equal(await timer(p).getAttribute('data-timer-state'),'paused');
+    assert.equal(await timer(p).locator('.timer-digits').innerText(),remaining);
+    await btn(timer(p),'提示音与试听').tap();
+    assert(await btn(p.locator('dialog[open]').last(),'已关闭').isVisible());
+    assert.equal(await p.locator('dialog[open]').last().getByRole('slider',{name:'提示音音量'}).inputValue(),'25');
+    await btn(p.locator('dialog[open]').last(),'完成').tap();
+    assert.equal(await catalogRevision(p),revision,'reload recovery does not save training');
+    // Reinstall/pause the time controller for deterministic continued ticks.
+    await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
+    await btn(timer(p),'继续训练').tap();
+    await p.clock.runFor(5000);
+    await phase(p,'work','滑雪机','当前动作');
+    await p.clock.runFor(3000);
+    await phase(p,'cycle-rest','划船机','下一动作 · ON 4s');
+    await layout(p);await capture?.(p,'cycle-rest');
+    await p.clock.runFor(25000);
+    await p.waitForFunction(()=>document.querySelector('dialog.hiit-timer[open]')?.dataset.timerState==='finished');
+    assert.equal(await timer(p).locator('.timer-result-time').innerText(),'0:43');
+    assert.deepEqual(await timer(p).locator('.timer-result-counts dd').allTextContents(),['2','6']);
+    assert.equal(await catalogRevision(p),revision,'completion is not implicit save');
+    await capture?.(p,'finished');
+    await p.clock.resume();
+    await timer(p).getByLabel('健身房（可选）',{exact:true}).selectOption('g');
+    const heartRate=timer(p).getByLabel('平均心率（可选）',{exact:true});
+    await heartRate.fill('301');
+    await btn(timer(p),'保存训练记录').tap();
+    assert(await heartRate.evaluate(n=>!n.validity.valid && n.validationMessage.includes('平均心率') && !n.closest('.body').inert),
+      'invalid optional heart rate is reported while the field is interactive');
+    assert.equal(await catalogRevision(p),revision);
+    await heartRate.fill('153');
+    assert(await heartRate.evaluate(n=>n.validity.valid && !n.validationMessage),'correcting input clears its validation error');
+    await btn(timer(p),'保存训练记录').tap();await saved(p);
+    assert.equal(await p.locator('.wod-timer-resume').isVisible(),false);
+    // Explicitly ended indefinite recovery: upcoming work uses missing-ref
+    // name snapshot and generic fallback, then a real stored personal photo.
+    await launch(second.id);
+    assert(await timer(p).locator('.timer-sound-button.is-muted').isVisible(),'muting survives the next WOD run');
+    assert.equal(await timer(p).locator('.timer-exercise-name').innerText(),long);
+    assert.equal(await timer(p).locator('.timer-artwork img').getAttribute('src'),'/icon-hiit.svg');
+    await layout(p);await capture?.(p,'long-missing');
+    await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
+    await btn(timer(p),'开始训练').tap();
+    await p.clock.runFor(5000);
+    await phase(p,'work','自定义动作','当前动作');
+    assert.match(await timer(p).locator('.timer-artwork img').getAttribute('src'),/^blob:/);
+    await p.clock.runFor(2000);
+    await phase(p,'manual-rest',long,'下一动作 · ON 2s');
+    assert.equal(await timer(p).locator('.timer-digits').innerText(),'0:00');
+    await p.clock.runFor(4200);
+    assert.equal(await timer(p).locator('.timer-digits').innerText(),'0:04');
+    assert(await btn(timer(p),'开始下一循环').isVisible());await layout(p);await capture?.(p,'manual-rest');
+    await btn(timer(p),'结束').tap();
+    assert.equal(await timer(p).getAttribute('data-timer-state'),'paused');
+    await p.clock.runFor(10000);
+    await btn(p.locator('dialog[open]').last(),'返回计时').tap();
+    assert.equal(await timer(p).getAttribute('data-timer-state'),'paused','cancelled end confirmation remains paused');
+    await btn(timer(p),'继续训练').tap();
+    await btn(timer(p),'开始下一循环').tap();
+    await phase(p,'work',long,'当前动作');
+    await btn(timer(p),'结束').tap();
+    await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    assert.equal(await timer(p).locator('.timer-result-title').innerText(),'本次训练已结束');
+    assert.deepEqual(await timer(p).locator('.timer-result-counts dd').allTextContents(),['1','2']);
+    await capture?.(p,'early-end');
+    const savedRevision=await catalogRevision(p);
+    await p.clock.resume();
+    await btn(timer(p),'不保存').tap();
+    await btn(p.locator('dialog[open]').last(),'不保存').tap();await saved(p);
+    assert.equal(await catalogRevision(p),savedRevision,'discard never creates another cardio entry');
+    // Existing Training row and detail use the saved WOD snapshot, while its
+    // day/calendar category and Journey statistics remain ordinary HIIT.
+    await btn(p.locator('nav'),'训练').tap();
+    const row=p.locator('.workout-record').filter({hasText:'HIIT · Classic 4X3'});
+    await row.waitFor();await row.tap();
+    await p.locator('#records-view').getByText('Classic 4X3',{exact:true}).waitFor();
+    assert(await p.getByText('按计划完成',{exact:true}).isVisible());
+    await btn(p,'‹ 训练').tap();
+    const backup=await exportBackup(p);
+    assert.equal(backup.snapshot.data.cardio.length,1);
+    const record=backup.snapshot.data.cardio[0];
+    assert.equal(record.type,'hiit');assert.equal(record.duration_s,43);
+    assert.equal(record.gym_id,'g');assert.equal(record.avg_hr_bpm,153);
+    assert.deepEqual(record[hiitSessionKey],{format:'repfolio/hiit-session@1',wod_id:first.id,wod_name:first.name,
+      completed_cycles:2,completed_actions:6,ended:'complete'});
+    assert.deepEqual(backup.snapshot.data.hiit_wods,[first,second]);
+    assert.equal(createHash('sha256').update(Buffer.from(await backup.snapshot.media.get('media/hiit-synthetic.png').arrayBuffer())).digest('hex'),
+      createHash('sha256').update(mediaBytes).digest('hex'),'timer does not duplicate, orphan, or modify media');
+    assert.equal(await p.evaluate(()=>sessionStorage.getItem('repfolio.hiit-timer.progress.v1')),null);
+    // Exercise the real full-backup restore into a genuinely empty device,
+    // not just a parser round trip or the existing baseline restore fixtures.
+    const fresh=await testDevice(browser,{...options,viewport:{width:440,height:956}});
+    try {
+      const restored=await open(fresh);
+      await openBackup(restored);await pick(restored,backup.bytes);
+      await btn(restored,'确认导入').tap();await saved(restored);
+      assert.equal(await restored.evaluate(()=>localStorage.getItem('repfolio.hiit-timer.sound.v1')),null,'device sound preference is not imported from the backup');
+      await btn(restored.locator('nav'),'训练').tap();
+      await restored.locator('.workout-record').filter({hasText:'HIIT · Classic 4X3'}).waitFor();
+      const secondBackup=await exportBackup(restored);
+      assert.deepEqual(secondBackup.snapshot.data,backup.snapshot.data);
+      assert.equal(createHash('sha256').update(Buffer.from(await secondBackup.snapshot.media.get('media/hiit-synthetic.png').arrayBuffer())).digest('hex'),
+        createHash('sha256').update(mediaBytes).digest('hex'));
+    } finally { await fresh.close(); }
+  } finally {
+    await context.close();
+  }
+}

@@ -3,6 +3,7 @@ import { mountDayManagement } from './day-order-sheet.js';
 import { listEditIcon } from './list-order.js';
 import { cardioTypes } from './cardio-model.js';
 import { cardioDisplayName, cardioGlyph } from './cardio.js';
+import { hiitSessionMeta } from './hiit-timer-model.js';
 import { button, el, field, hint, input, sheet, submit } from './ui.js';
 import { workoutBadgeColor, localWorkoutDate, validWorkoutDate } from './workout-model.js';
 
@@ -115,7 +116,9 @@ export function workoutRecordRow(session, onOpen, { showGym = true } = {}) {
   const cardio = session.cardio === true;
   const facts = recordFacts(session);
   if (showGym && session.gym_name) facts.push(session.gym_name);
-  const label = el('span', 'workout-record-copy', el('span', 'workout-record-name', session.name));
+  const timed = cardio ? hiitSessionMeta(session) : null;
+  const name = timed ? session.name + ' · ' + timed.wod_name : session.name;
+  const label = el('span', 'workout-record-copy', el('span', 'workout-record-name', name));
   if (facts.length) {
     const line = el('span', 'workout-record-facts');
     facts.forEach((fact, i) => {
@@ -126,7 +129,7 @@ export function workoutRecordRow(session, onOpen, { showGym = true } = {}) {
   }
   const row = button(cardio ? cardioGlyph(session.type) : strengthGlyph(), () => onOpen(session), 'workout-record');
   row.dataset.kind = cardio ? 'cardio' : 'strength';
-  row.setAttribute('aria-label', [session.name, cardio ? '有氧训练' : '力量训练', ...facts].join('，'));
+  row.setAttribute('aria-label', [name, cardio ? '有氧训练' : '力量训练', ...facts].join('，'));
   row.append(label, el('i', 'arrow'));
   return row;
 }

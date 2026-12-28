@@ -2275,6 +2275,10 @@ const scenarios = {
       },
     });
   },
+  async hiitTimerFlow() {
+    const { hiitTimerFlow } = await import('./hiit-timer-flow.js');
+    await hiitTimerFlow({browser,options,open,openBackup,exportBackup,pick,saved,catalogRevision});
+  },
 };
 
 try {

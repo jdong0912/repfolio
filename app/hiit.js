@@ -59,6 +59,7 @@ export function mountHiit(root, current, commit) {
   header.append(sections, toolbar);
   root.append(rows);
   const wods = mountWods(root, current, commit);
+  if (wods.hasPendingTimer) mode = 'wod';
   function displayMode() {
     const exercises = mode === 'exercises';
     add.hidden = toolbar.hidden = rows.hidden = !exercises;
@@ -144,6 +145,7 @@ export function mountHiit(root, current, commit) {
 
   function render(reset = false) {
     if (reset) {
+      wods.resetTimer();
       search.value = '';
       mode = 'exercises';
       scrolled.clear();

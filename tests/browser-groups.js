@@ -11,7 +11,7 @@ const local = Object.freeze({
   cable: ['inboxBrowserFlow', 'actionImageFlow', 'cableFlow'],
   workoutUI: ['catalogHistoryFlow', 'workoutMiniFlow', 'workoutMovementLabelFlow', 'overlayFlow', 'workoutOrphanFlow'],
   workoutData: ['planTrainingFlow', 'listEditAlignment', 'dayOrderFlow', 'workoutFlow'],
-  cardio: ['planFlow', 'venuePlanFlow', 'venueFromIdeaFlow', 'horizontalFitFlow', 'cardioFlow'],
+  cardio: ['planFlow', 'venuePlanFlow', 'venueFromIdeaFlow', 'horizontalFitFlow', 'cardioFlow','hiitTimerFlow'],
 });
 const gyms = ['gymSetup', 'gymInventory'];
 const workout = ['workoutUI', 'workoutData'];
@@ -48,7 +48,7 @@ const chromium = {
   ],
   cardio: [
     [...local.cable, 'gymOnlyShortcut', 'gymOnlyStorageEdit', 'gymTabFlow', 'venueFromIdeaFlow'],
-    ['planFlow', 'venuePlanFlow', 'horizontalFitFlow', 'cardioFlow'],
+    ['planFlow', 'venuePlanFlow', 'horizontalFitFlow', 'cardioFlow','hiitTimerFlow'],
   ],
 };
 const webkit = {
@@ -60,7 +60,7 @@ const webkit = {
   workout: [['workoutFlow', 'gymOnlyShortcut', 'gymOnlyStorageEdit', 'gymTabFlow',
     'createFlow390', 'equipmentUsesFlow', 'equipmentPhotosFlow']],
   history: [[...local.workoutUI, 'dayOrderFlow', 'venueFromIdeaFlow']],
-  cardio: [['planFlow', 'venuePlanFlow', 'horizontalFitFlow', 'cardioFlow']],
+  cardio: [['planFlow', 'venuePlanFlow', 'horizontalFitFlow', 'cardioFlow','hiitTimerFlow']],
 };
 
 export function lanesForBatch(engine, batch) {

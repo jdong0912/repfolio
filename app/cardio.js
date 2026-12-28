@@ -4,6 +4,7 @@ import { gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { validWorkoutDate } from './workout-model.js';
 import { cardioIcons } from './cardio-icons.js';
+import { hiitSessionMeta } from './hiit-timer-model.js';
 import { cardioTypes, cardioHistory, createCardio, cardioMetrics, parseCardioMetric,
   cardioDerived, formatCardioTime } from './cardio-model.js';
 
@@ -99,7 +100,8 @@ export function mountCardio(root, { current, write, returnCalendar }) {
       const list = el('div', 'cardio-list');
       if (!records.length) list.append(hint('还没有这项运动的历史。'));
       for (const r of records) {
-        const summary = [formatCardioTime(r.duration_s)];
+        const timed = hiitSessionMeta(r);
+        const summary = [formatCardioTime(r.duration_s), ...(timed ? [timed.wod_name] : [])];
         const derived = cardioDerived(r);
         for (const key of cardioTypes[r.type].fields) {
           if (key === 'avg_hr_bpm' || !Object.hasOwn(r, key)) continue;
@@ -126,6 +128,10 @@ export function mountCardio(root, { current, write, returnCalendar }) {
       if (!fresh) return page('有氧记录', backLabel, hint('这条记录已删除。'));
       const r = fresh;
       const items = [['时长', formatCardioTime(r.duration_s)]];
+      const timed = hiitSessionMeta(r);
+      if (timed) items.push(['WOD', timed.wod_name], ['完整循环', timed.completed_cycles + ' 次'],
+        ['完整动作', timed.completed_actions + ' 个'],
+        ['计时结束方式', timed.ended === 'complete' ? '按计划完成' : timed.ended === 'limit' ? '达到计时上限' : '手动结束']);
       for (const key of cardioTypes[r.type].fields) {
         if (Object.hasOwn(r, key)) items.push([cardioMetrics[key].label, metricValue(key, r[key])]);
       }
