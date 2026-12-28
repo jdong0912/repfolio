@@ -166,16 +166,6 @@ dialog.hiit-timer:modal {
 .timer-result-counts dt { color:#50637c;font-size:.82rem; }
 .timer-result-counts dd { font-size:1.65rem;font-weight:650;margin:0; }
 .timer-result-fields { flex:none;margin-top:12px; }
-.timer-heart-rate { margin:10px 0 0;padding:0;border:0;min-width:0; }
-.timer-heart-rate legend { font-weight:650;font-size:.9rem;padding:0 0 5px; }
-.timer-metric-row { display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:49px;padding:3px 11px;background:#f2f5f8;border-bottom:1px solid #e2e8f1; }
-.timer-metric-row:first-of-type { border-radius:14px 14px 0 0; }
-.timer-metric-row:last-child { border-radius:0 0 14px 14px;border-bottom:0; }
-.timer-metric-row > :is(span,label) { font-size:.97rem;font-weight:570; }
-.timer-metric-inputs { display:flex;align-items:center;gap:7px; }
-.timer-metric-unit { display:flex;align-items:center;gap:4px;color:#50637b;font-size:.85rem; }
-.timer-metric-unit input { width:55px;min-width:0;height:44px;border-radius:9px;border:1px solid #e1e7ef;background:white;color:#172943;box-sizing:border-box;padding:4px 5px;text-align:center;font-size:1rem;font-variant-numeric:tabular-nums; }
-.timer-metric-row:first-of-type input { width:78px; }
 .timer-result-actions { flex:none;display:grid;gap:10px;padding-block:14px 0; }
 .timer-result-actions .timer-secondary { background:transparent;min-height:44px; }
 .timer-result-actions .timer-primary:disabled { opacity:.5; }

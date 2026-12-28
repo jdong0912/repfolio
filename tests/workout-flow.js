@@ -53,7 +53,7 @@ export async function workoutFlow({
     await saved(p);
     await click(p, '训练');
     await click(p, '新建训练');
-    await click(p, '力量训练');
+    await click(p, '自由力量训练');
     await editor(p).waitFor();
     await ready(p);
     assert.equal(await editor(p).locator('.workout-time').textContent(), '00:00');
@@ -285,7 +285,7 @@ export async function workoutFlow({
 
     // A second workout uses precisely the same variation and reads only checked historical sets.
     await click(p, '新建训练');
-    await click(p, '力量训练');
+    await click(p, '自由力量训练');
     await editor(p).waitFor();
     await click(p, '添加动作');
     await field(p, '搜索品牌、器械或动作').fill('对握');

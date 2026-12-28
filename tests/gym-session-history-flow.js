@@ -83,7 +83,7 @@ export async function gymSessionHistoryFlow({browser, options, open, openBackup,
     await btn('返回').tap(); await btn('训练历史 · 1').waitFor(); await btn('关闭').tap();
     await p.locator('#open-records').tap(); await p.locator('.workout-calendar').waitFor();
     // Native navigation never permits leaving an unsaved cardio form for gyms.
-    await btn('新建训练').tap(); await btn('有氧').tap(); await btn('划船').tap();
+    await btn('新建训练').tap(); await btn('手动记录有氧').tap(); await btn('划船').tap();
     await p.locator('.cardio-form [name=minutes]').fill('17');
     assert.equal(await p.locator('#open-gyms').isVisible(),false);
     assert.equal(await p.locator('.cardio-form [name=minutes]').inputValue(),'17');

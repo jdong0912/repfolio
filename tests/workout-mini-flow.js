@@ -217,7 +217,7 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
       assert.equal(await catalogRevision(p),committed,'browse, ticking and resume do not write workouts');
       await back.tap();
       await btn(p,'新建训练').tap();
-      await btn(p,'力量训练').waitFor();
+      await btn(p,'自由力量训练').waitFor();
       await mini.waitFor({state:'hidden'});
       await p.keyboard.press('Escape');
       await resume(name).waitFor();
@@ -230,7 +230,7 @@ export async function workoutMiniFlow({browser,options,open,openBackup,exportBac
         // A typed, unsaved cardio draft must not be interrupted or committed
         // simply because a strength timer remains active.
         await btn(p,'新建训练').tap();
-        await btn(p,'有氧').tap();
+        await btn(p,'手动记录有氧').tap();
         await btn(p,'跑步').tap();
         const seconds = p.locator('.cardio-form [name="seconds"]');
         await seconds.fill('35');

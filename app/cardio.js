@@ -4,9 +4,10 @@ import { gymTitle } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { validWorkoutDate } from './workout-model.js';
 import { cardioIcons } from './cardio-icons.js';
+import {hiitHeartRateFields} from './hiit-heart-rate.js';
 import { hiitSessionMeta } from './hiit-timer-model.js';
 import { cardioTypes, cardioHistory, createCardio, cardioMetrics, parseCardioMetric,
-  cardioDerived, formatCardioTime, cardioZoneFields, parseCardioZoneDuration, formatCardioZoneDuration } from './cardio-model.js';
+  cardioDerived, formatCardioTime, cardioZoneFields, formatCardioZoneDuration } from './cardio-model.js';
 
 export function cardioGlyph(type) {
   // Only fixed module assets can reach the parser; record data always uses text nodes.
@@ -181,7 +182,8 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     const seconds = control('seconds', editing && record.duration_s % 60 ? record.duration_s % 60 : '',
       { inputMode: 'numeric', maxLength: 2 });
     const date = control('date', record.date, { type: 'date', required: true });
-    const brand = control('brand', record.brand, { maxLength: 80 });
+    const heartRate=record.type==='hiit'?hiitHeartRateFields(record):null;
+    const brand = heartRate?null:control('brand', record.brand, { maxLength: 80 });
     const gym = el('select');
     gym.name = 'gym';
     const gyms = gymDisplayOrder(current().data);
@@ -190,7 +192,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     for (const g of gyms) option(g.id, gymTitle(g));
     if (record.gym_id && !gyms.some((g) => g.id === record.gym_id)) option(record.gym_id, record.gym_name);
     gym.value = record.gym_id ?? '';
-    const metrics = cardioTypes[record.type].fields.filter(key => !cardioZoneFields.includes(key)).map((key) => [
+    const metrics = (heartRate?[]:cardioTypes[record.type].fields).map((key) => [
       key, control(key, record[key], { inputMode: cardioMetrics[key].decimals ? 'decimal' : 'numeric' }),
     ]);
     const entry = (name, input) => field(name, input);
@@ -206,37 +208,12 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     });
     const duration = el('fieldset', 'cardio-duration', legend,
       el('div', 'cardio-duration-inputs', entry('分钟', minutes), entry('秒', seconds)));
-    const zones = cardioTypes[record.type].fields.filter(key => cardioZoneFields.includes(key)).map(key => {
-      const value = record[key];
-      const label = cardioMetrics[key].label;
-      const legend = el('legend', '', label + '（可选）');
-      legend.id = 'cardio-zone-' + key + '-' + record.id;
-      const minute = control(key + '_minutes', value === undefined ? '' : Math.floor(value / 60),
-        { inputMode: 'numeric', maxLength: 4 });
-      const second = control(key + '_seconds', value === undefined || value % 60 === 0 ? '' : value % 60,
-        { inputMode: 'numeric', maxLength: 2 });
-      for (const [node, unit] of [[minute, '分钟'], [second, '秒']]) {
-        node.setAttribute('aria-label', label + ' ' + unit);
-        node.setAttribute('aria-describedby', legend.id);
-        // New typing clears the previous paired error, but validation runs
-        // only at explicit submission, not every keystroke.
-        node.addEventListener('input', () => {
-          for (const item of [minute, second]) {
-            item.setCustomValidity('');
-            item.removeAttribute('aria-invalid');
-          }
-        });
-      }
-      const view = el('fieldset', 'cardio-duration', legend,
-        el('div', 'cardio-duration-inputs', entry('分钟', minute), entry('秒', second)));
-      return { key, minute, second, view };
-    });
     const save = el('button', 'primary cardio-submit', '保存');
     save.type = 'submit';
     form.append(duration, ...metrics.map(([key, input]) => {
       const m = cardioMetrics[key];
       return entry(m.label + (m.unit ? '（' + m.unit + '）' : ''), input);
-    }), ...zones.map(zone => zone.view), entry('设备品牌（可选）', brand), entry('日期', date),
+    }), ...(heartRate?[heartRate.control]:[]), ...(brand?[entry('设备品牌（可选）',brand)]:[]), entry('日期', date),
     ...(gyms.length || record.gym_id ? [entry('健身房（可选）', gym)] : []), error, save);
     form.addEventListener('input', (ev) => {
       ev.target.setCustomValidity?.('');
@@ -267,19 +244,14 @@ export function mountCardio(root, { current, write, returnCalendar }) {
           else update[key] = value;
         } catch (err) { invalid(input, err.message); return; }
       }
-      for (const { key, minute, second } of zones) {
-        try {
-          const value = parseCardioZoneDuration(minute.value, second.value, key);
-          if (value === undefined) delete update[key];
-          else update[key] = value;
-        } catch (err) {
-          const input = err.part === 'seconds' ? second : minute;
-          input.setAttribute('aria-invalid', 'true');
-          invalid(input, err.message);
-          return;
-        }
-      }
-      if (brand.value.trim()) update.brand = brand.value.trim();
+      if (heartRate) {
+        const values=heartRate.read();
+        if (!values) return;
+        for (const key of ['avg_hr_bpm',...cardioZoneFields]) delete update[key];
+        Object.assign(update,values);
+        // Legacy HIIT device brands remain in historical records, but aren't
+        // solicited or cleared by the unified heart-rate form.
+      } else if (brand.value.trim()) update.brand=brand.value.trim();
       else delete update.brand;
       if (gym.value) {
         update.gym_id = gym.value;

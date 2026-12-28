@@ -29,7 +29,7 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
     await openBackup(page);await pick(page,zip);await tap('确认导入',panel());await saved(page);
     const base=await read();
     const unchanged=async()=>assert.deepEqual(await read(),base,'canceled/blocked launch must not write');
-    async function startPicker(){if(!await btn('新建训练').isVisible())await page.locator('#open-records').tap();await tap('新建训练');await tap('基于方案');await preview().waitFor();}
+    async function startPicker(){if(!await btn('新建训练').isVisible())await page.locator('#open-records').tap();await tap('新建训练');await tap('按方案训练');await preview().waitFor();}
     const pickPlan=id=>preview().locator('[data-plan-id="'+id+'"]').tap();
     const choice=(row,id)=>preview().locator('.plan-training-item').nth(row).locator('input[value="'+id+'"]');
     const explicit=()=>choice(1,seed.data.training_plans[0].items[1].candidates[1].id);
@@ -221,7 +221,7 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
       await peer.bringToFront();
       await peer.locator('#open-records').tap();
       await peer.getByRole('button',{name:'新建训练',exact:true}).tap();
-      await peer.getByRole('button',{name:'基于方案',exact:true}).tap();
+      await peer.getByRole('button',{name:'按方案训练',exact:true}).tap();
       const pp=peer.locator('dialog.plan-training-picker[open]');
       await pp.locator('[data-plan-id=any]').tap();
       await page.bringToFront();

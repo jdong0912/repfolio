@@ -546,9 +546,9 @@ export async function workoutCalendarFlow({
       assert.equal(geometry.overflow, 'ellipsis');
 
       await btn(p, '新建训练').tap();
-      await btn(p, '力量训练').waitFor();
+      await btn(p, '自由力量训练').waitFor();
       await p.getByRole('heading', { name: '训练', exact: true }).tap();
-      await btn(p, '力量训练').waitFor({ state: 'hidden' });
+      await btn(p, '自由力量训练').waitFor({ state: 'hidden' });
       const unchanged = await exportBackup(p);
       assert.equal(unchanged.snapshot.data.workouts.length, snapshot.data.workouts.length);
       await btn(p, '训练').tap();
@@ -660,7 +660,7 @@ export async function workoutCalendarFlow({
       assert.equal(await p.getByText('这天没有训练记录。', { exact: true }).isVisible(), true);
 
       await btn(p, '新建训练').tap();
-      await btn(p, '力量训练').tap();
+      await btn(p, '自由力量训练').tap();
       await p.locator('#records-view.workout-open').waitFor();
       await btn(p, '返回训练记录').tap();
       assert.equal(await selected(p).getAttribute('data-date'), '2028-02-03');

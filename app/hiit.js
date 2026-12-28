@@ -8,7 +8,7 @@ import { hiitExercises, filteredExercises, saveExercise, deleteExercise, exercis
 import { mountWods } from './wod.js';
 import { allWods } from './wod-model.js';
 
-export function mountHiit(root, current, commit) {
+export function mountHiit(root, current, commit, {onSaved=()=>{}}={}) {
   const content = document.getElementById('content');
   const add = primaryCreate('添加 HIIT 动作', () => editExercise());
   add.id = 'hiit-add';
@@ -58,7 +58,7 @@ export function mountHiit(root, current, commit) {
   });
   header.append(sections, toolbar);
   root.append(rows);
-  const wods = mountWods(root, current, commit);
+  const wods = mountWods(root, current, commit, {onSaved});
   if (wods.hasPendingTimer) mode = 'wod';
   function displayMode() {
     const exercises = mode === 'exercises';
@@ -200,5 +200,5 @@ export function mountHiit(root, current, commit) {
   }
   bindCatalogSearch(search, erase, changed);
   render();
-  return { render };
+  return { render, openWodPicker:wods.openPicker, showWods:()=>switchMode('wod') };
 }

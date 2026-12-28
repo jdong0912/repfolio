@@ -94,7 +94,7 @@ export async function horizontalFitFlow({ browser, options, open, openBackup, pi
       await p.clock.setFixedTime(stamp);
       await click(p, '训练');
       await click(p, '新建训练');
-      await click(p, '有氧');
+      await click(p, '手动记录有氧');
       await click(p, '爬楼机');
       const fields = '.field, .field input, .field select, .cardio-submit';
       await fit(p, width + ' stair form without gyms', '.cardio-form', fields);
@@ -106,7 +106,7 @@ export async function horizontalFitFlow({ browser, options, open, openBackup, pi
       await saved(p);
       await click(p, '训练');
       await click(p, '新建训练');
-      await click(p, '有氧');
+      await click(p, '手动记录有氧');
       await fit(p, width + ' creation type list', '.cardio-page', '.cardio-row, .cardio-row-label, .arrow');
 
       for (const [, type] of types) {
@@ -157,7 +157,7 @@ export async function horizontalFitFlow({ browser, options, open, openBackup, pi
       }
       await click(p, '‹ 训练');
       await click(p, '新建训练');
-      await click(p, '力量训练');
+      await click(p, '自由力量训练');
       await click(p, '编辑日期与健身房');
       const strengthGym = p.locator('dialog[open] [name=workout-gym]');
       await strengthGym.selectOption('g');

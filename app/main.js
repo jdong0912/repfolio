@@ -209,6 +209,7 @@ function views(onChange) {
     showLibrary: () => show('library'),
     showRecords: () => show('records'),
     showGyms: () => show('gyms'),
+    showHiit: () => show('hiit'),
     resetScroll: () => {
       scroll.clear();
       content.scrollTop = 0;
@@ -287,9 +288,10 @@ async function start() {
 
   const workouts = mountWorkouts(document.getElementById('records-view'), {
     current, commit: commitWorkout, showRecords: view.showRecords, showSettings: view.showSettings, refreshCatalog: () => list.refresh(),
+    openWodPicker: () => hiit.openWodPicker(() => { view.showHiit(); hiit.showWods(); }),
   });
 
-  const hiit = mountHiit(document.getElementById('hiit-view'), current, commit);
+  const hiit = mountHiit(document.getElementById('hiit-view'), current, commit, {onSaved: date => workouts.acceptSavedHiit(date)});
   const plans = mountPlans(document.getElementById('plans-view'), current, commitLinks, plan=>workouts.openPlanWorkout(plan));
 
   inbox = mountInbox({ current, commit: (mutate) => commit(mutate, false, true) });

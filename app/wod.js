@@ -83,7 +83,7 @@ function lengthSummary(s) {
   const cycle = duration(s.cycle_s);
   return cycle + (s.total_s == null ? '' : ' · 全程 ' + duration(s.total_s));
 }
-export function mountWods(root, current, commit) {
+export function mountWods(root, current, commit, {onSaved=()=>{}}={}) {
   const list = el('section', 'wod-library');
   list.id = 'hiit-wod-rows';
   list.setAttribute('aria-label','WOD');
@@ -97,7 +97,35 @@ export function mountWods(root, current, commit) {
     button('返回计时',()=>timer.open(),'accent'));
   root.append(resume,list);
   let visible = false;
-  const timer = mountHiitTimer({current,commit,createAudio:createHiitTimerAudio,onChange:renderPending});
+  const timer = mountHiitTimer({current,commit,createAudio:createHiitTimerAudio,onChange:renderPending,onSaved});
+  function openPicker(openManagement) {
+    if (document.querySelector('dialog[open]')) return;
+    const panel = sheet('选择 WOD','取消','picker');
+    panel.dialog.classList.add('workout-picker','wod-launch-picker');
+    const rows = el('div','workout-picker-list');
+    const pending = timer.pending;
+    if (pending) {
+      rows.append(el('div','wod-timer-resume',
+        el('div','',el('strong','',pending.wod.name),meta(pending.run.status === 'finished' ? '有待保存的计时' : '有未完成的计时')),
+        button('返回计时',()=>{panel.dialog.close();timer.open();},'accent')));
+    } else {
+      const records = allWods(current().data);
+      for (const record of records) {
+        const s = summarizeWod(record);
+        const row = button(el('span','wod-launch-copy',
+          el('strong','',record.name),
+          meta('每次循环 ' + record.stages.length + ' 个 Stage · ' + s.segment_count + ' 个动作 · ' + duration(s.cycle_s)),
+          meta(cycleCountLabel(record.cycles) + (s.total_s==null?'':' · 全程 '+duration(s.total_s)))),
+          ()=>{panel.dialog.close();timer.open(record);},'wod-launch-row');
+        row.dataset.wodLaunch=record.id;
+        row.append(arrow()); rows.append(row);
+      }
+      if (!records.length) rows.append(el('section','wod-empty',
+        el('h2','','还没有 WOD'),
+        button('前往 WOD',()=>{panel.dialog.close();openManagement();},'accent')));
+    }
+    panel.body.append(rows);
+  }
   function renderPending() {
     const pending = timer.pending;
     resume.hidden = !visible || !pending;
@@ -180,7 +208,7 @@ export function mountWods(root, current, commit) {
       list.append(tile);
     }
   }
-  return { show, render, resetTimer:timer.reset, get hasPendingTimer(){return Boolean(timer.pending);} };
+  return { show, render, openPicker, resetTimer:timer.reset, get hasPendingTimer(){return Boolean(timer.pending);} };
 }
 
 function editWod({ w, title, current, save }) {

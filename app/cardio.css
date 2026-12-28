@@ -162,3 +162,22 @@
 }
 .cardio-history-metrics > span:first-child { color: #296563; font-weight: 650; }
 .cardio-history-metrics > span + span::before { content: "·"; padding-right: .4rem; color: #8594a8; }
+
+.hiit-heart-rate { margin:10px 0 0;padding:0;border:0;min-width:0; }
+.hiit-heart-rate legend { font-weight:650;font-size:.9rem;padding:0 0 5px; }
+.hiit-metric-row { display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:49px;padding:3px 11px;background:#f2f5f8;border-bottom:1px solid #e2e8f1; }
+.hiit-metric-row:first-of-type { border-radius:14px 14px 0 0; }
+.hiit-metric-row:last-child { border-radius:0 0 14px 14px;border-bottom:0; }
+.hiit-metric-row > :is(span,label) { font-size:.97rem;font-weight:570; }
+.hiit-metric-inputs { display:flex;align-items:center;gap:7px; }
+.hiit-metric-unit { display:flex;align-items:center;gap:4px;color:#50637b;font-size:.85rem; }
+.hiit-metric-unit input { width:55px;min-width:0;height:44px;border-radius:9px;border:1px solid #e1e7ef;background:white;color:#172943;box-sizing:border-box;padding:4px 5px;text-align:center;font-size:1rem;font-variant-numeric:tabular-nums; }
+.hiit-metric-row:first-of-type input { width:78px; }
+
+.cardio-form .hiit-heart-rate { margin:0; }
+.hiit-metric-inputs { flex:none; }
+@media(max-width:365px) {
+  .hiit-metric-unit input { width:45px; }
+  .hiit-metric-row { gap:4px;padding-inline:8px; }
+  .hiit-metric-inputs { gap:5px; }
+}

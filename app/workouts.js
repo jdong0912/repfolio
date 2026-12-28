@@ -35,6 +35,7 @@ const icons = {
   more: 'M4 12h.1m7.9 0h.1m7.9 0h.1',
   grip: 'M9 5h.1m5.9 0h.1M9 12h.1m5.9 0h.1M9 19h.1m5.9 0h.1',
   plan: 'M5 4h14v16H5zm3 4h8m-8 4h8m-8 4h5',
+  wod: 'M6.8 5.7h9.7a3.7 3.7 0 0 1 0 7.4h-9a2.7 2.7 0 0 0 0 5.4H17M3 3.5h4v4H3zM17 16.5h4v4h-4z',
   strength: 'M3 8v8m4-10v12m10-12v12m4-10v8M7 12h10',
 };
 function icon(name) {
@@ -104,7 +105,7 @@ const movementDescription = entry => {
 
 // A type is a creation command, not a draft or a stored field. Only a chosen
 // command may enter the existing write queue.
-function workoutTypePicker(choose, createCardio, startPlan) {
+function workoutTypePicker(choose, createCardio, startPlan, startWod) {
   const trigger = primaryCreate('新建训练', null, 'workout-create');
   trigger.setAttribute('aria-expanded', 'false');
   const panel = el('div', 'workout-type-menu');
@@ -136,9 +137,10 @@ function workoutTypePicker(choose, createCardio, startPlan) {
     if (keyboard) panel.querySelector('button')?.focus({ preventScroll: true });
   }
   for (const type of [
-    { name: '力量训练', glyph: 'strength', choose: () => choose(createWorkout) },
-    { name: '有氧', glyph: 'time', choose: createCardio },
-    { name: '基于方案', glyph: 'plan', choose: startPlan },
+    { name: '自由力量训练', glyph: 'strength', choose: () => choose(createWorkout) },
+    { name: '按方案训练', glyph: 'plan', choose: startPlan },
+    { name: '手动记录有氧', glyph: 'time', choose: createCardio },
+    { name: '按 WOD 训练', glyph: 'wod', choose: startWod },
   ]) {
     const option = button(el('span', '', icon(type.glyph), type.name), () => {
       if (!isOpen() || trigger.disabled) return;
@@ -305,7 +307,7 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
   panel.dialog.addEventListener('close', catalog.release, { once: true });
 }
 
-export function mountWorkouts(root, { current, commit, showRecords, showSettings, refreshCatalog }) {
+export function mountWorkouts(root, { current, commit, showRecords, showSettings, refreshCatalog, openWodPicker }) {
   const urls = photoURLs();
   let opened = null, tick = null, reordering = false;
   let returnToGym = null, gymBack = null;
@@ -1068,7 +1070,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       opened = null;
       root.classList.remove('workout-open');
       title = el('h1', '', '训练');
-      const typePicker = workoutTypePicker(create, () => enterCardio(cardio.create), () => openPlanWorkout());
+      const typePicker = workoutTypePicker(create, () => enterCardio(cardio.create), () => openPlanWorkout(), () => { if (canLaunchPlan() && !root.hidden) openWodPicker(); });
       menuButton = typePicker.trigger;
       disposeTypeMenu = typePicker.dispose;
       const today = localWorkoutDate();
@@ -1172,6 +1174,12 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   return {
     openFromGym,
     openPlanWorkout,
+    acceptSavedHiit(date) {
+      if (root.hidden || opened || cardio.active()) return;
+      const changed = selectedDate !== date;
+      selectedDate = date;
+      render({top:changed,focus:true});
+    },
     refresh: () => { if (!root.hidden) render(); },
     transition: () => {
       if (!root.hidden) render();

@@ -238,7 +238,7 @@ export async function actionImageFlow({ browser, options, open, openBackup, expo
 
         // A restored standalone illustration reaches a real workout picker
         // and the recorded entry; new snapshots keep the selected historic key.
-        await tap(restored,'训练');await tap(restored,'新建训练');await tap(restored,'力量训练');
+        await tap(restored,'训练');await tap(restored,'新建训练');await tap(restored,'自由力量训练');
         await tap(restored,'添加动作');
         await input(panel(restored),'搜索品牌、器械或动作').fill('测试哑铃卧推');
         const pickRow=panel(restored).locator('[data-action-ids="'+illustrated.id+'"]');
