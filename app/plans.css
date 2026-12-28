@@ -62,7 +62,7 @@
 }
 .plan-overview-actions { display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin:3px 4px 0 10px; }
 .plan-name { min-height:44px;gap:8px; }
-.plan-name h2,.plan-day-intro h1 { font-size:1.98rem;line-height:1.18;font-weight:740;letter-spacing:-.035em;color:#1b273b; }
+.plan-name h2,.plan-day-intro h1 { font-size:1.80rem;line-height:1.18;font-weight:740;letter-spacing:-.035em;color:#1b273b; }
 .plan-meta { margin:3px 0 0;font-size:.86rem;line-height:1.5;color:#536075;font-variant-numeric:tabular-nums; }
 .plan-back { display:block;min-width:44px;max-width:100%;text-align:left;color:var(--blue);font-size:.96rem;min-height:44px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden; }
 .plan-header:has(.plan-back) { padding-bottom:1px; }
@@ -110,7 +110,7 @@
 .plan-row-content > small { color:var(--gray);font-size:.83rem;line-height:1.4;font-weight:480;max-width:9em;text-align:right; }
 .plan-day-row { counter-increment:plan-day;position:relative;min-height:63px;padding:9px 21px 9px 10px;border:0; }
 .plan-day-row + .plan-day-row::before { content:'';position:absolute;inset:0 20px auto 61px;height:1px;background:#e9edf2; }
-.plan-day-row .plan-day-name { grid-template-columns:auto minmax(0,1fr);gap:13px;font-size:1.06rem;letter-spacing:-.01em; }
+.plan-day-row .plan-day-name { grid-template-columns:auto minmax(0,1fr);gap:13px;font-size:.97rem;letter-spacing:-.01em; }
 .plan-day-row .plan-day-mark {
   display:grid;place-items:center;inline-size:auto;min-inline-size:38px;block-size:38px;
   border-radius:12px;background-image:linear-gradient(145deg,#ffffffbc,#ffffff60);
@@ -118,11 +118,11 @@
 }
 .plan-day-row .plan-day-mark::before {
   content:counter(plan-day,decimal-leading-zero);padding-inline:4px;
-  color:#2d3c53;font-size:.95rem;font-weight:670;letter-spacing:-.025em;
+  color:#2d3c53;font-size:.87rem;font-weight:670;letter-spacing:-.025em;
 }
 .plan-day-row .plan-row-stats { color:#5d6a7e;font-size:.82rem;font-weight:510;max-width:none; }
 .plan-row-stats span { display:block;white-space:nowrap; }
-.plan-row-stats b { font-size:1.04rem;font-weight:640;letter-spacing:-.02em;color:#344159; }
+.plan-row-stats b { font-size:.95rem;font-weight:640;letter-spacing:-.02em;color:#344159; }
 .plan-row-stats span + span b { font-size:inherit; }
 .plan-chevron { display:grid;place-items:center;height:12px;line-height:0;font-size:0; }
 .plan-chevron::before {
