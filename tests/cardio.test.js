@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { zipSync, unzipSync } from 'fflate';
-import { cardioTypes, createCardio, cardioDerived, cardioHistory, parseCardioMetric } from '../app/cardio-model.js';
+import Ajv from 'ajv';
+import { cardioTypes, createCardio, cardioDerived, cardioHistory, parseCardioMetric,
+  cardioZoneFields, parseCardioZoneDuration, formatCardioZoneDuration, maxDuration } from '../app/cardio-model.js';
+import { schema } from '../app/schema.js';
 import { canImport, empty, validate, version } from '../app/model.js';
 import { createWorkout } from '../app/workout-model.js';
 import { pack, unpack } from '../app/archive.js';
@@ -14,7 +17,7 @@ test('nine stable cardio per-type shapes, seconds required, optional metrics omi
     run: ['distance_km', 'slope_pct'], row: ['distance_km'], hike: ['distance_km', 'elevation_m'],
     ride: ['distance_km', 'power_w'], hiit: [], hyrox: [], kickboxing: [],
   })) {
-    assert.deepEqual(cardioTypes[type].fields, [...fields, 'avg_hr_bpm']);
+    assert.deepEqual(cardioTypes[type].fields, [...fields, 'avg_hr_bpm', ...(type === 'hiit' ? cardioZoneFields : [])]);
     const r = createCardio(type);
     const data = { ...empty(), cardio: [r] };
     assert.throws(() => validate(data, media));
@@ -37,6 +40,41 @@ test('nine stable cardio per-type shapes, seconds required, optional metrics omi
     assert.throws(() => parseCardioMetric(invalid, 'distance_km'));
   }
   assert.throws(() => parseCardioMetric('99.5', 'floors'));
+});
+
+test('HIIT-only zone duration inputs distinguish omitted and zero, validate exact seconds, and do not impose a sum limit', () => {
+  assert.deepEqual(cardioZoneFields, ['zone5_s', 'zone4_s', 'zone3_s']);
+  for (const key of cardioZoneFields) {
+    assert.equal(parseCardioZoneDuration('', '  ', key), undefined);
+    assert.equal(parseCardioZoneDuration('0', '', key), 0);
+    assert.equal(parseCardioZoneDuration('', '0', key), 0);
+    assert.equal(parseCardioZoneDuration('1', '08', key), 68);
+    assert.equal(parseCardioZoneDuration('', '45', key), 45);
+    assert.equal(parseCardioZoneDuration('9999', '59', key), maxDuration);
+    for (const values of [['-1','0'], ['1.5',''], ['1e2','0'], ['10000',''], ['0','60'], ['0','-1'], ['','1.5']]) {
+      assert.throws(() => parseCardioZoneDuration(...values, key), /Zone [345] 时长/);
+    }
+  }
+  assert.equal(formatCardioZoneDuration(0), '0:00');
+  assert.equal(formatCardioZoneDuration(68), '1:08');
+  assert.throws(() => parseCardioZoneDuration('1','0','avg_hr_bpm'), /心率区间无效/);
+  const conforms = new Ajv().compile(schema);
+  const session = {...createCardio('hiit'), duration_s:1, avg_hr_bpm:145, zone5_s:0, zone4_s:200, zone3_s:1};
+  const snapshot = r => ({...empty(),cardio:[r]});
+  validate(snapshot(session),new Map());
+  assert(conforms(snapshot(session)));
+  for (const key of cardioZoneFields) {
+    for (const bad of [-1,1.25,null,'1',maxDuration+1]) {
+      const r={...session,[key]:bad};
+      assert.throws(()=>validate(snapshot(r),new Map()),/有氧指标无效/);
+      assert(!conforms(snapshot(r)));
+    }
+  }
+  for (const type of Object.keys(cardioTypes).filter(t=>t!=='hiit')) {
+    const r={...createCardio(type), duration_s:1, zone5_s:0};
+    assert.throws(()=>validate(snapshot(r),new Map()),/有氧指标无效/);
+    assert(!conforms(snapshot(r)));
+  }
 });
 
 test('derived metrics use exact stored distance and handle missing or zero distance', () => {
@@ -80,6 +118,7 @@ test('mixed ZIP round trip preserves machine readings and unknown archive fields
   const records = Object.keys(cardioTypes).map((type) => ({ ...createCardio(type), duration_s: 1540 }));
   Object.assign(records[1], { speed_level: 7.5, floors: 0, steps: 1366, brand: 'Example', ext: { vendor: 42 } });
   records[3].distance_km = .501;
+  Object.assign(records.find(record=>record.type==='hiit'), {zone5_s:0,zone4_s:170});
   const data = { ...empty(), workouts: [createWorkout()], cardio: records };
   const media = new Map();
   const zip = await pack({ data, media });

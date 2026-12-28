@@ -73,23 +73,22 @@ dialog.hiit-timer:modal {
   --timer-accent:#287875;--timer-rail:#e0ebeb;
 }
 .hiit-timer[data-timer-state=paused] .timer-face { --timer-accent:#79899b;--timer-rail:#e4e9ef; }
-.timer-phase { position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-height:35px;white-space:nowrap; }
-.timer-phase-label { display:flex;align-items:center;gap:6px;font-size:1.5rem;font-weight:760;letter-spacing:.035em;color:var(--timer-accent); }
-.timer-phase-label::before { content:'';display:block;width:9px;height:9px;border-radius:50%;background:currentColor; }
-.timer-phase-detail { color:var(--timer-dim);font-size:1.12rem;font-weight:600; }
+.timer-phase { position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-height:43px;white-space:nowrap; }
+.timer-phase-label { font-size:1.8rem;font-weight:760;letter-spacing:-.025em;color:var(--timer-accent); }
+.hiit-timer[data-timer-state=running]:is([data-timer-phase=work],[data-timer-phase=rest]) .timer-phase-label { font-size:2.55rem;letter-spacing:.04em;line-height:1; }
+.timer-phase-detail { color:var(--timer-dim);font-size:1rem;font-weight:600; }
 .timer-digits {
   font-family:inherit;font-feature-settings:'tnum' 1;font-size:clamp(4.15rem,27.5vw,7.625rem);
   font-weight:700;line-height:1.04;letter-spacing:-.065em;text-align:center;
   white-space:nowrap;color:var(--timer-ink);padding:0 .04em .04em 0;
 }
 .timer-digits.timer-long-digits { font-size:clamp(3rem,18vw,5.2rem);letter-spacing:-.05em; }
-.timer-time-caption { text-align:center;font-size:.78rem;font-weight:560;color:var(--timer-dim);margin:3px 0 13px; }
-.timer-track { align-self:center;width:min(88%,348px);height:5px;border-radius:4px;overflow:hidden;background:var(--timer-rail);margin:0 0 18px; }
+.timer-track { align-self:center;width:min(88%,348px);height:5px;border-radius:4px;overflow:hidden;background:var(--timer-rail);margin:4px 0 17px; }
 .timer-track.is-indeterminate { visibility:hidden; }
 .timer-track > i { display:block;width:100%;height:100%;transform-origin:left center;background:var(--timer-accent);border-radius:4px; }
 .timer-exercise {
   flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  text-align:center;gap:6px;padding:17px 9px 11px;border-radius:23px;
+  text-align:center;gap:5px;padding:17px 12px 11px;border-radius:23px;
   background:linear-gradient(160deg,#f6f8fb,#edf2f7);box-shadow:inset 0 0 0 1px #dce4ec;
 }
 .hiit-timer:is([data-timer-phase=rest],[data-timer-phase=stage-rest],[data-timer-phase=cycle-rest],[data-timer-phase=manual-rest]) .timer-exercise {
@@ -101,30 +100,37 @@ dialog.hiit-timer:modal {
 .timer-exercise-name {
   min-width:0;max-width:100%;font-size:clamp(1.35rem,6.8vw,1.9rem);font-weight:710;
   line-height:1.18;letter-spacing:-.025em;overflow-wrap:anywhere;margin:0;
-  min-height:64px;display:grid;align-items:center;
+  flex:none;
 }
 .timer-artwork {
-  display:grid;place-items:center;width:min(100%,clamp(152px,27vh,254px));
-  aspect-ratio:1;min-height:0;margin-top:3px;border-radius:22px;
-  overflow:hidden;background:transparent;
+  /* The heading has its intrinsic height, and artwork uses the remaining
+     space. A size container keeps both image dimensions inside this region,
+     including tall drawings with almost no transparent margin. */
+  container-type:size;
+  display:flex;align-items:flex-start;justify-content:center;
+  flex:0 1 auto;width:100%;aspect-ratio:1 / var(--art-height,1);min-height:0;margin-top:4px;
 }
-.timer-artwork > img { display:block;width:100%;height:100%;object-fit:contain; }
-.timer-artwork.is-placeholder { align-content:center;gap:8px; }
+.timer-artwork > img {
+  display:block;flex:none;
+  width:min(100cqw,calc(100cqh / var(--art-height,1)));
+  aspect-ratio:1;height:auto;object-fit:contain;object-position:center top;
+  transform:translateY(calc(-100% * var(--art-top,0)));
+  pointer-events:none;
+}
+.timer-artwork.is-placeholder { align-items:center;flex-direction:column;gap:8px;aspect-ratio:2.8; }
 .timer-artwork.is-placeholder img { width:96px;height:96px;filter:grayscale(1);opacity:.55; }
-.timer-placeholder-copy { color:#607287;font-size:.83rem; }
+.timer-placeholder-copy { color:#607287;font-size:.93rem; }
 .timer-controls { flex:none;display:flex;flex-direction:column;gap:9px;padding-top:14px; }
 .timer-next {
   display:flex;align-items:center;min-height:68px;gap:10px;padding:8px 13px;border-radius:17px;
   background:#f4f7fa;box-shadow:inset 0 0 0 1px #dce4ed;
 }
-.timer-next-simple { min-height:68px;justify-content:center;text-align:center;background:transparent;box-shadow:none; }
 .timer-next-art { flex:none;width:52px;height:52px;border-radius:10px;overflow:hidden;background:white; }
 .timer-next-art img { display:block;width:100%;height:100%;object-fit:contain; }
 .timer-next-copy { flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere; }
 .timer-next-label { color:#65748a;font-weight:530;font-size:.77rem; }
 .timer-next-name { font-size:1rem;font-weight:650; }
 .timer-next-timing { flex:none;font-size:.79rem;font-weight:600;color:#50637b; }
-.timer-next-simple .timer-next-label { font-size:.9rem;color:#536782; }
 .timer-buttons { display:flex;gap:8px;align-items:stretch; }
 .timer-primary {
   flex:1;min-height:60px;border-radius:17px;font-size:1.2rem;font-weight:660;
@@ -134,8 +140,9 @@ dialog.hiit-timer:modal {
   flex:none;padding:8px 16px;min-height:54px;border-radius:16px;background:#edf2f7;
   color:#365474;font-size:.93rem;font-weight:640;
 }
-.timer-notice { color:#546981;font-size:.83rem;line-height:1.4;text-align:center;margin:0; }
-.timer-controls .timer-notice { min-height:2.8em;display:grid;align-content:center; }
+.timer-notice { color:#7a5018;background:#fff5e5;border:1px solid #ead5b6;border-radius:12px;font-size:.98rem;font-weight:620;line-height:1.4;text-align:center;margin:0;padding:9px 12px;white-space:pre-line; }
+.hiit-timer[data-timer-state=paused] .timer-notice { color:#405774;background:#f0f4f8;border-color:#dce4ee; }
+.timer-notice[hidden],.timer-next[hidden],.timer-phase-detail[hidden] { display:none; }
 /* Only phase changes are announced; the huge clock's digits remain a timer,
    not a live region that would speak on every tick. */
 .timer-live { position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;white-space:nowrap; }
@@ -145,7 +152,7 @@ dialog.hiit-timer:modal {
 .timer-sound-toggle[aria-pressed=false] { color:var(--secondary-ink); }
 .timer-volume-value { font-size:.86rem;color:var(--secondary-ink); }
 .timer-result {
-  flex:1;min-height:280px;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  flex:1;min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;
   text-align:center;padding:24px 14px;border-radius:26px;margin-top:8px;
   background:var(--silver);box-shadow:var(--silver-rim);
 }
@@ -153,12 +160,22 @@ dialog.hiit-timer:modal {
 .timer-result-title:focus { outline:none; }
 .timer-result-label { color:#50637c;font-size:.92rem; }
 .timer-result-time { font-size:clamp(3.8rem,17vw,5.8rem);letter-spacing:-.06em;line-height:1.08; }
-.timer-result-explanation { color:#586c84;font-size:.78rem;margin:8px 0 18px; }
+.timer-result-explanation { color:#586c84;font-size:.83rem;margin:8px 0 18px; }
 .timer-result-counts { display:flex;justify-content:center;gap:24px;width:100%;margin:0; }
 .timer-result-counts > div { display:grid;gap:4px;min-width:0; }
 .timer-result-counts dt { color:#50637c;font-size:.82rem; }
 .timer-result-counts dd { font-size:1.65rem;font-weight:650;margin:0; }
 .timer-result-fields { flex:none;margin-top:12px; }
+.timer-heart-rate { margin:10px 0 0;padding:0;border:0;min-width:0; }
+.timer-heart-rate legend { font-weight:650;font-size:.9rem;padding:0 0 5px; }
+.timer-metric-row { display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:49px;padding:3px 11px;background:#f2f5f8;border-bottom:1px solid #e2e8f1; }
+.timer-metric-row:first-of-type { border-radius:14px 14px 0 0; }
+.timer-metric-row:last-child { border-radius:0 0 14px 14px;border-bottom:0; }
+.timer-metric-row > :is(span,label) { font-size:.97rem;font-weight:570; }
+.timer-metric-inputs { display:flex;align-items:center;gap:7px; }
+.timer-metric-unit { display:flex;align-items:center;gap:4px;color:#50637b;font-size:.85rem; }
+.timer-metric-unit input { width:55px;min-width:0;height:44px;border-radius:9px;border:1px solid #e1e7ef;background:white;color:#172943;box-sizing:border-box;padding:4px 5px;text-align:center;font-size:1rem;font-variant-numeric:tabular-nums; }
+.timer-metric-row:first-of-type input { width:78px; }
 .timer-result-actions { flex:none;display:grid;gap:10px;padding-block:14px 0; }
 .timer-result-actions .timer-secondary { background:transparent;min-height:44px; }
 .timer-result-actions .timer-primary:disabled { opacity:.5; }
@@ -166,12 +183,13 @@ dialog.hiit-timer:modal {
   .hiit-timer > .body { min-height:auto; }
   .timer-face { flex:none;padding:12px 0 0; }
   .timer-digits { font-size:clamp(3.8rem,21vw,6rem); }
-  .timer-artwork { width:min(100%,clamp(132px,22vh,200px)); }
+  .timer-artwork { flex:0 0 clamp(145px,25dvh,220px); }
   .timer-track { margin-bottom:10px; }
 }
 @media (max-width:365px) {
   .timer-phase { gap:5px; }
-  .timer-phase-label { font-size:1.05rem; }
+  .timer-phase-label { font-size:1.35rem; }
+  .hiit-timer[data-timer-state=running]:is([data-timer-phase=work],[data-timer-phase=rest]) .timer-phase-label { font-size:2.1rem; }
   .timer-phase-detail { font-size:.88rem; }
   .timer-primary { font-size:1rem; }
   .timer-secondary { padding-inline:9px; }

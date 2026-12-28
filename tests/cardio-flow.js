@@ -131,7 +131,8 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     await hiitRow.click();
     await title(p, 'HIIT');
     assert.deepEqual(await form.locator('input').evaluateAll((nodes) => nodes.map((n) => n.name)),
-      ['minutes', 'seconds', 'avg_hr_bpm', 'brand', 'date']);
+      ['minutes', 'seconds', 'avg_hr_bpm', 'zone5_s_minutes', 'zone5_s_seconds',
+        'zone4_s_minutes', 'zone4_s_seconds', 'zone3_s_minutes', 'zone3_s_seconds', 'brand', 'date']);
     assert.equal(await form.locator('[name=minutes]').evaluate((n) => n.validationMessage), '');
     await click(p, '保存');
     assert.match(await form.locator('[name=minutes]').evaluate((n) => n.validationMessage), /大于 0/);
@@ -145,6 +146,15 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     await record.click();
     await title(p, 'HIIT');
     assert.deepEqual(await p.locator('.cardio-metrics dt').allTextContents(), ['时长']);
+    const dateInHero = p.locator('.cardio-detail-hero time');
+    assert.equal(await dateInHero.getAttribute('datetime'), hiitDate);
+    assert.equal(await dateInHero.innerText(), '2028 年 2 月 3 日');
+    assert.equal(await p.locator('.cardio-facts time').count(), 0);
+    assert(await dateInHero.evaluate(node=>{
+      const time = node.getBoundingClientRect(), hero = node.parentElement.getBoundingClientRect();
+      return time.width > 0 && time.right < hero.right && time.left >= hero.left &&
+        node.scrollWidth <= node.clientWidth + 1;
+    }));
     await click(p, '编辑');
     assert.equal(await form.locator('[name=seconds]').inputValue(), '57');
     await fill(p, 'minutes', '14');
@@ -152,10 +162,20 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     await click(p, '保存');
     assert.match(await form.locator('[name=avg_hr_bpm]').evaluate((n) => n.validationMessage), /1 到 300/);
     await fill(p, 'avg_hr_bpm', '152');
+    await fill(p, 'zone5_s_minutes', '2');
+    await fill(p, 'zone5_s_seconds', '60');
+    await click(p, '保存');
+    assert.match(await form.locator('[name=zone5_s_seconds]').evaluate(n=>n.validationMessage), /0–59/);
+    await fill(p, 'zone5_s_seconds', '30');
+    await fill(p, 'zone4_s_minutes', '0');
+    await fill(p, 'zone3_s_seconds', '45');
+    assert.equal(await form.locator('[name=zone3_s_seconds]').evaluate(n=>n.inputMode), 'numeric');
     await click(p, '保存');
     await title(p, 'HIIT');
     await p.locator('.cardio-metrics dd').filter({ hasText: /^152 bpm$/ }).waitFor();
-    assert.deepEqual(await p.locator('.cardio-metrics dd').allTextContents(), ['14:57', '152 bpm']);
+    assert.deepEqual(await p.locator('.cardio-metrics dt').allTextContents(),
+      ['时长','平均心率','Zone 5 时长','Zone 4 时长','Zone 3 时长']);
+    assert.deepEqual(await p.locator('.cardio-metrics dd').allTextContents(), ['14:57','152 bpm','2:30','0:00','0:45']);
     const [duration, heartRate] = await p.locator('.cardio-metrics dd').evaluateAll(values => values.map(value => ({
       size: parseFloat(getComputedStyle(value).fontSize),
       right: value.getBoundingClientRect().right,
@@ -163,6 +183,15 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     })));
     assert(duration.size > heartRate.size && Math.abs(duration.right - heartRate.right) < 1 &&
       duration.fits && heartRate.fits, 'duration leads the aligned metric column without clipping');
+    await click(p, '编辑');
+    assert.equal(await form.locator('[name=zone4_s_minutes]').inputValue(), '0');
+    assert.equal(await form.locator('[name=zone5_s_seconds]').inputValue(), '30');
+    await fill(p, 'zone3_s_minutes', '');
+    await fill(p, 'zone3_s_seconds', '');
+    await click(p, '保存');
+    await title(p, 'HIIT');
+    await p.locator('.cardio-metrics').waitFor();
+    assert.deepEqual(await p.locator('.cardio-metrics dd').allTextContents(), ['14:57','152 bpm','2:30','0:00']);
     await click(p, '‹ 训练');
     await click(p, '新建训练');
     await click(p, '有氧');
@@ -217,7 +246,8 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     await click(p, 'HIIT');
     await title(p, 'HIIT历史');
     assert.equal(await p.locator('.cardio-history-row').count(), 1);
-    assert.deepEqual(await p.locator('.cardio-history-metrics span').allTextContents(), ['14:57']);
+    assert.deepEqual(await p.locator('.cardio-history-metrics span').allTextContents(),
+      ['14:57']);
     await click(p, '‹ 有氧历史');
     await click(p, '徒步');
     await p.locator('.cardio-history-row').last().scrollIntoViewIfNeeded();
@@ -287,7 +317,10 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     assert.equal(hiit.date, hiitDate);
     assert.equal(hiit.duration_s, 897);
     assert.equal(hiit.avg_hr_bpm, 152);
-    assert.deepEqual(Object.keys(hiit).sort(), ['avg_hr_bpm', 'created_at', 'date', 'duration_s', 'id', 'type']);
+    assert.equal(hiit.zone5_s,150);
+    assert.equal(hiit.zone4_s,0);
+    assert.equal('zone3_s' in hiit,false);
+    assert.deepEqual(Object.keys(hiit).sort(), ['avg_hr_bpm', 'created_at', 'date', 'duration_s', 'id', 'type','zone4_s','zone5_s']);
     const hyrox = exported.snapshot.data.cardio.find((item) => item.type === 'hyrox');
     hyroxId = hyrox.id;
     assert.equal(hyrox.date, hiitDate);
@@ -336,7 +369,7 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     await title(p, 'HIIT历史');
     await p.locator('.cardio-history-row').click();
     await p.locator('.cardio-metrics dd').filter({ hasText: /^152 bpm$/ }).waitFor();
-    assert.deepEqual(await p.locator('.cardio-metrics dd').allTextContents(), ['14:57', '152 bpm']);
+    assert.deepEqual(await p.locator('.cardio-metrics dd').allTextContents(), ['14:57','152 bpm','2:30','0:00']);
     await click(p, '‹ 历史');
     await click(p, '‹ 有氧历史');
     await click(p, '划船');

@@ -6,7 +6,7 @@ import { validWorkoutDate } from './workout-model.js';
 import { cardioIcons } from './cardio-icons.js';
 import { hiitSessionMeta } from './hiit-timer-model.js';
 import { cardioTypes, cardioHistory, createCardio, cardioMetrics, parseCardioMetric,
-  cardioDerived, formatCardioTime } from './cardio-model.js';
+  cardioDerived, formatCardioTime, cardioZoneFields, parseCardioZoneDuration, formatCardioZoneDuration } from './cardio-model.js';
 
 export function cardioGlyph(type) {
   // Only fixed module assets can reach the parser; record data always uses text nodes.
@@ -24,6 +24,7 @@ function readableDate(date) {
 }
 
 function metricValue(key, value) {
+  if (cardioZoneFields.includes(key)) return formatCardioZoneDuration(value);
   return [value, cardioMetrics[key].unit].filter((v) => v !== '').join(' ');
 }
 
@@ -75,12 +76,19 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     returnCalendar(date);
   }
 
-  function page(title, backLabel, body, action = '') {
+  function page(title, backLabel, body, action = '', detailDate = null) {
     const heading = el('h1', '', title);
     heading.id = 'records-heading';
     heading.tabIndex = -1;
     const goBack = button('‹ ' + backLabel, back, 'cardio-back accent');
-    return el('div', 'cardio-page', el('div', 'cardio-toolbar', goBack, action), heading, body);
+    let hero = heading;
+    if (detailDate) {
+      heading.classList.add('cardio-detail-title');
+      const time = el('time', '', readableDate(detailDate));
+      time.dateTime = detailDate;
+      hero = el('div', 'cardio-detail-hero', heading, time);
+    }
+    return el('div', 'cardio-page', el('div', 'cardio-toolbar', goBack, action), hero, body);
   }
   function typeRow(type, onClick) {
     const b = button(el('span', 'cardio-row-label', cardioGlyph(type), cardioTypes[type].label), onClick, 'cardio-row');
@@ -104,7 +112,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
         const summary = [formatCardioTime(r.duration_s), ...(timed ? [timed.wod_name] : [])];
         const derived = cardioDerived(r);
         for (const key of cardioTypes[r.type].fields) {
-          if (key === 'avg_hr_bpm' || !Object.hasOwn(r, key)) continue;
+          if (key === 'avg_hr_bpm' || cardioZoneFields.includes(key) || !Object.hasOwn(r, key)) continue;
           if (key === 'steps' && Object.hasOwn(r, 'floors')) continue;
           const value = metricValue(key, r[key]);
           summary.push(key === 'speed_level' ? '档位 ' + value : value);
@@ -129,9 +137,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
       const r = fresh;
       const items = [['时长', formatCardioTime(r.duration_s)]];
       const timed = hiitSessionMeta(r);
-      if (timed) items.push(['WOD', timed.wod_name], ['完整循环', timed.completed_cycles + ' 次'],
-        ['完整动作', timed.completed_actions + ' 个'],
-        ['计时结束方式', timed.ended === 'complete' ? '按计划完成' : timed.ended === 'limit' ? '达到计时上限' : '手动结束']);
+      if (timed) items.push(['WOD', timed.wod_name], ['完整动作', timed.completed_actions + ' 个']);
       for (const key of cardioTypes[r.type].fields) {
         if (Object.hasOwn(r, key)) items.push([cardioMetrics[key].label, metricValue(key, r[key])]);
       }
@@ -149,13 +155,12 @@ export function mountCardio(root, { current, write, returnCalendar }) {
           } else close();
         });
       }, 'danger cardio-delete');
-      const time = el('time', '', readableDate(r.date));
-      time.dateTime = r.date;
-      const facts = el('div', 'cardio-facts', time, r.brand ? el('span', 'cardio-tag', r.brand) : '',
-        r.gym_name ? el('span', 'cardio-tag', r.gym_name) : '');
+      const facts = r.brand || r.gym_name ? el('div', 'cardio-facts',
+        r.brand ? el('span', 'cardio-tag', r.brand) : '',
+        r.gym_name ? el('span', 'cardio-tag', r.gym_name) : '') : '';
       const list = el('dl', 'cardio-metrics', ...items.map(([label, value]) =>
         el('div', '', el('dt', '', label), el('dd', '', value))));
-      return page(cardioDisplayName(r), backLabel, el('div', '', facts, list, remove), edit);
+      return page(cardioDisplayName(r), backLabel, el('div', '', facts, list, remove), edit, r.date);
     });
   }
 
@@ -185,7 +190,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     for (const g of gyms) option(g.id, gymTitle(g));
     if (record.gym_id && !gyms.some((g) => g.id === record.gym_id)) option(record.gym_id, record.gym_name);
     gym.value = record.gym_id ?? '';
-    const metrics = cardioTypes[record.type].fields.map((key) => [
+    const metrics = cardioTypes[record.type].fields.filter(key => !cardioZoneFields.includes(key)).map((key) => [
       key, control(key, record[key], { inputMode: cardioMetrics[key].decimals ? 'decimal' : 'numeric' }),
     ]);
     const entry = (name, input) => field(name, input);
@@ -201,12 +206,37 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     });
     const duration = el('fieldset', 'cardio-duration', legend,
       el('div', 'cardio-duration-inputs', entry('分钟', minutes), entry('秒', seconds)));
+    const zones = cardioTypes[record.type].fields.filter(key => cardioZoneFields.includes(key)).map(key => {
+      const value = record[key];
+      const label = cardioMetrics[key].label;
+      const legend = el('legend', '', label + '（可选）');
+      legend.id = 'cardio-zone-' + key + '-' + record.id;
+      const minute = control(key + '_minutes', value === undefined ? '' : Math.floor(value / 60),
+        { inputMode: 'numeric', maxLength: 4 });
+      const second = control(key + '_seconds', value === undefined || value % 60 === 0 ? '' : value % 60,
+        { inputMode: 'numeric', maxLength: 2 });
+      for (const [node, unit] of [[minute, '分钟'], [second, '秒']]) {
+        node.setAttribute('aria-label', label + ' ' + unit);
+        node.setAttribute('aria-describedby', legend.id);
+        // New typing clears the previous paired error, but validation runs
+        // only at explicit submission, not every keystroke.
+        node.addEventListener('input', () => {
+          for (const item of [minute, second]) {
+            item.setCustomValidity('');
+            item.removeAttribute('aria-invalid');
+          }
+        });
+      }
+      const view = el('fieldset', 'cardio-duration', legend,
+        el('div', 'cardio-duration-inputs', entry('分钟', minute), entry('秒', second)));
+      return { key, minute, second, view };
+    });
     const save = el('button', 'primary cardio-submit', '保存');
     save.type = 'submit';
     form.append(duration, ...metrics.map(([key, input]) => {
       const m = cardioMetrics[key];
       return entry(m.label + (m.unit ? '（' + m.unit + '）' : ''), input);
-    }), entry('设备品牌（可选）', brand), entry('日期', date),
+    }), ...zones.map(zone => zone.view), entry('设备品牌（可选）', brand), entry('日期', date),
     ...(gyms.length || record.gym_id ? [entry('健身房（可选）', gym)] : []), error, save);
     form.addEventListener('input', (ev) => {
       ev.target.setCustomValidity?.('');
@@ -236,6 +266,18 @@ export function mountCardio(root, { current, write, returnCalendar }) {
           if (value === undefined) delete update[key];
           else update[key] = value;
         } catch (err) { invalid(input, err.message); return; }
+      }
+      for (const { key, minute, second } of zones) {
+        try {
+          const value = parseCardioZoneDuration(minute.value, second.value, key);
+          if (value === undefined) delete update[key];
+          else update[key] = value;
+        } catch (err) {
+          const input = err.part === 'seconds' ? second : minute;
+          input.setAttribute('aria-invalid', 'true');
+          invalid(input, err.message);
+          return;
+        }
       }
       if (brand.value.trim()) update.brand = brand.value.trim();
       else delete update.brand;

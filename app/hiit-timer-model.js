@@ -82,6 +82,15 @@ export function workAfter(wod, phase) {
   if (p && p.kind !== 'work') p = nextPhase(wod, p);
   return p;
 }
+// Midpoint is an active-time crossing in one distinct work occurrence.
+// This needs no persisted flag: restored/paused snapshots retain phase_ms.
+export function crossedWorkHalfway(wod, previous, next) {
+  if (previous.status !== 'running' || next.status !== 'running' ||
+      previous.phase.kind !== 'work' || next.phase.kind !== 'work' ||
+      phaseIdentity(previous) !== phaseIdentity(next)) return false;
+  const half = phaseDuration(wod, previous.phase) / 2;
+  return previous.phase_ms < half && next.phase_ms >= half;
+}
 export const referenceAt = (wod, phase) => phase && wod.stages[phase.stage].exercises[phase.action];
 
 export function startRun(run, now = new Date()) {
@@ -199,17 +208,24 @@ export function hiitSessionMeta(record) {
     endedKinds.includes(meta.ended) ? meta : null;
 }
 
-export function buildHiitRecord(wod, run, {gym, avgHr} = {}) {
+export function buildHiitRecord(wod, run, {gym, avgHr, zone5_s, zone4_s, zone3_s} = {}) {
   const duration = Math.floor(run.elapsed_ms/1000);
   if (run.status !== 'finished' || !integer(duration,1,maxDuration) ||
       !integer(run.started_at,0,8.64e15) || !validWorkoutDate(run.date))
     throw new Error('至少需要 1 秒实际训练时长才能保存');
+  const zoneDetails = {};
+  for (const [key,value] of Object.entries({zone5_s,zone4_s,zone3_s})) {
+    if (value === undefined) continue;
+    if (!integer(value,0,maxDuration)) throw new Error('心率区间时长无效');
+    zoneDetails[key] = value;
+  }
   return {
     id:run.id, type:'hiit', date:run.date, created_at:run.started_at, duration_s:duration,
     [hiitSessionKey]:{format:sessionFormat, wod_id:wod.id, wod_name:wod.name,
       completed_cycles:run.completed_cycles, completed_actions:run.completed_actions, ended:run.ended},
     ...(gym ? {gym_id:gym.id, gym_name:gym.name} : {}),
     ...(avgHr === undefined ? {} : {avg_hr_bpm:avgHr}),
+    ...zoneDetails,
   };
 }
 export function matchingRecordedRun(data, wod, run) {

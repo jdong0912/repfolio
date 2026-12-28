@@ -1,6 +1,6 @@
 import { timedPlanKinds, planParts, planSelectionKey, planPinKey } from './plan-model.js';
 import { genericCableStation } from './cable-catalog.js';
-import { cardioTypes, cardioMetrics, maxDuration } from './cardio-model.js';
+import { cardioTypes, cardioMetrics, cardioZoneFields, maxDuration } from './cardio-model.js';
 import { historicalOrphanKind } from './workout-model.js';
 import { equipmentTypes, standaloneTypes, parts, version } from './model.js';
 
@@ -94,7 +94,8 @@ export const schema = {
       ...Object.fromEntries(Object.entries(cardioMetrics).map(([key, m]) => [key, {
         type: m.decimals ? 'number' : 'integer', minimum: m.min ?? (m.negative ? -m.max : 0), maximum: m.max,
       }])),
-    }),
+    }, { if: { properties: { type: { const: 'hiit' } } },
+      else: { properties: Object.fromEntries(cardioZoneFields.map(key => [key, false])) } }),
     [planPinKey]: { description:'Optional namespaced pinned-idea preference; missing or stale means no pin.' },
     [planSelectionKey]: { description:'Optional namespaced current-idea preference; unknown extension shapes are preserved.' },
     moments: { ...table(['id','date','gym_id','gym_name','city','items'], {
@@ -233,6 +234,7 @@ data/catalog.json 的 cardio 是有氧记录，type 是应用内置项目的稳�
 HIIT Timer 保存普通 type=hiit 记录，可选 x-repfolio-hiit-session-v1={format:"repfolio/hiit-session@1",wod_id,wod_name,completed_cycles,completed_actions,ended}。结束方式为 complete（按计划）、manual（手动）或 limit（达到有氧时长上限），名称与 ID 为计时开始时的快照；不引用媒体。duration_s 是实际确认推进的秒数（向下取整，含实际恢复、不含准备与暂停）；计时草稿不进入备份。
 duration_s 按秒保存。可选指标省略时表示未填写；距离 km、坡度 %，楼梯机速度档位是原始机读数，
 楼层/步数分别保存，累计爬升 m、平均功率 W、平均心率 bpm，配速和速度不写入备份。
+HIIT 可另记 zone5_s、zone4_s、zone3_s（整数秒，可选且允许 0）。未填写省略；各区间为外部设备测量原值，不限定区间阈值，不要求各区间之和与训练时长相同。其他有氧不支持这三项。
 brand 是设备品牌原文，gym_id 和 gym_name 为可选的场馆及名称快照。
 训练记录只进入个人完整备份，不能进入初始资源包。包内没有账户凭据。
 瞬间可选保存在 data/catalog.json 的 moments；moments/ 下为登记时保存的媒体与 JPEG 预览。新添加的大照片可能是最长边 2560 px 的 JPEG 副本，不保留原始元数据或 HDR；其余保留选取文件。导出和恢复不再转码，地点为登记时的场馆快照。仅可包含在私人备份中。

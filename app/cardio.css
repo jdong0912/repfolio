@@ -14,7 +14,7 @@
 }
 .cardio-page { padding: .45rem 0 1.5rem; }
 /* Echo the calendar tracks with a cooler teal edge for cardio only. */
-.cardio-page h1 {
+.cardio-page h1:not(.cardio-detail-title), .cardio-detail-hero {
   position: relative;
   isolation: isolate;
   margin: 4px 0 14px;
@@ -23,10 +23,25 @@
   color: #1b2b3d;
   background: radial-gradient(ellipse at 83% 114%, #b4d2d4, transparent 48%), var(--silver);
   box-shadow: var(--silver-rim);
-  font-size: 1.72rem;
-  letter-spacing: -.03em;
 }
-.cardio-page h1::after {
+.cardio-page h1 { font-size: 1.72rem; letter-spacing: -.03em; }
+.cardio-detail-hero {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .1rem .65rem;
+}
+.cardio-detail-title { margin: 0; padding: 0; color: #1b2b3d; }
+.cardio-detail-hero time {
+  margin-inline-start: auto;
+  color: #53627b;
+  font-size: .80rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cardio-page h1:not(.cardio-detail-title)::after, .cardio-detail-hero::after {
   content: '';
   position: absolute;
   inset: 0;
