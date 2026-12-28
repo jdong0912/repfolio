@@ -13,7 +13,7 @@ const tap = (label, fn, cls = '') => button(label, fn, cls);
 const named = (node, label) => { node.setAttribute('aria-label', label); return node; };
 const arrow = () => el('i', 'arrow');
 const meta = text => el('span', 'wod-meta', text);
-const cycleCountLabel = cycles => cycles == null ? '不限次数' : '循环 ' + cycles + ' 次';
+const cycleCountLabel = cycles => cycles == null ? '循环至手动结束' : '循环 ' + cycles + ' 次';
 const timingLabel = ({on_s,off_s}) => 'ON ' + on_s + 's / OFF ' + off_s + 's';
 function thumb(exercise, media, urls) {
   const fallback = exercise ? exerciseIcon(exercise) : '/icon-hiit.svg';
@@ -43,8 +43,43 @@ function finish(panel, label, fn) {
   panel.dialog.querySelector('.bar-tools').append(control);
   return control;
 }
-function lengthSummary(s, cycleLabel = true) {
-  return s.total_s == null ? (cycleLabel ? '每次循环 ' : '') + duration(s.cycle_s) : '全程 ' + duration(s.total_s);
+// WoD sheets own their explicitly raised validation errors. The common
+// sheet still owns rendering and operational errors; input never clears a
+// storage/conflict failure or an unresolved error from a different control.
+function validationFeedback(panel) {
+  const alert = panel.dialog.querySelector(':scope > .error');
+  alert.id = 'wod-validation-' + crypto.randomUUID();
+  let issue = null;
+  function reset() {
+    if (issue?.field) {
+      issue.field.removeAttribute('aria-invalid');
+      issue.field.removeAttribute('aria-describedby');
+    }
+    issue = null;
+  }
+  function refresh() {
+    if (!issue || !issue.resolved()) return;
+    if (alert.textContent === issue.message) alert.textContent = '';
+    reset();
+  }
+  function fail(message, resolved, field = null) {
+    issue = { message, resolved, field };
+    if (field) {
+      field.setAttribute('aria-invalid','true');
+      field.setAttribute('aria-describedby',alert.id);
+      // sheet.run holds the body inert while handling the error. Return
+      // focus only after that synchronous validation failure has unwound.
+      queueMicrotask(() => {
+        if (issue?.field === field && panel.dialog.open && !panel.body.inert) field.focus({preventScroll:true});
+      });
+    }
+    throw new Error(message);
+  }
+  return { reset, refresh, fail };
+}
+function lengthSummary(s) {
+  const cycle = duration(s.cycle_s);
+  return cycle + (s.total_s == null ? '' : ' · 全程 ' + duration(s.total_s));
 }
 export function mountWods(root, current, commit) {
   const list = el('section', 'wod-library');
@@ -96,7 +131,7 @@ export function mountWods(root, current, commit) {
       const title = el('strong', 'wod-card-name', record.name);
       const nameButton = tap('', () => edit(structuredClone(record), '编辑 WoD', record), 'wod-card-open');
       nameButton.dataset.wodId = record.id;
-      nameButton.append(title, meta(record.stages.length + ' 个 Stage · 每次循环 ' + s.segment_count + ' 个动作'));
+      nameButton.append(title, meta('每次循环 ' + record.stages.length + ' 个 Stage · ' + s.segment_count + ' 个动作 · ' + duration(s.cycle_s)));
       const overflow = more(record.name + '的操作', () => menu(record));
       overflow.dataset.wodMenu = record.id;
       tile.append(el('div', 'wod-card-head', nameButton, overflow));
@@ -114,7 +149,7 @@ export function mountWods(root, current, commit) {
       if (record.stages.length > 3) preview.append(meta('另有 ' + (record.stages.length - 3) + ' 个 Stage'));
       tile.append(preview, el('div', 'wod-card-foot',
         meta(cycleCountLabel(record.cycles)),
-        meta(lengthSummary(s))));
+        ...(s.total_s == null ? [] : [meta('全程 ' + duration(s.total_s))])));
       list.append(tile);
     }
   }
@@ -125,6 +160,9 @@ function editWod({ w, title, current, save }) {
   const initial = JSON.stringify(w);
   const panel = sheet(title, '取消');
   panel.dialog.classList.add('wod-editor');
+  const validation = validationFeedback(panel);
+  const namedWod = () => Boolean(w.name.trim());
+  const completeStages = () => w.stages.length > 0 && w.stages.every(s => s.exercises.length > 0);
   function leave() {
     if (initial === JSON.stringify(w)) return panel.dialog.close();
     const check = sheet('放弃修改？', '继续编辑');
@@ -138,15 +176,17 @@ function editWod({ w, title, current, save }) {
   panel.dialog.querySelector('.bar-tools button').onclick = leave;
   panel.dialog.addEventListener('cancel', event => { event.preventDefault(); if (panel.dialog.ariaBusy !== 'true') leave(); });
   const saveButton = finish(panel, '保存', () => {
-    if (!w.name.trim()) { name.focus(); throw new Error('请填写 WoD 名称'); }
-    if (!w.stages.length || w.stages.some(s => !s.exercises.length)) throw new Error('每个 Stage 至少需要一个动作');
+    validation.reset();
+    if (!namedWod()) validation.fail('请填写 WoD 名称',namedWod,name);
+    if (!completeStages()) validation.fail('每个 Stage 至少需要一个动作',completeStages);
     return save();
   });
   saveButton.id = 'wod-save';
   const name = input('WoD 名称', w.name);
   name.id = 'hiit-wod-name'; name.maxLength = 160; name.placeholder = '为 WoD 命名';
   name.autocomplete = 'off'; name.enterKeyHint = 'done';
-  name.oninput = () => { w.name = name.value; };
+  name.oninput = event => { w.name = name.value; if (!event.isComposing) validation.refresh(); };
+  name.addEventListener('compositionend', () => { w.name = name.value; validation.refresh(); });
   const stageRest = el('dd', 'wod-config-value');
   const cycleCount = el('dd', 'wod-config-value');
   const cycleRecovery = el('dd', 'wod-config-value');
@@ -221,6 +261,7 @@ function editWod({ w, title, current, save }) {
     }
   }
   function repaint() {
+    validation.refresh();
     gesture?.dispose(); gesture = null;
     stages.classList.remove('gym-locations','wod-sort-list');
     addStage.disabled = Boolean(sorting) || w.stages.length >= 99;
@@ -230,11 +271,12 @@ function editWod({ w, title, current, save }) {
     urls.release();
     const { data, media } = current(), lookup = exerciseMap(data);
     stageRest.textContent = w.stage_rest_s + 's';
-    cycleCount.textContent = w.cycles == null ? cycleCountLabel(w.cycles) : w.cycles + ' 次';
+    cycleCount.textContent = w.cycles == null ? '不预设' : w.cycles + ' 次';
     cycleRecovery.textContent = w.cycles === 1 ? '不适用' : w.cycle_rest_s == null ? '手动继续' : w.cycle_rest_s + 's';
     const summaryValue = summarizeWod(w);
     summary.hidden = !summaryValue.segment_count;
-    summary.textContent = summaryValue.segment_count ? '每次循环 ' + summaryValue.segment_count + ' 个动作 · ' + lengthSummary(summaryValue, false) : '';
+    summary.textContent = summaryValue.segment_count ? '每次循环 ' + summaryValue.segment_count + ' 个动作' +
+      (completeStages() ? ' · ' + lengthSummary(summaryValue) : '') : '';
     if (sorting?.kind === 'stages') {
       const cards = w.stages.map((stage,i) => {
         const strip = el('span','wod-collapsed-strip');
@@ -308,9 +350,8 @@ function editWod({ w, title, current, save }) {
         card.append(actionList);
         if (managingActions && total > 1) { activeList = actionList; activeItems = stage.exercises; }
         const append = tap('＋ 添加动作', () => pickExercise(current, chosen => {
-          if (stage.exercises.length + chosen.length > 99) throw new Error('每个 Stage 最多可添加 99 个动作');
           stage.exercises.push(...chosen.map(makeExerciseRef)); repaint();
-        }), 'wod-add-exercise');
+        }, false, 99-stage.exercises.length), 'wod-add-exercise');
         append.disabled = Boolean(sorting) || stage.exercises.length >= 99;
         const controls = el('div','wod-sort-footer wod-action-footer');
         footer(controls,append,{kind:'actions',id:stage.id},managingActions,!sorting && total>0);
@@ -329,12 +370,16 @@ function editWod({ w, title, current, save }) {
   repaint();
 }
 
-function numeric(label, v, min, max, unit) {
+function numeric(validation, label, v, min, max, unit, showCaption = true) {
   const n = input(label, v);
   n.type = 'number'; n.inputMode = 'numeric'; n.min = min; n.max = max; n.step = 1; n.required = true;
-  const row = el('label', 'wod-field', el('span', '', label), n, meta(unit));
+  // Mode-dependent values already have a visible parent option above them.
+  // Keep the separate numeric row and its own accessible input name.
+  const row = el('label', 'wod-field', ...(showCaption ? [el('span', '', label)] : []), n, meta(unit));
+  n.addEventListener('input', validation.refresh);
+  n.addEventListener('change', validation.refresh);
   return { n, row, read() {
-    if (!n.checkValidity()) { n.focus(); throw new Error(label + '应为 ' + min + '–' + max + ' 的整数'); }
+    if (!n.validity.valid) validation.fail(label + '应为 ' + min + '–' + max + ' 的整数', () => row.hidden || n.validity.valid, n);
     return n.valueAsNumber;
   } };
 }
@@ -349,15 +394,17 @@ function selectMode(label, pairs, initial, update) {
 function wodSettings(w, repaint) {
   const p = sheet('WoD 设置');
   p.dialog.classList.add('wod-settings');
-  const stageGap = numeric('Stage 间休息', w.stage_rest_s, 0, 3600, '秒');
-  const times = numeric('次数', w.cycles ?? 2, 1, 99, '次');
-  const gap = numeric('循环间休息', w.cycle_rest_s ?? 60, 0, 3600, '秒');
+  const validation = validationFeedback(p);
+  const stageGap = numeric(validation, 'Stage 间休息', w.stage_rest_s, 0, 3600, '秒');
+  const times = numeric(validation, '次数', w.cycles ?? 1, 1, 99, '次', false);
+  const gap = numeric(validation, '循环间休息', w.cycle_rest_s ?? 60, 0, 3600, '秒', false);
   let manual = w.cycles == null, wait = w.cycle_rest_s == null;
   function visibility() {
     const single = !manual && times.n.valueAsNumber === 1;
     times.row.hidden = manual; gapMode.hidden = single; gap.row.hidden = single || wait;
+    validation.refresh();
   }
-  const loops = selectMode('循环次数', [['manual', '不限次数'], ['fixed', '固定次数']],
+  const loops = selectMode('循环次数', [['manual', '不预设'], ['fixed', '固定次数']],
     manual ? 'manual' : 'fixed', v => { manual = v === 'manual'; visibility(); });
   const gapMode = selectMode('循环间恢复', [['manual', '手动继续'], ['fixed', '定时休息']],
     wait ? 'manual' : 'fixed', v => { wait = v === 'manual'; visibility(); });
@@ -366,8 +413,9 @@ function wodSettings(w, repaint) {
     el('div', 'wod-fields', stageGap.row),
     el('div', 'wod-group-title', el('h3', '', '循环')),
     el('div', 'wod-fields', loops, times.row, gapMode, gap.row),
-    el('p', 'wod-note', 'Stage 之间只计 Stage 间休息', el('br'), '循环之间只计循环间休息，不叠加'));
+    el('p', 'wod-note', 'Stage 间与循环间仅计对应休息，不叠加'));
   finish(p, '完成', () => {
+    validation.reset();
     const cycles = manual ? null : times.read();
     const values = { stage_rest_s: stageGap.read(),
       cycles, cycle_rest_s: cycles === 1 ? w.cycle_rest_s : wait ? null : gap.read() };
@@ -376,11 +424,13 @@ function wodSettings(w, repaint) {
 }
 function stageSettings(w, stage, index, repaint) {
   const p = sheet('Stage ' + stageLetter(index) + ' 设置');
-  const work = numeric('ON（工作）', stage.on_s, 1, 3600, '秒');
-  const rest = numeric('OFF（动作间休息）', stage.off_s, 0, 3600, '秒');
+  const validation = validationFeedback(p);
+  const work = numeric(validation, 'ON（工作）', stage.on_s, 1, 3600, '秒');
+  const rest = numeric(validation, 'OFF（动作间休息）', stage.off_s, 0, 3600, '秒');
   p.body.append(el('div', 'wod-fields', work.row, rest.row));
   function back() { p.dialog.close(); repaint(); }
   finish(p, '完成', () => {
+    validation.reset();
     const v = { on_s: work.read(), off_s: rest.read() };
     Object.assign(stage, v); back();
   });
@@ -390,21 +440,25 @@ function stageSettings(w, stage, index, repaint) {
   }, 'menu danger'));
 }
 
-function pickExercise(current, apply, replace = false) {
+function pickExercise(current, apply, replace = false, limit = 99) {
   const p = sheet(replace ? '更换动作' : '选择动作');
   p.dialog.classList.add('wod-picker');
+  const validation = validationFeedback(p);
   const { data, media } = current(), urls = photoURLs(), chosen = new Map();
   p.dialog.addEventListener('close', () => urls.release(), { once: true });
   const { search, erase, view } = catalogSearch('搜索 HIIT 动作');
   const rows = el('div', 'wod-pick-list');
   const done = finish(p, '完成', () => {
+    validation.reset();
     if (!chosen.size) return;
+    if (chosen.size > limit) validation.fail('每个 Stage 最多可添加 99 个动作', () => chosen.size <= limit);
     apply([...chosen.values()]); p.dialog.close();
   });
   done.disabled = true;
   const status = meta(''); status.role = 'status';
   p.body.append(view, status, rows);
   function selection() {
+    validation.refresh();
     status.textContent = replace ? '选择一个替代动作' : chosen.size ? '已选 ' + chosen.size + ' 项 · 按选择顺序添加' : '可多选，按选择顺序添加';
     done.disabled = !chosen.size;
     for (const b of rows.children) {

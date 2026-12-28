@@ -232,7 +232,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await panel(p).getByRole('heading',{name:'Stages',exact:true}).count(),0);
     assert.equal(await panel(p).locator('.wod-identity .wod-meta').isVisible(),false);
     assert.deepEqual(await panel(p).locator('.wod-config-label').allTextContents(),['Stage 间休息','循环次数','循环间恢复']);
-    assert.deepEqual(await panel(p).locator('.wod-config-value').allTextContents(),['60s','不限次数','手动继续']);
+    assert.deepEqual(await panel(p).locator('.wod-config-value').allTextContents(),['60s','不预设','手动继续']);
     assert(await panel(p).locator('.wod-config-grid').evaluate(grid=>{
       const items=[...grid.children],r=grid.getBoundingClientRect();
       return items.every(item=>{
@@ -247,9 +247,45 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
       return a.every((n,i)=>Math.abs(n-b[i])<.1)&&a.slice(1).join(',')==='44,44,30,30,18,18';
     }),'global and Stage slider controls share a 44px target, 30px face, 18px glyph and trailing axis');
     assert.equal(await panel(p).getByRole('button',{name:'管理动作',exact:true}).count(),0);
-    await nameField.fill(wodName);
-    // Canceling an unsaved draft should require explicit discard.
+    assert.equal(await panel(p).locator('.wod-stage-footer.can-sort').count(),0);
+    assert(await panel(p).locator('.wod-stage-footer').evaluate(f=>f.firstElementChild.getBoundingClientRect().width===f.getBoundingClientRect().width));
     const beforeDraft=await catalogRevision(p);
+    const validationAlert=q=>panel(q).locator(':scope > .error');
+    const assertError=async(q,message)=>assert.equal(await validationAlert(q).textContent(),message);
+    const assertFieldError=async(q,field)=>{
+      assert.equal(await field.getAttribute('aria-invalid'),'true');
+      assert.equal(await field.getAttribute('aria-describedby'),await validationAlert(q).getAttribute('id'));
+    };
+    await panel(p).locator('#wod-save').tap();
+    await assertError(p,'请填写 WoD 名称');await assertFieldError(p,nameField);
+    assert.equal(await nameField.evaluate(n=>document.activeElement===n),true);
+    await nameField.fill('   ');await assertError(p,'请填写 WoD 名称');
+    await nameField.fill('');await nameField.pressSequentially('Classic 4X3');
+    await assertError(p,'');assert.equal(await nameField.getAttribute('aria-invalid'),null);
+    assert.equal(await nameField.getAttribute('aria-describedby'),null);
+    assert.equal(await nameField.evaluate(n=>document.activeElement===n),true,'correcting the name retains the same input focus');
+    await panel(p).locator('#wod-save').tap();await assertError(p,'每个 Stage 至少需要一个动作');
+    await nameField.fill(wodName);await assertError(p,'每个 Stage 至少需要一个动作');
+    await panel(p).locator('.wod-add-exercise').tap();
+    await btn(panel(p),'取消').tap();await assertError(p,'每个 Stage 至少需要一个动作');
+    await panel(p).locator('#wod-add-stage').tap();
+    await choose(p,[stableIds['划船机']]);await assertError(p,'每个 Stage 至少需要一个动作');
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 1 个动作','incomplete schedule has no duration');
+    await stage(p).first().locator('.wod-stage-toggle').tap();
+    await choose(p,[stableIds['滑雪机']]);await assertError(p,'');
+    await panel(p).locator('#wod-add-stage').tap();await panel(p).locator('#wod-save').tap();
+    await assertError(p,'每个 Stage 至少需要一个动作');
+    await stage(p).last().locator('.wod-stage-setup').tap();
+    await btn(panel(p),'移除 Stage').tap();await btn(panel(p),'移除 Stage').tap();
+    await assertError(p,'');
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 2 个动作 · 2:20');
+    await panel(p).getByRole('button',{name:'WoD 设置',exact:true}).tap();
+    await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
+    assert.equal(await panel(p).getByLabel('次数',{exact:true}).inputValue(),'1');
+    assert.equal(await panel(p).getByLabel('循环间恢复',{exact:true}).isVisible(),false);await btn(panel(p),'完成').tap();
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 2 个动作 · 2:20 · 全程 2:20');
+    assert.equal(await catalogRevision(p),beforeDraft,'correcting validation does not save the draft');
+    // Canceling an unsaved draft should require explicit discard.
     await btn(panel(p),'取消').tap();
     const keepEditing=btn(panel(p),'继续编辑');
     assert(await keepEditing.evaluate(b=>parseFloat(getComputedStyle(b).paddingInlineStart)>=12&&b.getBoundingClientRect().height>=44));
@@ -269,9 +305,15 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await stage(p).first().locator('.wod-stage-setup').tap();
     assert.equal(await panel(p).getByLabel('ON（工作）',{exact:true}).inputValue(),'40');
     assert.equal(await panel(p).getByLabel('OFF（动作间休息）',{exact:true}).inputValue(),'20');
-    await panel(p).getByLabel('ON（工作）',{exact:true}).fill('0');
-    await btn(panel(p),'完成').tap();
-    await panel(p).getByRole('alert').filter({hasText:'ON（工作）应为 1–3600 的整数'}).waitFor();
+    const workInput=panel(p).getByLabel('ON（工作）',{exact:true}),restInput=panel(p).getByLabel('OFF（动作间休息）',{exact:true});
+    await workInput.fill('0');await btn(panel(p),'完成').tap();
+    await assertError(p,'ON（工作）应为 1–3600 的整数');await assertFieldError(p,workInput);
+    await restInput.fill('-1');await assertError(p,'ON（工作）应为 1–3600 的整数');
+    await workInput.fill('40');await assertError(p,'');
+    await btn(panel(p),'完成').tap();await assertError(p,'OFF（动作间休息）应为 0–3600 的整数');
+    await assertFieldError(p,restInput);
+    await restInput.fill('');await assertError(p,'OFF（动作间休息）应为 0–3600 的整数');
+    await restInput.fill('0');await assertError(p,'');
     await btn(panel(p),'取消').tap();
     assert.match(await stage(p).first().locator('.wod-stage-toggle').innerText(),/ON 40s \/ OFF 20s/);
     assert.equal(await catalogRevision(p),beforeDraft);
@@ -358,21 +400,62 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const settings=()=>panel(p).getByRole('button',{name:'WoD 设置',exact:true});
     assert.equal(await settings().evaluate(b=>b.getBoundingClientRect().height),44);
     await settings().tap();
-    await panel(p).getByLabel('Stage 间休息',{exact:true}).fill('99');
-    await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
+    const gapField=panel(p).getByLabel('Stage 间休息',{exact:true}), cyclesSelect=panel(p).getByLabel('循环次数',{exact:true});
+    const cyclesField=panel(p).getByLabel('次数',{exact:true}), recoverySelect=panel(p).getByLabel('循环间恢复',{exact:true});
+    const recoveryField=panel(p).getByLabel('循环间休息',{exact:true});
+    assert.deepEqual(await cyclesSelect.locator('option').allTextContents(),['不预设','固定次数']);
+    const restNote=panel(p).locator('.wod-note');assert.equal(await restNote.innerText(),'Stage 间与循环间仅计对应休息，不叠加');
+    assert(await restNote.evaluate(n=>n.getBoundingClientRect().height<=parseFloat(getComputedStyle(n).lineHeight)+.5&&n.scrollWidth<=n.clientWidth),'rest note naturally fits one line at 440px');
+    await gapField.fill('3601');await btn(panel(p),'完成').tap();
+    await assertError(p,'Stage 间休息应为 0–3600 的整数');await assertFieldError(p,gapField);
+    await gapField.fill('99');await assertError(p,'');
+    await cyclesSelect.selectOption('fixed');
+    assert.equal(await cyclesField.inputValue(),'1');assert.equal(await recoverySelect.isVisible(),false);
+    assert.equal(await cyclesField.evaluate(n=>n.parentElement.textContent),'次');
+    assert(await cyclesField.evaluate(n=>{const row=n.parentElement,prior=row.previousElementSibling;return prior.querySelector('select')?.getAttribute('aria-label')==='循环次数'&&row.getBoundingClientRect().top>=prior.getBoundingClientRect().bottom;}),'count stays on its own conditional row');
+    await cyclesField.fill('0');await btn(panel(p),'完成').tap();
+    await assertError(p,'次数应为 1–99 的整数');await assertFieldError(p,cyclesField);
+    await gapField.fill('98');await assertError(p,'次数应为 1–99 的整数');
+    await cyclesSelect.selectOption('manual');await assertError(p,'');assert.equal(await cyclesField.isVisible(),false);
+    await cyclesSelect.selectOption('fixed');await cyclesField.fill('2');
+    await recoverySelect.selectOption('fixed');
+    assert.equal(await recoveryField.inputValue(),'60');
+    assert.equal(await recoveryField.evaluate(n=>n.parentElement.textContent),'秒');
+    assert(await recoveryField.evaluate(n=>{const row=n.parentElement,prior=row.previousElementSibling;return prior.querySelector('select')?.getAttribute('aria-label')==='循环间恢复'&&row.getBoundingClientRect().top>=prior.getBoundingClientRect().bottom;}),'timed recovery stays on its own conditional row');
+    assert(await panel(p).evaluate(d=>{const boxes=[...d.querySelectorAll('.wod-field input')].map(n=>n.getBoundingClientRect());return boxes.every(b=>Math.abs(b.right-boxes[0].right)<.5); }),'numeric values keep the established right alignment');
+    await recoveryField.fill('-1');await btn(panel(p),'完成').tap();
+    await assertError(p,'循环间休息应为 0–3600 的整数');await assertFieldError(p,recoveryField);
+    await recoverySelect.selectOption('manual');await assertError(p,'');assert.equal(await recoveryField.isVisible(),false);
+    await recoverySelect.selectOption('fixed');await btn(panel(p),'完成').tap();
+    await assertError(p,'循环间休息应为 0–3600 的整数');
+    await cyclesField.fill('1');await assertError(p,'');assert.equal(await recoveryField.isVisible(),false);
     await btn(panel(p),'取消').tap();
     await settings().tap();
     assert.equal(await panel(p).getByLabel('Stage 间休息',{exact:true}).inputValue(),'60');
     assert.equal(await panel(p).getByLabel('循环次数',{exact:true}).inputValue(),'manual');
     await panel(p).getByLabel('循环次数',{exact:true}).selectOption('fixed');
     await panel(p).getByLabel('次数',{exact:true}).fill('2');
+    await btn(panel(p),'完成').tap();
+    assert.deepEqual(await panel(p).locator('.wod-config-value').allTextContents(),['60s','2 次','手动继续']);
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 12 个动作 · 11:25');
+    await settings().tap();
     await panel(p).getByLabel('循环间恢复',{exact:true}).selectOption('fixed');
     await panel(p).getByLabel('循环间休息',{exact:true}).fill('75');
     await btn(panel(p),'完成').tap();
     assert.deepEqual(await panel(p).locator('.wod-config-value').allTextContents(),['60s','2 次','75s']);
+    assert.equal(await panel(p).locator('.wod-identity .wod-meta').innerText(),'每次循环 12 个动作 · 11:25 · 全程 24:05');
     assert.match(await stage(p).last().locator('.wod-stage-toggle').innerText(),/ON 30s \/ OFF 15s · 4 个动作/);
     const originalStageIds=await stage(p).evaluateAll(rs=>rs.map(r=>r.dataset.stageId));
+    const checkStageFooter=async()=>assert(await panel(p).evaluate(d=>{
+      const footer=d.querySelector('.wod-stage-footer'),[add,tool]=footer.children;
+      const a=add.getBoundingClientRect(),b=tool.getBoundingClientRect(),gear=d.querySelector('.wod-identity .secondary-tool').getBoundingClientRect();
+      return b.width===44&&b.height===44&&a.height>=44&&a.width>b.width&&b.left>a.right&&
+        Math.abs((b.left+b.width/2)-(gear.left+gear.width/2))<.1&&getComputedStyle(footer).backgroundColor==='rgba(0, 0, 0, 0)'&&
+        getComputedStyle(add).backgroundColor!==getComputedStyle(tool).backgroundColor;
+    }),'separate Stage Add and sort/done controls share the gear rail');
+    await checkStageFooter();await shot(p,'wod-stage-footer');
     await panel(p).getByRole('button',{name:'排序 Stage',exact:true}).tap();
+    await checkStageFooter();await shot(p,'wod-stage-footer-active');
     handles=panel(p).locator('.gym-sort-grip');
     assert.equal(await handles.count(),3);
     await dragHandles(handles.nth(1),handles.first());
@@ -383,14 +466,22 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).locator('#wod-save').tap();await saved(p);
     const wodId=await wodRows(p).filter({hasText:wodName}).getAttribute('data-wod-id');
     assert.ok(wodId);
+    assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-open .wod-meta').innerText(),'每次循环 3 个 Stage · 12 个动作 · 11:25');
+    assert(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-open .wod-meta').evaluate(n=>n.scrollWidth<=n.clientWidth&&n.getBoundingClientRect().height>0),'card subtitle fits its full readable text');
     assert.deepEqual(await counts(p),['18','1']);
     assert.equal(await p.locator('#hiit-wod-rows > .wod-card:first-child').count(),1,'the WoD list starts directly with a card');
     assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-foot .wod-meta').first().innerText(),'循环 2 次');
+    assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-foot .wod-meta').last().innerText(),'全程 24:05');
     // Copy creates a draft with independent IDs, and a smaller single-stage
     // variant can be saved, canceled deletion, and then explicitly deleted.
     const menu=q=>q.locator('#hiit-wod-rows [data-wod-menu="'+wodId+'"]');
     await menu(p).tap();await btn(panel(p),'复制 WoD').tap();
     await panel(p).locator('#hiit-wod-name').fill('短程耐力练习');
+    await settings().tap();
+    assert.equal(await panel(p).getByLabel('次数',{exact:true}).inputValue(),'2');
+    assert.equal(await panel(p).getByLabel('循环间休息',{exact:true}).inputValue(),'75');
+    await panel(p).getByLabel('循环次数',{exact:true}).selectOption('manual');await btn(panel(p),'完成').tap();
+    assert.deepEqual(await panel(p).locator('.wod-config-value').allTextContents(),['60s','不预设','75s']);
     for(let i=2;i>0;i--){
       await stage(p).nth(i).locator('.wod-stage-toggle').tap();
       await stage(p).nth(i).locator('.wod-stage-setup').tap();
@@ -400,6 +491,9 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).locator('#wod-save').tap();await saved(p);
     const cloneId=await wodRows(p).filter({hasText:'短程耐力练习'}).getAttribute('data-wod-id');
     assert.notEqual(cloneId,wodId);
+    assert.equal(await p.locator('.wod-card').filter({hasText:'短程耐力练习'}).locator('.wod-card-foot .wod-meta').first().innerText(),'循环至手动结束');
+    assert.deepEqual(await p.locator('.wod-card').filter({hasText:'短程耐力练习'}).locator('.wod-card-foot .wod-meta').allTextContents(),['循环至手动结束']);
+    assert.equal(await p.locator('.wod-card').filter({hasText:'短程耐力练习'}).locator('.wod-card-open .wod-meta').innerText(),'每次循环 1 个 Stage · 4 个动作 · 2:40');
     assert.equal(await wodRows(p).count(),2);
     assert.deepEqual(await counts(p),['18','2']);
     await shot(p,'wods-list');
@@ -506,6 +600,51 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
       const substantive=files=>Object.keys(files).filter(k=>k.startsWith('data/')||k.startsWith('media/')||k.startsWith('moments/')).sort();
       assert.deepEqual(substantive(after),substantive(before));
       for(const name of substantive(before))assert.deepEqual(after[name],before[name],name);
+      // An actual concurrent write is not a validation issue. Editing the
+      // still-open stale draft must never dismiss that operational warning.
+      await btn(q,'HIIT').tap();await q.locator('#hiit-wod-rows:visible').waitFor();await openWod(q);
+      const peer=await open(fresh);
+      const conflictName='另一窗口已修改';
+      try {
+        await peer.bringToFront();await nav(peer);await btn(peer.getByRole('group',{name:'HIIT 内容'}),'WoD').tap();await openWod(peer);
+        await panel(peer).locator('#hiit-wod-name').fill(conflictName);await panel(peer).locator('#wod-save').tap();await saved(peer);
+        const currentRevision=await catalogRevision(peer);
+        await q.bringToFront();await panel(q).locator('#hiit-wod-name').fill('旧草稿');await panel(q).locator('#wod-save').tap();
+        await validationAlert(q).filter({hasText:/资料已在其他窗口更新/}).waitFor();
+        const conflict=await validationAlert(q).textContent();
+        await panel(q).locator('#hiit-wod-name').fill('旧草稿再编辑');await assertError(q,conflict);
+        await btn(panel(q),'取消').tap();await btn(panel(q),'放弃修改').tap();await saved(q);
+        assert.equal(await catalogRevision(peer),currentRevision);
+      } finally { await peer.close(); }
+      // Synthetic prerequisite only: seed an otherwise valid existing Stage
+      // with 98 explicit instances, then exercise the real chooser and draft.
+      await q.evaluate(id=>new Promise((resolve,reject)=>{
+        const req=indexedDB.open('repfolio',2);req.onerror=()=>reject(req.error);
+        req.onsuccess=()=>{
+          const db=req.result,tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),item=store.get('current');
+          item.onsuccess=()=>{
+            const record=item.result,stage=record.data.hiit_wods.find(w=>w.id===id).stages[0];
+            stage.exercises=Array.from({length:98},(_,i)=>({...stage.exercises[0],id:'capacity-instance-'+i}));
+            record.revision++;store.put(record,'current');
+          };
+          tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(tx.error);};
+        };
+      }),wodId);
+      await q.reload();await nav(q);await btn(q.getByRole('group',{name:'HIIT 内容'}),'WoD').tap();await openWod(q,conflictName);
+      const capacityRevision=await catalogRevision(q);
+      assert.equal((await rowIds(q)).length,98);
+      await panel(q).locator('.wod-add-exercise').tap();
+      const pickA=panel(q).locator('.wod-pick-option[data-exercise-id="'+stableIds['滑雪机']+'"]');
+      const pickB=panel(q).locator('.wod-pick-option[data-exercise-id="'+stableIds['单车']+'"]');
+      await pickA.tap();await pickB.tap();await btn(panel(q),'完成').tap();
+      await assertError(q,'每个 Stage 最多可添加 99 个动作');
+      const filter=panel(q).getByRole('searchbox');await filter.fill('滑雪');
+      await assertError(q,'每个 Stage 最多可添加 99 个动作');await filter.fill('');
+      await pickB.tap();await assertError(q,'');await btn(panel(q),'完成').tap();
+      assert.equal((await rowIds(q)).length,99);
+      assert.equal(await panel(q).locator('.wod-add-exercise').isDisabled(),true);
+      await btn(panel(q),'取消').tap();await btn(panel(q),'放弃修改').tap();await saved(q);
+      assert.equal(await catalogRevision(q),capacityRevision,'capacity correction and discard do not change stored WoD');
       // The owner retired the experimental WoD format only. A stale local
       // installation must fail closed with a specific message, leaving all
       // unrelated records and media untouched and offering no global reset.

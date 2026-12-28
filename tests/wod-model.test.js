@@ -50,6 +50,16 @@ test('WoD timing counts ordered action instances, transition replacement, and fi
   assert.equal(summarizeWod(wod).total_s,1,'one work segment with no trailing rest');
 });
 
+test('three four-action 40/20 Stages with 60s gaps: one cycle 13 minutes, two cycles 27 minutes', () => {
+  const {data} = fixture(), wod = newWod(), exercise=hiitExercises(data)[0];
+  wod.stages.push(newStage(),newStage());
+  for(const stage of wod.stages)stage.exercises=Array.from({length:4},()=>makeExerciseRef(exercise));
+  assert.equal(summarizeWod(wod).cycle_s,780);assert.equal(summarizeWod(wod).total_s,null);
+  wod.cycles=2;assert.equal(summarizeWod(wod).total_s,null);
+  wod.cycle_rest_s=60;assert.equal(summarizeWod(wod).cycle_s,780);assert.equal(summarizeWod(wod).total_s,1620);
+  wod.cycles=1;assert.equal(summarizeWod(wod).total_s,780);
+});
+
 test('private WoDs are lazy, save ordered instance IDs with duplicates, preserve extensions and clone independently', () => {
   const { data, wod } = fixture();
   assert.deepEqual(allWods(data),[]);
