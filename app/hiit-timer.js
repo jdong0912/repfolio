@@ -8,7 +8,7 @@ import { hiitHeartRateFields } from './hiit-heart-rate.js';
 import { createAudioProbe } from './hiit-audio-probe.js';
 import {
   snapshotWod, createRun, phaseDuration, phaseSeconds, phaseIdentity, referenceAt, workAfter,
-  startRun, pauseRun, resumeRun, finishRun, continueCycle, sampleRun, restoredRun,
+  startRun, pauseRun, resumeRun, finishRun, continueCycle, sampleRun, restoredRun, reopenManualRun,
   matchingRecordedRun, saveHiitRecord, crossedWorkHalfway,
 } from './hiit-timer-model.js';
 
@@ -147,6 +147,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
     const plan = source.wod;
     let run = source.run ?? createRun(plan);
     let disposed = false, discardOnClose = false, saving = false, overlayOpen = false, result = false;
+    let resultForm = null, reviewReturn = null;
     let interruption = source.run?.status === 'paused' ? '已恢复未保存的计时，请手动继续' : '';
     let lastTick = 0, lastWall = 0, lastCheckpoint = '', interval = null;
     let audio;
@@ -711,7 +712,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
       if (run.status === 'ready') {
         discardOnClose = true; clear(); p.dialog.close(); return;
       }
-      if (result) return confirmDiscard();
+      if (result) return returnToTimer();
       pause('');
       if (run.status === 'finished') return;
       overlayOpen = true;
@@ -722,11 +723,26 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
         },'menu danger'));
       confirm.dialog.addEventListener('close',()=>{overlayOpen=false;},{once:true});
     }
+    function returnToTimer() {
+      if (!result || !reviewReturn || saving || overlayOpen) return;
+      run = reviewReturn; reviewReturn = null; result = false;
+      // No result-sheet time, audio cues or countdown beats carry over.
+      // The only way to resume the clock is the explicit Continue button.
+      stopTick(); cancelCues(); interruption = '';
+      closeControl.hidden = false; speaker.hidden = false;
+      paintedStatus = null;
+      p.dialog.querySelector('.error').textContent = '';
+      p.body.replaceChildren(position,face,controls);
+      p.dialog.scrollTop = 0; p.body.scrollTop = 0;
+      check(true); render(); primary.focus({preventScroll:true});
+    }
     function renderResult() {
       result = true; stopTick();
+      reviewReturn = reopenManualRun(plan,run);
       p.dialog.dataset.timerState = 'finished';
       p.dialog.dataset.timerPhase = 'finished';
-      text(closeControl,'关闭');
+      closeControl.hidden = !reviewReturn;
+      text(closeControl,'返回');
       speaker.hidden = true;
       const duration_s = Math.floor(run.elapsed_ms/1000);
       const sub = run.ended === 'complete' ? 'WOD 已完成' : run.ended === 'limit' ? '已达到有氧计时上限' : '本次训练已结束';
@@ -737,10 +753,17 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
         el('dl','timer-result-counts',
           el('div','',el('dt','','完整循环'),el('dd','',String(run.completed_cycles))),
           el('div','',el('dt','','完整动作'),el('dd','',String(run.completed_actions)))));
-      const gyms = gymDisplayOrder(current().data);
-      const gym = el('select'); named(gym,'健身房（可选）'); gym.add(new Option('未选择',''));
-      for (const g of gyms) gym.add(new Option(gymTitle(g),g.id));
-      const heartRate=hiitHeartRateFields();
+      if (!resultForm) {
+        const gyms = gymDisplayOrder(current().data);
+        const gym = el('select'); named(gym,'健身房（可选）'); gym.add(new Option('未选择',''));
+        for (const g of gyms) gym.add(new Option(gymTitle(g),g.id));
+        const heartRate=hiitHeartRateFields();
+        resultForm = {gym,heartRate,fields:el('div','timer-result-fields',
+          ...(gyms.length ? [field(el('span','hiit-section-caption','健身房',el('small','','可选')),gym)] : []),heartRate.control)};
+      }
+      // Reuse the controls, including unsubmitted/partially typed values.
+      // This is only live dialog state, not a new persisted data structure.
+      const {gym,heartRate,fields} = resultForm;
       const save = button('保存训练记录',()=>{
         if (!duration_s || saving) return;
         const values=heartRate.read();
@@ -766,10 +789,9 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
       },'primary timer-primary');
       save.disabled = !duration_s;
       const note = duration_s ? null : el('p','timer-notice','不足 1 秒，尚无可保存的计时时长');
-      p.body.replaceChildren(headline,
-        el('div','timer-result-fields',
-          ...(gyms.length ? [field(el('span','hiit-section-caption','健身房',el('small','','可选')),gym)] : []),heartRate.control),
+      p.body.replaceChildren(headline,fields,
         el('div','timer-result-actions',save,button('不保存',confirmDiscard,'timer-secondary danger'),...(note?[note]:[])));
+      p.dialog.scrollTop = 0; p.body.scrollTop = 0;
       resultTitle.tabIndex = -1;
       resultTitle.focus({preventScroll:true});
     }
