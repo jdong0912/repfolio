@@ -321,7 +321,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
       class AudioContextProbe extends EventTarget {
         state='suspended'; destination={}; resumeCalls=0; closed=0; tones=0;
         constructor(){super();contexts.push(this);}
-        get currentTime(){return performance.now()/1000;}
+        get currentTime(){return this.stalledAt ?? performance.now()/1000;}
         change(next){this.state=next;this.dispatchEvent(new Event('statechange'));}
         resume(){
           ++this.resumeCalls;
@@ -335,7 +335,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
             start(){ctx.tones++;},
             stop(at){
               clearTimeout(this.timer);
-              if (at!==undefined) this.timer=setTimeout(()=>this.onended?.(),Math.max(0,(at-ctx.currentTime)*1000));
+              if (at!==undefined && ctx.stalledAt===undefined) this.timer=setTimeout(()=>this.onended?.(),Math.max(0,(at-ctx.currentTime)*1000));
             }};
         }
         createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){}},connect(){},disconnect(){}};}
@@ -344,6 +344,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
       window.timerAudioProbe={
         release(){contexts.at(-1).release();},
         suspend(){contexts.at(-1).change('suspended');},
+        stall(){const ctx=contexts.at(-1);ctx.stalledAt=ctx.currentTime;},
         counts(){return contexts.map(c=>({resume:c.resumeCalls,closed:c.closed,tones:c.tones}));}
       };
     });
@@ -352,7 +353,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await btn(timer(p),'开始训练').tap();
     await p.clock.runFor(3000);
     await phase(p,'work','划船机','当前动作');
-    assert(await timer(p).getByText('提示音未就绪，仅视觉提示',{exact:false}).isVisible());
+    assert(await timer(p).getByText('提示音启动超时，可暂停后试听重试',{exact:false}).isVisible());
     await p.evaluate(()=>timerAudioProbe.release());
     await p.clock.runFor(125);
     assert.equal(await timer(p).getByText('提示音未就绪，仅视觉提示',{exact:false}).count(),0);
@@ -389,6 +390,30 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await p.waitForFunction(()=>timerAudioProbe.counts().every(c=>c.closed===1));
     assert.deepEqual(await p.evaluate(()=>timerAudioProbe.counts().map(c=>c.closed)),[1,1]);
     assert.equal(await catalogRevision(p),savedRevision,'audio retries never save timer or catalog data');
+
+    // A normal start (no audition and no background transition) when the native
+    // context reports running but its first countdown node never completes.
+    await launch(box.id);
+    await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
+    await btn(timer(p),'开始训练').tap();
+    await p.evaluate(()=>{timerAudioProbe.stall(); timerAudioProbe.release();});
+    await p.clock.runFor(900);
+    assert(await timer(p).getByText('提示音未完成播放，可暂停后试听重试',{exact:false}).isVisible());
+    await p.clock.runFor(2200);
+    await phase(p,'work','划船机','当前动作');
+    assert.equal(await p.evaluate(()=>timerAudioProbe.counts().at(-1).tones),1,'no stale or subsequent tones while stalled');
+    await btn(timer(p),'暂停').tap();
+    await btn(timer(p),'提示音与试听').tap();
+    const retrySheet=p.locator('dialog[open]').last();
+    await btn(retrySheet,'试听提示音').tap();
+    await p.evaluate(()=>timerAudioProbe.release());
+    await p.clock.runFor(300);
+    assert(await retrySheet.getByText('试听已完成，请确认是否听到',{exact:false}).isVisible());
+    await btn(retrySheet,'完成').tap();
+    await btn(timer(p),'结束').tap(); await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    await p.clock.resume();
+    await btn(timer(p),'不保存').tap(); await btn(p.locator('dialog[open]').last(),'不保存').tap(); await saved(p);
+    assert.equal(await catalogRevision(p),savedRevision,'live watchdog does not modify history');
     // Existing Training row and detail use the saved WOD snapshot, while its
     // day/calendar category and Journey statistics remain ordinary HIIT.
     await btn(p.locator('nav'),'训练').tap();

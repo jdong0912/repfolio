@@ -410,3 +410,65 @@ test('diagnostics reflect unavailable or interrupted system state without claimi
   assert.equal(f.audio.status,'context-interrupted');
   f.audio.dispose();
 });
+
+test('ordinary workout detects an unretired live cue without preview, drops stale nodes, retries only on gesture', async () => {
+  const f=fixture(); await f.audio.unlock();
+  const old=f.ctx;
+  assert.equal(f.audio.emit({kind:'countdown',seconds:3}),true);
+  const late=old.oscs[0].onended;
+  f.advance(700);
+  assert.equal(f.audio.ready,true);
+  f.advance(55);
+  assert.equal(old.state,'running','native state can lie while render clock is stopped');
+  assert.equal(f.audio.status,'render-timeout');
+  assert.equal(old.oscs[0].disconnections,1);
+  assert.equal(old.gains[0].disconnections,1);
+  old.currentTime+=10; late(); // already queued callback from the old graph
+  assert.equal(f.audio.emit({kind:'work'}),false);
+  assert.equal(f.instances.length,1);
+  assert.equal(await f.audio.unlock(),true);
+  assert.notEqual(f.ctx,old); assert.equal(old.closeCalls,1);
+  assert.equal(f.ctx.oscs.length,0,'no expired countdown or start replayed');
+  assert.equal(f.audio.emit({kind:'rest'}),true);
+  f.ctx.oscs[0].onended(); f.advance(10000);
+  assert.equal(f.audio.ready,true); assert.equal(f.timers.size,0);
+  f.audio.dispose();
+});
+
+test('whole five-pulse halfway and final two-pulse completion use the last pulse deadline', async () => {
+  for (const kind of ['halfway','complete']) {
+    for (const lastEnds of [true,false]) {
+      const f=fixture(); await f.audio.unlock(); f.audio.emit({kind});
+      const oscs=f.ctx.oscs; assert.equal(oscs.length,kind==='halfway'?5:2);
+      // All but the last pulse have ended; the final highlight must not be clipped.
+      for(const o of oscs.slice(0,-1)) o.onended();
+      f.advance(1000);
+      assert.equal(f.audio.ready,true); assert.equal(oscs.at(-1).disconnections,0);
+      if(lastEnds) oscs.at(-1).onended();
+      f.advance(1000);
+      assert.equal(f.audio.status,lastEnds?'ready':'render-timeout');
+      assert.ok(oscs.every(o=>o.disconnections===1)); assert.equal(f.timers.size,0);
+      f.audio.dispose();
+    }
+  }
+});
+
+test('superseded and lifecycle-cancelled live watchdogs cannot invalidate later cues', async () => {
+  for(const operation of ['phase','supersede','pause','mute','hide','dispose']) {
+    const f=fixture(); await f.audio.unlock(); f.audio.emit({kind:'halfway'});
+    const late=f.ctx.oscs.map(o=>o.onended);
+    if(operation==='phase') f.audio.cancelCue();
+    if(operation==='supersede') f.audio.emit({kind:'rest'});
+    if(operation==='pause') f.audio.cancel();
+    if(operation==='mute') f.audio.setEnabled(false);
+    if(operation==='hide') f.doc.hide(true);
+    if(operation==='dispose') f.audio.dispose();
+    assert.ok(f.ctx.oscs.slice(0,5).every(o=>o.disconnections===1));
+    if(operation==='phase') f.audio.emit({kind:'work'});
+    late.forEach(fn=>fn());
+    if(operation==='supersede'||operation==='phase') f.ctx.oscs.at(-1).onended();
+    f.advance(5000);
+    assert.notEqual(f.audio.status,'render-timeout',operation);
+    assert.equal(f.timers.size,0); f.audio.dispose();
+  }
+});

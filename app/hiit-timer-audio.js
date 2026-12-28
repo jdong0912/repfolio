@@ -14,7 +14,10 @@ const pulses = {
 const maxPeak = .35;
 const bounded = (n) => Math.max(0, Math.min(1, n));
 const activationDeadlineMs = 1500;
-const auditionDeadlineMs = 1000;
+// A suspended render clock cannot retire its own oscillator. Use foreground wall
+// time, allowing event dispatch to lag behind the longest scheduled pulse.
+const cueLead = .008;
+const completionSlackMs = 650;
 
 /**
  * Best-effort foreground-only receiver. unlock() is called in a trusted gesture;
@@ -32,7 +35,7 @@ export function createHiitTimerAudio({
 } = {}) {
   let on = Boolean(enabled), level = Number.isFinite(volume) ? bounded(volume) : .5;
   let context = null, session = null, previousType = null;
-  let disposed = false, unlocked = false, attempt = null, auditionRun = null;
+  let disposed = false, unlocked = false, attempt = null, cueRun = null;
   let problem = 'idle', rebuild = false, last = null;
   const voices = new Set();
   const visible = () => !doc || !doc.hidden;
@@ -57,11 +60,11 @@ export function createHiitTimerAudio({
     if (context?.state === 'suspended' && ['ready','idle','activating'].includes(problem)) return 'context-suspended';
     return problem;
   }
-  function settleAudition(run, outcome) {
-    if (auditionRun !== run) return;
-    auditionRun = null;
+  function settleCue(run, outcome) {
+    if (!run || cueRun !== run) return;
+    cueRun = null;
     unschedule(run.timer);
-    run.resolve(outcome);
+    run.done?.(outcome);
   }
   function stopVoices() {
     for (const voice of voices) {
@@ -72,7 +75,7 @@ export function createHiitTimerAudio({
       try { voice.gain.disconnect(); } catch {}
     }
     voices.clear();
-    if (auditionRun) settleAudition(auditionRun,'cancelled');
+    settleCue(cueRun,'cancelled');
   }
   // A phase boundary only discards audio nodes; it must NEVER revoke the
   // current user gesture while the system's asynchronous activation is pending.
@@ -208,7 +211,7 @@ export function createHiitTimerAudio({
       return Promise.resolve(false);
     }
   }
-  function startCue(event, completed) {
+  function startCue(event, done) {
     const kind = event?.kind;
     if (!Object.hasOwn(pulses,kind) ||
         (kind === 'countdown' && ![3,2,1].includes(event.seconds))) return false;
@@ -219,19 +222,30 @@ export function createHiitTimerAudio({
     // Latest event wins. Never accumulate delayed beeps.
     stopVoices();
     last = {key,time:now};
-    let remaining = pulses[kind].length;
+    const notes = pulses[kind];
+    const endOffset = notes.reduce((max,[at,duration])=>Math.max(max,at+duration),0);
+    let remaining = notes.length;
+    const run = {done,timer:null};
+    cueRun = run;
+    run.timer = schedule(()=>{
+      if (cueRun !== run) return;
+      settleCue(run,'render-timeout');
+      // Disconnect even if the context claims running: otherwise these stale
+      // starts may sound later when the platform's render clock finally resumes.
+      invalidate('render-timeout'); rebuild = true;
+    },Math.ceil((cueLead+endOffset)*1000)+completionSlackMs);
     try {
-      const base = now + .008;
-      for (const [offset,duration,f0,f1,relativePeak] of pulses[kind]) {
+      const base = now + cueLead;
+      for (const [offset,duration,f0,f1,relativePeak] of notes) {
         const t = base+offset, end = t+duration;
         const osc = context.createOscillator(), gain = context.createGain();
         const voice = {osc,gain};
         voices.add(voice);
         osc.onended = () => {
-          voices.delete(voice);
+          if (!voices.delete(voice)) return;
           osc.onended = null;
           osc.disconnect(); gain.disconnect();
-          if (--remaining === 0) completed?.();
+          if (--remaining === 0) settleCue(run,'rendered');
         };
         osc.type = 'sine';
         osc.frequency.setValueAtTime(f0,t);
@@ -245,29 +259,22 @@ export function createHiitTimerAudio({
       }
       return true;
     } catch {
+      settleCue(run,'cue-failed');
       invalidate('cue-failed'); rebuild = true;
       return false;
     }
   }
   function emit(event) { return startCue(event); }
-  // Only explicit audition checks the bounded completion callback. A callback
-  // proves the rendering graph ended, not that a speaker or earbud was audible.
+  // Preview and live cues exercise the same graph, completion guard and recovery.
+  // A completed graph is evidence of rendering, not of physical speaker output.
   function audition(event = {kind:'work'}) {
     if (!on) return Promise.resolve('off');
     if (!level) return Promise.resolve('zero-volume');
     if (!ready()) return Promise.resolve(status());
-    let resolve;
-    const promise = new Promise(done=>{resolve=done;});
-    const run = {resolve,timer:null};
-    cancelCue(); // An explicit audition is a fresh request, not a repeat render.
-    if (!startCue(event,()=>settleAudition(run,'rendered'))) return Promise.resolve('cue-failed');
-    auditionRun = run;
-    run.timer = schedule(()=>{
-      if (auditionRun !== run) return;
-      settleAudition(run,'render-timeout');
-      invalidate('render-timeout'); rebuild = true;
-    },auditionDeadlineMs);
-    return promise;
+    cancelCue();
+    return new Promise(resolve=>{
+      if (!startCue(event,resolve)) resolve('cue-failed');
+    });
   }
   function setEnabled(value) {
     if (disposed) return;

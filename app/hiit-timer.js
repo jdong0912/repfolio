@@ -393,7 +393,10 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
       const parts = [];
       if (interruption) parts.push(interruption);
       if (run.status === 'running' && wake.state === 'failed') parts.push('无法自动保持亮屏，请勿锁屏');
-      if (enabled && run.status === 'running' && !audio.ready) parts.push('提示音未就绪，仅视觉提示');
+      if (enabled && run.status === 'running' && !audio.ready) {
+        parts.push(audio.status === 'render-timeout' ? '提示音未完成播放，可暂停后试听重试'
+          : audio.status === 'resume-timeout' ? '提示音启动超时，可暂停后试听重试' : '提示音未就绪，仅视觉提示');
+      }
       if (checkpointFailed) parts.push('暂不能恢复关闭后的计时');
       text(notice,parts.join('\n'));
       setHidden(notice,!parts.length);
