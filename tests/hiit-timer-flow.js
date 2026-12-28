@@ -465,6 +465,90 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await btn(rejectedSheet,'完成').tap();
     await btn(timer(p),'取消').tap();
     assert.equal(await catalogRevision(p),savedRevision);
+
+    // Same installed-window A/B/C comparison appears only after explicit failed preview.
+    // Simulate WebKit rejecting ambient start; the default oscillator succeeds.
+    // Media is real HTMLAudioElement playing the app's generated Blob WAV.
+    await p.evaluate(()=>{
+      class Session extends EventTarget {type='auto';state='inactive';}
+      const session=new Session();
+      Object.defineProperty(navigator,'audioSession',{configurable:true,value:session});
+      const calls=[];
+      let stalled=false;
+      class ProbeContext extends EventTarget {
+        state='suspended'; destination={};
+        constructor(){super();this.index=calls.push({kind:'context',type:session.type,closed:false})-1;}
+        get currentTime(){return performance.now()/1000;}
+        resume(){ calls[this.index].gesture=navigator.userActivation?.isActive ?? true;
+          if(stalled)return new Promise(()=>{});
+          if(session.type==='ambient')return Promise.reject(new DOMException('Failed to start the audio device','InvalidStateError'));
+          this.state='running';this.dispatchEvent(new Event('statechange'));return Promise.resolve();}
+        close(){this.state='closed';calls[this.index].closed=true;return Promise.resolve();}
+        createOscillator(){return {
+          frequency:{setValueAtTime(){},linearRampToValueAtTime(){}},connect(){},
+          start(){},stop(when){clearTimeout(this.timer);if(when!==undefined)this.timer=setTimeout(()=>this.onended?.(),195);},
+          disconnect(){clearTimeout(this.timer);}
+        };}
+        createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){}},connect(){},disconnect(){}};}
+      }
+      Object.defineProperty(window,'AudioContext',{configurable:true,value:ProbeContext});
+      const NativeAudio=window.Audio;
+      Object.defineProperty(window,'Audio',{configurable:true,value:function(){
+        const media=new NativeAudio();
+        const idx=calls.push({kind:'media',type:session.type,released:false})-1;
+        const play=media.play.bind(media),load=media.load.bind(media);
+        media.play=()=>{calls[idx].gesture=navigator.userActivation?.isActive ?? true;calls[idx].src=media.src.startsWith('blob:');return play();};
+        media.load=()=>{calls[idx].released=!media.getAttribute('src');return load();};
+        return media;
+      }});
+      window.compareProbe={calls,session,stall(){stalled=true;}};
+    });
+    await launch(box.id);
+    await btn(timer(p),'提示音与试听').tap();
+    const compareSheet=p.locator('dialog[open]').last();
+    const comparePanel=compareSheet.locator('.timer-audio-compare');
+    assert(!await comparePanel.isVisible());
+    await btn(compareSheet,'试听提示音').tap();
+    await comparePanel.waitFor();
+    assert.match(await compareSheet.locator('.timer-audio-diagnostic').innerText(),/Failed to start the audio device/);
+    assert.deepEqual(await p.evaluate(()=>compareProbe.calls.map(c=>c.type)),['ambient']);
+    const rows=comparePanel.locator('.timer-audio-compare-row');
+    await btn(comparePanel,'A · Web Audio（系统默认）').tap();
+    await rows.nth(0).getByText('已完成声音处理',{exact:false}).waitFor();
+    await btn(rows.nth(0),'A · Web Audio（系统默认） · 听到').tap();
+    assert.match(await rows.nth(0).locator('.timer-audio-compare-result').innerText(),/听到/);
+    await btn(comparePanel,'B · Web Audio（环境混音）').tap();
+    await rows.nth(1).getByText('Failed to start the audio device',{exact:false}).waitFor();
+    await btn(rows.nth(1),'B · Web Audio（环境混音） · 没听到').tap();
+    assert.match(await rows.nth(1).locator('.timer-audio-compare-result').innerText(),/没听到/);
+    await btn(comparePanel,'C · 音频文件（环境混音）').tap();
+    await rows.nth(2).getByText('已完成声音处理',{exact:false}).waitFor();
+    assert.equal(await p.evaluate(()=>compareProbe.session.type),'auto','all session overrides released');
+    assert.deepEqual(await p.evaluate(()=>compareProbe.calls.map(c=>c.type)),['ambient','auto','ambient','ambient']);
+    assert(await p.evaluate(()=>compareProbe.calls.every(c=>c.gesture)));
+    assert(await p.evaluate(()=>compareProbe.calls.filter(c=>c.kind==='context').every(c=>c.closed)));
+    assert(await p.evaluate(()=>compareProbe.calls.at(-1).src&&compareProbe.calls.at(-1).released));
+    await btn(rows.nth(2),'C · 音频文件（环境混音） · 听到').tap();
+    assert(await rows.nth(0).locator('.timer-audio-compare-result').isVisible(),'previous independent results retained');
+    assert(await comparePanel.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'comparison panel fits mobile sheet');
+    await btn(compareSheet,'完成').tap();
+    await btn(timer(p),'取消').tap();
+    assert.equal(await catalogRevision(p),savedRevision,'comparison never writes workout/catalog data');
+
+    // Closing the sheet during an outstanding comparison releases the
+    // oscillator and policy; cannot replay when the next timer is opened.
+    await launch(box.id);
+    await btn(timer(p),'提示音与试听').tap();
+    const closeCompareSheet=p.locator('dialog[open]').last();
+    await btn(closeCompareSheet,'试听提示音').tap();
+    await closeCompareSheet.locator('.timer-audio-compare').waitFor();
+    await p.evaluate(()=>compareProbe.stall());
+    await btn(closeCompareSheet,'B · Web Audio（环境混音）').tap();
+    assert(await btn(closeCompareSheet,'试听提示音').isDisabled(),'comparison holds normal audition while active');
+    await btn(closeCompareSheet,'完成').tap();
+    await p.waitForFunction(()=>compareProbe.calls.at(-1).closed&&compareProbe.session.type==='auto');
+    await btn(timer(p),'取消').tap();
+    assert.equal(await catalogRevision(p),savedRevision);
     // Existing Training row and detail use the saved WOD snapshot, while its
     // day/calendar category and Journey statistics remain ordinary HIIT.
     await btn(p.locator('nav'),'训练').tap();
