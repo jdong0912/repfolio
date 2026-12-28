@@ -454,11 +454,12 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).locator('#wod-save').tap();await saved(p);
     const wodId=await wodRows(p).filter({hasText:wodName}).getAttribute('data-wod-id');
     assert.ok(wodId);
-    assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-open .wod-meta').innerText(),'每次循环 3 个 Stage · 12 个动作');
+    assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-open .wod-meta').innerText(),'每次循环 3 个 Stage · 12 个动作 · 11:25');
+    assert(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-open .wod-meta').evaluate(n=>n.scrollWidth<=n.clientWidth&&n.getBoundingClientRect().height>0),'card subtitle fits its full readable text');
     assert.deepEqual(await counts(p),['18','1']);
     assert.equal(await p.locator('#hiit-wod-rows > .wod-card:first-child').count(),1,'the WoD list starts directly with a card');
     assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-foot .wod-meta').first().innerText(),'循环 2 次');
-    assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-foot .wod-meta').last().innerText(),'每次循环 11:25 · 全程 24:05');
+    assert.equal(await p.locator('.wod-card').filter({hasText:wodName}).locator('.wod-card-foot .wod-meta').last().innerText(),'全程 24:05');
     // Copy creates a draft with independent IDs, and a smaller single-stage
     // variant can be saved, canceled deletion, and then explicitly deleted.
     const menu=q=>q.locator('#hiit-wod-rows [data-wod-menu="'+wodId+'"]');
@@ -476,7 +477,8 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     const cloneId=await wodRows(p).filter({hasText:'短程耐力练习'}).getAttribute('data-wod-id');
     assert.notEqual(cloneId,wodId);
     assert.equal(await p.locator('.wod-card').filter({hasText:'短程耐力练习'}).locator('.wod-card-foot .wod-meta').first().innerText(),'循环至手动结束');
-    assert.equal(await p.locator('.wod-card').filter({hasText:'短程耐力练习'}).locator('.wod-card-foot .wod-meta').last().innerText(),'每次循环 2:40');
+    assert.deepEqual(await p.locator('.wod-card').filter({hasText:'短程耐力练习'}).locator('.wod-card-foot .wod-meta').allTextContents(),['循环至手动结束']);
+    assert.equal(await p.locator('.wod-card').filter({hasText:'短程耐力练习'}).locator('.wod-card-open .wod-meta').innerText(),'每次循环 1 个 Stage · 4 个动作 · 2:40');
     assert.equal(await wodRows(p).count(),2);
     assert.deepEqual(await counts(p),['18','2']);
     await shot(p,'wods-list');

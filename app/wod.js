@@ -77,8 +77,8 @@ function validationFeedback(panel) {
   }
   return { reset, refresh, fail };
 }
-function lengthSummary(s, cycleLabel = true) {
-  const cycle = (cycleLabel ? '每次循环 ' : '') + duration(s.cycle_s);
+function lengthSummary(s) {
+  const cycle = duration(s.cycle_s);
   return cycle + (s.total_s == null ? '' : ' · 全程 ' + duration(s.total_s));
 }
 export function mountWods(root, current, commit) {
@@ -131,7 +131,7 @@ export function mountWods(root, current, commit) {
       const title = el('strong', 'wod-card-name', record.name);
       const nameButton = tap('', () => edit(structuredClone(record), '编辑 WoD', record), 'wod-card-open');
       nameButton.dataset.wodId = record.id;
-      nameButton.append(title, meta('每次循环 ' + record.stages.length + ' 个 Stage · ' + s.segment_count + ' 个动作'));
+      nameButton.append(title, meta('每次循环 ' + record.stages.length + ' 个 Stage · ' + s.segment_count + ' 个动作 · ' + duration(s.cycle_s)));
       const overflow = more(record.name + '的操作', () => menu(record));
       overflow.dataset.wodMenu = record.id;
       tile.append(el('div', 'wod-card-head', nameButton, overflow));
@@ -149,7 +149,7 @@ export function mountWods(root, current, commit) {
       if (record.stages.length > 3) preview.append(meta('另有 ' + (record.stages.length - 3) + ' 个 Stage'));
       tile.append(preview, el('div', 'wod-card-foot',
         meta(cycleCountLabel(record.cycles)),
-        meta(lengthSummary(s))));
+        ...(s.total_s == null ? [] : [meta('全程 ' + duration(s.total_s))])));
       list.append(tile);
     }
   }
@@ -276,7 +276,7 @@ function editWod({ w, title, current, save }) {
     const summaryValue = summarizeWod(w);
     summary.hidden = !summaryValue.segment_count;
     summary.textContent = summaryValue.segment_count ? '每次循环 ' + summaryValue.segment_count + ' 个动作' +
-      (completeStages() ? ' · ' + lengthSummary(summaryValue, false) : '') : '';
+      (completeStages() ? ' · ' + lengthSummary(summaryValue) : '') : '';
     if (sorting?.kind === 'stages') {
       const cards = w.stages.map((stage,i) => {
         const strip = el('span','wod-collapsed-strip');
