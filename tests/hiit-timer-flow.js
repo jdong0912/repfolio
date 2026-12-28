@@ -424,6 +424,47 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await p.clock.resume();
     await btn(timer(p),'不保存').tap(); await btn(p.locator('dialog[open]').last(),'不保存').tap(); await saved(p);
     assert.equal(await catalogRevision(p),savedRevision,'live watchdog does not modify history');
+
+    // Explicit preview shows the actual native exception only after a failure;
+    // distinguishing constructor vs rejected resume must not affect data or sound policy.
+    await p.evaluate(()=>{Object.defineProperty(window,'AudioContext',{configurable:true,value:class {
+      constructor(){throw new DOMException('Document is not fully active','InvalidStateError');}
+    }});});
+    await launch(box.id);
+    await btn(timer(p),'提示音与试听').tap();
+    const diagnosticSheet=p.locator('dialog[open]').last();
+    const detail=diagnosticSheet.locator('.timer-audio-diagnostic');
+    assert(!await detail.isVisible(),'no technical information on a normal sound sheet');
+    await btn(diagnosticSheet,'试听提示音').tap();
+    assert(await diagnosticSheet.getByText('提示音启动失败，请重试',{exact:true}).isVisible());
+    assert(await detail.isVisible());
+    assert.match(await detail.innerText(),/construct · InvalidStateError/);
+    assert.match(await detail.innerText(),/Document is not fully active/);
+    await btn(diagnosticSheet,'完成').tap();
+    await btn(timer(p),'取消').tap();
+    assert.equal(await catalogRevision(p),savedRevision);
+
+    await p.evaluate(()=>{Object.defineProperty(window,'AudioContext',{configurable:true,value:class extends EventTarget {
+      state='suspended'; resume(){return Promise.reject(new DOMException('AudioDestinationNode is not initialized','InvalidStateError'));}
+      close(){this.state='closed';return Promise.resolve();}
+    }});});
+    await launch(box.id);
+    await btn(timer(p),'提示音与试听').tap();
+    const rejectedSheet=p.locator('dialog[open]').last();
+    await btn(rejectedSheet,'试听提示音').tap();
+    assert.match(await rejectedSheet.locator('.timer-audio-diagnostic').innerText(),/resume-reject · InvalidStateError/);
+    assert.match(await rejectedSheet.locator('.timer-audio-diagnostic').innerText(),/AudioDestinationNode is not initialized/);
+    assert.match(await rejectedSheet.locator('.timer-audio-diagnostic').innerText(),/Context: suspended/);
+    const fit=await rejectedSheet.locator('.timer-audio-diagnostic').evaluate(n=>n.scrollWidth<=n.clientWidth+1);
+    assert(fit,'long technical details must wrap inside the mobile sheet');
+    await btn(rejectedSheet,'已开启').tap();
+    assert(!await rejectedSheet.locator('.timer-audio-diagnostic').isVisible(),'turning off clears old diagnostics');
+    // Restore preference in the sheet, but do not retry a failed preview automatically.
+    await btn(rejectedSheet,'已关闭').tap();
+    assert(!await rejectedSheet.locator('.timer-audio-diagnostic').isVisible());
+    await btn(rejectedSheet,'完成').tap();
+    await btn(timer(p),'取消').tap();
+    assert.equal(await catalogRevision(p),savedRevision);
     // Existing Training row and detail use the saved WOD snapshot, while its
     // day/calendar category and Journey statistics remain ordinary HIIT.
     await btn(p.locator('nav'),'训练').tap();

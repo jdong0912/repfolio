@@ -16,7 +16,7 @@ class Session extends EventTarget {
   }
 }
 function fixture({session = new Session(), manualResume = false, rejectResume = false, initialVolume = .5,
-  enabled = true, unsupportedContext = false} = {}) {
+  enabled = true, unsupportedContext = false, failureStep = null, error = new Error("failed"), userActivation = undefined} = {}) {
   const doc = new EventTarget();
   doc.hidden = false;
   doc.hide = (hidden) => { doc.hidden = hidden; doc.dispatchEvent(new Event('visibilitychange')); };
@@ -37,10 +37,12 @@ function fixture({session = new Session(), manualResume = false, rejectResume = 
   class Context extends EventTarget {
     state = 'suspended'; currentTime = 5; destination = {};
     oscs = []; gains = []; resumeCalls = 0; closeCalls = 0;
-    constructor() { super(); this.typeAtCreation = session?.type; instances.push(this); }
+    constructor() { super(); if (failureStep === 'construct') throw error; this.typeAtCreation = session?.type; instances.push(this); }
     changeState(next) { this.state = next; this.dispatchEvent(new Event('statechange')); }
     resume() {
       this.resumeCalls++;
+      if (failureStep === 'resume-call') throw error;
+      if (failureStep === 'resume-reject') return Promise.reject(error);
       if (rejectResume) return Promise.reject(Error('activation denied'));
       if (manualResume) return new Promise(resolve => {
         this.finishResume = () => { this.changeState('running'); resolve(); };
@@ -68,10 +70,10 @@ function fixture({session = new Session(), manualResume = false, rejectResume = 
     }
   }
   const audio = createHiitTimerAudio({enabled, volume: initialVolume,
-    navigator: {audioSession: session}, document: doc,
+    navigator: {audioSession: session,userActivation}, document: doc,
     AudioContext: unsupportedContext ? null : Context,setTimeout,clearTimeout
   });
-  return {audio, doc, session, instances, advance, timers, get ctx() { return instances.at(-1); }};
+  return {audio, doc, session, instances, advance, timers, activation:userActivation, failNext(step){failureStep=step;}, get ctx() { return instances.at(-1); }};
 }
 
 test('audio is lazy and ambient is requested before the first context', async () => {
@@ -471,4 +473,47 @@ test('superseded and lifecycle-cancelled live watchdogs cannot invalidate later 
     assert.notEqual(f.audio.status,'render-timeout',operation);
     assert.equal(f.timers.size,0); f.audio.dispose();
   }
+});
+
+test('startup failures distinguish native constructor, synchronous resume and Promise rejection', async () => {
+  const message = 'AudioDestinationNode is not initialized';
+  for(const step of ['construct','resume-call','resume-reject']) {
+    const f=fixture({failureStep:step,error:new DOMException(message,'InvalidStateError'),userActivation:{isActive:true}});
+    const p=f.audio.unlock();
+    f.activation.isActive=false; // asynchronous rejection happens after activation expires
+    assert.equal(await p,false); assert.equal(f.audio.status,'resume-failed');
+    assert.match(f.audio.diagnostic,new RegExp(step+' · InvalidStateError'));
+    assert.ok(f.audio.diagnostic.includes(message));
+    assert.match(f.audio.diagnostic,/Tap: yes/);
+    assert.match(f.audio.diagnostic,/Session: ambient\/inactive/);
+    assert.match(f.audio.diagnostic,step==='construct'?/Context: none/:/Context: suspended/);
+    assert.equal(f.session.type,'auto','diagnostic should have captured native state before restoring policy');
+    assert.equal(f.timers.size,0);
+    f.audio.setEnabled(false);
+    assert.equal(f.audio.diagnostic,'');
+    f.audio.dispose();
+  }
+});
+
+test('diagnostic does not expose stack or identifiers and clears when a fresh gesture succeeds', async () => {
+  const f=fixture({failureStep:'resume-reject',error:new Error('Unable to start audio https://example.com/private user@example.com 12345678-90ab-cdef-1234-567890abcdef /Users/person/secret token=private\nmore private details')});
+  assert.equal(await f.audio.unlock(),false);
+  assert.match(f.audio.diagnostic,/resume-reject · Error\nUnable to start audio/);
+  assert.match(f.audio.diagnostic,/Context: suspended · Tap: n\/a/);
+  for (const privateText of ['example.com','private','12345678-90ab','Users/person','more private details']) assert.ok(!f.audio.diagnostic.includes(privateText));
+  f.failNext(null);
+  assert.equal(await f.audio.unlock(),true);
+  assert.equal(f.audio.diagnostic,'');
+  const preview=f.audio.audition(); f.ctx.oscs.at(-1).onended();
+  assert.equal(await preview,'rendered'); assert.equal(f.audio.diagnostic,'');
+  f.audio.dispose();
+});
+
+test('native state reads and non-Error rejection cannot mask the original startup failure',async()=>{
+  const f=fixture({failureStep:'resume-reject',error:null,userActivation:{get isActive(){throw Error('not available');}}});
+  assert.equal(await f.audio.unlock(),false);
+  assert.match(f.audio.diagnostic,/resume-reject/);
+  assert.match(f.audio.diagnostic,/Tap: n\/a/);
+  assert.equal(f.audio.status,'resume-failed');
+  f.audio.dispose();
 });

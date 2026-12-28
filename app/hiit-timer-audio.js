@@ -36,9 +36,51 @@ export function createHiitTimerAudio({
   let on = Boolean(enabled), level = Number.isFinite(volume) ? bounded(volume) : .5;
   let context = null, session = null, previousType = null;
   let disposed = false, unlocked = false, attempt = null, cueRun = null;
-  let problem = 'idle', rebuild = false, last = null;
+  let problem = 'idle', rebuild = false, last = null, diagnostic = '';
   const voices = new Set();
   const visible = () => !doc || !doc.hidden;
+  // Only the bounded, latest failure details in memory. Never collect a stack,
+  // route/device IDs, URL, user metadata, training data or telemetry.
+  const read = (get) => { try { return get(); } catch { return undefined; } };
+  const oneOf = (value, values, fallback = '?') => values.includes(value) ? value : fallback;
+  function nativeState(ctx = context) {
+    const audioSession = session ?? read(()=>nav?.audioSession);
+    const active = read(()=>nav?.userActivation?.isActive);
+    return {
+      context: ctx ? oneOf(read(()=>ctx.state),['suspended','running','interrupted','closed']) : 'none',
+      type: audioSession ? oneOf(read(()=>audioSession.type),['auto','ambient','playback','transient','transient-solo','play-and-record','none']) : 'n/a',
+      session: audioSession ? oneOf(read(()=>audioSession.state),['active','inactive','interrupted']) : 'n/a',
+      gesture: active === true ? 'yes' : active === false ? 'no' : 'n/a'
+    };
+  }
+  function nativeError(error) {
+    if (error == null) return null;
+    const name = oneOf(read(()=>error.name),[
+      'Error','TypeError','RangeError','NotAllowedError','NotSupportedError','InvalidStateError',
+      'AbortError','OperationError','SecurityError','QuotaExceededError','UnknownError','InvalidAccessError',
+      'NetworkError','NotFoundError','NotReadableError','EncodingError','IndexSizeError'
+    ],'UnknownError');
+    const raw = read(()=>error.message);
+    // Native exception messages can occasionally contain URLs, file paths or
+    // dynamic IDs. Keep the short first line only; elide identifying tokens.
+    let message = typeof raw === 'string' ? raw.split(/\r?\n/u,1)[0].slice(0,400) : '';
+    message = message.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu,' ')
+      .replace(/\S*(?::\/\/|@|[\/\\]|=)\S*/gu,'[redacted]')
+      .replace(/\b(?:[A-Fa-f0-9]{8}-(?:[A-Fa-f0-9]{4}-){3}[A-Fa-f0-9]{12}|0x[A-Fa-f0-9]+|[0-9]{9,}|[A-Za-z0-9_-]{36,})\b/gu,'[redacted]')
+      .replace(/\s+/gu,' ').trim();
+    if (message.length>128) message = message.slice(0,127)+'…';
+    return {name,message};
+  }
+  function recordFailure(step,before = nativeState(),error = null,ctx = context) {
+    const after = nativeState(ctx), exception = nativeError(error);
+    const transition = (a,b) => a===b ? a : a+' → '+b;
+    diagnostic = [
+      '音频诊断 · '+step+(exception ? ' · '+exception.name : ''),
+      exception?.message,
+      'Context: '+transition(before.context,after.context)+' · Tap: '+before.gesture,
+      'Session: '+transition(before.type+'/'+before.session,after.type+'/'+after.session)
+    ].filter(Boolean).join('\n');
+  }
   function sessionProblem() {
     try {
       if (session?.state === 'interrupted') return 'session-interrupted';
@@ -105,10 +147,10 @@ export function createHiitTimerAudio({
     unlocked = ok && !disposed && on && visible() &&
       context?.state === 'running' && !sessionProblem();
     if (unlocked) {
-      problem = 'ready'; rebuild = false;
+      problem = 'ready'; rebuild = false; diagnostic = '';
     } else {
       problem = reason ?? sessionProblem() ?? 'context-' + (context?.state ?? 'suspended');
-      rebuild = true;
+      recordFailure('resume-state',run.before,null,run.ctx); rebuild = true;
     }
     // If the deadline already resolved this Promise false, this late success
     // grants FUTURE cues only. No old start/countdown/试听 request is replayed.
@@ -122,11 +164,12 @@ export function createHiitTimerAudio({
     // Some engines emit a suspended statechange during the pending resume.
     // It is not an interruption; cancelling here would recreate the same race.
     if (context?.state === 'suspended' && attempt) return;
+    recordFailure('context-state',attempt?.before);
     invalidate(context?.state === 'interrupted' ? 'context-interrupted' : 'context-suspended');
   }
   function sessionChanged() {
     const blocked = sessionProblem();
-    if (blocked) invalidate(blocked);
+    if (blocked) { recordFailure(blocked,attempt?.before); invalidate(blocked); }
   }
   function visibilityChanged() {
     if (!visible()) invalidate('hidden');
@@ -156,32 +199,39 @@ export function createHiitTimerAudio({
     cancel();
     const ctx = context;
     context = null;
-    ctx?.removeEventListener?.('statechange', contextChanged);
+    try { ctx?.removeEventListener?.('statechange', contextChanged); } catch {}
     try { if (ctx && ctx.state !== 'closed') void Promise.resolve(ctx.close()).catch(() => {}); } catch {}
   }
   function releaseAudio() {
     closeContext();
     const currentSession = session, savedType = previousType;
     session = null; previousType = null; rebuild = false;
-    currentSession?.removeEventListener?.('statechange', sessionChanged);
+    try { currentSession?.removeEventListener?.('statechange', sessionChanged); } catch {}
     try { if (savedType && currentSession?.type === 'ambient') currentSession.type = savedType; } catch {}
   }
   function unlock() {
     if (disposed || !on || !visible() || typeof Context !== 'function') return Promise.resolve(false);
+    const entry = nativeState();
     const blocked = claimAmbient();
-    if (blocked) { invalidate(blocked); return Promise.resolve(false); }
-    if (ready()) return Promise.resolve(true);
+    if (blocked) { recordFailure(blocked,entry); invalidate(blocked); return Promise.resolve(false); }
+    if (ready()) { diagnostic = ''; return Promise.resolve(true); }
     // Repeated taps during one bounded attempt share it. A timeout is not a
     // trigger to rebuild automatically; only this next trusted gesture is.
     if (attempt && !attempt.timedOut) return attempt.promise;
+    diagnostic = '';
     if (rebuild || attempt?.timedOut || context?.state === 'closed') {
       closeContext(); rebuild = false;
     }
+    let step = 'context-state', before = nativeState();
     try {
       if (!context) {
+        step = 'construct';
+        before = nativeState();
         context = new Context();
+        step = 'context-setup';
         context.addEventListener?.('statechange', contextChanged);
       }
+      step = 'context-state';
       const ctx = context;
       if (ctx.state === 'running') {
         unlocked = true; problem = 'ready'; return Promise.resolve(ready());
@@ -189,24 +239,29 @@ export function createHiitTimerAudio({
       unlocked = false; problem = 'activating'; cancelCue();
       let resolve;
       const promise = new Promise(done => { resolve = done; });
-      const run = {ctx,promise,resolve,timedOut:false,timer:null};
+      const run = {ctx,promise,resolve,timedOut:false,timer:null,before};
       attempt = run;
       run.timer = schedule(()=>{
         if (attempt !== run) return;
         run.timedOut = true; problem = 'resume-timeout'; rebuild = true;
+        recordFailure('resume-timeout',run.before,null,ctx);
         run.resolve(false);
       },activationDeadlineMs);
       // resume() is invoked synchronously within the input event.
+      step = 'resume-call';
+      before = run.before = nativeState(ctx);
       Promise.resolve(ctx.resume()).then(()=>{
         finishActivation(run,ctx.state==='running');
-      },()=>{
+      },(error)=>{
         if (attempt !== run) return;
+        recordFailure('resume-reject',run.before,error,ctx);
         releaseAudio();
         // Preserve the actual reason after settling the waiter and cleanup.
         problem = 'resume-failed';
       }).catch(()=>{});
       return promise;
-    } catch {
+    } catch (error) {
+      recordFailure(step,before,error);
       releaseAudio(); problem = 'resume-failed';
       return Promise.resolve(false);
     }
@@ -222,6 +277,8 @@ export function createHiitTimerAudio({
     // Latest event wins. Never accumulate delayed beeps.
     stopVoices();
     last = {key,time:now};
+    diagnostic = '';
+    const before = nativeState();
     const notes = pulses[kind];
     const endOffset = notes.reduce((max,[at,duration])=>Math.max(max,at+duration),0);
     let remaining = notes.length;
@@ -229,6 +286,7 @@ export function createHiitTimerAudio({
     cueRun = run;
     run.timer = schedule(()=>{
       if (cueRun !== run) return;
+      recordFailure('render-timeout',before);
       settleCue(run,'render-timeout');
       // Disconnect even if the context claims running: otherwise these stale
       // starts may sound later when the platform's render clock finally resumes.
@@ -258,7 +316,8 @@ export function createHiitTimerAudio({
         osc.start(t); osc.stop(end);
       }
       return true;
-    } catch {
+    } catch (error) {
+      recordFailure('cue',before,error);
       settleCue(run,'cue-failed');
       invalidate('cue-failed'); rebuild = true;
       return false;
@@ -279,7 +338,7 @@ export function createHiitTimerAudio({
   function setEnabled(value) {
     if (disposed) return;
     on = Boolean(value);
-    if (!on) releaseAudio();
+    if (!on) { releaseAudio(); diagnostic = ''; }
   }
   function setVolume(value) {
     if (disposed || !Number.isFinite(value)) return;
@@ -290,12 +349,13 @@ export function createHiitTimerAudio({
     if (disposed) return;
     disposed = true;
     doc?.removeEventListener?.('visibilitychange', visibilityChanged);
-    releaseAudio();
+    releaseAudio(); diagnostic = '';
   }
   doc?.addEventListener?.('visibilitychange', visibilityChanged);
   return {unlock,emit,audition,cancelCue,cancel,setEnabled,setVolume,dispose,
     get ready(){return ready();},
     get status(){return status();},
+    get diagnostic(){return diagnostic;},
     get enabled(){return on;}
   };
 }

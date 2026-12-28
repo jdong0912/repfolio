@@ -169,6 +169,7 @@ dialog.hiit-timer:modal {
 .timer-sound-row input { flex:1;min-width:0;accent-color:var(--blue);height:44px; }
 .timer-sound-toggle { min-height:44px;padding-inline:12px;color:var(--blue);font-weight:650; }
 .timer-sound-toggle[aria-pressed=false] { color:var(--secondary-ink); }
+.timer-audio-diagnostic { white-space:pre-line; overflow-wrap:anywhere; user-select:text; }
 .timer-volume-value { font-size:.86rem;color:var(--secondary-ink); }
 .timer-result {
   flex:1;min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;
