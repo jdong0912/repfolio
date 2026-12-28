@@ -212,6 +212,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     assert.equal(await nameField.getAttribute('aria-label'),'WoD 名称');
     assert.equal(await panel(p).locator('.wod-identity label').count(),0);
     assert.equal(await panel(p).locator('.wod-timing-group').count(),0);
+    assert.equal(await panel(p).getByRole('heading',{name:'Stages',exact:true}).count(),0);
     assert.equal(await panel(p).locator('.wod-identity .wod-meta').isVisible(),false);
     await nameField.fill(wodName);
     // Canceling an unsaved draft should require explicit discard.
@@ -230,7 +231,9 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await choose(p,strengthIds);
     await panel(p).locator('#wod-add-stage').tap();
     await choose(p,[stableIds['药球投掷']]);
-    await btn(panel(p),'Stage 设置').tap();
+    const stageSetup=stage(p).last().locator('.wod-stage-setup');
+    assert.equal(await stageSetup.evaluate(b=>b.getBoundingClientRect().height),44);
+    await stageSetup.tap();
     await panel(p).getByLabel('执行遍数',{exact:true}).fill('4');
     await panel(p).getByLabel('节奏',{exact:true}).selectOption('custom');
     await panel(p).getByLabel('工作',{exact:true}).fill('30');
@@ -261,7 +264,7 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
     await panel(p).locator('#hiit-wod-name').fill('短程耐力练习');
     for(let i=2;i>0;i--){
       await stage(p).nth(i).locator('.wod-stage-toggle').tap();
-      await btn(panel(p),'Stage 设置').tap();
+      await stage(p).nth(i).locator('.wod-stage-setup').tap();
       await btn(panel(p),'移除 Stage').tap();
       await btn(panel(p),'移除 Stage').tap();
     }

@@ -158,14 +158,14 @@ function editWod({ w, title, current, save }) {
     () => wodSettings(w, repaint), 'secondary-tool'), 'WoD 设置');
   const overview = el('div', 'wod-identity', el('div', 'wod-name-stack', name, summary), settings);
   const stages = el('div', 'wod-stage-list');
-  const count = el('span', 'wod-count');
+  stages.setAttribute('role', 'group');
+  stages.setAttribute('aria-label', 'Stages');
   const addStage = button('＋ 添加 Stage', () => {
     const s = newStage(); w.stages.push(s); openStage = s.id; repaint();
     stages.lastElementChild?.scrollIntoView({ block: 'nearest' });
   }, 'wod-add-stage');
   addStage.id = 'wod-add-stage';
-  panel.body.append(overview,
-    el('div', 'wod-group-title', el('h3', '', 'Stages'), count), stages, addStage);
+  panel.body.append(overview, stages, addStage);
   const urls = photoURLs();
   panel.dialog.addEventListener('close', () => urls.release(), { once: true });
   let openStage = w.stages[0]?.id;
@@ -176,23 +176,21 @@ function editWod({ w, title, current, save }) {
     const summaryValue = summarizeWod(w);
     summary.hidden = !summaryValue.segment_count;
     summary.textContent = summaryValue.segment_count ? '每轮 ' + summaryValue.segment_count + ' 段 · ' + lengthSummary(w) : '';
-    count.textContent = w.stages.length;
     const cards = w.stages.map((stage, i) => {
       const isOpen = openStage === stage.id;
       const card = el('section', 'wod-stage'); card.dataset.stageId = stage.id;
       const total = stage.exercises.length * stage.repeats;
       const tog = tap('', () => { openStage = isOpen ? null : stage.id; repaint(); }, 'wod-stage-toggle');
       tog.setAttribute('aria-expanded', String(isOpen));
-      tog.append(el('strong', '', 'Stage ' + stageLetter(i)),
-        meta(total + ' 段'), arrow());
-      card.append(tog);
+      const details = [stage.repeats > 1 ? '执行 ' + stage.repeats + ' 遍' : null,
+        stage.work_s != null || stage.rest_s != null ? '自定义' : null, total + ' 段'].filter(Boolean);
+      tog.append(el('strong', '', 'Stage ' + stageLetter(i)), meta(details.join(' · ')), arrow());
+      const settings = named(button(el('span', 'tool-face', settingsGlyph()),
+        () => stageSettings(w, stage, i, repaint), 'secondary-tool wod-stage-setup'), 'Stage ' + stageLetter(i) + ' 设置');
+      const header = el('div', 'wod-stage-head', tog, settings);
+      header.classList.toggle('expanded', isOpen);
+      card.append(header);
       if (isOpen) {
-        const timing = effectiveStageTiming(w, stage);
-        const settings = tap('', () => stageSettings(w, stage, i, repaint), 'wod-stage-setup');
-        named(settings, 'Stage 设置');
-        settings.append(el('span', '', '执行 ' + stage.repeats + ' 遍'),
-          meta(stage.work_s == null && stage.rest_s == null ? '默认节奏' : timing.work_s + 's / ' + timing.rest_s + 's'), arrow());
-        card.append(settings);
         stage.exercises.forEach((ref, j) => {
           const ex = lookup.get(ref.exercise_id);
           const main = tap('', () => pickExercise(current, chosen => {
