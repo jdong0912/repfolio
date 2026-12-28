@@ -1,0 +1,244 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHiitTimerAudio} from '../app/hiit-timer-audio.js';
+
+class Param {
+  calls = [];
+  setValueAtTime(...args) { this.calls.push(['set', ...args]); }
+  linearRampToValueAtTime(...args) { this.calls.push(['ramp', ...args]); }
+}
+class Session extends EventTarget {
+  type = 'auto';
+  state = 'inactive';
+  change({type = this.type, state = this.state} = {}) {
+    this.type = type; this.state = state;
+    this.dispatchEvent(new Event('statechange'));
+  }
+}
+function fixture({session = new Session(), manualResume = false, rejectResume = false, initialVolume = .5,
+  enabled = true, unsupportedContext = false} = {}) {
+  const doc = new EventTarget();
+  doc.hidden = false;
+  doc.hide = (hidden) => { doc.hidden = hidden; doc.dispatchEvent(new Event('visibilitychange')); };
+  const instances = [];
+  class Context extends EventTarget {
+    state = 'suspended'; currentTime = 5; destination = {};
+    oscs = []; gains = []; resumeCalls = 0; closeCalls = 0;
+    constructor() { super(); this.typeAtCreation = session?.type; instances.push(this); }
+    changeState(next) { this.state = next; this.dispatchEvent(new Event('statechange')); }
+    resume() {
+      this.resumeCalls++;
+      if (rejectResume) return Promise.reject(Error('activation denied'));
+      if (manualResume) return new Promise(resolve => {
+        this.finishResume = () => { this.changeState('running'); resolve(); };
+      });
+      this.changeState('running');
+      return Promise.resolve();
+    }
+    close() { this.closeCalls++; this.changeState('closed'); return Promise.resolve(); }
+    createOscillator() {
+      const osc = {
+        frequency: new Param(), starts: [], stops: [], disconnections: 0,
+        connect(node) { this.target = node; },
+        disconnect() { this.disconnections++; },
+        start(t) { this.starts.push(t); },
+        stop(t) { this.stops.push(t); }
+      };
+      this.oscs.push(osc); return osc;
+    }
+    createGain() {
+      const gain = {gain: new Param(), disconnections: 0,
+        connect(node) { this.target = node; },
+        disconnect() { this.disconnections++; }
+      };
+      this.gains.push(gain); return gain;
+    }
+  }
+  const audio = createHiitTimerAudio({enabled, volume: initialVolume,
+    navigator: {audioSession: session}, document: doc,
+    AudioContext: unsupportedContext ? null : Context
+  });
+  return {audio, doc, session, instances, get ctx() { return instances.at(-1); }};
+}
+
+test('audio is lazy and ambient is requested before the first context', async () => {
+  const f = fixture();
+  assert.equal(f.instances.length, 0);
+  assert.equal(f.session.type, 'auto');
+  assert.equal(f.audio.emit({kind:'work'}), false);
+  const unlocked = f.audio.unlock();
+  assert.equal(f.ctx.typeAtCreation, 'ambient');
+  assert.equal(f.ctx.resumeCalls, 1); // called synchronously, within the input turn
+  assert.equal(await unlocked, true);
+  assert.equal(f.audio.ready, true);
+  assert.equal(f.audio.emit({kind:'work'}), true);
+  assert.equal(f.ctx.oscs.length, 1);
+  assert.equal(f.ctx.oscs[0].type, 'sine');
+  assert.ok(f.ctx.oscs[0].starts[0] >= f.ctx.currentTime);
+  assert.ok(f.ctx.oscs[0].stops[0] - f.ctx.currentTime < .3);
+  assert.ok(f.ctx.gains[0].gain.calls.every(([,v]) => v >= 0 && v <= .175));
+  assert.equal(f.ctx.gains[0].gain.calls.at(-1)[1], 0);
+  assert.equal(await f.audio.unlock(), true);
+  assert.equal(f.instances.length, 1);
+  f.audio.dispose();
+  assert.equal(f.ctx.closeCalls, 1);
+  assert.equal(f.session.type, 'auto');
+  assert.equal(f.ctx.oscs[0].disconnections, 1);
+  assert.equal(f.audio.ready, false);
+  assert.equal(await f.audio.unlock(), false);
+  f.audio.dispose();
+  assert.equal(f.ctx.closeCalls, 1);
+});
+
+test('each supported transition has a bounded waveform and only the newest cue may play', async () => {
+  const f = fixture();
+  await f.audio.unlock();
+  for (const kind of ['work','rest','stage-rest','cycle-rest','manual-rest','complete','countdown']) {
+    const before = f.ctx.oscs.length;
+    const event = {kind, seconds:2};
+    assert.equal(f.audio.emit(event), true, kind);
+    const newNodes = f.ctx.oscs.slice(before);
+    assert.ok(newNodes.length >= 1 && newNodes.length <= 2);
+    assert.ok(newNodes.every(osc => osc.stops[0] - f.ctx.currentTime < .45));
+    assert.ok(f.ctx.oscs.slice(0,before).every(osc => osc.disconnections === 1));
+    assert.equal(f.audio.emit(event), false, 'repeat render must not restart cue');
+    f.ctx.currentTime += .5;
+  }
+  assert.equal(f.audio.emit({kind:'countdown',seconds:0}), false);
+  assert.equal(f.audio.emit({kind:'not-a-cue'}), false);
+  assert.equal(f.audio.emit({kind:'constructor'}), false);
+  f.audio.cancel();
+  assert.ok(f.ctx.oscs.every(osc => osc.disconnections === 1));
+  f.audio.dispose();
+});
+
+test('completed oscillator disconnects both nodes; cancel stops all remaining nodes', async () => {
+  const f = fixture();
+  await f.audio.unlock();
+  f.audio.emit({kind:'complete'});
+  const [first,second] = f.ctx.oscs;
+  first.onended();
+  assert.equal(first.disconnections, 1);
+  assert.equal(f.ctx.gains[0].disconnections, 1);
+  f.audio.cancel();
+  assert.equal(first.disconnections, 1);
+  assert.equal(second.disconnections, 1);
+  assert.equal(second.stops.at(-1), undefined);
+  f.audio.dispose();
+});
+
+test('muting releases the context and page audio policy; enabling requires a new unlock', async () => {
+  const f = fixture({enabled:false});
+  assert.equal(await f.audio.unlock(), false);
+  assert.equal(f.instances.length, 0);
+  f.audio.setEnabled(true);
+  assert.equal(await f.audio.unlock(), true);
+  f.audio.emit({kind:'work'});
+  const first = f.ctx;
+  f.audio.setEnabled(false);
+  assert.equal(first.oscs[0].disconnections, 1);
+  assert.equal(first.closeCalls, 1);
+  assert.equal(f.session.type, 'auto');
+  assert.equal(f.audio.emit({kind:'rest'}), false);
+  f.audio.setEnabled(true);
+  assert.equal(f.audio.emit({kind:'rest'}), false);
+  assert.equal(await f.audio.unlock(), true);
+  assert.notEqual(f.ctx, first);
+  f.audio.setVolume(0);
+  assert.equal(f.audio.emit({kind:'work'}), false);
+  f.audio.setVolume(5);
+  assert.equal(f.audio.emit({kind:'work'}), true);
+  assert.ok(f.ctx.gains[0].gain.calls.every(([,v]) => v <= .35));
+  f.audio.setVolume(NaN);
+  f.audio.dispose();
+});
+
+test('hidden page cancels future pulse, drops hidden events, never replays them', async () => {
+  const f = fixture();
+  await f.audio.unlock();
+  f.audio.emit({kind:'cycle-rest'});
+  f.doc.hide(true);
+  assert.ok(f.ctx.oscs.every(osc => osc.disconnections === 1));
+  const n = f.ctx.oscs.length;
+  assert.equal(f.audio.emit({kind:'work'}), false);
+  assert.equal(await f.audio.unlock(), false);
+  f.doc.hide(false);
+  assert.equal(f.ctx.oscs.length,n);
+  assert.equal(f.audio.emit({kind:'countdown', seconds:2}), true);
+  assert.equal(f.ctx.oscs.length,n+1);
+  f.audio.dispose();
+});
+
+test('interrupted session or suspended context cannot emit; fresh user gesture re-enables without backlog', async () => {
+  const f = fixture();
+  await f.audio.unlock();
+  f.audio.emit({kind:'stage-rest'});
+  f.session.change({state:'interrupted'});
+  assert.equal(f.audio.ready,false);
+  assert.ok(f.ctx.oscs.every(osc => osc.disconnections === 1));
+  assert.equal(await f.audio.unlock(),false);
+  f.session.change({state:'inactive'});
+  assert.equal(f.audio.emit({kind:'work'}),false);
+  assert.equal(await f.audio.unlock(),true);
+  f.ctx.changeState('suspended');
+  assert.equal(f.audio.emit({kind:'rest'}),false);
+  f.ctx.changeState('running');
+  assert.equal(f.audio.emit({kind:'rest'}),false);
+  assert.equal(await f.audio.unlock(),true);
+  assert.equal(f.audio.emit({kind:'work'}),true);
+  f.audio.dispose();
+});
+
+test('cancel or dispose during async resume makes the pending unlock stale', async () => {
+  const f = fixture({manualResume:true});
+  const pending = f.audio.unlock();
+  const ctx = f.ctx;
+  f.audio.cancel();
+  ctx.finishResume();
+  assert.equal(await pending,false);
+  assert.equal(f.audio.emit({kind:'work'}),false);
+  assert.equal(await f.audio.unlock(),true);
+  f.audio.dispose();
+  const g = fixture({manualResume:true});
+  const old = g.audio.unlock();
+  g.audio.dispose();
+  g.ctx.finishResume();
+  assert.equal(await old,false);
+  assert.equal(g.audio.emit({kind:'work'}),false);
+  assert.equal(g.session.type,'auto');
+});
+
+test('missing API or activation failure is fail-quiet; never promote to playback or alter foreign mode', async () => {
+  const unsupported = fixture({unsupportedContext:true});
+  assert.equal(await unsupported.audio.unlock(),false);
+  assert.equal(unsupported.session.type,'auto');
+  unsupported.audio.dispose();
+  const legacy = fixture({session:null});
+  assert.equal(await legacy.audio.unlock(),true);
+  assert.equal(legacy.audio.emit({kind:'rest'}),true);
+  legacy.audio.dispose();
+  const denied = fixture({rejectResume:true});
+  assert.equal(await denied.audio.unlock(),false);
+  assert.equal(denied.session.type,'auto');
+  assert.equal(denied.audio.emit({kind:'rest'}),false);
+  assert.equal(denied.ctx.closeCalls,1);
+  denied.audio.dispose();
+  const foreign = fixture();
+  foreign.session.type = 'playback';
+  assert.equal(await foreign.audio.unlock(),false);
+  assert.equal(foreign.session.type,'playback');
+  assert.equal(foreign.instances.length,0);
+  foreign.audio.dispose();
+  const changed = fixture();
+  await changed.audio.unlock();
+  changed.session.change({type:'transient-solo'});
+  assert.equal(changed.audio.ready,false);
+  changed.audio.dispose();
+  assert.equal(changed.session.type,'transient-solo');
+  const unwritable = new Session();
+  Object.defineProperty(unwritable,'type',{writable:false,value:'auto'});
+  const refused = fixture({session:unwritable});
+  assert.equal(await refused.audio.unlock(),false);
+  assert.equal(refused.instances.length,0);
+  refused.audio.dispose();
+});

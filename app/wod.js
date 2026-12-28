@@ -4,6 +4,8 @@ import { exerciseIcon, hiitExercises, filteredExercises } from './hiit-model.js'
 import { catalogSearch, bindCatalogSearch } from './list.js';
 import { gripIcon, listEditIcon, orderGesture, sortIcon } from './list-order.js';
 import { circleMinus, postDragTap } from './day-order-sheet.js';
+import { mountHiitTimer } from './hiit-timer.js';
+import { createHiitTimerAudio } from './hiit-timer-audio.js';
 import { allWods, newWod, newStage, makeExerciseRef,
   summarizeWod, saveWod, deleteWod, cloneWod, stageSegments, stagePreview } from './wod-model.js';
 
@@ -88,10 +90,27 @@ export function mountWods(root, current, commit) {
   const add = primaryCreate('新建 WOD', () => edit(newWod()));
   add.id = 'hiit-wod-add';
   root.querySelector('.heading').append(add);
-  root.append(list);
+  const resume = el('div','wod-timer-resume');
+  const resumeName = el('strong','');
+  const resumeCaption = meta('');
+  resume.append(el('div','',resumeName,resumeCaption),
+    button('返回计时',()=>timer.open(),'accent'));
+  root.append(resume,list);
+  let visible = false;
+  const timer = mountHiitTimer({current,commit,createAudio:createHiitTimerAudio,onChange:renderPending});
+  function renderPending() {
+    const pending = timer.pending;
+    resume.hidden = !visible || !pending;
+    if (pending) {
+      resumeName.textContent = pending.wod.name;
+      resumeCaption.textContent = pending.run.status === 'finished' ? '有待保存的计时' : '有未完成的计时';
+    }
+  }
   let urls = photoURLs(), previousData = null, previousMedia = null;
-  function show(visible) {
+  function show(next) {
+    visible = next;
     add.hidden = list.hidden = !visible;
+    renderPending();
     if (visible) render();
   }
   function edit(w, existing = null) {
@@ -113,6 +132,7 @@ export function mountWods(root, current, commit) {
         () => commit(data => deleteWod(data, record.id))), 'menu danger'));
   }
   function render() {
+    renderPending();
     const { data, media } = current();
     if (previousData === data && previousMedia === media) return;
     previousData = data; previousMedia = media;
@@ -152,13 +172,15 @@ export function mountWods(root, current, commit) {
         preview.append(el('span', 'wod-preview-row', el('span', 'wod-stage-mark', stageLetter(i)),
           strip, el('span','wod-preview-meta',meta(timingLabel(stage)),meta(stageSegments(stage) + ' 个动作'))));
       }
+      const launch = named(button('开始',()=>timer.open(record),'wod-start-button'),'开始 '+record.name);
+      launch.dataset.wodStart = record.id;
       tile.append(preview, el('div', 'wod-card-foot',
         meta(cycleCountLabel(record.cycles)),
-        ...(s.total_s == null ? [] : [meta('全程 ' + duration(s.total_s))])));
+        ...(s.total_s == null ? [] : [meta('全程 ' + duration(s.total_s))]),launch));
       list.append(tile);
     }
   }
-  return { show, render };
+  return { show, render, resetTimer:timer.reset, get hasPendingTimer(){return Boolean(timer.pending);} };
 }
 
 function editWod({ w, title, current, save }) {

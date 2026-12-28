@@ -1,0 +1,178 @@
+/* The WOD stays editable in its existing card. A clearly separate launch
+   control starts the full-screen, foreground-oriented training surface. */
+.wod-card-foot { min-height:52px;padding:3px 10px 3px 15px; }
+.wod-card-foot > .wod-start-button {
+  display:inline-flex;align-items:center;justify-content:center;
+  gap:5px;min-height:44px;min-width:76px;
+  margin-inline-start:auto;padding:0 12px;color:var(--blue);font-size:.86rem;font-weight:650;
+  position:relative;isolation:isolate;
+}
+.wod-start-button::before {
+  content:'';width:0;height:0;border-top:5px solid transparent;
+  border-bottom:5px solid transparent;border-left:8px solid currentColor;
+}
+.wod-start-button::after {
+  content:'';position:absolute;inset:5px 0;z-index:-1;
+  border-radius:12px;background:#eef3fb;
+}
+.wod-card-foot .wod-meta:nth-child(2) { margin-inline-start:auto; }
+.wod-timer-resume:not([hidden]) {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin:5px 0 12px;padding:10px 12px 10px 15px;border-radius:16px;
+  background:var(--silver);box-shadow:var(--silver-rim);
+}
+.wod-timer-resume > div { min-width:0;display:grid;gap:3px; }
+.wod-timer-resume > div strong { overflow-wrap:anywhere; }
+.wod-timer-resume > button { flex:none;min-height:44px; }
+
+/* Immersive, stable layout: large countdown and one action at a time. Keep
+   both dimensions fluid, but design the visual rhythm around 440 x 956. */
+dialog.hiit-timer:modal {
+  width:min(100%,520px);height:min(100dvh,var(--visible-height,100dvh));
+  max-height:min(100dvh,var(--visible-height,100dvh));margin:auto;
+  border-radius:0;padding-block-start:env(safe-area-inset-top);
+  padding-block-end:max(18px,env(safe-area-inset-bottom));box-shadow:none;
+  display:flex;flex-direction:column;
+  color:#172943;background:#fff;
+  font-variant-numeric:tabular-nums;
+}
+.hiit-timer > .bar {
+  flex:none;display:flex;align-items:center;justify-content:space-between;
+  min-height:64px;position:relative;gap:8px;
+  margin:0 0 8px;padding:9px 0;border-bottom:1px solid #dce4ee;
+}
+.hiit-timer > .bar h2 {
+  flex:1;min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:1.12rem;font-weight:670;line-height:1.25;letter-spacing:-.018em;
+}
+.hiit-timer > .bar .bar-tools { align-items:center;gap:6px; }
+.hiit-timer > .bar .bar-tools button { font-weight:560; }
+.hiit-timer > .bar .bar-tools > button:last-child { padding-inline:9px; }
+.hiit-timer > .bar .bar-tools > button:last-child::before { background:transparent; }
+.hiit-timer .timer-sound-button { width:44px;height:44px;padding:0; }
+.timer-sound-button svg { display:block;width:23px;height:23px;margin:auto;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none; }
+.timer-sound-button:not(.is-muted) .tone-slash,.timer-sound-button.is-muted .tone-waves { display:none; }
+.hiit-timer > .error:empty { display:none; }
+.hiit-timer > .body { flex:1;display:flex;flex-direction:column;min-height:0; }
+.timer-position {
+  display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;
+  padding:7px 4px 13px;color:#52637a;font-size:.87rem;font-weight:600;
+}
+.timer-stage { text-align:right;margin-inline-start:auto; }
+
+/* The clock remains dark, high-contrast and large at every phase. The
+   active/recovery rail, explicit phase label and illustration surface jointly
+   communicate state. No glaring full-screen color shift during a workout. */
+.timer-face {
+  --timer-ink:#14233c;--timer-dim:#506780;--timer-accent:#3c628c;--timer-rail:#dfe8f0;
+  flex:1;display:flex;flex-direction:column;align-items:stretch;
+  min-height:0;padding:16px 0 0;color:var(--timer-ink);
+}
+.hiit-timer[data-timer-phase=work] .timer-face { --timer-accent:#2058ed;--timer-rail:#e4e9f1; }
+.hiit-timer:is([data-timer-phase=rest],[data-timer-phase=stage-rest],[data-timer-phase=cycle-rest],[data-timer-phase=manual-rest]) .timer-face {
+  --timer-accent:#287875;--timer-rail:#e0ebeb;
+}
+.hiit-timer[data-timer-state=paused] .timer-face { --timer-accent:#79899b;--timer-rail:#e4e9ef; }
+.timer-phase { position:relative;display:flex;align-items:center;justify-content:center;gap:9px;min-height:35px;white-space:nowrap; }
+.timer-phase-label { display:flex;align-items:center;gap:6px;font-size:1.5rem;font-weight:760;letter-spacing:.035em;color:var(--timer-accent); }
+.timer-phase-label::before { content:'';display:block;width:9px;height:9px;border-radius:50%;background:currentColor; }
+.timer-phase-detail { color:var(--timer-dim);font-size:1.12rem;font-weight:600; }
+.timer-digits {
+  font-family:inherit;font-feature-settings:'tnum' 1;font-size:clamp(4.15rem,27.5vw,7.625rem);
+  font-weight:700;line-height:1.04;letter-spacing:-.065em;text-align:center;
+  white-space:nowrap;color:var(--timer-ink);padding:0 .04em .04em 0;
+}
+.timer-digits.timer-long-digits { font-size:clamp(3rem,18vw,5.2rem);letter-spacing:-.05em; }
+.timer-time-caption { text-align:center;font-size:.78rem;font-weight:560;color:var(--timer-dim);margin:3px 0 13px; }
+.timer-track { align-self:center;width:min(88%,348px);height:5px;border-radius:4px;overflow:hidden;background:var(--timer-rail);margin:0 0 18px; }
+.timer-track.is-indeterminate { visibility:hidden; }
+.timer-track > i { display:block;width:100%;height:100%;transform-origin:left center;background:var(--timer-accent);border-radius:4px; }
+.timer-exercise {
+  flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;gap:6px;padding:17px 9px 11px;border-radius:23px;
+  background:linear-gradient(160deg,#f6f8fb,#edf2f7);box-shadow:inset 0 0 0 1px #dce4ec;
+}
+.hiit-timer:is([data-timer-phase=rest],[data-timer-phase=stage-rest],[data-timer-phase=cycle-rest],[data-timer-phase=manual-rest]) .timer-exercise {
+  background:linear-gradient(160deg,#f6faf9,#edf5f4);box-shadow:inset 0 0 0 1px #d5e6e5;
+}
+.timer-name-long { font-size:1.42rem !important; }
+.timer-name-very-long { font-size:1.12rem !important; }
+.timer-exercise-label { font-size:.98rem;letter-spacing:.045em;font-weight:630;color:var(--timer-dim); }
+.timer-exercise-name {
+  min-width:0;max-width:100%;font-size:clamp(1.35rem,6.8vw,1.9rem);font-weight:710;
+  line-height:1.18;letter-spacing:-.025em;overflow-wrap:anywhere;margin:0;
+  min-height:64px;display:grid;align-items:center;
+}
+.timer-artwork {
+  display:grid;place-items:center;width:min(100%,clamp(152px,27vh,254px));
+  aspect-ratio:1;min-height:0;margin-top:3px;border-radius:22px;
+  overflow:hidden;background:transparent;
+}
+.timer-artwork > img { display:block;width:100%;height:100%;object-fit:contain; }
+.timer-artwork.is-placeholder { align-content:center;gap:8px; }
+.timer-artwork.is-placeholder img { width:96px;height:96px;filter:grayscale(1);opacity:.55; }
+.timer-placeholder-copy { color:#607287;font-size:.83rem; }
+.timer-controls { flex:none;display:flex;flex-direction:column;gap:9px;padding-top:14px; }
+.timer-next {
+  display:flex;align-items:center;min-height:68px;gap:10px;padding:8px 13px;border-radius:17px;
+  background:#f4f7fa;box-shadow:inset 0 0 0 1px #dce4ed;
+}
+.timer-next-simple { min-height:68px;justify-content:center;text-align:center;background:transparent;box-shadow:none; }
+.timer-next-art { flex:none;width:52px;height:52px;border-radius:10px;overflow:hidden;background:white; }
+.timer-next-art img { display:block;width:100%;height:100%;object-fit:contain; }
+.timer-next-copy { flex:1;min-width:0;display:grid;gap:3px;overflow-wrap:anywhere; }
+.timer-next-label { color:#65748a;font-weight:530;font-size:.77rem; }
+.timer-next-name { font-size:1rem;font-weight:650; }
+.timer-next-timing { flex:none;font-size:.79rem;font-weight:600;color:#50637b; }
+.timer-next-simple .timer-next-label { font-size:.9rem;color:#536782; }
+.timer-buttons { display:flex;gap:8px;align-items:stretch; }
+.timer-primary {
+  flex:1;min-height:60px;border-radius:17px;font-size:1.2rem;font-weight:660;
+  letter-spacing:.02em;margin:0;
+}
+.timer-secondary {
+  flex:none;padding:8px 16px;min-height:54px;border-radius:16px;background:#edf2f7;
+  color:#365474;font-size:.93rem;font-weight:640;
+}
+.timer-notice { color:#546981;font-size:.83rem;line-height:1.4;text-align:center;margin:0; }
+.timer-controls .timer-notice { min-height:2.8em;display:grid;align-content:center; }
+/* Only phase changes are announced; the huge clock's digits remain a timer,
+   not a live region that would speak on every tick. */
+.timer-live { position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;white-space:nowrap; }
+.timer-sound-row { display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px; }
+.timer-sound-row input { flex:1;min-width:0;accent-color:var(--blue);height:44px; }
+.timer-sound-toggle { min-height:44px;padding-inline:12px;color:var(--blue);font-weight:650; }
+.timer-sound-toggle[aria-pressed=false] { color:var(--secondary-ink); }
+.timer-volume-value { font-size:.86rem;color:var(--secondary-ink); }
+.timer-result {
+  flex:1;min-height:280px;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;padding:24px 14px;border-radius:26px;margin-top:8px;
+  background:var(--silver);box-shadow:var(--silver-rim);
+}
+.timer-result-title { font-size:1.35rem;font-weight:720;margin:0 0 16px; }
+.timer-result-title:focus { outline:none; }
+.timer-result-label { color:#50637c;font-size:.92rem; }
+.timer-result-time { font-size:clamp(3.8rem,17vw,5.8rem);letter-spacing:-.06em;line-height:1.08; }
+.timer-result-explanation { color:#586c84;font-size:.78rem;margin:8px 0 18px; }
+.timer-result-counts { display:flex;justify-content:center;gap:24px;width:100%;margin:0; }
+.timer-result-counts > div { display:grid;gap:4px;min-width:0; }
+.timer-result-counts dt { color:#50637c;font-size:.82rem; }
+.timer-result-counts dd { font-size:1.65rem;font-weight:650;margin:0; }
+.timer-result-fields { flex:none;margin-top:12px; }
+.timer-result-actions { flex:none;display:grid;gap:10px;padding-block:14px 0; }
+.timer-result-actions .timer-secondary { background:transparent;min-height:44px; }
+.timer-result-actions .timer-primary:disabled { opacity:.5; }
+@media (max-height:790px) {
+  .hiit-timer > .body { min-height:auto; }
+  .timer-face { flex:none;padding:12px 0 0; }
+  .timer-digits { font-size:clamp(3.8rem,21vw,6rem); }
+  .timer-artwork { width:min(100%,clamp(132px,22vh,200px)); }
+  .timer-track { margin-bottom:10px; }
+}
+@media (max-width:365px) {
+  .timer-phase { gap:5px; }
+  .timer-phase-label { font-size:1.05rem; }
+  .timer-phase-detail { font-size:.88rem; }
+  .timer-primary { font-size:1rem; }
+  .timer-secondary { padding-inline:9px; }
+}
