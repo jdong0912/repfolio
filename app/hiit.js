@@ -33,7 +33,7 @@ export function mountHiit(root, current, commit) {
       ['circle', {cx:10.1,cy:14.3,r:1.25,fill:'currentColor',stroke:'none'}],
       ['circle', {cx:16.5,cy:14.1,r:1.25,fill:'currentColor',stroke:'none'}],
     ]],
-    ['wod', 'WoD', [
+    ['wod', 'WOD', [
       ['path', {d:'M6.8 5.7h9.7a3.7 3.7 0 0 1 0 7.4h-9a2.7 2.7 0 0 0 0 5.4H17'}],
       ['rect', {x:2.6,y:3.4,width:4.5,height:4.5,rx:1.3,fill:'currentColor',stroke:'none'}],
       ['rect', {x:16.6,y:16.3,width:4.5,height:4.5,rx:1.3,fill:'currentColor',stroke:'none'}],
@@ -156,7 +156,7 @@ export function mountHiit(root, current, commit) {
       const n = String(counts[key]);
       if (count.textContent !== n) {
         count.textContent = n;
-        control.setAttribute('aria-description',n + (key === 'exercises' ? ' 个动作' : ' 个 WoD'));
+        control.setAttribute('aria-description',n + (key === 'exercises' ? ' 个动作' : ' 个 WOD'));
       }
     }
     if (mode === 'wod') wods.render();

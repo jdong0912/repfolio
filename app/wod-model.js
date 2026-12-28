@@ -7,7 +7,7 @@ const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,160}$/.t
 const validName = value => typeof value === 'string' && !!value.trim() && value.length <= 160;
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
-const requireValid = (condition, message = 'HIIT WoD 格式无效') => {
+const requireValid = (condition, message = 'HIIT WOD 格式无效') => {
   if (!condition) throw new Error(message);
 };
 const uniqueRows = (rows, min, max) => {
@@ -20,7 +20,7 @@ const uniqueRows = (rows, min, max) => {
 };
 export const allWods = data => data.hiit_wods ?? [];
 // New Stages start at the built-in 40/20 rhythm. Each Stage owns its
-// explicit timings; editing one never changes another or a saved WoD.
+// explicit timings; editing one never changes another or a saved WOD.
 export const newStage = () => ({ id: id(), on_s: 40, off_s: 20, exercises: [] });
 export const newWod = () => ({
   id: id(), name: '', stage_rest_s: 60,
@@ -32,10 +32,10 @@ export const stagePreview = (stage, limit = 4) => stage.exercises.slice(0,limit)
 const validTimings = stage => integer(stage.on_s,1,3600) && integer(stage.off_s,0,3600);
 export const resolveExerciseRef = (data, ref) => hiitExercises(data).find(row => row.id === ref.exercise_id) ?? null;
 
-// Only the initial experimental WoD format was retired with the owner's
+// Only the initial experimental WOD format was retired with the owner's
 // approval. Never reinterpret that format or reset the rest of the catalog.
 export class UnsupportedWodFormat extends Error {
-  constructor() { super('旧版 WoD 格式已停用，请在旧版删除 WoD 后再使用新版。其他资料未被更改。'); }
+  constructor() { super('旧版 WOD 格式已停用，请在旧版删除 WOD 后再使用新版。其他资料未被更改。'); }
 }
 export function validateWods(wods) {
   uniqueRows(wods, 0, Number.MAX_SAFE_INTEGER);
@@ -74,7 +74,7 @@ export function summarizeWod(wod) {
 }
 
 export function saveWod(data, wod) {
-  requireValid(typeof wod.name === 'string' && validName(wod.name.trim()), '请填写 WoD 名称（最多 160 字符）');
+  requireValid(typeof wod.name === 'string' && validName(wod.name.trim()), '请填写 WOD 名称（最多 160 字符）');
   requireValid(Array.isArray(wod.stages) && wod.stages.length > 0 && wod.stages.every(stage => Array.isArray(stage?.exercises) && stage.exercises.length > 0), '每个 Stage 至少需要一个动作');
   const rows = allWods(data);
   const index = rows.findIndex(row => row.id === wod.id);
@@ -99,7 +99,7 @@ export function saveWod(data, wod) {
 
 export function deleteWod(data, id) {
   const rows = allWods(data);
-  requireValid(rows.some(row => row.id === id), 'WoD 已不存在');
+  requireValid(rows.some(row => row.id === id), 'WOD 已不存在');
   const remaining = rows.filter(row => row.id !== id);
   if (remaining.length) data.hiit_wods = remaining;
   else delete data.hiit_wods; // No defaults or tombstones to preserve; empty stays importable.

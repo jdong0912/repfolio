@@ -55,15 +55,21 @@
 .wod-card-foot .wod-meta { font-size:.75rem; }
 .wod-card-foot .wod-meta:nth-child(2) { margin-inline-start:auto;text-align:end; }
 dialog.wod-editor:modal { margin:auto;min-height:min(100dvh,var(--visible-height,100dvh));max-height:min(100dvh,var(--visible-height,100dvh));border-radius:0;padding-block-start:env(safe-area-inset-top); }
-.wod-editor .bar { margin-bottom:13px; }
-.wod-editor .bar h2 { font-size:1.04rem; }
+/* Keep equal side tracks so the context title is truly centered even
+   though the plain Cancel and blue Save controls have different widths. */
+.wod-editor > .bar { display:grid;grid-template-columns:minmax(3.625rem,1fr) minmax(0,1.5fr) minmax(3.625rem,1fr);align-items:center;gap:6px;margin-bottom:13px; }
+.wod-editor > .bar > .bar-tools { display:contents; }
+.wod-editor > .bar > h2 { grid-column:2;grid-row:1;min-width:0;display:block;overflow:visible;text-align:center;font-size:1rem;font-weight:620;line-height:1.25;color:#26364b; }
+.wod-editor > .bar > .bar-tools > button:first-child { grid-column:1;grid-row:1;justify-self:start;background:transparent;color:#40536e;font-size:.96rem;font-weight:560;padding-inline:0 8px; }
+.wod-editor > .bar > .bar-tools > button:first-child::before { background:none; }
+.wod-editor > .bar #wod-save { grid-column:3;grid-row:1;justify-self:end;font-size:.94rem;font-weight:590;padding-inline:14px;min-width:58px; }
 .wod-discard > .bar { justify-content:center;border-bottom:0;padding:20px 0 8px;margin-bottom:8px; }
 .wod-discard > .bar h2 { font-size:1.12rem;text-align:center; }
 .wod-discard-choices { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
 .wod-discard-choices button { min-height:48px;padding:10px 12px;border-radius:14px;background:var(--well);font-size:.94rem; }
 .wod-discard-choices button.danger { background:#fff1f2; }
 .wod-editor .wod-identity { display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:6px 8px;padding:8px 8px 12px 16px;border-radius:17px;background:var(--silver);box-shadow:var(--silver-rim); }
-/* The three WoD-wide settings are one compact, explicitly labelled summary.
+/* The three WOD-wide settings are one compact, explicitly labelled summary.
    They use the full card width while the single edit control stays by the name. */
 .wod-config-grid { grid-column:1 / -1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 8px 0 0; }
 .wod-config-item { min-width:0;display:grid;gap:3px; }
