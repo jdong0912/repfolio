@@ -313,6 +313,107 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await p.clock.resume();
     await btn(timer(p),'不保存').tap();await btn(p.locator('dialog[open]').last(),'不保存').tap();await saved(p);
     assert.equal(await catalogRevision(p),savedRevision);
+    // Simulate the iOS failure where resume is slow or never settles. The
+    // actual controller and audio receiver are used; only the platform APIs
+    // are replaced. No playback or clock state is directly changed.
+    await p.evaluate(()=>{
+      const contexts=[];
+      class AudioContextProbe extends EventTarget {
+        state='suspended'; destination={}; resumeCalls=0; closed=0; tones=0;
+        constructor(){super();contexts.push(this);}
+        get currentTime(){return this.stalledAt ?? performance.now()/1000;}
+        change(next){this.state=next;this.dispatchEvent(new Event('statechange'));}
+        resume(){
+          ++this.resumeCalls;
+          return new Promise(resolve=>{this.release=()=>{this.change('running');resolve();};});
+        }
+        close(){this.closed++;this.change('closed');return Promise.resolve();}
+        createOscillator(){
+          const ctx=this;
+          return {frequency:{setValueAtTime(){},linearRampToValueAtTime(){}},
+            connect(){},disconnect(){clearTimeout(this.timer);},
+            start(){ctx.tones++;},
+            stop(at){
+              clearTimeout(this.timer);
+              if (at!==undefined && ctx.stalledAt===undefined) this.timer=setTimeout(()=>this.onended?.(),Math.max(0,(at-ctx.currentTime)*1000));
+            }};
+        }
+        createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){}},connect(){},disconnect(){}};}
+      }
+      Object.defineProperty(window,'AudioContext',{configurable:true,value:AudioContextProbe});
+      window.timerAudioProbe={
+        release(){contexts.at(-1).release();},
+        suspend(){contexts.at(-1).change('suspended');},
+        stall(){const ctx=contexts.at(-1);ctx.stalledAt=ctx.currentTime;},
+        counts(){return contexts.map(c=>({resume:c.resumeCalls,closed:c.closed,tones:c.tones}));}
+      };
+    });
+    await launch(box.id);
+    await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
+    await btn(timer(p),'开始训练').tap();
+    await p.clock.runFor(3000);
+    await phase(p,'work','划船机','当前动作');
+    assert(await timer(p).getByText('提示音启动超时，可暂停后试听重试',{exact:false}).isVisible());
+    await p.evaluate(()=>timerAudioProbe.release());
+    await p.clock.runFor(125);
+    assert.equal(await timer(p).getByText('提示音未就绪，仅视觉提示',{exact:false}).count(),0);
+    assert.deepEqual(await p.evaluate(()=>timerAudioProbe.counts()),[{resume:1,closed:0,tones:0}],
+      'late activation must not replay READY or ON cues');
+    await p.clock.runFor(20000);
+    assert.equal(await p.evaluate(()=>timerAudioProbe.counts()[0].tones),5,'future halfway cue plays after late activation');
+    await btn(timer(p),'暂停').tap();
+    await btn(timer(p),'提示音与试听').tap();
+    const soundSheet=p.locator('dialog[open]').last();
+    await p.evaluate(()=>timerAudioProbe.suspend());
+    await btn(soundSheet,'试听提示音').tap();
+    await p.clock.runFor(500); // exceeds live cue freshness guard
+    await p.evaluate(()=>timerAudioProbe.release());
+    await p.clock.runFor(300);
+    assert(await soundSheet.getByText('试听已完成，请确认是否听到',{exact:false}).isVisible(),
+      'an explicit audition survives activation longer than 300ms');
+    await p.evaluate(()=>timerAudioProbe.suspend());
+    await btn(soundSheet,'试听提示音').tap();
+    await p.clock.runFor(1500);
+    assert(await soundSheet.getByText('提示音启动超时，再点试听可重试',{exact:true}).isVisible());
+    assert.equal(await p.evaluate(()=>timerAudioProbe.counts().length),1);
+    await btn(soundSheet,'试听提示音').tap();
+    assert.deepEqual(await p.evaluate(()=>timerAudioProbe.counts().map(c=>c.closed)),[1,0],
+      'fresh retry closes only the old stalled audio context');
+    await p.evaluate(()=>timerAudioProbe.release());
+    await p.clock.runFor(300);
+    assert(await soundSheet.getByText('试听已完成，请确认是否听到',{exact:false}).isVisible());
+    await btn(soundSheet,'完成').tap();
+    await btn(timer(p),'结束').tap();
+    await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    await p.clock.resume();
+    await btn(timer(p),'不保存').tap();await btn(p.locator('dialog[open]').last(),'不保存').tap();await saved(p);
+    await p.waitForFunction(()=>timerAudioProbe.counts().every(c=>c.closed===1));
+    assert.deepEqual(await p.evaluate(()=>timerAudioProbe.counts().map(c=>c.closed)),[1,1]);
+    assert.equal(await catalogRevision(p),savedRevision,'audio retries never save timer or catalog data');
+
+    // A normal start (no audition and no background transition) when the native
+    // context reports running but its first countdown node never completes.
+    await launch(box.id);
+    await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
+    await btn(timer(p),'开始训练').tap();
+    await p.evaluate(()=>{timerAudioProbe.stall(); timerAudioProbe.release();});
+    await p.clock.runFor(900);
+    assert(await timer(p).getByText('提示音未完成播放，可暂停后试听重试',{exact:false}).isVisible());
+    await p.clock.runFor(2200);
+    await phase(p,'work','划船机','当前动作');
+    assert.equal(await p.evaluate(()=>timerAudioProbe.counts().at(-1).tones),1,'no stale or subsequent tones while stalled');
+    await btn(timer(p),'暂停').tap();
+    await btn(timer(p),'提示音与试听').tap();
+    const retrySheet=p.locator('dialog[open]').last();
+    await btn(retrySheet,'试听提示音').tap();
+    await p.evaluate(()=>timerAudioProbe.release());
+    await p.clock.runFor(300);
+    assert(await retrySheet.getByText('试听已完成，请确认是否听到',{exact:false}).isVisible());
+    await btn(retrySheet,'完成').tap();
+    await btn(timer(p),'结束').tap(); await btn(p.locator('dialog[open]').last(),'结束训练').tap();
+    await p.clock.resume();
+    await btn(timer(p),'不保存').tap(); await btn(p.locator('dialog[open]').last(),'不保存').tap(); await saved(p);
+    assert.equal(await catalogRevision(p),savedRevision,'live watchdog does not modify history');
     // Existing Training row and detail use the saved WOD snapshot, while its
     // day/calendar category and Journey statistics remain ordinary HIIT.
     await btn(p.locator('nav'),'训练').tap();
