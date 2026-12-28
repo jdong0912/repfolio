@@ -13,155 +13,261 @@ const pulses = {
 };
 const maxPeak = .35;
 const bounded = (n) => Math.max(0, Math.min(1, n));
+const activationDeadlineMs = 1500;
+const auditionDeadlineMs = 1000;
 
 /**
- * A best-effort, foreground-only audio receiver for the timer.
- * Call unlock() directly in a start/resume/continue/试听 user gesture.
- * Do NOT wait for sound to start the timer. Emit only present live events;
- * a false result is deliberately dropped and must never be retried as a queue.
- * ready indicates Web Audio can accept a cue, not that the device makes it audible.
+ * Best-effort foreground-only receiver. unlock() is called in a trusted gesture;
+ * never delay the timer or replay an expired cue waiting on audio.
+ * ready means the graph can accept a cue, not that the device makes it audible.
  */
 export function createHiitTimerAudio({
   enabled = true,
   volume = .5,
   navigator: nav = globalThis.navigator,
   document: doc = globalThis.document,
-  AudioContext: Context = globalThis.AudioContext ?? globalThis.webkitAudioContext
+  AudioContext: Context = globalThis.AudioContext ?? globalThis.webkitAudioContext,
+  setTimeout: schedule = (fn, ms) => globalThis.setTimeout(fn, ms),
+  clearTimeout: unschedule = id => globalThis.clearTimeout(id)
 } = {}) {
   let on = Boolean(enabled), level = Number.isFinite(volume) ? bounded(volume) : .5;
   let context = null, session = null, previousType = null;
-  let disposed = false, unlocked = false, intent = 0;
+  let disposed = false, unlocked = false, attempt = null, auditionRun = null;
+  let problem = 'idle', rebuild = false, last = null;
   const voices = new Set();
-  let last = null;
   const visible = () => !doc || !doc.hidden;
-  const safeSession = () => !session || (session.type === 'ambient' && session.state !== 'interrupted');
-  const ready = () => {
+  function sessionProblem() {
     try {
-      return !disposed && on && unlocked && visible() &&
-        context?.state === 'running' && safeSession();
-    } catch { return false; }
-  };
-  const stopVoice = (voice) => {
-    voices.delete(voice);
-    voice.osc.onended = null;
-    try { voice.osc.stop(); } catch {}
-    // Immediate disconnection also cancels future tones on a suspended render clock.
-    try { voice.osc.disconnect(); } catch {}
-    try { voice.gain.disconnect(); } catch {}
-  };
-  const stopVoices = () => { for (const voice of voices) stopVoice(voice); };
-  function cancel() {
-    intent++;
-    last = null;
-    stopVoices();
+      if (session?.state === 'interrupted') return 'session-interrupted';
+      if (session && session.type !== 'ambient') return 'session-policy';
+      return null;
+    } catch { return 'session-policy'; }
   }
-  function invalidate() { unlocked = false; cancel(); }
-  function contextChanged() { if (context?.state !== 'running') invalidate(); }
+  const ready = () => !disposed && on && unlocked && visible() &&
+    context?.state === 'running' && !sessionProblem();
+  function status() {
+    if (disposed || !on) return 'off';
+    if (!visible()) return 'hidden';
+    if (typeof Context !== 'function') return 'unsupported';
+    const blocked = sessionProblem();
+    if (blocked) return blocked;
+    if (ready()) return 'ready';
+    if (context?.state === 'interrupted') return 'context-interrupted';
+    if (attempt) return attempt.timedOut ? 'resume-timeout' : 'activating';
+    if (context?.state === 'suspended' && ['ready','idle','activating'].includes(problem)) return 'context-suspended';
+    return problem;
+  }
+  function settleAudition(run, outcome) {
+    if (auditionRun !== run) return;
+    auditionRun = null;
+    unschedule(run.timer);
+    run.resolve(outcome);
+  }
+  function stopVoices() {
+    for (const voice of voices) {
+      voice.osc.onended = null;
+      try { voice.osc.stop(); } catch {}
+      // Immediate disconnection also cancels future tones on a suspended render clock.
+      try { voice.osc.disconnect(); } catch {}
+      try { voice.gain.disconnect(); } catch {}
+    }
+    voices.clear();
+    if (auditionRun) settleAudition(auditionRun,'cancelled');
+  }
+  // A phase boundary only discards audio nodes; it must NEVER revoke the
+  // current user gesture while the system's asynchronous activation is pending.
+  function cancelCue() { last = null; stopVoices(); }
+  function abandonAttempt() {
+    if (!attempt) return;
+    const pending = attempt;
+    attempt = null;
+    unschedule(pending.timer);
+    pending.resolve(false);
+    // A cancelled in-flight resume may leave a wedged context. Rebuild once
+    // on a later gesture only if it is still not running, never automatically.
+    if (context?.state !== 'running') rebuild = true;
+  }
+  // Pause/hidden/mute/dispose are real lifecycle boundaries, not phase transitions.
+  function cancel() {
+    unlocked = false; abandonAttempt(); cancelCue();
+    if (problem === 'idle' || problem === 'activating' || problem === 'ready') problem = 'idle';
+  }
+  function invalidate(reason) {
+    cancel(); problem = reason;
+  }
+  function finishActivation(run, ok, reason) {
+    if (attempt !== run || context !== run.ctx) return;
+    attempt = null;
+    unschedule(run.timer);
+    unlocked = ok && !disposed && on && visible() &&
+      context?.state === 'running' && !sessionProblem();
+    if (unlocked) {
+      problem = 'ready'; rebuild = false;
+    } else {
+      problem = reason ?? sessionProblem() ?? 'context-' + (context?.state ?? 'suspended');
+      rebuild = true;
+    }
+    // If the deadline already resolved this Promise false, this late success
+    // grants FUTURE cues only. No old start/countdown/试听 request is replayed.
+    run.resolve(unlocked);
+  }
+  function contextChanged() {
+    if (context?.state === 'running') {
+      if (attempt) finishActivation(attempt,true);
+      return;
+    }
+    // Some engines emit a suspended statechange during the pending resume.
+    // It is not an interruption; cancelling here would recreate the same race.
+    if (context?.state === 'suspended' && attempt) return;
+    invalidate(context?.state === 'interrupted' ? 'context-interrupted' : 'context-suspended');
+  }
   function sessionChanged() {
-    try { if (!safeSession()) invalidate(); } catch { invalidate(); }
+    const blocked = sessionProblem();
+    if (blocked) invalidate(blocked);
   }
   function visibilityChanged() {
-    if (!visible()) cancel();
+    if (!visible()) invalidate('hidden');
   }
-  // A page-level session is shared with all in-page audio. Claim only auto/ambient,
-  // leave another explicitly configured mode untouched, and restore what we changed.
+  // Page-level audio is shared with other in-page media. Request ambient
+  // only from auto/ambient, and restore what we changed. No exclusive fallback.
   function claimAmbient() {
     try {
       const next = nav?.audioSession;
-      if (!next) return true; // Web Audio itself defaults to ambient; OS mixing is best-effort.
-      if (session && session !== next) return false;
-      if (next.type !== 'auto' && next.type !== 'ambient') return false;
-      if (next.state === 'interrupted') return false;
+      if (!next) return null; // Web Audio itself defaults to ambient
+      if (session && session !== next) return 'session-policy';
+      if (next.state === 'interrupted') return 'session-interrupted';
+      if (next.type !== 'auto' && next.type !== 'ambient') return 'session-policy';
       if (!session) {
         session = next;
         session.addEventListener?.('statechange', sessionChanged);
       }
       if (next.type === 'auto') {
         next.type = 'ambient';
-        if (next.type !== 'ambient') return false;
+        if (next.type !== 'ambient') return 'session-policy';
         previousType = 'auto';
       }
-      return safeSession();
-    } catch { return false; }
+      return sessionProblem();
+    } catch { return 'session-policy'; }
+  }
+  function closeContext() {
+    cancel();
+    const ctx = context;
+    context = null;
+    ctx?.removeEventListener?.('statechange', contextChanged);
+    try { if (ctx && ctx.state !== 'closed') void Promise.resolve(ctx.close()).catch(() => {}); } catch {}
   }
   function releaseAudio() {
-    invalidate();
-    const ctx = context, currentSession = session, savedType = previousType;
-    context = null; session = null; previousType = null;
-    ctx?.removeEventListener?.('statechange', contextChanged);
+    closeContext();
+    const currentSession = session, savedType = previousType;
+    session = null; previousType = null; rebuild = false;
     currentSession?.removeEventListener?.('statechange', sessionChanged);
-    try { if (ctx && ctx.state !== 'closed') void Promise.resolve(ctx.close()).catch(() => {}); } catch {}
-    // Do not overwrite another component's newer policy.
     try { if (savedType && currentSession?.type === 'ambient') currentSession.type = savedType; } catch {}
   }
-  async function unlock() {
-    if (disposed || !on || !visible() || typeof Context !== 'function') return false;
-    const token = ++intent;
-    if (!claimAmbient()) { invalidate(); return false; }
+  function unlock() {
+    if (disposed || !on || !visible() || typeof Context !== 'function') return Promise.resolve(false);
+    const blocked = claimAmbient();
+    if (blocked) { invalidate(blocked); return Promise.resolve(false); }
+    if (ready()) return Promise.resolve(true);
+    // Repeated taps during one bounded attempt share it. A timeout is not a
+    // trigger to rebuild automatically; only this next trusted gesture is.
+    if (attempt && !attempt.timedOut) return attempt.promise;
+    if (rebuild || attempt?.timedOut || context?.state === 'closed') {
+      closeContext(); rebuild = false;
+    }
     try {
-      if (!context || context.state === 'closed') {
+      if (!context) {
         context = new Context();
         context.addEventListener?.('statechange', contextChanged);
       }
       const ctx = context;
-      if (ctx.state !== 'running') {
-        unlocked = false;
-        // resume() is called before the first await, within the trusted input event.
-        await ctx.resume();
+      if (ctx.state === 'running') {
+        unlocked = true; problem = 'ready'; return Promise.resolve(ready());
       }
-      if (disposed || context !== ctx || token !== intent) return false;
-      unlocked = ctx.state === 'running' && safeSession();
-      return ready();
+      unlocked = false; problem = 'activating'; cancelCue();
+      let resolve;
+      const promise = new Promise(done => { resolve = done; });
+      const run = {ctx,promise,resolve,timedOut:false,timer:null};
+      attempt = run;
+      run.timer = schedule(()=>{
+        if (attempt !== run) return;
+        run.timedOut = true; problem = 'resume-timeout'; rebuild = true;
+        run.resolve(false);
+      },activationDeadlineMs);
+      // resume() is invoked synchronously within the input event.
+      Promise.resolve(ctx.resume()).then(()=>{
+        finishActivation(run,ctx.state==='running');
+      },()=>{
+        if (attempt !== run) return;
+        releaseAudio();
+        // Preserve the actual reason after settling the waiter and cleanup.
+        problem = 'resume-failed';
+      }).catch(()=>{});
+      return promise;
     } catch {
-      // A denied activation must not promote the session to an exclusive type.
-      if (token === intent) releaseAudio();
-      return false;
+      releaseAudio(); problem = 'resume-failed';
+      return Promise.resolve(false);
     }
   }
-  function emit(event) {
+  function startCue(event, completed) {
     const kind = event?.kind;
-    if (!Object.hasOwn(pulses, kind) ||
-        (kind === 'countdown' && ![3, 2, 1].includes(event.seconds))) return false;
+    if (!Object.hasOwn(pulses,kind) ||
+        (kind === 'countdown' && ![3,2,1].includes(event.seconds))) return false;
     if (!ready() || !level) return false;
     const now = context.currentTime;
     const key = kind === 'countdown' ? kind + event.seconds : kind;
-    // A repeat render or repeated input in the same fraction of a second is not a new cue.
-    if (last?.key === key && now - last.time < .2) return false;
-    // Latest event wins. Never accumulate a stack of delayed beeps.
+    if (last?.key === key && now-last.time < .2) return false;
+    // Latest event wins. Never accumulate delayed beeps.
     stopVoices();
-    last = {key, time: now};
+    last = {key,time:now};
+    let remaining = pulses[kind].length;
     try {
       const base = now + .008;
-      for (const [offset, duration, f0, f1, relativePeak] of pulses[kind]) {
-        const t = base + offset, end = t + duration;
-        const osc = context.createOscillator();
-        const gain = context.createGain();
-        const voice = {osc, gain};
+      for (const [offset,duration,f0,f1,relativePeak] of pulses[kind]) {
+        const t = base+offset, end = t+duration;
+        const osc = context.createOscillator(), gain = context.createGain();
+        const voice = {osc,gain};
         voices.add(voice);
         osc.onended = () => {
           voices.delete(voice);
           osc.onended = null;
-          osc.disconnect();
-          gain.disconnect();
+          osc.disconnect(); gain.disconnect();
+          if (--remaining === 0) completed?.();
         };
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(f0, t);
-        osc.frequency.linearRampToValueAtTime(f1, end);
-        gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(maxPeak * level * relativePeak, t + .009);
-        gain.gain.setValueAtTime(maxPeak * level * relativePeak, end - .024);
-        gain.gain.linearRampToValueAtTime(0, end);
-        osc.connect(gain);
-        gain.connect(context.destination);
-        osc.start(t);
-        osc.stop(end);
+        osc.frequency.setValueAtTime(f0,t);
+        osc.frequency.linearRampToValueAtTime(f1,end);
+        gain.gain.setValueAtTime(0,t);
+        gain.gain.linearRampToValueAtTime(maxPeak*level*relativePeak,t+.009);
+        gain.gain.setValueAtTime(maxPeak*level*relativePeak,end-.024);
+        gain.gain.linearRampToValueAtTime(0,end);
+        osc.connect(gain); gain.connect(context.destination);
+        osc.start(t); osc.stop(end);
       }
       return true;
     } catch {
-      // Unavailable device/backend is not a timer failure.
-      invalidate();
+      invalidate('cue-failed'); rebuild = true;
       return false;
     }
+  }
+  function emit(event) { return startCue(event); }
+  // Only explicit audition checks the bounded completion callback. A callback
+  // proves the rendering graph ended, not that a speaker or earbud was audible.
+  function audition(event = {kind:'work'}) {
+    if (!on) return Promise.resolve('off');
+    if (!level) return Promise.resolve('zero-volume');
+    if (!ready()) return Promise.resolve(status());
+    let resolve;
+    const promise = new Promise(done=>{resolve=done;});
+    const run = {resolve,timer:null};
+    cancelCue(); // An explicit audition is a fresh request, not a repeat render.
+    if (!startCue(event,()=>settleAudition(run,'rendered'))) return Promise.resolve('cue-failed');
+    auditionRun = run;
+    run.timer = schedule(()=>{
+      if (auditionRun !== run) return;
+      settleAudition(run,'render-timeout');
+      invalidate('render-timeout'); rebuild = true;
+    },auditionDeadlineMs);
+    return promise;
   }
   function setEnabled(value) {
     if (disposed) return;
@@ -171,7 +277,7 @@ export function createHiitTimerAudio({
   function setVolume(value) {
     if (disposed || !Number.isFinite(value)) return;
     level = bounded(value);
-    cancel(); // existing nodes cannot play at a previous, louder setting
+    cancelCue(); // do not revoke the current activation or play old louder nodes
   }
   function dispose() {
     if (disposed) return;
@@ -180,8 +286,9 @@ export function createHiitTimerAudio({
     releaseAudio();
   }
   doc?.addEventListener?.('visibilitychange', visibilityChanged);
-  return {unlock, emit, cancel, setEnabled, setVolume, dispose,
-    get ready() { return ready(); },
-    get enabled() { return on; }
+  return {unlock,emit,audition,cancelCue,cancel,setEnabled,setVolume,dispose,
+    get ready(){return ready();},
+    get status(){return status();},
+    get enabled(){return on;}
   };
 }
