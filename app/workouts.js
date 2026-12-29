@@ -1082,9 +1082,11 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       next?.querySelector('.row')?.focus({ preventScroll: true });
       if (next && height) {
         revealRows(next, height, 310);
-        animate(next.querySelector('.arrow'), { transform: ['rotate(45deg)', 'rotate(225deg)'] }, 250);
+        animate(next.querySelector('.row-expanded > span'), { transform: ['rotate(-180deg)', 'none'] }, 250);
       }
     }, { expanded: open });
+    // Rotate only the ink. The arrow column stays aligned at fractional widths.
+    if (open) row.querySelector('.row-expanded').append(el('span'));
     const orphan = isHistoricalOrphan(entry);
     const label = movementDescription(entry);
     const head = el('div', 'workout-action-header', row);
