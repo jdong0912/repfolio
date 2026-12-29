@@ -1,5 +1,5 @@
 import { button, el, hint, sheet } from './ui.js';
-import { bindCatalogSearch, catalogFilterIcon, catalogSearch, catalogTools, confirmFilter } from './list.js';
+import { bindCatalogSearch, catalogFilterIcon, catalogSearch, catalogTools } from './list.js';
 import { title } from './model.js';
 import { catalogEquipment } from './cable-catalog.js';
 import { catalogEntity } from './catalog-row.js';
@@ -187,16 +187,7 @@ export function mountGymFilters(onChange) {
       ...facetCounts(latestData, latestOrder, selection, key),
       equipmentById:key === 'equipment' ? new Map(catalogEquipment(latestData).map(item=>[item.id,item])) : null,
       media:latestMedia,
-      apply:next => {
-        const previous = selection[key];
-        selection[key] = next;
-        refresh();
-        onChange();
-        const applied = selection[key];
-        if (applied.size && (applied.size !== previous.size || [...applied].some(id => !previous.has(id)))) {
-          confirmFilter(pill, status);
-        }
-      },
+      apply:next => { selection[key] = next; refresh(); onChange(); },
     }));
     open.setAttribute('aria-haspopup', 'dialog');
     open.append(glyph, caption, arrow);

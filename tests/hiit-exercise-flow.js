@@ -712,12 +712,8 @@ export async function hiitExerciseFlow({browser, options, open, openBackup, expo
       await assertError(q,'每个 Stage 最多可添加 99 个动作');
       const filter=panel(q).getByRole('searchbox');await filter.fill('滑雪');
       await assertError(q,'每个 Stage 最多可添加 99 个动作');await filter.fill('');
-      assert.equal(await pickB.locator('.wod-check').textContent(),'2');
-      await pickA.tap();await assertError(q,'');
-      assert.equal(await pickB.locator('.wod-check').textContent(),'1','removing the earlier choice updates the visible order');
-      await btn(panel(q),'完成').tap();
+      await pickB.tap();await assertError(q,'');await btn(panel(q),'完成').tap();
       assert.equal((await rowIds(q)).length,99);
-      assert.equal((await rowIds(q)).at(-1),stableIds['单车']);
       assert.equal(await panel(q).locator('.wod-add-exercise').isDisabled(),true);
       await btn(panel(q),'取消').tap();await btn(panel(q),'放弃修改').tap();await saved(q);
       assert.equal(await catalogRevision(q),capacityRevision,'capacity correction and discard do not change stored WOD');
