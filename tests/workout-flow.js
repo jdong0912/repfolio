@@ -136,6 +136,7 @@ export async function workoutFlow({
     const lines = first.locator('[data-set-id]');
     await blockNextWorkoutWrite(p);
     await click(first, '第 1 组完成');
+    await p.waitForFunction(() => typeof window.failWorkoutWrite === 'function');
     await p.evaluate(() => window.failWorkoutWrite());
     await p.locator('.workout-save-mark[data-state="failed"]').waitFor({ state: 'attached' });
     assert.equal(await button(first, '第 1 组完成').getAttribute('aria-pressed'), 'false');

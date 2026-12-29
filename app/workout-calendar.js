@@ -269,8 +269,8 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
       const outline = el('span', 'workout-day-outline');
       outline.setAttribute('aria-hidden', 'true');
       control.append(outline);
-      animate(control, { boxShadow: ['none', 'none'] }, 230);
-      animate(outline, { transform: [
+      // Leave the selected day's own outline visible even mid-transition.
+      animate(outline, { opacity: [1, .9, 0], transform: [
         'translate(' + (from.left - to.left) + 'px,' + (from.top - to.top) + 'px) scaleY(' + from.height / to.height + ')',
         'none',
       ] }, 230, 0, () => outline.remove());

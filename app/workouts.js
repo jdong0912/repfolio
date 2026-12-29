@@ -899,10 +899,12 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
 
   // Only a successful commit reaches this render. A queued edit may finish
   // after the user has collapsed the movement or left the editor.
-  function renderSet(id, added) {
+  function renderSet(workoutId, actionId, id, added = false) {
     render();
-    if (!id || !supportsAnimation()) return;
-    const line = root.querySelector('.workout-sets [data-set-id="' + CSS.escape(id) + '"]');
+    if (!id || opened !== workoutId || !supportsAnimation()) return;
+    // Set IDs need only be unique within one movement.
+    const movement = root.querySelector('[data-workout-action="' + CSS.escape(actionId) + '"]');
+    const line = movement?.querySelector('[data-set-id="' + CSS.escape(id) + '"]');
     if (!line) return;
     if (added) {
       revealRows(line, 0, 300);
@@ -961,11 +963,12 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
         first.reportValidity();
         return;
       }
+      const workoutId = opened;
       let completed;
       update((row, movement) => {
         row.done = !row.done && canCompleteSet(movement, row);
         completed = row.done;
-      }, { after: () => renderSet(completed && set.id, false) });
+      }, { after: () => renderSet(workoutId, entry.id, completed && set.id) });
     }, 'workout-set-check');
     function syncCheck(done) {
       set.done = done;
@@ -1123,12 +1126,13 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     let rank = 0;
     entry.sets.forEach((s, i) => { if (!s.warmup) rank++; setList.append(buildSet(entry, { ...s }, i, rank)); });
     frame.append(setList, button('＋ 新增一组', () => {
+      const workoutId = opened;
       let id;
       edit((w) => mutateAction(w, entry.id, (item) => {
         const set = createWorkoutSet(item);
         item.sets.push(set);
         id = set.id;
-      }), { after: () => renderSet(id, true) });
+      }), { after: () => renderSet(workoutId, entry.id, id, true) });
     }, 'workout-add-set accent'));
     return frame;
   }
