@@ -194,7 +194,8 @@ export function library({ current, detail, add }) {
     current, search: byId('search'), filters: byId('filters'), content: byId('content'),
     rows: byId('rows'), summary: byId('summary'), erase: byId('erase'), equipmentPartHeadings: true, rowCounts: true,
     showRow(row, media, urls) {
-      return catalogDisplayRow(row, media, urls, detail);
+      const item = catalogDisplayRow(row, media, urls, () => detail(row, item.querySelector('.thumb img')));
+      return item;
     },
   });
 }

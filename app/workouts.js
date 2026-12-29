@@ -1,3 +1,4 @@
+import { animate, supportsAnimation } from './motion.js';
 import { openPlanTraining } from './plan-training.js';
 import { workoutFromPlan } from './plan-training-model.js';
 import { mountCardio } from './cardio.js';
@@ -376,9 +377,9 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   miniTime.setAttribute('aria-hidden', 'true');
   const miniDot = el('span', 'workout-mini-dot');
   miniDot.setAttribute('aria-hidden', 'true');
-  const mini = button(miniDot, resumeWorkout, 'workout-mini');
+  const miniFace = el('span', 'workout-mini-face', miniDot, miniTitle, miniTime, icon('forward'));
+  const mini = button(miniFace, resumeWorkout, 'workout-mini');
   mini.hidden = true;
-  mini.append(miniTitle, miniTime, icon('forward'));
   document.querySelector('.dock').prepend(mini);
   let miniTick = null, miniWorkout = null;
 
@@ -568,6 +569,8 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   }
   function leave() {
     const w = here();
+    const from = w && w.running_since !== null && !returnToGym && supportsAnimation()
+      ? root.querySelector('.workout-session-tools')?.getBoundingClientRect() : null;
     // Retain the view even if the user leaves before a timer start commits.
     if (w && (w.running_since !== null || writing)) {
       const scroll = reordering ? editorScroll : document.getElementById('content').scrollTop;
@@ -578,6 +581,17 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     expanded.clear();
     reordering = false;
     finishRecord();
+    if (from?.width && from.bottom > 0 && from.top < innerHeight && miniWorkout?.id === w.id) {
+      const to = miniFace.getBoundingClientRect();
+      if (!to.width) return;
+      const x = from.left + from.width / 2 - to.left - to.width / 2;
+      const y = from.top + from.height / 2 - to.top - to.height / 2;
+      animate(miniFace, {
+        transform: ['translate(' + x + 'px,' + y + 'px) scale(' + from.width / to.width + ')', 'none'],
+        opacity: [.65, 1],
+      }, 395);
+      animate(miniDot, { transform: ['none', 'scale(1.6)', 'none'] }, 200, 250);
+    }
   }
 
   function create(make) {
@@ -676,7 +690,13 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     const data = current().data;
     panel.body.append(...workoutNotePanels(panel, current, entry,
       mutate => enqueue(mutate, {sheetError:true, after:refreshCatalog})));
-    panel.body.append(section('动作历史', historyList(workoutHistory(data, opened, entry))));
+    const history = historyList(workoutHistory(data, opened, entry));
+    panel.body.append(section('动作历史', history));
+    animate(panel.dialog, { transform: ['translateY(100%)', 'none'] }, 285);
+    const latest = history.querySelector('.workout-history-item');
+    for (const tile of latest?.querySelectorAll('.workout-history-set:not(:has(.warmup))') ?? []) {
+      animate(tile, { backgroundColor: ['var(--well)', '#c8dbff', 'var(--well)'] }, 240, 160);
+    }
   }
 
   function openPicker(w) {
@@ -797,8 +817,13 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     const list = el('div', 'workout-sort-list');
     list.role = 'list';
     function announce(message) { live.textContent = message; }
-    function place(row, next, handle, keepFocus) {
+    function place(row, next, handle, keepFocus, dragTop) {
       if (row.nextElementSibling === next) return;
+      const before = new Map();
+      if (supportsAnimation()) {
+        for (const item of list.children) before.set(item, item.getBoundingClientRect().top);
+        if (dragTop !== undefined) before.set(row, dragTop);
+      }
       // DOM reordering can scroll-anchor to a neighboring row. Keep the
       // user's actual drop viewport before ensuring the moved row is visible.
       const dropTop = scroller.scrollTop;
@@ -810,6 +835,18 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       row.scrollIntoView({ block: 'nearest' });
       if (keepFocus) handle.focus({ preventScroll: true });
       announce(row.querySelector('.title').textContent + '，第 ' + position + ' 项');
+      if (scroller.scrollTop !== dropTop) return;
+      // Read all final positions before applying any transforms.
+      for (const [item, top] of before) before.set(item, top - item.getBoundingClientRect().top);
+      for (const [item, dy] of before) {
+        if (!dy && item !== row) continue;
+        const frames = { transform: ['translateY(' + dy + 'px)', 'none'] };
+        if (item === row) Object.assign(frames, {
+          position: ['relative', 'relative'], zIndex: [1, 1], backgroundColor: ['white', 'white'],
+          boxShadow: ['0 4px 14px #1d345530', 'none'],
+        });
+        animate(item, frames, 315);
+      }
     }
     function nudge(row, handle, step) {
       const neighbor = step < 0 ? row.previousElementSibling : row.nextElementSibling;
@@ -860,6 +897,35 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       interactive ? icon('chevron') : '');
   }
 
+  // Only a successful commit reaches this render. A queued edit may finish
+  // after the user has collapsed the movement or left the editor.
+  function renderSet(id, added) {
+    render();
+    if (!id || !supportsAnimation()) return;
+    const line = root.querySelector('.workout-sets [data-set-id="' + CSS.escape(id) + '"]');
+    if (!line) return;
+    if (added) {
+      revealRows(line, 0, 300);
+      animate(line, { opacity: [.15, 1, 1], backgroundColor: ['#c8dbff', '#dfebff', 'transparent'] }, 300, 48);
+    } else {
+      const check = line.querySelector('.workout-set-check[aria-pressed=true] svg');
+      if (!check) return;
+      animate(check, { transform: ['scale(.8)', 'scale(1.16)', 'none'] }, 250);
+      animate(check.querySelector('path'), { strokeDasharray: ['20', '20'], strokeDashoffset: [20, 0] }, 205);
+      const sweep = 'linear-gradient(90deg, transparent, #c8dbff, transparent)';
+      animate(line, {
+        backgroundImage: [sweep, sweep], backgroundRepeat: ['no-repeat', 'no-repeat'],
+        backgroundSize: ['65% 100%', '65% 100%'], backgroundPosition: ['180% 0', '-190% 0'],
+      }, 340);
+    }
+  }
+
+  function revealRows(node, start, duration) {
+    animate(node, {
+      height: [start + 'px', node.offsetHeight + 'px'], minHeight: ['0px', '0px'], overflow: ['clip', 'clip'],
+    }, duration);
+  }
+
   function buildSet(entry, set, index, normalRank) {
     const line = setLine(set);
     const rank = button(rankChip(set, normalRank, true), () => {
@@ -895,7 +961,11 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
         first.reportValidity();
         return;
       }
-      changeLine((row, movement) => { row.done = !row.done && canCompleteSet(movement, row); });
+      let completed;
+      update((row, movement) => {
+        row.done = !row.done && canCompleteSet(movement, row);
+        completed = row.done;
+      }, { after: () => renderSet(completed && set.id, false) });
     }, 'workout-set-check');
     function syncCheck(done) {
       set.done = done;
@@ -998,9 +1068,15 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     frame.dataset.workoutAction = entry.id;
     const open = expanded.has(entry.id);
     const row = movementRow(entry, current(), urls, () => {
+      const height = !open && supportsAnimation() ? frame.offsetHeight : 0;
       if (open) expanded.delete(entry.id); else expanded.add(entry.id);
       render();
-      root.querySelector('[data-workout-action="' + entry.id + '"] .row')?.focus({ preventScroll: true });
+      const next = root.querySelector('[data-workout-action="' + CSS.escape(entry.id) + '"]');
+      next?.querySelector('.row')?.focus({ preventScroll: true });
+      if (next && height) {
+        revealRows(next, height, 310);
+        animate(next.querySelector('.arrow'), { transform: ['rotate(45deg)', 'rotate(225deg)'] }, 250);
+      }
     }, { expanded: open });
     const orphan = isHistoricalOrphan(entry);
     const label = movementDescription(entry);
@@ -1047,7 +1123,12 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     let rank = 0;
     entry.sets.forEach((s, i) => { if (!s.warmup) rank++; setList.append(buildSet(entry, { ...s }, i, rank)); });
     frame.append(setList, button('＋ 新增一组', () => {
-      edit((w) => mutateAction(w, entry.id, (item) => item.sets.push(createWorkoutSet(item))));
+      let id;
+      edit((w) => mutateAction(w, entry.id, (item) => {
+        const set = createWorkoutSet(item);
+        item.sets.push(set);
+        id = set.id;
+      }), { after: () => renderSet(id, true) });
     }, 'workout-add-set accent'));
     return frame;
   }

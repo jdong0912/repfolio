@@ -24,6 +24,8 @@ Repfolio is a personal training journal. Keep live catalog entries, plans and re
 
 Visual changes must preserve hit areas, gestures, navigation, drafts, calculations and storage behavior.
 
+**Motion is consistent across the entire project.** Use the same animations and transitions regardless of the system Reduce Motion setting. Do not add CSS `prefers-reduced-motion` queries, JavaScript preference checks or alternate motion modes for that setting. Keep interactions usable during animations and never make saving or timer progression depend on animation completion.
+
 Follow the shared focus styles. Do not add focus rings to buttons, button-styled links or programmatically focused headings. Preserve native semantics, keyboard activation, modal focus and dismissal, input focus and caret. Dedicated accessibility adaptations and acceptance criteria remain outside the personal-use scope.
 
 ## Mobile keyboard and shared layout

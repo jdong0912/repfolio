@@ -23,7 +23,7 @@ const app = [
   'hiit-heart-rate.js', 'hiit-timer.js', 'hiit-timer-model.js', 'hiit-timer-audio.js', 'hiit-timer-samples.js', 'hiit-audio-probe.js', 'hiit-timer.css',
   'illustration-registry.js', 'illustration-field.js',
   ...artworkFiles.keys(),
-  'journey.js', 'journey-model.js',
+  'journey.js', 'journey-model.js', 'motion.js',
   'journey.css', 'journey-cover.svg', 'journey-prints.svg',
   'moments.js',
   'moment-model.js',

@@ -9,6 +9,17 @@ import { freeWeightFlow } from './free-weight-flow.js';
 import { query } from '../app/query.js';
 import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-model.js';
 
+const blockNextWorkoutWrite = p => p.evaluate(() => {
+  const open = IDBFactory.prototype.open;
+  IDBFactory.prototype.open = function (...args) {
+    if (args[0] !== 'repfolio') return open.apply(this, args);
+    IDBFactory.prototype.open = open;
+    const request = { error: new DOMException('test storage failure', 'QuotaExceededError') };
+    window.failWorkoutWrite = () => request.onerror();
+    return request;
+  };
+});
+
 export async function workoutFlow({
   browser, options, open, openBackup, exportBackup, saved, pick, disconnect, connect, assertPeerOriginDisconnected, catalogRevision,
 }) {
@@ -105,14 +116,41 @@ export async function workoutFlow({
     await first.getByLabel('第 1 组重量', { exact: true }).fill('45');
     await first.getByLabel('第 1 组次数', { exact: true }).fill('8');
     await ready(p);
+    // Observe the targeted rows at animation start, independent of frame
+    // timing. A failed completion must not signal success until retry commits.
+    await p.evaluate(() => {
+      const animate = Element.prototype.animate;
+      window.setFeedback = new Set();
+      Element.prototype.animate = function (...args) {
+        const line = this.closest('[data-set-id]');
+        if (line) window.setFeedback.add(line.dataset.setId);
+        return animate.apply(this, args);
+      };
+      window.restoreAnimate = () => { Element.prototype.animate = animate; };
+    });
+    const feedback = () => p.evaluate(() => {
+      const ids = [...window.setFeedback];
+      window.setFeedback.clear();
+      return ids;
+    });
+    const lines = first.locator('[data-set-id]');
+    await blockNextWorkoutWrite(p);
     await click(first, '第 1 组完成');
+    await p.evaluate(() => window.failWorkoutWrite());
+    await p.locator('.workout-save-mark[data-state="failed"]').waitFor({ state: 'attached' });
+    assert.equal(await button(first, '第 1 组完成').getAttribute('aria-pressed'), 'false');
+    assert.deepEqual(await feedback(), []);
+    await click(p, '重试保存');
     await ready(p);
+    assert.deepEqual(await feedback(), [await lines.first().getAttribute('data-set-id')]);
     assert.equal(await button(first, '第 1 组完成').getAttribute('aria-pressed'), 'true');
     await click(first, '第 1 组选项');
     await click(p, '标为热身组');
     await ready(p);
     await click(first, '＋ 新增一组');
     await ready(p);
+    assert.deepEqual(await feedback(), [await lines.nth(1).getAttribute('data-set-id')]);
+    await p.evaluate(() => window.restoreAnimate());
     assert.equal(await first.getByLabel('第 2 组重量', { exact: true }).inputValue(), '45');
     assert.equal(await button(first, '第 2 组完成').getAttribute('aria-pressed'), 'false');
     const toggleFirst = first.locator('.workout-action-header .row');
@@ -209,16 +247,7 @@ export async function workoutFlow({
     // Fail an in-flight numeric write only after a picker confirmation is
     // queued behind it. The sheet must recover, and the editor must keep the
     // value so retry does not drop it or add the uncommitted selection.
-    await p.evaluate(() => {
-      const open = IDBFactory.prototype.open;
-      IDBFactory.prototype.open = function (...args) {
-        if (args[0] !== 'repfolio') return open.apply(this, args);
-        IDBFactory.prototype.open = open;
-        const request = { error: new DOMException('test storage failure', 'QuotaExceededError') };
-        window.failWorkoutWrite = () => request.onerror();
-        return request;
-      };
-    });
+    await blockNextWorkoutWrite(p);
     await body.getByLabel('第 1 组次数', { exact: true }).fill('11');
     await click(p, '添加动作');
     await field(p, '搜索品牌、器械或动作').fill('测试器械1');

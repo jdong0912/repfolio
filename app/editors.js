@@ -1,3 +1,4 @@
+import { animate, supportsAnimation } from './motion.js';
 import { el, sheet, button, input, field, hint, submit, confirmChange } from './ui.js';
 import { catalogTypes, equipmentTypes, standaloneTypes, displayVariant, remove, parts, newId, upsert } from './model.js';
 import { typeIcon, standaloneImageSource } from './catalog-row.js';
@@ -226,7 +227,7 @@ export function editors({ current, commit, commitLinks }) {
     notes.focus({ preventScroll: true });
   }
 
-  function renderDetail({ equipment: eq, actions, label }, editable) {
+  function renderDetail({ equipment: eq, actions, label }, editable, source) {
     const p = sheet(label, '关闭', 'view');
     if (eq) {
       equipmentDetail(p, {
@@ -235,6 +236,7 @@ export function editors({ current, commit, commitLinks }) {
           return equipmentGymAssociation(p, { current, commitLinks, equipmentId: equipment.id, editable });
         },
       });
+      revealEquipment(source, p.dialog);
       return;
     }
     const urls = photoURLs();
@@ -286,8 +288,32 @@ export function editors({ current, commit, commitLinks }) {
   }
 
   return {
-    detail: (row) => renderDetail(row, true),
+    detail: (row, source) => renderDetail(row, true, source),
     inspectEquipment: (row) => renderDetail(row, false),
     createForm,
   };
+}
+
+// Keep the native sheet and its focus target in place. Only the decoded
+// thumbnail travels, inside the dialog's top layer and outside its scroll flow.
+function revealEquipment(source, dialog) {
+  if (!source?.naturalWidth || !source.src.startsWith('blob:') || !supportsAnimation()) return;
+  const hero = dialog.querySelector('.equipment-hero');
+  if (!hero) return;
+  const from = source.getBoundingClientRect(), to = hero.getBoundingClientRect();
+  if (!from.width || !to.width || from.bottom <= 0 || from.top >= innerHeight) return;
+  const photo = el('div', 'equipment-flight', source.cloneNode());
+  photo.setAttribute('aria-hidden', 'true');
+  dialog.append(photo);
+  const frame = ({ left, top, width, height }) => ({
+    left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px',
+  });
+  const hiddenHero = animate(hero, { opacity: [0, 0] }, 350);
+  animate(source, { opacity: [0, 1] }, 160, 135);
+  const flight = animate(photo, [frame(from), frame(to)], 350, 0, () => {
+    photo.remove();
+    dialog.removeEventListener('scroll', stop);
+  });
+  function stop() { flight.cancel(); hiddenHero.cancel(); }
+  dialog.addEventListener('scroll', stop);
 }

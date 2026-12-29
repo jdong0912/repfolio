@@ -710,13 +710,18 @@ dialog.workout-picker:modal {
 /* Use the existing non-scrolling dock track and safe-area inset. */
 #app { --workout-mini-height: 46px; --workout-mini-gap: 8px; }
 .workout-mini {
+  display: block;
+  inline-size: min(326px, 100%);
+  margin: 0 auto var(--workout-mini-gap);
+  border-radius: 17px;
+}
+.workout-mini-face {
+  pointer-events: none;
   display: grid;
   grid-template-columns: 8px minmax(0, 1fr) max-content 12px;
   align-items: center;
   gap: 10px;
-  inline-size: min(326px, 100%);
   min-block-size: var(--workout-mini-height);
-  margin: 0 auto var(--workout-mini-gap);
   padding-inline: 14px 12px;
   border: 1px solid #e4e9f1;
   border-radius: 17px;
@@ -729,7 +734,7 @@ dialog.workout-picker:modal {
   text-align: start;
 }
 .workout-mini[hidden] { display: none; }
-.workout-mini:active { background: #edf2ff; }
+.workout-mini:active .workout-mini-face { background: #edf2ff; }
 .workout-mini-dot {
   inline-size: 8px; block-size: 8px; border-radius: 50%;
   background-color: var(--blue);

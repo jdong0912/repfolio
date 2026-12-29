@@ -83,8 +83,19 @@
 }
 .workout-day { display: flex; flex-direction: column; align-items: center; padding-bottom: 5px; }
 .workout-day[aria-pressed="true"] {
+  position: relative;
+  background: #f5f6f8;
+}
+.workout-day[aria-pressed="true"], .workout-day-outline {
   /* An inset stroke marks selection independently of either workout tint. */
-  background: #f5f6f8; box-shadow: inset 0 0 0 1px #647da8;
+  box-shadow: inset 0 0 0 1px #647da8;
+}
+.workout-day-outline {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  transform-origin: top left;
 }
 .workout-day-number {
   display: grid; place-items: center; height: 21px; font-weight: 600; border-radius: 12px; min-width: 28px;

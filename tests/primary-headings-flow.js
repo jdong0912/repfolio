@@ -398,8 +398,6 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
       });
       const cdp = engine==='chromium' ? await context.newCDPSession(p) : null;
       for (const inset of [0,37]) {
-        // Reuse the second tour to check every lens position without animation waits.
-        if (inset) await p.emulateMedia({reducedMotion:'reduce'});
         // Chromium overrides the platform env() value itself; WebKit exposes
         // no such automation API. Supply the input to the shared formula there.
         const side=cdp && inset ? 28 : 0;
@@ -428,6 +426,10 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
           await nav(tab); await check(tab);
           if (inset) {
             const lens=await p.locator('nav').evaluate(bar=>{
+              // Sample the final lens geometry without a fixed delay per tab.
+              for (const slide of bar.getAnimations({subtree:true})) {
+                if (slide.transitionProperty === 'translate') slide.finish();
+              }
               const style=getComputedStyle(bar,'::before');
               const active=bar.querySelector('[aria-current]:not([hidden])').getBoundingClientRect();
               const start=bar.getBoundingClientRect().x+bar.clientLeft+parseFloat(style.left);
@@ -470,7 +472,6 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
           }
         }
       }
-      await p.emulateMedia({reducedMotion:null});
       // The first-level alignments must not make ordinary gyms sticky, disable
       // library's sticky header, or move its scroll position between tab visits.
       const scroll=y=>p.locator('#content').evaluate((s,n)=>{s.scrollTop=n;return s.scrollTop;},y);
