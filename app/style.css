@@ -780,19 +780,13 @@ nav::before {
   border-radius: inherit;
   background: linear-gradient(165deg, #fffffff5, #ffffffbf);
   box-shadow: inset 0 0 0 1px #ffffffd6, 0 1px 7px #10254b14;
-  /* Cancel an in-flight WebKit slide if the motion preference changes. */
-  transition: none;
+  transition: translate .26s cubic-bezier(.22, .85, .27, 1);
 }
 nav:has(#plans-current:not([hidden]))::before { translate: 100%; }
 nav:has(#library-current:not([hidden]))::before { translate: 200%; }
 nav:has(#gyms-current:not([hidden]))::before { translate: 300%; }
 nav:has(#hiit-current:not([hidden]))::before { translate: 400%; }
 nav:has(#journey-current:not([hidden]))::before { translate: 500%; }
-@media (prefers-reduced-motion: no-preference) {
-  nav::before {
-    transition: translate .26s cubic-bezier(.22, .85, .27, 1);
-  }
-}
 nav > * {
   display: grid;
   justify-items: center;
@@ -1794,3 +1788,22 @@ form.inline-equipment-editor .inline-equipment-footer button:first-child {
 .illustration-tile img { width: 100%; height: 100%; object-fit: contain; }
 .illustration-check { position: absolute; right: 4px; bottom: 0; color: var(--blue); font-weight: 700; }
 .illustration-caption { font-size: .75rem; line-height: 1.25; overflow-wrap: anywhere; }
+
+.equipment-flight {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
+  isolation: isolate;
+  background: var(--silver);
+  box-shadow: var(--silver-rim);
+  border-radius: 18px;
+}
+.equipment-flight img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  border-radius: inherit;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}

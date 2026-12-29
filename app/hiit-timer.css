@@ -90,17 +90,15 @@ dialog.hiit-timer:modal {
    number visible without flashing the surface behind it.
    Alternating equivalent names restarts even at a boundary from 1s to 1s. */
 .timer-digits.timer-final-seconds { color:#c51f36; }
-@media (prefers-reduced-motion: no-preference) {
-  .timer-digits[data-countdown-pulse] { animation:timer-countdown-beat-a 260ms cubic-bezier(.2,.75,.3,1) 1; }
-  .timer-digits[data-countdown-pulse=b] { animation-name:timer-countdown-beat-b; }
-  @keyframes timer-countdown-beat-a {
-    0% { transform:scale(1.12);filter:brightness(1.15); }
-    100% { transform:scale(1);filter:brightness(1); }
-  }
-  @keyframes timer-countdown-beat-b {
-    0% { transform:scale(1.12);filter:brightness(1.15); }
-    100% { transform:scale(1);filter:brightness(1); }
-  }
+.timer-digits[data-countdown-pulse] { animation:timer-countdown-beat-a 260ms cubic-bezier(.2,.75,.3,1) 1; }
+.timer-digits[data-countdown-pulse=b] { animation-name:timer-countdown-beat-b; }
+@keyframes timer-countdown-beat-a {
+  0% { transform:scale(1.12);filter:brightness(1.15); }
+  100% { transform:scale(1);filter:brightness(1); }
+}
+@keyframes timer-countdown-beat-b {
+  0% { transform:scale(1.12);filter:brightness(1.15); }
+  100% { transform:scale(1);filter:brightness(1); }
 }
 .timer-track { align-self:center;width:min(88%,348px);height:5px;border-radius:4px;overflow:hidden;background:var(--timer-rail);margin:4px 0 17px; }
 .timer-track.is-indeterminate { visibility:hidden; }

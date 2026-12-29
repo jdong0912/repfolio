@@ -1,3 +1,4 @@
+import { animate } from './motion.js';
 import { button, el, hint, sheet } from './ui.js';
 import { catalogThumb, catalogTitle } from './catalog-row.js';
 import { photoURLs } from './photos.js';
@@ -80,6 +81,9 @@ export function openPlanTraining({current,plan=null,create,enter}) {
           selections.set(item.id,{id:candidate.id,outside});
           for(const row of radios)row.label.classList.toggle('is-selected',row.radio.checked);
           update();
+          animate(radio, { transform: ['scale(.75)', 'scale(1.18)', 'none'] }, 225);
+          animate(label, { backgroundColor: ['#ccddff', '#edf2ff'] }, 255);
+          animate(summary, { transform: ['translateY(5px)', 'none'], opacity: [.5, 1] }, 220);
         };
         fieldset.append(label);
       }
@@ -87,8 +91,16 @@ export function openPlanTraining({current,plan=null,create,enter}) {
       list.append(fieldset);
     });
     function update(){
+      const wasDisabled=apply.disabled;
       summary.textContent=selections.size+' / '+items.length+' 已选';
       apply.disabled=!items.length||selections.size!==items.length||(missingGym&&!ack.checked);
+      if(wasDisabled&&!apply.disabled) {
+        animate(apply, {
+          backgroundSize: ['0% 100%', '100% 100%'], backgroundPosition: ['right', 'right'],
+          backgroundRepeat: ['no-repeat', 'no-repeat'], backgroundColor: ['var(--soft)', 'var(--soft)'],
+          color: ['var(--gray)', 'white'],
+        }, 280, 50);
+      }
     }
     update();
     const context=el('div','plan-training-context',el('strong','',source.name),

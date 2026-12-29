@@ -1,3 +1,4 @@
+import { animate } from './motion.js';
 import { localWorkoutDate } from './workout-model.js';
 import { momentTimeline } from './moments.js';
 import { el, button } from './ui.js';
@@ -126,6 +127,7 @@ function trends(s, initialMeasure, onMeasure) {
     measure = next; mode.update(next); onMeasure(next);
     updateMeasure();
     selected = -1; select(last, false);
+    for (const { stat } of rows) animate(stat, { opacity: [.4, 1], transform: ['translateY(4px)', 'none'] }, 220);
   }
 
   let selected = -1, preview = false, press = null, blockedDown;

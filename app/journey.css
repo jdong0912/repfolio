@@ -153,3 +153,19 @@
 @container (max-width: 320px) {
   .journey-wide-axis .journey-months span:nth-child(10) { transform: translateX(-4px); }
 }
+
+.journey-mode { position: relative; isolation: isolate; }
+.journey-mode::before {
+  content: "";
+  position: absolute;
+  inset: 3px 50% 3px 3px;
+  z-index: -1;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 1px 3px #172e541f;
+  transition: transform 230ms cubic-bezier(.22,.74,.24,1);
+}
+.journey-mode:has(button:last-child[aria-pressed=true])::before { transform: translateX(100%); }
+.journey-mode.plan-segments button[aria-pressed=true] { background: transparent; box-shadow: none; }
+.journey-bar { transition: height 335ms cubic-bezier(.32,.04,.2,1); }
+.journey-bar[data-preview] { transition: none; }

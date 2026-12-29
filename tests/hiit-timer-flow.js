@@ -116,7 +116,7 @@ const positionLayout=async p=>{
   }
 };
 
-const countdownVisual=async (p,digits,red,beat=false,motion=true)=>{
+const countdownVisual=async (p,digits,red,beat=false)=>{
   const clock=timer(p).locator('.timer-digits');
   assert.equal(await clock.innerText(),digits);
   const v=await clock.evaluate(n=>{
@@ -126,7 +126,7 @@ const countdownVisual=async (p,digits,red,beat=false,motion=true)=>{
   });
   assert.equal(v.red,red,'only final finite countdown digits are red');
   assert.equal(Boolean(v.beat),beat,'one beat on each new active second');
-  if (beat && motion) {
+  if (beat) {
     assert.match(v.animation,/^timer-countdown-beat-[ab]$/);
     assert.equal(v.iterations,'1');
     assert.equal(v.duration,'0.26s');
@@ -204,16 +204,17 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     await countdownVisual(p,'0:02',true,true);
     await p.clock.runFor(1000);
     const finalWorkBeat=await countdownVisual(p,'0:01',true,true);
+    // The same countdown beat applies across system settings.
     await p.emulateMedia({reducedMotion:'reduce'});
     await p.clock.runFor(1000);
     await phase(p,'rest','划船机','下一动作 · ON 4s');
-    assert.notEqual(await countdownVisual(p,'0:02',true,true,false),finalWorkBeat);
+    assert.notEqual(await countdownVisual(p,'0:02',true,true),finalWorkBeat);
     assert.equal(await timer(p).locator('.timer-phase').innerText().then(s=>s.trim()),'OFF');
     assert.equal(await timer(p).locator('.timer-next').isVisible(),false);
     assert.equal(await timer(p).getByText('休息结束即开始',{exact:true}).count(),0);
     await layout(p);await positionLayout(p);await capture?.(p,'off');
     await p.clock.runFor(1000);
-    await countdownVisual(p,'0:01',true,true,false);
+    await countdownVisual(p,'0:01',true,true);
     await p.clock.runFor(1000);
     await phase(p,'work','划船机','当前动作');
     await p.emulateMedia({reducedMotion:'no-preference'});

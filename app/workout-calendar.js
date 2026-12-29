@@ -1,3 +1,4 @@
+import { animate, supportsAnimation } from './motion.js';
 import { orderedSessions } from './day-order.js';
 import { mountDayManagement } from './day-order-sheet.js';
 import { listEditIcon } from './list-order.js';
@@ -251,6 +252,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
 
   function select(date, monthChange = false, control = null) {
     if(saving)return;
+    const previous = !monthChange && date !== selected ? selectedControl : null;
     if(date!==selected)managing=false;
     selectedControl?.setAttribute('aria-pressed', 'false');
     selected = date;
@@ -262,6 +264,24 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
       selectedControl.setAttribute('aria-pressed', 'true');
     }
     renderRows();
+    if (previous && control.offsetWidth && supportsAnimation()) {
+      const from = previous.getBoundingClientRect(), to = control.getBoundingClientRect();
+      const outline = el('span', 'workout-day-outline');
+      outline.setAttribute('aria-hidden', 'true');
+      control.append(outline);
+      // Leave the selected day's own outline visible even mid-transition.
+      animate(outline, { opacity: [1, .9, 0], transform: [
+        'translate(' + (from.left - to.left) + 'px,' + (from.top - to.top) + 'px) scaleY(' + from.height / to.height + ')',
+        'none',
+      ] }, 230, 0, () => outline.remove());
+      animate(control.querySelector('.workout-day-number'), { opacity: [.5, 1] }, 180);
+      const offset = date > previous.dataset.date ? 18 : -18;
+      animate(listHeading, { transform: ['translateX(' + offset + 'px)', 'none'], opacity: [.35, 1] }, 210);
+      // Stagger opacity only so every record and its hit area stay aligned.
+      for (let i = 0; i < Math.min(3, rows.children.length); i++) {
+        animate(rows.children[i], { opacity: [.25, 1] }, 210, (i + 1) * 30);
+      }
+    }
   }
 
   function chooseMonth() {

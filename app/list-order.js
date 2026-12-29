@@ -134,6 +134,7 @@ export function orderGesture({ list, header, scroller, place, announce, grip, en
   function finish(drop) {
     if (!drag) return;
     const { row, handle, id, next, started } = drag;
+    const dragTop = started && drop ? row.getBoundingClientRect().top : undefined;
     drag = null;
     cancelAnimationFrame(raf);
     row.classList.remove('is-dragged');
@@ -143,7 +144,7 @@ export function orderGesture({ list, header, scroller, place, announce, grip, en
     try { if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id); } catch {}
     if (started) {
       suppressClick = true;
-      if (drop) place(row, next, handle, document.activeElement === handle);
+      if (drop) place(row, next, handle, document.activeElement === handle, dragTop);
       else announce('已取消排序');
     }
   }
