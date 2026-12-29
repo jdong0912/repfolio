@@ -1,5 +1,6 @@
 import { el, button, primaryCreate, sheet, confirmChange, image, input } from './ui.js';
 import { photoURLs } from './photos.js';
+import { updatePickerNumber } from './motion.js';
 import { exerciseIcon, hiitExercises, filteredExercises } from './hiit-model.js';
 import { catalogSearch, bindCatalogSearch } from './list.js';
 import { gripIcon, listEditIcon, orderGesture, sortIcon } from './list-order.js';
@@ -516,11 +517,12 @@ function pickExercise(current, apply, replace = false, limit = 99) {
     validation.refresh();
     status.textContent = replace ? '选择一个替代动作' : chosen.size ? '已选 ' + chosen.size + ' 项 · 按选择顺序添加' : '可多选，按选择顺序添加';
     done.disabled = !chosen.size;
+    const order = [...chosen.keys()];
     for (const b of rows.children) {
       if (!b.dataset.exerciseId) continue;
-      const pos = [...chosen.keys()].indexOf(b.dataset.exerciseId);
+      const pos = order.indexOf(b.dataset.exerciseId);
       b.setAttribute('aria-pressed', String(pos >= 0));
-      b.lastElementChild.textContent = pos < 0 ? '' : String(pos + 1);
+      updatePickerNumber(b.querySelector('.picker-number'), pos + 1);
     }
   }
   function show() {
@@ -532,7 +534,7 @@ function pickExercise(current, apply, replace = false, limit = 99) {
         selection();
       }, 'wod-pick-option');
       b.dataset.exerciseId = ex.id;
-      b.append(thumb(ex, media, urls), el('strong', '', ex.name), el('span', 'wod-check'));
+      b.append(thumb(ex, media, urls), el('strong', '', ex.name), el('span', 'wod-check', el('span', 'picker-number')));
       return b;
     }));
     if (!rows.children.length) rows.append(el('p', 'wod-note', '没有匹配的动作'));

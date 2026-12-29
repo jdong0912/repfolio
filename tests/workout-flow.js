@@ -101,6 +101,8 @@ export async function workoutFlow({
     await expectNoNoteMarker(row(p, 'cs'), 'Cable');
     await row(p, 'cs').click();
     await p.getByRole('checkbox', { name: '面拉', exact: true }).check();
+    assert.equal(await p.locator('.workout-picker-footer .primary').textContent(), '添加 2 个动作',
+      'the total includes selections outside the current search');
     await field(p, '搜索品牌、器械或动作').fill('俯卧撑');
     await expectNoNoteMarker(row(p, ''), 'Standalone action');
     await row(p, '').click();

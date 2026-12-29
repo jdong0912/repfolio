@@ -176,6 +176,11 @@
 .workout-records > .workout-record + .workout-record {
   background: linear-gradient(#dee3eb, #dee3eb) top right / calc(100% - 49px) 1px no-repeat;
 }
+.workout-records > .workout-record[data-kind="cardio"] { position: relative; isolation: isolate; }
+.workout-records > .workout-record[data-kind="cardio"]::before {
+  content: ''; position: absolute; inset: 3px -6px; z-index: -1; border-radius: 16px;
+  background: var(--cardio-badge-selected); opacity: 0; pointer-events: none;
+}
 .workout-records > .workout-record :is(.strength-glyph, .cardio-glyph) {
   inline-size: 38px; block-size: 38px; border-radius: 13px;
   background-image: linear-gradient(white, #ffffffaa);

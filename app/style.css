@@ -1046,6 +1046,8 @@ h4 {
   padding: 12px;
 }
 .primary:disabled, .primary.danger { box-shadow: none; }
+/* Preserve inline digit widths and centering, including in a mixed-script label. */
+.picker-number { position: relative; }
 /* A standalone deletion below Save is a footer, not another list row. */
 .body > form + .menu.danger,
 .gym-detail-danger > .menu {

@@ -542,8 +542,18 @@ export async function primaryHeadingsFlow({browser, options, open, openBackup, p
           assert(sample.targets.every(([w,h,top,bottom])=>w>=44&&h>=44&&top&&bottom),tab+' touch edges stay reachable');
           assert.equal(sample.iconCount,tab==='journey'?0:2);
           const buttons=group.locator(':scope > button');
+          // Sample during the actual tap, before a busy runner can miss a short effect.
+          await group.evaluate(g=>{
+            const page=g.closest('.page');
+            window.segmentTargets=null;
+            page.addEventListener('click',()=>{
+              const current=page.querySelector('header .plan-segments [aria-pressed=true]');
+              window.segmentTargets=current.getAnimations({subtree:true}).map(a=>a.effect.pseudoElement);
+            },{once:true});
+          });
           await buttons.nth(1).tap();
           assert.equal(await buttons.nth(1).getAttribute('aria-pressed'),'true');
+          assert.deepEqual(await p.evaluate(()=>window.segmentTargets),['::before'],tab+' moves only the paint');
           near((await measure()).pill,35,tab+' second selected pill');
           await buttons.nth(0).tap();
           assert.equal(await buttons.nth(0).getAttribute('aria-pressed'),'true');

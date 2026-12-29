@@ -1,4 +1,5 @@
 import { el, button, sheet } from './ui.js';
+import { animate } from './motion.js';
 import { query } from './query.js';
 import { gymDisplayOrder } from './gym-order.js';
 import { catalogTypes, catalogTypeOrder, equipmentTypes, parts, gymTitle } from './model.js';
@@ -21,6 +22,12 @@ export function catalogFilterIcon(name) {
   path.setAttribute('d', paths[name]);
   svg.append(path);
   return svg;
+}
+
+// Connect a committed filter to its result count without moving the list.
+export function confirmFilter(pill, count) {
+  animate(pill, { backgroundColor: ['#d4e4ff', '#fff'] }, 260, 40);
+  animate(count, { transform: ['translateY(-4px)', 'none'], opacity: [.5, 1] }, 210, 45);
 }
 
 // One catalog browser drives both library inspection and workout selection.
@@ -51,8 +58,9 @@ export function mountCatalog({
   function select(key, label) {
     const choices = [['', '全部' + label], ...options(key)];
     function pick(next) {
+      const changed = next !== value[key];
       value[key] = next;
-      render();
+      render(changed ? key : null);
       if (equipmentPicker) filters.querySelector('[data-picker-facet=' + key + ']')?.focus({preventScroll:true});
     }
     if (selectOptions) {
@@ -79,7 +87,8 @@ export function mountCatalog({
       p.body.append(item);
     }
   }
-  function renderFilters() {
+  function renderFilters(applied) {
+    let selected;
     filters.replaceChildren();
     for (const [key, label] of [
       ['type', '类型'],
@@ -111,12 +120,15 @@ export function mountCatalog({
         box.append(open);
       }
       filters.append(box);
+      if (name && key === applied) selected = box;
     }
+    return selected;
   }
-  function render() {
-    renderFilters();
+  function render(applied) {
+    const pill = renderFilters(applied);
     display();
     content.scrollTop = 0;
+    if (pill) confirmFilter(pill, summary.firstElementChild);
   }
   function display() {
     const { data, media } = current();

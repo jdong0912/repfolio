@@ -56,6 +56,17 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
     });
     let p = await open(context);
     await init(p);
+    // Observe the target at start, even if the effect settles before the
+    // next assertion. The prior day already contains 16 other hikes.
+    await p.evaluate(() => {
+      const animate = Element.prototype.animate;
+      const names = [];
+      Element.prototype.animate = function (...args) {
+        if (this.matches('.workout-record')) names.push(this.getAttribute('aria-label'));
+        return animate.apply(this, args);
+      };
+      window.savedRows = () => { Element.prototype.animate = animate; return names; };
+    });
     await create(p, '划船');
     const form = p.locator('.cardio-form');
     await click(p, '保存');
@@ -118,6 +129,11 @@ export async function cardioFlow({ browser, options, open, openBackup, exportBac
         await title(p, '训练');
       }
     }
+
+    const rows = await p.evaluate(() => window.savedRows());
+    assert.deepEqual(rows.map(label => label.split('，')[0]), ['划船', '爬坡', '爬楼机', '跑步', '徒步'],
+      'one row per successful save and none for invalid inputs or backing out');
+    assert.match(rows.at(-1), /15 分钟/);
 
     await click(p, '新建训练');
     await click(p, '手动记录有氧');

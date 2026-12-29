@@ -1,5 +1,6 @@
 import { button, primaryCreate, el, image, input, field, sheet, submit, confirmChange } from './ui.js';
 import { newId } from './model.js';
+import { slideSegment } from './motion.js';
 import { catalogSearch, catalogTools, bindCatalogSearch } from './list.js';
 import { illustrationField } from './illustration-field.js';
 import { photoURLs } from './photos.js';
@@ -39,7 +40,7 @@ export function mountHiit(root, current, commit, {onSaved=()=>{}}={}) {
       ['rect', {x:16.6,y:16.3,width:4.5,height:4.5,rx:1.3,fill:'currentColor',stroke:'none'}],
     ]],
   ].map(([key, title, shapes]) => {
-    const control = button(title, () => switchMode(key));
+    const control = button(title, () => switchMode(key, true));
     const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');
     icon.setAttribute('viewBox','0 0 24 24');
     icon.setAttribute('aria-hidden','true');
@@ -67,12 +68,13 @@ export function mountHiit(root, current, commit, {onSaved=()=>{}}={}) {
     for (const [key, control] of switches)
       control.setAttribute('aria-pressed', String(mode === key));
   }
-  function switchMode(next) {
+  function switchMode(next, fromTab = false) {
     if (mode === next) return;
     scrolled.set(mode, content.scrollTop);
     mode = next;
     displayMode();
     content.scrollTop = scrolled.get(mode) ?? 0;
+    if (fromTab) slideSegment(sections);
   }
   displayMode();
 
