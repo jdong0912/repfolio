@@ -692,8 +692,12 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       mutate => enqueue(mutate, {sheetError:true, after:refreshCatalog})));
     const history = historyList(workoutHistory(data, opened, entry));
     panel.body.append(section('动作历史', history));
-    animate(panel.dialog, { transform: ['translateY(100%)', 'none'] }, 285);
+    // Reveal the sheet without moving its native backdrop hit boundary.
+    animate(panel.dialog, { clipPath: [
+      'inset(100% 0 -24px round 28px)', 'inset(-24px -24px -24px round 28px)',
+    ] }, 285);
     const latest = history.querySelector('.workout-history-item');
+    animate(latest, { transform: ['translateY(14px)', 'none'], opacity: [.35, 1] }, 205, 85);
     for (const tile of latest?.querySelectorAll('.workout-history-set:not(:has(.warmup))') ?? []) {
       animate(tile, { backgroundColor: ['var(--well)', '#c8dbff', 'var(--well)'] }, 240, 160);
     }

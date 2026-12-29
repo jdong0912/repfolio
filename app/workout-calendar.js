@@ -276,8 +276,10 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
       ] }, 230, 0, () => outline.remove());
       animate(control.querySelector('.workout-day-number'), { opacity: [.5, 1] }, 180);
       const offset = date > previous.dataset.date ? 18 : -18;
-      for (const [i, node] of [listHeading, ...Array.from(rows.children).slice(0, 3)].entries()) {
-        animate(node, { transform: ['translateX(' + offset + 'px)', 'none'], opacity: [.35, 1] }, 210, i * 30);
+      animate(listHeading, { transform: ['translateX(' + offset + 'px)', 'none'], opacity: [.35, 1] }, 210);
+      // Stagger opacity only so every record and its hit area stay aligned.
+      for (let i = 0; i < Math.min(3, rows.children.length); i++) {
+        animate(rows.children[i], { opacity: [.25, 1] }, 210, (i + 1) * 30);
       }
     }
   }
