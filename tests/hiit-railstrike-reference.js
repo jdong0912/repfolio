@@ -25,8 +25,8 @@ export const railstrikeReference=Object.freeze({
     "sha256": "42b4352a131750526ee18f6e1d896dfbe9ca8443956847ba04c5e32c39e03e91"
   },
   "manual-rest": {
-    "frames": 17424,
-    "sha256": "79fbf1450217d859bfcc7524dfd24e46fea02d4bb10ee946e27710162beece4e"
+    "frames": 12816,
+    "sha256": "962c2ca8d62eb878e248005a2962b4ab6b738f27c612138de8c13c5e6b089947"
   },
   "complete": {
     "frames": 27216,

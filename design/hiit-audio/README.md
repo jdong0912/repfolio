@@ -8,7 +8,7 @@
 - rest: 188ms 刹停卸力
 - stage-rest: 244ms 短双扣
 - cycle-rest: 472ms 宽双落点
-- manual-rest: 363ms 刹停后锁扣
+- manual-rest: 267ms 两记干脆重击（第一下 139ms，两次起音间距 155ms，第二下 112ms），无独立噪声尾音；2026-12-28 实际训练试听后选定 B-two-hit，仅替换此提示
 - complete: 567ms 收势后的宽重落点，仅自然完整完成时
 
 ## 再现

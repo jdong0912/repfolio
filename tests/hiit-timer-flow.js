@@ -6,6 +6,7 @@ import { empty } from '../app/model.js';
 import { hiitSessionKey } from '../app/hiit-timer-model.js';
 import { testDevice } from './test-device.js';
 import {railstrikeReference} from './hiit-railstrike-reference.js';
+import {selectWorkoutDate} from './workout-calendar-flow.js';
 
 const first = {
   id:'timer-fixed',name:'Classic 4X3',stage_rest_s:5,cycles:2,cycle_rest_s:7,
@@ -177,6 +178,10 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     // DOM/model state. This keeps the test short and deterministic in both engines.
     await p.clock.install({time:new Date()});
     await p.clock.pauseAt(new Date(await p.evaluate(()=>Date.now())+10000));
+    const startedOn=await p.evaluate(()=>{
+      const d=new Date();
+      return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+    });
     await btn(timer(p),'开始训练').tap();
     const prepareBeat=await countdownVisual(p,'0:03',true,true);
     await p.clock.runFor(375);
@@ -699,6 +704,10 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     // Existing Training row and detail use the saved WOD snapshot, while its
     // day/calendar category and Journey statistics remain ordinary HIIT.
     await btn(p.locator('nav'),'训练').tap();
+    // The virtual timer can cross midnight while later unrelated sound tests
+    // run. Browse the saved start day, not whatever today has become. The
+    // separate trainingWodEntryFlow still asserts automatic midnight routing.
+    await selectWorkoutDate(p,startedOn);
     const row=p.locator('.workout-record').filter({hasText:'HIIT · Classic 4X3'});
     await row.waitFor();await row.tap();
     await p.locator('#records-view').getByText('Classic 4X3',{exact:true}).waitFor();
@@ -709,6 +718,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
     const backup=await exportBackup(p);
     assert.equal(backup.snapshot.data.cardio.length,1);
     const record=backup.snapshot.data.cardio[0];
+    assert.equal(record.date,startedOn);
     assert.equal(record.type,'hiit');assert.equal(record.duration_s,43);
     assert.equal(record.gym_id,'g');assert.equal(record.avg_hr_bpm,153);
     assert.equal(record.zone5_s,0);assert.equal(record.zone4_s,23);assert(!Object.hasOwn(record,'zone3_s'));
@@ -727,6 +737,7 @@ export async function hiitTimerFlow({browser,options,open,openBackup,exportBacku
       await btn(restored,'确认导入').tap();await saved(restored);
       assert.equal(await restored.evaluate(()=>localStorage.getItem('repfolio.hiit-timer.sound.v1')),null,'device sound preference is not imported from the backup');
       await btn(restored.locator('nav'),'训练').tap();
+      await selectWorkoutDate(restored,startedOn);
       await restored.locator('.workout-record').filter({hasText:'HIIT · Classic 4X3'}).waitFor();
       const secondBackup=await exportBackup(restored);
       assert.deepEqual(secondBackup.snapshot.data,backup.snapshot.data);
