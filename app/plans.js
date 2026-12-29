@@ -1,4 +1,5 @@
 import { mountVenuePlans } from './venue-plans.js';
+import { slideSegment } from './motion.js';
 import { gripIcon, orderGesture, sortIcon } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
 import { newId, check } from './model.js';
@@ -154,7 +155,11 @@ export function mountPlans(root, current, commit, openPlanWorkout) {
   function tabs(openVenues=()=>{}) {
     const node=el('div','plan-segments');
     const tab=(key,label,path,select)=>{
-      const control=button(label,select);
+      const control=button(label,()=>{
+        const changed=mode!==key;
+        select();
+        if(changed)slideSegment(root.querySelector('.plan-header .plan-segments'));
+      });
       control.setAttribute('aria-pressed',String(mode===key));
       const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
       const glyph=document.createElementNS(icon.namespaceURI,'path');

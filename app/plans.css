@@ -26,7 +26,8 @@
 }
 .plan-header .plan-segments button, .journey-tabs button {
   display:flex;align-items:center;justify-content:center;gap:7px;
-  position:relative;isolation:isolate;min-height:44px;font-size:.88rem;
+  /* Keep the moving selection behind both labels in the track's stacking context. */
+  position:relative;min-height:44px;font-size:.88rem;
 }
 .plan-header .plan-segments button { color:#566376; }
 .plan-header .plan-segments button[aria-pressed=true], .journey-tabs button[aria-pressed=true] {

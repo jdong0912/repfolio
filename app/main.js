@@ -291,7 +291,7 @@ async function start() {
     openWodPicker: () => hiit.openWodPicker(() => { view.showHiit(); hiit.showWods(); }),
   });
 
-  const hiit = mountHiit(document.getElementById('hiit-view'), current, commit, {onSaved: date => workouts.acceptSavedHiit(date)});
+  const hiit = mountHiit(document.getElementById('hiit-view'), current, commit, {onSaved: workouts.acceptSavedHiit});
   const plans = mountPlans(document.getElementById('plans-view'), current, commitLinks, plan=>workouts.openPlanWorkout(plan));
 
   inbox = mountInbox({ current, commit: (mutate) => commit(mutate, false, true) });

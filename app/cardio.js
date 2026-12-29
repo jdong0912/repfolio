@@ -72,9 +72,9 @@ export function mountCardio(root, { current, write, returnCalendar }) {
     if (active()) render();
     else returnCalendar();
   }
-  function close(date) {
+  function close(saved) {
     stack.length = 0;
-    returnCalendar(date);
+    returnCalendar(saved);
   }
 
   function page(title, backLabel, body, action = '', { detailDate, formIdentity } = {}) {
@@ -310,7 +310,7 @@ export function mountCardio(root, { current, write, returnCalendar }) {
         busy = false;
         screen.inert = false;
       }
-      if (!editing || (stack.length === 2 && record.date !== update.date)) close(update.date);
+      if (!editing || (stack.length === 2 && record.date !== update.date)) close(update);
       else {
         stack.pop();
         top().node = null;

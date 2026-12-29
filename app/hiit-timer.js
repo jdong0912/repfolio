@@ -783,7 +783,7 @@ export function mountHiitTimer({current, commit, onChange = ()=>{}, onSaved = ()
             });
             discardOnClose = true; clear();
             if (p.dialog.open) p.dialog.close();
-            onSaved(run.date);
+            onSaved(run.date, run.id);
           } finally { saving=false; }
         });
       },'primary timer-primary');

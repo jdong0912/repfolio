@@ -1,4 +1,4 @@
-import { animate } from './motion.js';
+import { animate, slideSegment } from './motion.js';
 import { localWorkoutDate } from './workout-model.js';
 import { momentTimeline } from './moments.js';
 import { el, button } from './ui.js';
@@ -260,6 +260,7 @@ export function mountJourney(root, current, commit) {
     page = next; tabs.update(page);
     render();
     scroller.scrollTop = scroll.get(page) ?? 0;
+    slideSegment(tabs.group);
   }
   function render() {
     clearTimeout(midnight);

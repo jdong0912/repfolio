@@ -1,4 +1,4 @@
-import { animate, supportsAnimation } from './motion.js';
+import { animate, supportsAnimation, updatePickerNumber } from './motion.js';
 import { openPlanTraining } from './plan-training.js';
 import { workoutFromPlan } from './plan-training-model.js';
 import { mountCardio } from './cardio.js';
@@ -212,8 +212,11 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
   const apply = button(title, () => panel.run(async () => {
     if (selected.size && await add([...selected.values()])) panel.dialog.close();
   }), 'primary');
+  const count = el('span', 'picker-number');
   function updateApply() {
-    apply.textContent = selected.size ? '添加 ' + selected.size + ' 个' + noun : title;
+    if (!selected.size) apply.textContent = title;
+    else if (!apply.contains(count)) apply.replaceChildren('添加 ', count, ' 个' + noun);
+    updatePickerNumber(count, selected.size);
     apply.disabled = !selected.size;
   }
   updateApply();
@@ -367,9 +370,9 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   const cardio = mountCardio(root, {
     current,
     write: (mutate) => enqueue(mutate, { sheetError: true }),
-    returnCalendar: (date) => {
-      if (date && !returnToGym) selectedDate = date;
-      finishRecord();
+    returnCalendar: saved => {
+      if (saved && !returnToGym) selectedDate = saved.date;
+      finishRecord(saved?.id);
     },
   });
   const miniTitle = el('span', 'workout-mini-title');
@@ -543,10 +546,10 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     else enter(record, { resume: true });
   }
 
-  function finishRecord() {
+  function finishRecord(savedCardioId) {
     const back = returnToGym;
     returnToGym = null;
-    render({ focus: true, restoreLanding: true });
+    render({ focus: true, restoreLanding: true, savedCardioId: back ? undefined : savedCardioId });
     back?.();
   }
 
@@ -1143,7 +1146,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     return frame;
   }
 
-  function render({ top = false, focus = false, restoreLanding = false } = {}) {
+  function render({ top = false, focus = false, restoreLanding = false, savedCardioId } = {}) {
     disposeTypeMenu?.();
     gymBack = menuButton = cardioHistoryButton = disposeTypeMenu = null;
     if (tick !== null) clearInterval(tick);
@@ -1189,6 +1192,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       };
       const calendar = workoutCalendar({
         initialSaving:pendingCalendarWrite,
+        savedCardioId: root.hidden ? undefined : savedCardioId,
         today, selected: selectedDate ?? today, workouts: calendarSessions(data), rules: data.calendar_color_rules,
         dayOrder: data.session_day_order,
         onOrder:(date,expected,order)=>persistCalendar(draft=>saveDayOrder(draft,date,expected,order)),
@@ -1265,11 +1269,11 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   return {
     openFromGym,
     openPlanWorkout,
-    acceptSavedHiit(date) {
+    acceptSavedHiit(date, savedCardioId) {
       if (root.hidden || opened || cardio.active()) return;
       const changed = selectedDate !== date;
       selectedDate = date;
-      render({top:changed,focus:true});
+      render({top:changed,focus:true,savedCardioId});
     },
     refresh: () => { if (!root.hidden) render(); },
     transition: () => {

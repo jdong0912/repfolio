@@ -1,4 +1,4 @@
-import { animate, supportsAnimation } from './motion.js';
+import { animate, animateSurface, supportsAnimation } from './motion.js';
 import { orderedSessions } from './day-order.js';
 import { mountDayManagement } from './day-order-sheet.js';
 import { listEditIcon } from './list-order.js';
@@ -193,7 +193,7 @@ function monthTrack() {
   return svg;
 }
 
-export function workoutCalendar({ selected, today, workouts, rules, dayOrder, onOrder, onDelete, initialSaving=false, onSelect, onOpen }) {
+export function workoutCalendar({ selected, today, workouts, rules, dayOrder, onOrder, onDelete, initialSaving=false, onSelect, onOpen, savedCardioId }) {
   const entries = groupWorkoutDates(workouts, dayOrder);
   let anchorDay = parts(selected)[2];
   const monthTitle = el('h2', 'workout-month-title');
@@ -329,7 +329,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
     form.classList.add('workout-month-form');
   }
 
-  function renderRows() {
+  function renderRows(savedId) {
     disposeInline?.();disposeInline=null;
     const sessions=entries.get(selected)??[];
     const shownDay=el('time','',dateLabel(selected));
@@ -349,7 +349,14 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
       return;
     }
     if(!managing){
-      for(const session of sessions){const row=workoutRecordRow(session,onOpen);row.disabled=saving;rows.append(row);}
+      for(const session of sessions){
+        const row=workoutRecordRow(session,onOpen);
+        row.disabled=saving;
+        rows.append(row);
+        if (savedId && session.cardio && session.id === savedId) {
+          animateSurface(row, { opacity: [1, 0] }, 400, 120);
+        }
+      }
       return;
     }
     const scope=selected;
@@ -424,6 +431,6 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
   }
 
   renderMonth();
-  renderRows();
+  renderRows(savedCardioId);
   return cal;
 }
