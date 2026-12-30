@@ -13,7 +13,7 @@ test('Access sender verifies signed, app-specific, current identity and never gr
   env.RATE_LIMITER.limit=async({key})=>{rates.push(key);return {success:true}};
   globalThis.fetch=async(url,opts)=>{
     assert.equal(url,env.ACCESS_ISSUER+'/cdn-cgi/access/certs');
-    assert.equal(opts.redirect,'error');keyRequests++;
+    assert.equal(opts.redirect,'manual');keyRequests++;
     return Response.json({keys:[signed.jwk]});
   };
   const request=(method='POST',{path='/sender',url=env.SENDER_ORIGIN,assertion=token,
@@ -113,12 +113,12 @@ test('Access key retrieval fails closed and never follows arbitrary key URLs',as
   const token=await signed.token();
   try {
     for (const fetcher of [()=>{throw Error('offline')},()=>Response.json({keys:[{...signed.jwk,n:'xxx'}]}),
-      ()=>new Response('bad',{status:503}),()=>new Response('x'.repeat(70*1024))]) {
+      ()=>new Response('bad',{status:503}),()=>new Response('redirect',{status:302,headers:{Location:'https://never-fetch.invalid'}}),()=>new Response('x'.repeat(70*1024))]) {
       // Each issuer is independent; failed key import cannot pin valid identity.
       env.ACCESS_ISSUER='https://synthetic-'+crypto.randomUUID()+'.cloudflareaccess.com';
       const assertion=await signed.token({iss:env.ACCESS_ISSUER});
       globalThis.fetch=async(url,options)=>{
-        assert.equal(url,env.ACCESS_ISSUER+'/cdn-cgi/access/certs');assert.equal(options.redirect,'error');
+        assert.equal(url,env.ACCESS_ISSUER+'/cdn-cgi/access/certs');assert.equal(options.redirect,'manual');
         return fetcher();
       };
       assert.equal((await handle(new Request(env.SENDER_ORIGIN+'/sender',{headers:{'Cf-Access-Jwt-Assertion':assertion}}),env,now)).status,401);

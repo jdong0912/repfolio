@@ -16,7 +16,7 @@ const env=makeEnv(), now=Date.now(), signed=await signer(env,now);
 const token=await signed.token(), originalFetch=globalThis.fetch;
 globalThis.fetch=async(url,options)=>{
   assert.equal(url,env.ACCESS_ISSUER+'/cdn-cgi/access/certs');
-  assert.equal(options.redirect,'error');return Response.json({keys:[signed.jwk]});
+  assert.equal(options.redirect,'manual');return Response.json({keys:[signed.jwk]});
 };
 let browser,server;
 try {

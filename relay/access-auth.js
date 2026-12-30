@@ -26,7 +26,9 @@ export function validAccessConfig(env) {
 async function publicKeys(issuer, now, fetcher) {
   if (cached?.issuer === issuer && now >= cached.at && now-cached.at < CACHE_MS) return cached.keys;
   const response = await fetcher(issuer+'/cdn-cgi/access/certs',{
-    redirect:'error',headers:{Accept:'application/json'},signal:AbortSignal.timeout(5000)
+    // Existing Worker compatibility date predates redirect:error support.
+    // manual never follows and the non-OK guard rejects all redirect statuses.
+    redirect:'manual',headers:{Accept:'application/json'},signal:AbortSignal.timeout(5000)
   });
   if (!response.ok || !response.body) throw new Error('Key endpoint unavailable');
   const reader = response.body.getReader(), chunks=[];
