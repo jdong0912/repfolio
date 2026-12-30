@@ -12,7 +12,6 @@
     "RELAY_ORIGIN": "https://REPLACE.invalid"
     // Optional browser sender (enable only after narrow Access path setup):
     // ,"SENDER_ORIGIN": "https://REPLACE.invalid"
-    // ,"ACCESS_ISSUER": "https://TEAM.cloudflareaccess.com"
     // ,"ACCESS_AUD": "REPLACE"
     // ,"ACCESS_EMAIL": "REPLACE"
     // ,"DISABLE_LEGACY_WRITER": "true" // only after acceptance and cutover

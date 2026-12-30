@@ -64,7 +64,7 @@ async function parse(request, supportsCable) {
   }
 }
 const purge = (db, now) => db.prepare('DELETE FROM inbox WHERE expiresAt <= ?').bind(now);
-export async function handle(request, env, now = Date.now()) {
+export async function handle(request, env, now = Date.now(), ctx) {
   const origin = request.headers.get('origin');
   const headers = new Headers({'Cache-Control':'no-store','Content-Type':'application/json; charset=utf-8',
     'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin'});
@@ -95,7 +95,7 @@ export async function handle(request, env, now = Date.now()) {
       require(write ? origin===env.SENDER_ORIGIN && request.headers.get('X-Repfolio-Sender')==='1' &&
         (!request.headers.has('Sec-Fetch-Site') || request.headers.get('Sec-Fetch-Site')==='same-origin') :
         (!origin || origin===env.SENDER_ORIGIN),403,'forbidden');
-      require(await verifyAccess(request,env,now),401,'unauthorized');
+      require(await verifyAccess(ctx,env),401,'unauthorized');
       if (!write) return senderPage(headers);
     } else {
       write=request.method === 'POST' && list;
@@ -160,6 +160,6 @@ export async function handle(request, env, now = Date.now()) {
   }
 }
 export default {
-  fetch(request, env) { return handle(request, env); },
+  fetch(request, env, ctx) { return handle(request, env, Date.now(), ctx); },
   async scheduled(_controller, env) { await purge(env.DB, Date.now()).run(); },
 };
