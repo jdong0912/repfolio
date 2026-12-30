@@ -1,5 +1,7 @@
 import {validateCandidate} from '../app/inbox-candidate.js';
 import {validatePng} from './png.js';
+import {validAccessConfig,verifyAccess} from './access-auth.js';
+import {senderPage} from './sender-page.js';
 
 export const TTL_MS = 3 * 86400_000;
 export const MAX_PENDING = 8;
@@ -69,16 +71,41 @@ export async function handle(request, env, now = Date.now()) {
   const reply = (status, body) => new Response(body === undefined ? null : JSON.stringify(body), {status,headers});
   try {
     const url = new URL(request.url);
-    require(validOrigin(env.APP_ORIGIN) && validOrigin(env.RELAY_ORIGIN) && env.APP_ORIGIN !== env.RELAY_ORIGIN && tokenPattern.test(env.WRITE_VERIFIER || '') && tokenPattern.test(env.READ_TOKEN || '') && !(await matchesVerifier(env.READ_TOKEN,env.WRITE_VERIFIER)) && env.DB && env.RATE_LIMITER, 503, 'unavailable');
+    // Disabling the legacy writer is explicit; the read token and app gateway
+    // keep the same protocol, independent of any Access settings.
+    const legacyDisabled = env.DISABLE_LEGACY_WRITER === 'true';
+    require(validOrigin(env.APP_ORIGIN) && validOrigin(env.RELAY_ORIGIN) && env.APP_ORIGIN !== env.RELAY_ORIGIN &&
+      tokenPattern.test(env.READ_TOKEN || '') && (legacyDisabled && !env.WRITE_VERIFIER ||
+        tokenPattern.test(env.WRITE_VERIFIER || '') && !(await matchesVerifier(env.READ_TOKEN,env.WRITE_VERIFIER))) &&
+      env.DB && env.RATE_LIMITER,503,'unavailable');
     require(!url.search && !url.hash, 404, 'not_found');
+    const sender = url.pathname === '/sender';
     const list = url.pathname === '/v1/items';
     const item = /^\/v1\/items\/([a-f0-9-]+)$/.exec(url.pathname)?.[1];
-    require(list || (item && idPattern.test(item)), 404, 'not_found');
-    const write = request.method === 'POST' && list;
-    require(write || request.method === 'GET' || (request.method === 'DELETE' && !list), 405, 'method_not_allowed');
-    require(write ? url.origin === env.RELAY_ORIGIN && !origin : url.origin === env.APP_ORIGIN && (!origin || origin === env.APP_ORIGIN),403,'forbidden');
-    const supplied = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get('authorization') || '')?.[1];
-    require(supplied && (write ? await matchesVerifier(supplied,env.WRITE_VERIFIER) : await matches(supplied,env.READ_TOKEN)), 401, 'unauthorized');
+    require(sender || list || (item && idPattern.test(item)),404,'not_found');
+    let write=false;
+    if (sender) {
+      require(validOrigin(env.SENDER_ORIGIN) && env.SENDER_ORIGIN !== env.APP_ORIGIN &&
+        validAccessConfig(env),404,'not_found');
+      require(url.origin===env.SENDER_ORIGIN,403,'forbidden');
+      require(request.method==='GET' || request.method==='POST',405,'method_not_allowed');
+      write=request.method==='POST';
+      // Origin plus a non-simple header (never grant CORS) is the browser CSRF
+      // boundary; even a cross-site form with a valid session cannot mutate.
+      require(write ? origin===env.SENDER_ORIGIN && request.headers.get('X-Repfolio-Sender')==='1' &&
+        (!request.headers.has('Sec-Fetch-Site') || request.headers.get('Sec-Fetch-Site')==='same-origin') :
+        (!origin || origin===env.SENDER_ORIGIN),403,'forbidden');
+      require(await verifyAccess(request,env,now),401,'unauthorized');
+      if (!write) return senderPage(headers);
+    } else {
+      write=request.method === 'POST' && list;
+      require(write || request.method === 'GET' || (request.method === 'DELETE' && !list),405,'method_not_allowed');
+      require(write ? url.origin===env.RELAY_ORIGIN && !origin : url.origin===env.APP_ORIGIN &&
+        (!origin || origin===env.APP_ORIGIN),403,'forbidden');
+      require(!write || !legacyDisabled,401,'unauthorized');
+      const supplied = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get('authorization') || '')?.[1];
+      require(supplied && (write ? await matchesVerifier(supplied,env.WRITE_VERIFIER) : await matches(supplied,env.READ_TOKEN)),401,'unauthorized');
+    }
     // Invalid credentials never reach storage; legitimate callers also have a bounded per-role rate.
     const rate = await env.RATE_LIMITER.limit({key: write ? 'writer' : 'reader'});
     if (!rate.success) { headers.set('Retry-After','60'); return reply(429, {error:'rate_limited'}); }
