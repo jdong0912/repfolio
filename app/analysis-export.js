@@ -53,6 +53,7 @@ export function buildAnalysisExport({data, revision}, now = new Date()) {
       identity: '按稳定 ID 关联，不按名称归并。历史 name/use/gym_name 为保存时的名称快照；目录名称、主力部位及备注为当前值，不代表历史值。找不到 ID 表示当前目录无法解析，不应猜测',
       order: 'actions、sets、days、items、directions、candidates、stages、exercises 数组顺序有意义；session_day_order 为当前每日有效显示顺序，strength:ID 与 cardio:ID 分属不同表，跨类型 ID 可能重复',
       strength: 'sets 为原始记录，weight 保留数值及原始 unit（kg/lb）；null 表示未填，0 为实际填写零；done 表示已标记完成，warmup 表示热身组，勿将未完成或热身组默认计入正式训练量。elapsed_ms 为已累积时长，running_since 非 null 表示仍运行；不能把导出前的时间全部视为有效训练',
+      calendar_plans: 'planning.calendar_plans 是按本地 date（YYYY-MM-DD）保存的意向，每日最多一项；theme 为自由文本，gym_id 对应 catalog.gyms.id，gym_name 为选定该场馆时的名称快照，删除场馆后仍保留。与实际训练无自动关联，不能计入训练次数、训练日或完成率',
       plans: 'training_ideas 为训练思路，training_plans 为场馆具体方案。每个场馆训练项的 warmup_sets、work_sets 由所有候选共享（候选为择一执行，并非各做一遍）；timed item.minutes 为分钟；有效当前与置顶思路 ID 为 preferences 中的值',
       cardio: 'duration_s 和各 zone*_s 为秒；缺失的指标表示未记录，而非零。speed_level 为器械档位，不是速度。平均心率和区间时长使用用户记录值，非推算',
       hiit: 'hiit_session 为已保存且可识别的计时器执行摘要，不是逐动作完成记录；当前 WOD 配方可能已修改或删除。cycles=null 表示不预设循环次数；cycle_rest_s=null 表示手动结束循环间休息',
@@ -83,6 +84,7 @@ export function buildAnalysisExport({data, revision}, now = new Date()) {
       session_day_order: sessionOrder(data),
     },
     planning: {
+      calendar_plans: rows(data.calendar_plans, 'date theme gym_id gym_name').sort((a, b) => a.date.localeCompare(b.date)),
       training_ideas: (data.training_ideas ?? []).map(idea => ({
         ...fields(idea, 'id name cycle_days'),
         days: idea.days.map(day => ({

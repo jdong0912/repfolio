@@ -193,8 +193,20 @@ function monthTrack() {
   return svg;
 }
 
-export function workoutCalendar({ selected, today, workouts, rules, dayOrder, onOrder, onDelete, initialSaving=false, onSelect, onOpen, savedCardioId }) {
+function planGlyph(type) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', type === 'edit' ? 'm5 16-1 5 5-1L20 9l-4-4ZM14 7l4 4' :
+    'M7 5h10q3 0 3 3v9q0 3-3 3H7q-3 0-3-3V8q0-3 3-3ZM4 10h16M8 3v4m8-4v4m-6 7h4');
+  svg.append(path);
+  return svg;
+}
+
+export function workoutCalendar({ selected, today, workouts, rules, dayOrder, plans = [], onPlan, onOrder, onDelete, initialSaving=false, onSelect, onOpen, savedCardioId }) {
   const entries = groupWorkoutDates(workouts, dayOrder);
+  const planned = new Map(plans.map(plan => [plan.date, plan]));
   let anchorDay = parts(selected)[2];
   const monthTitle = el('h2', 'workout-month-title');
   monthTitle.id = 'workout-month-title';
@@ -243,7 +255,9 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
   const rows = el('div', 'workout-records');
   let managing=false,saving=initialSaving,disposeInline=null;
   const manage = button(listEditIcon(),()=>{if(!saving){managing=!managing;renderRows();}},'day-order-trigger accent');
-  const resultHeader = el('div', 'day-results-header', listHeading, manage);
+  const addPlan = button('＋ 计划', () => onPlan(selected), 'calendar-plan-add accent');
+  const resultHeader = el('div', 'day-results-header', listHeading, addPlan, manage);
+  let planDetail;
   const results = el('section', 'workout-day-results', resultHeader, rows);
   results.setAttribute('aria-labelledby', listHeading.id);
   const cal = el('div', 'workout-calendar', heading, grid, results);
@@ -294,7 +308,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
     // archive dates and the year currently reached by the arrow controls.
     let low = Math.max(1, Math.min(currentYear, todayYear - 10));
     let high = Math.min(9999, Math.max(currentYear, todayYear + 10));
-    for (const date of entries.keys()) {
+    for (const date of new Set([...entries.keys(), ...planned.keys()])) {
       const [year] = parts(date);
       low = Math.min(low, year);
       high = Math.max(high, year);
@@ -334,7 +348,19 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
     const sessions=entries.get(selected)??[];
     const shownDay=el('time','',dateLabel(selected));
     shownDay.dateTime=selected;listHeading.replaceChildren(shownDay);
-    if(!sessions.length)managing=false;
+    const plan = planned.get(selected);
+    planDetail?.remove();
+    if (!sessions.length) managing = false;
+    addPlan.hidden = !onPlan || !!plan || selected < today || managing;
+    addPlan.disabled = saving;
+    if (plan && !managing) {
+      const title = el('span', 'calendar-plan-theme', el('span', '', plan.theme), el('small', '', '计划'));
+      const copy = el('span', 'calendar-plan-copy', title, el('span', 'calendar-plan-gym', plan.gym_name));
+      const edit = button(planGlyph('edit'), () => onPlan(selected, plan), 'calendar-plan-edit');
+      edit.setAttribute('aria-label', '编辑计划'); edit.disabled = saving;
+      planDetail = el('article', 'calendar-plan-row', el('span', 'calendar-plan-icon', planGlyph('calendar')), copy, edit);
+      resultHeader.after(planDetail);
+    }
     manage.hidden=!sessions.length||!onDelete||!onOrder;
     manage.disabled=saving;
     manage.setAttribute('aria-label',managing?'完成':'管理当天训练');
@@ -343,7 +369,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
     manage.replaceChildren(managing?'完成':listEditIcon());
     rows.replaceChildren();
     if (!sessions.length) {
-      const empty = hint('这天没有训练记录。');
+      const empty = hint(plan ? '暂无实际训练记录' : '这天没有训练记录。');
       empty.append(track.cloneNode(true));
       rows.append(empty);
       return;
@@ -417,10 +443,12 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, on
           summary.append(badge);
         }
         if (sessions.length > shown.length) summary.append(el('span', 'workout-day-more', '+' + (sessions.length - shown.length)));
+        const plan = planned.get(date);
+        if (plan) summary.append(el('span', 'calendar-plan-badge', plan.theme));
         const control = button(number, () => select(date, false, control), 'workout-day');
         control.append(summary);
         control.dataset.date = date;
-        control.setAttribute('aria-label', [dateLabel(date), ...(sessions.length ? [sessions.length + ' 次训练', ...shown.map(session => session.name)] : [])].join('，'));
+        control.setAttribute('aria-label', [dateLabel(date), ...(sessions.length ? [sessions.length + ' 次训练', ...shown.map(session => session.name)] : []), ...(plan ? ['计划 ' + plan.theme, plan.gym_name] : [])].join('，'));
         control.setAttribute('aria-pressed', String(date === selected));
         if (date === today) control.setAttribute('aria-current', 'date');
         if (date === selected) selectedControl = control;

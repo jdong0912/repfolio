@@ -1,3 +1,4 @@
+import { calendarPlanFlow } from './calendar-plan-flow.js';
 import { colorRuleFlow } from './color-rules-flow.js';
 import { testDevice } from './test-device.js';
 import assert from 'node:assert/strict';
@@ -668,6 +669,7 @@ export async function workoutCalendarFlow({
       await p.locator('#records-view .workout-calendar').waitFor();
       assert.equal(await selected(p).getAttribute('data-date'), today);
       assert.deepEqual(await rowNames(p), width === 390 ? ['训练', '今天训练'] : ['训练']);
+      if (width === 320) await calendarPlanFlow(p, selectWorkoutDate, today, '2028-02-18', '2028-01-29');
       const final = await exportBackup(p);
       assert.equal(final.snapshot.data.workouts.filter(({ name }) => name === '训练').at(0).date, today);
       assert.equal(final.snapshot.data.workouts.some(({ name }) => name === '闰日训练'), false);
