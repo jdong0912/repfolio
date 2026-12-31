@@ -176,6 +176,26 @@ export async function loadBackupSnapshot(minimumRevision) {
   return snapshot;
 }
 
+// Analysis is intentionally independent of the media store, including its
+// health. Read one committed state record, never initialize a missing DB.
+export async function loadAnalysisSnapshot(minimumRevision) {
+  return usingDatabase((db, recovering) => new Promise((resolve, reject) => {
+    const tx = db.transaction('state', 'readonly');
+    const req = tx.objectStore('state').get('current');
+    tx.onabort = () => reject(new Error(unavailable));
+    tx.oncomplete = () => {
+      try {
+        if (recovering && req.result === undefined) throw new Error(unavailable);
+        const record = req.result === undefined ? {revision: 0, data: empty()} : req.result;
+        check(Number.isSafeInteger(record.revision) && record.revision >= 0);
+        check(record.revision >= minimumRevision, '未读到此前已保存的资料。请重新打开后再试。');
+        check(record.data?.version === version, '本机资料版本不兼容，无法导出训练数据');
+        resolve({revision: record.revision, data: record.data});
+      } catch (error) { reject(error); }
+    };
+  }), false);
+}
+
 // The committed media record must own just the payload bytes, not a slice
 // whose external File backing may disappear or cause the browser to clone the
 // entire source ZIP once per member. Detach only one bounded member at a time.

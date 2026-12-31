@@ -109,6 +109,40 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     await summary(idle).filter({hasText:'2 家健身房 · 3 次训练 · 2 张图片'}).waitFor();
     assert.equal((await state(earlier)).revision,latest.revision,'export never writes');
 
+    // A stale tab must export current committed state only, not its in-memory
+    // library. Instrument native IndexedDB during actual mobile UI export.
+    await earlier.evaluate(() => {
+      const real = IDBDatabase.prototype.transaction;
+      window.analysisTransactions = [];
+      IDBDatabase.prototype.transaction = function (...args) {
+        window.analysisTransactions.push([args[0], args[1] ?? 'readonly']);
+        return real.apply(this,args);
+      };
+      window.restoreAnalysisProbe = () => { IDBDatabase.prototype.transaction = real; };
+    });
+    await button(earlier,'导出训练数据').tap();
+    const analysisLink = earlier.getByRole('link',{name:'保存训练数据文件',exact:true});
+    await analysisLink.waitFor();
+    const analysisDownload = earlier.waitForEvent('download');
+    await analysisLink.click();
+    const analysisFile = await analysisDownload;
+    assert(analysisFile.suggestedFilename().endsWith('.json'));
+    const analysisBytes = await readFile(await analysisFile.path());
+    const analysis = JSON.parse(analysisBytes);
+    assert.equal(analysis.source.revision,latest.revision);
+    assert.deepEqual(analysis.history.workouts.map(w=>w.id),latest.data.workouts.map(w=>w.id));
+    assert.equal(analysis.history.cardio[0].floors,40);
+    assert.equal(analysis.catalog.gyms.length,2);
+    assert(!analysisBytes.toString().includes('media/'));
+    const transactions = await earlier.evaluate(() => {
+      window.restoreAnalysisProbe();
+      return window.analysisTransactions;
+    });
+    assert(transactions.length > 0);
+    assert(transactions.every(([stores,mode])=>stores==='state' && mode==='readonly'));
+    assert.deepEqual(await state(writer),latest,'analysis export never writes');
+    await assertExportMatches(await readDownload(earlier),latest);
+
     // While the same backup dialog remains open, replace a gym cover and
     // rename the gym using the actual editor in the writer tab.
     await writer.locator('#open-gyms').tap();
@@ -182,7 +216,15 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     // normal restore path can rebuild every item and media file.
     restored = await testDevice(browser,options);
     const receiver = await open(restored);
-    await restore(receiver,openBackup,pick,saved,beforeDeletion.bytes);
+    // The actual restore picker must reject analysis JSON even if renamed ZIP.
+    await openBackup(receiver);
+    await pick(receiver,analysisBytes);
+    await frames(receiver).getByRole('alert').getByText(
+      '备份无效、版本不兼容或图片损坏。未更改本机资料。',{exact:true}).waitFor();
+    assert.equal((await state(receiver)).revision,0);
+    await pick(receiver,beforeDeletion.bytes);
+    await button(receiver,'确认导入').tap();
+    await saved(receiver);
     const rebuilt = await state(receiver);
     assert.deepEqual(rebuilt.data,changed.data);
     assert.deepEqual(rebuilt.media,changed.media);
@@ -225,6 +267,23 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     await openBackup(receiver);
     await readDownload(receiver);
     await receiver.evaluate(() => new Promise((resolve,reject) => {
+      const req = indexedDB.open('repfolio',2);
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result, tx = db.transaction('media','readwrite');
+        // Erase a referenced image directly in a disposable synthetic DB.
+        tx.objectStore('media').delete('media/sample.png');
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    }));
+    await button(receiver,'导出训练数据').tap();
+    await receiver.getByRole('link',{name:'保存训练数据文件',exact:true}).waitFor();
+    // Full ZIP still refuses to present the broken media collection.
+    await nextGeneration(receiver);
+    await frames(receiver).getByRole('alert').getByText('图片缺失或引用无效',{exact:true}).waitFor();
+    assert.equal(await link(receiver).count(),0);
+    await receiver.evaluate(() => new Promise((resolve,reject) => {
       const req = indexedDB.deleteDatabase('repfolio');
       req.onsuccess = resolve;
       req.onerror = () => reject(req.error);
@@ -235,6 +294,9 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     assert.equal(await link(receiver).count(),0);
     assert.equal(await receiver.evaluate(async () =>
       (await indexedDB.databases()).some(db=>db.name==='repfolio')),false);
+    await button(receiver,'导出训练数据').tap();
+    await frames(receiver).getByRole('alert').getByText('无法打开本机资料，请检查版本和存储权限',{exact:true}).waitFor();
+    assert.equal(await receiver.getByRole('link',{name:'保存训练数据文件',exact:true}).count(),0);
     console.log('Backup freshness: stale pages, read/write ordering, media, delete, read error, restore, pending/failed saves and missing DB passed (' +
       browser.browserType().name() + ')');
   } finally { await restored?.close(); await context.close(); }

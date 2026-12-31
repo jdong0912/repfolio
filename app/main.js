@@ -1,4 +1,4 @@
-import { loadInitialSnapshot, loadBackupSnapshot, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
+import { loadInitialSnapshot, loadBackupSnapshot, loadAnalysisSnapshot, save, edit, erase, eraseIncompatible, IncompatibleLocalData } from './storage.js';
 import { library } from './list.js';
 import { UnsupportedWodFormat } from './wod-model.js';
 import { mountJourney } from './journey.js';
@@ -307,11 +307,15 @@ async function start() {
     check(workouts.ready(), '训练还未保存，请返回训练记录后重试。');
     return loadBackupSnapshot(current().revision);
   });
+  const captureAnalysis = () => serialized(async () => {
+    check(workouts.ready(), '训练还未保存，请返回训练记录后重试。');
+    return loadAnalysisSnapshot(current().revision);
+  });
   const rules = document.getElementById('calendar-rules');
   rules.disabled = false;
   rules.onclick = () => { if (workoutReady()) openColorRules(current, commitLinks); };
   const backup = document.getElementById('backup');
-  backup.onclick = () => { if (workoutReady()) backups({ current, captureBackup, importInitial, capacity }); };
+  backup.onclick = () => { if (workoutReady()) backups({ current, captureBackup, captureAnalysis, importInitial, capacity }); };
   backup.disabled = false;
   const eraseButton = document.getElementById('erase-library');
   eraseButton.onclick = () => {
