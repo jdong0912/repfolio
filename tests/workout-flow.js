@@ -582,6 +582,7 @@ async function workoutScrollAndAlignment(runtime) {
   }
   async function bounds(width) {
     await p.setViewportSize({ width, height: 650 });
+    await p.waitForFunction(width => document.getElementById('content').clientWidth === width, width);
     const state = await p.evaluate(() => {
       const box = (node) => {
         const r = node.getBoundingClientRect();
@@ -591,17 +592,23 @@ async function workoutScrollAndAlignment(runtime) {
       const first = sets[0].closest('.workout-movement');
       const title = first.querySelector('.workout-action-header .title');
       const subtitle = first.querySelector('.workout-action-header .sub');
-      const gap = subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
-      const rowHeight = first.querySelector('.workout-action-header').getBoundingClientRect().height;
+      // Start with the neutral offsets to invalidate WebKit's cached
+      // descendant layout after a viewport resize. Measuring the original
+      // style first can return the previous width's row height, even after
+      // the content viewport width and animation frames have updated.
       title.style.transform = subtitle.style.transform = 'none';
       const gapWithoutOffsets = subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
       const rowHeightWithoutOffsets = first.querySelector('.workout-action-header').getBoundingClientRect().height;
       title.style.removeProperty('transform');
       subtitle.style.removeProperty('transform');
+      const gap = subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom;
+      const rowHeight = first.querySelector('.workout-action-header').getBoundingClientRect().height;
       return {
         titleLines: box(title).height / parseFloat(getComputedStyle(title).lineHeight),
         gapIncrease: gap - gapWithoutOffsets,
-        rowHeightPreserved: rowHeight === rowHeightWithoutOffsets,
+        rowHeight, rowHeightWithoutOffsets,
+        fullTitle: title.scrollHeight <= title.clientHeight + 1 &&
+          title.scrollWidth <= title.clientWidth + 1 && getComputedStyle(title).webkitLineClamp === 'none',
         setEdges: sets.map((s) => {
           const { borderBottomColor, borderBottomWidth } = getComputedStyle(s);
           return [borderBottomColor, borderBottomWidth];
@@ -623,8 +630,10 @@ async function workoutScrollAndAlignment(runtime) {
     });
     assert(state.icons.length > 1 && new Set(state.icons).size === 1, 'info buttons align even on wrapped and thumbnail-less rows');
     assert(state.contentWidth <= width && state.contentHeight > 1300, 'no overflow and more than a screen of movements');
-    assert(state.titleLines >= 1.95 && Math.abs(state.gapIncrease - 2) < 0.1 && state.rowHeightPreserved,
-      'wrapped labels gain 2 CSS pixels of separation without growing the row');
+    assert(state.titleLines >= 1.95 && state.fullTitle, 'expanded long titles wrap in full');
+    assert(Math.abs(state.gapIncrease - 2) < 0.1, 'wrapped labels gain 2 CSS pixels of separation');
+    assert.equal(state.rowHeight, state.rowHeightWithoutOffsets,
+      'the title/subtitle offsets do not grow the expanded row');
     assert.deepEqual(state.setEdges, [
       ['rgba(0, 0, 0, 0)', '1px'],
       ['rgba(0, 0, 0, 0)', '1px'],

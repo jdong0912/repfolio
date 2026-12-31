@@ -221,7 +221,15 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   font-weight: 630;
   letter-spacing: -.018em;
 }
-.workout-action-header .title, .workout-sort-caption .title {
+.workout-action-header .title { display: block; }
+/* Preserve the complete name in the DOM; expanding the training item
+   restores normal wrapping without changing the caption or tool geometry. */
+.workout-action-header .row[aria-expanded="false"] .title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.workout-sort-caption .title {
   /* Keep the action and tools in the same row, even inside WebKit buttons. */
   display: -webkit-box;
   -webkit-box-orient: vertical;

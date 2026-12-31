@@ -10,12 +10,13 @@ const older = '2026-12-18';
 const date = iso => new Date(iso + 'T12:00:00Z');
 const button = (p, name) => p.getByRole('button', { name, exact:true }).last();
 const station = 'Atlantis Cable Station';
+const longMachine = 'PRIME Seated Row International Performance Centre Unilateral Converging Chest Supported Machine';
 const longStation = 'Atlantis Cable Station International Performance Centre Double Tower';
 const lat = '正握宽距高位下拉', row = '窄距对握坐姿划船';
 
 export async function workoutMovementLabelFlow({browser,options,open,openBackup,exportBackup,saved,pick,disconnect,connect}) {
   const source = fixture(2), data = source.data;
-  Object.assign(data.equipment[0], { brand:'PRIME', name:'Seated Row' });
+  Object.assign(data.equipment[0], { brand:'PRIME', name:longMachine.substring('PRIME '.length) });
   Object.assign(data.equipment[1], { brand:'Panatta', name:'Hack Squat' });
   Object.assign(data.actions.find(a => a.id === 'a0'), { variant:'双手对握划船' });
   delete data.actions.find(a => a.id === 'a1').variant;
@@ -72,7 +73,7 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       if (await chevron.getAttribute('aria-expanded') === 'true') await chevron.tap();
       assert.deepEqual(await headers.locator('.title').allTextContents(),
         ['哑铃上斜卧推','杠铃平板卧推','深蹲','负重健步蹲',lat,lat,row,
-          'PRIME Seated Row','Panatta Hack Squat','器械划船',lat]);
+          longMachine,'Panatta Hack Squat','器械划船',lat]);
       const formal = '3 正式组', mixed = '2 正式组 · 1 热身组';
       assert.deepEqual(await headers.locator('.sub').allTextContents(),
         ['哑铃 · '+formal,'杠铃 · 3 热身组','史密斯 · '+formal,
@@ -97,6 +98,48 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       assert.equal(new Set(layout.map(([,left])=>left)).size,1);
       assert.equal(await p.evaluate(()=>document.getElementById('content').scrollWidth),width);
       assert.equal(await headers.nth(0).locator('.thumb img').getAttribute('src'),'./icon-dumbbell.svg');
+      // Test the actual collapsed and expanded training rows at the target
+      // portrait width and a narrow phone. The rest of this existing flow
+      // continues to verify counts, history, notes and backup equivalence.
+      if (width===390) await p.setViewportSize({width:440,height:956});
+      const longRow=headers.nth(7).locator('button.row');
+      const shortRow=headers.nth(2).locator('button.row');
+      const titleGeometry=locator=>locator.locator('.title').evaluate(n=>{
+        const style=getComputedStyle(n);
+        return {text:n.textContent,height:n.clientHeight,line:parseFloat(style.lineHeight),
+          scrollWidth:n.scrollWidth,clientWidth:n.clientWidth,scrollHeight:n.scrollHeight,
+          whitespace:style.whiteSpace,overflow:style.overflow,textOverflow:style.textOverflow,
+          clamp:style.webkitLineClamp,font:style.fontSize,weight:style.fontWeight};
+      });
+      const collapsed=await titleGeometry(longRow);
+      const short=await titleGeometry(shortRow);
+      assert.equal(collapsed.text,longMachine);
+      assert.equal(collapsed.whitespace,'nowrap');
+      assert.equal(collapsed.textOverflow,'ellipsis');
+      assert.equal(collapsed.overflow,'hidden');
+      assert(collapsed.height<=collapsed.line+1 && collapsed.scrollWidth>collapsed.clientWidth);
+      assert.equal(short.text,'深蹲');
+      assert(short.height<=short.line+1 && short.scrollWidth<=short.clientWidth);
+      assert.equal(await longRow.getAttribute('aria-expanded'),'false');
+      await longRow.tap();
+      assert.equal(await longRow.getAttribute('aria-expanded'),'true');
+      const expandedTitle=await titleGeometry(longRow);
+      assert.equal(expandedTitle.text,longMachine);
+      assert.equal(expandedTitle.whitespace,'normal');
+      assert.equal(expandedTitle.overflow,'visible');
+      assert.equal(expandedTitle.clamp,'none');
+      assert(expandedTitle.height>expandedTitle.line*2 && expandedTitle.scrollHeight<=expandedTitle.height+1);
+      assert.equal(expandedTitle.font,collapsed.font);
+      assert.equal(expandedTitle.weight,collapsed.weight);
+      await headers.nth(7).getByRole('button',{name:/^查看.*的详情$/}).tap();
+      const fullDetail=p.locator('.workout-details[open] .title');
+      assert.equal(await fullDetail.textContent(),longMachine);
+      await button(p,'关闭').tap();
+      await longRow.tap();
+      assert.equal(await longRow.getAttribute('aria-expanded'),'false');
+      assert.deepEqual(await titleGeometry(longRow),collapsed);
+      assert.deepEqual(await titleGeometry(shortRow),short);
+      if (width===390) await p.setViewportSize({width,height:865});
       if (width===320) await connect(ctx);
       assert.equal(await headers.nth(9).locator('.thumb img').getAttribute('src'),'./icon-other.svg');
       if (process.env.REPFOLIO_MOVEMENT_SCREENSHOTS) {
