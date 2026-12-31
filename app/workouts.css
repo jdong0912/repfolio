@@ -342,6 +342,38 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 /* Keep the final set edge and the space taken up by each internal border. */
 .workout-sets > .workout-set[data-set-id]:not(:last-child) { border-bottom-color: transparent; }
 .workout-sets > .workout-set:last-child { border-radius: 0 0 11px 11px; }
+/* The editable row remains the same grid. Native scroll snap reveals
+   exactly one explicit action; reaching either end never deletes anything. */
+.workout-set-swipe {
+  display: grid;
+  grid-template-columns: 100% 76px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: auto;
+  overscroll-behavior-x: chain;
+}
+.workout-set-swipe::-webkit-scrollbar { display: none; }
+.workout-set-swipe > .workout-set { scroll-snap-align: start; min-width: 0; }
+.workout-set-swipe:not(:last-child) > .workout-set { border-bottom-color: transparent; }
+.workout-set-swipe:last-child { border-radius: 0 0 11px 11px; }
+.workout-set-swipe .workout-number input {
+  /* Swipes beginning on an input must not become row actions. Native
+     selection, keyboard, vertical scrolling and pinch remain available. */
+  touch-action: pan-y pinch-zoom;
+}
+button.workout-swipe-delete {
+  scroll-snap-align: end;
+  background: #c92335;
+  color: white;
+  font-size: .9rem;
+  font-weight: 600;
+  border: 0;
+  min-height: 0;
+  min-width: 0;
+  contain: size;
+}
 .workout-set:focus-within:not(.workout-set-labels) { box-shadow: inset 2px 0 #a9bcff; }
 .workout-set-labels { color: #546278; font-size: .82rem; font-weight: 560; min-height: 45px; border: 0; white-space: nowrap; }
 .workout-unit-label { grid-column: 2; display: grid; place-items: center; }

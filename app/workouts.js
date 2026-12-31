@@ -327,6 +327,26 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   let disposeOrder = null, disposeCalendar = null, pendingCalendarWrite=false;
   let menuButton = null, cardioHistoryButton = null, disposeTypeMenu = null;
   let editorScroll = 0;
+  let revealedSet = null;
+  // The native horizontal snap scroller owns touch direction, inertia and
+  // click cancellation. Only its transient revealed state is coordinated here.
+  function closeRevealedSet() {
+    const row = revealedSet;
+    revealedSet = null;
+    if (!row) return;
+    row.querySelector('.workout-swipe-delete').inert = true;
+    row.scrollTo({left: 0, behavior: 'instant'});
+  }
+  document.addEventListener('pointerdown', event => {
+    if (revealedSet && !revealedSet.contains(event.target)) closeRevealedSet();
+  }, {capture: true, passive: true});
+  document.addEventListener('focusin', event => {
+    if (revealedSet && (!revealedSet.contains(event.target) ||
+        event.target.matches('.workout-number input'))) closeRevealedSet();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && revealedSet) closeRevealedSet();
+  });
   let revealedField = null, revealedHeight = 0;
   // The shell owns the keyboard geometry. Only reveal the active field on
   // focus or a height change; ordinary list scrolling must remain free.
@@ -946,7 +966,14 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
 
   function buildSet(entry, set, index, normalRank) {
     const line = setLine(set);
+    const deleteSet = () => {
+      closeRevealedSet();
+      edit((w) => mutateAction(w, entry.id, (item) => {
+        item.sets = item.sets.filter((row) => row.id !== set.id);
+      }));
+    };
     const rank = button(rankChip(set, normalRank, true), () => {
+      closeRevealedSet();
       const menu = sheet('第 ' + (index + 1) + ' 组选项', '取消', 'menu');
       if (!set.done && set.unit !== entry.unit) {
         menu.body.append(button('改用 ' + entry.unit + '（清空重量）', () => {
@@ -959,9 +986,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
         changeLine((line) => { line.warmup = !line.warmup; });
       }, 'menu'), button('删除这组', () => {
         menu.dialog.close();
-        edit((w) => mutateAction(w, entry.id, (item) => {
-          item.sets = item.sets.filter((row) => row.id !== set.id);
-        }));
+        deleteSet();
       }, 'menu danger'));
     }, 'workout-set-rank');
     rank.setAttribute('aria-label', '第 ' + (index + 1) + ' 组选项');
@@ -972,6 +997,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     }), options);
     const changeLine = (fn) => update(fn);
     const mark = tool('check', '第 ' + (index + 1) + ' 组完成', () => {
+      closeRevealedSet();
       const weight = parse(load.value), times = parse(reps.value);
       if (!set.done && (!validWeight(weight) || !validReps(times) || !canCompleteSet(entry, { weight, reps: times }))) {
         const first = !validWeight(weight) || (entry.equipment_id !== null && weight === null) ? load : reps;
@@ -1044,7 +1070,22 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     const reps = numeric('reps', '次数', validReps);
     line.append(rank, el('div', 'workout-load', el('div', 'workout-number', load),
       recordedUnit), el('div', 'workout-number', reps), mark);
-    return line;
+    const remove = button('删除', deleteSet, 'workout-swipe-delete');
+    remove.setAttribute('aria-label', '删除第 ' + (index + 1) + ' 组');
+    // Keep the action unavailable to focus/activation while offscreen or
+    // only partially revealed. The existing rank menu remains an alternative.
+    remove.inert = true;
+    const swipe = el('div', 'workout-set-swipe', line, remove);
+    swipe.addEventListener('scroll', () => {
+      if (!swipe.isConnected || root.hidden) return;
+      const offset = Math.max(0, swipe.scrollLeft);
+      if (offset > 1) {
+        if (revealedSet && revealedSet !== swipe) closeRevealedSet();
+        revealedSet = swipe;
+      } else if (revealedSet === swipe) revealedSet = null;
+      remove.inert = offset < swipe.scrollWidth - swipe.clientWidth - 1;
+    }, {passive: true});
+    return swipe;
   }
 
   function setLabels(unit) {
@@ -1156,6 +1197,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   }
 
   function render({ top = false, focus = false, restoreLanding = false, savedCardioId } = {}) {
+    closeRevealedSet();
     disposeTypeMenu?.();
     gymBack = menuButton = cardioHistoryButton = disposeTypeMenu = null;
     if (tick !== null) clearInterval(tick);
@@ -1291,6 +1333,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     transition: () => {
       if (!root.hidden) render();
       else {
+        closeRevealedSet();
         if (tick !== null) { clearInterval(tick); tick = null; }
         disposeTypeMenu?.();
         disposeOrder?.();
@@ -1300,6 +1343,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     },
     ready: () => jobs.length === 0 && !failure,
     reset: () => {
+      closeRevealedSet();
       returnToGym = null;
       cardio.reset();
       opened = selectedDate = null;

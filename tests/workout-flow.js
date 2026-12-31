@@ -166,6 +166,91 @@ export async function workoutFlow({
     await click(p, '删除这组');
     await ready(p);
     assert.equal(await first.locator('.workout-set[data-set-id]').count(), 1);
+
+    // The original rank-menu route also remains available. Now exercise the
+    // same removal on disposable extra rows using the real mobile editor.
+    const originalViewport = p.viewportSize();
+    const cdp = browser.browserType().name() === 'chromium' ? await context.newCDPSession(p) : null;
+    const swipes = first.locator('.workout-set-swipe');
+    async function awaitOffset(row, open) {
+      await row.evaluate(async (node, shouldOpen) => {
+        const deadline = performance.now()+2500;
+        while (performance.now()<deadline) {
+          const button = node.querySelector('.workout-swipe-delete');
+          const atEnd = node.scrollLeft >= node.scrollWidth-node.clientWidth-1;
+          if (shouldOpen ? atEnd && !button.inert : node.scrollLeft<=1 && button.inert) return;
+          await new Promise(requestAnimationFrame);
+        }
+        throw new Error('Set swipe did not settle: '+node.scrollLeft);
+      },open);
+    }
+    async function swipeSet(row, direction, startSelector='.workout-set-check', vertical=false) {
+      if (!cdp) {
+        // Native WebKit scroll/snap and action state, with real gesture
+        // initiation covered by trusted Chromium touch events below.
+        await row.evaluate((node, open)=>node.scrollTo({left:open?node.scrollWidth:0}),direction<0);
+      } else {
+        const target=row.locator(startSelector);
+        await target.scrollIntoViewIfNeeded();
+        const {x,y,width,height}=await target.boundingBox();
+        const point={x:Math.round(x+width/2),y:Math.round(y+height/2)};
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+        for (let step=1;step<=8;step++) {
+          await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[
+            {x:point.x+(vertical?0:direction*step*12),y:point.y+(vertical?direction*step*12:0)},
+          ]});
+        }
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      }
+    }
+    try {
+      for(const width of [440,320]) {
+        await p.setViewportSize({width,height:956});
+        await click(first,'＋ 新增一组');await ready(p);
+        await click(first,'＋ 新增一组');await ready(p);
+        const survivors = await swipes.locator('[data-set-id]').evaluateAll(rows=>rows.map(r=>r.dataset.setId));
+        const middle=swipes.nth(1), last=swipes.nth(2);
+        assert.equal(await swipes.count(),3);
+        await awaitOffset(middle,false);
+        // Input-start horizontal movement must not reveal a destructive control.
+        if(cdp) {
+          await swipeSet(middle,-1,'.workout-number input[name^=weight]');
+          await awaitOffset(middle,false);
+          await swipeSet(middle,-1,'.workout-set-check',true);
+          await awaitOffset(middle,false);
+          assert.equal(await middle.locator('.workout-set-check').getAttribute('aria-pressed'),'false','vertical motion must not complete a set');
+        }
+        await swipeSet(middle,-1);
+        await awaitOffset(middle,true);
+        assert.equal(await swipes.count(),3,'swipe itself must never delete');
+        assert.equal(await middle.locator('.workout-set-check').getAttribute('aria-pressed'),'false');
+        assert.equal(await p.locator('dialog[open]').count(),0);
+        await swipeSet(middle,1);
+        await awaitOffset(middle,false);
+        await swipeSet(middle,-1);
+        await awaitOffset(middle,true);
+        await swipeSet(last,-1);
+        await awaitOffset(last,true);
+        await awaitOffset(middle,false);
+        // Outside interaction closes it but still allows normal controls.
+        await first.getByLabel('第 1 组重量',{exact:true}).tap();
+        await awaitOffset(last,false);
+        assert(await first.getByLabel('第 1 组重量',{exact:true}).evaluate(node=>document.activeElement===node));
+        await first.getByLabel('第 1 组重量',{exact:true}).evaluate(node=>node.blur());
+        await swipeSet(last,-1);
+        await awaitOffset(last,true);
+        await last.getByRole('button',{name:'删除第 3 组',exact:true}).tap();
+        await ready(p);
+        assert.deepEqual(await swipes.locator('[data-set-id]').evaluateAll(rows=>rows.map(r=>r.dataset.setId)),survivors.slice(0,2));
+        // Delete the remaining disposable row through the existing menu.
+        await click(first,'第 2 组选项');
+        await click(p,'删除这组');await ready(p);
+        assert.deepEqual(await swipes.locator('[data-set-id]').evaluateAll(rows=>rows.map(r=>r.dataset.setId)),survivors.slice(0,1));
+      }
+    } finally {
+      await cdp?.detach();
+      await p.setViewportSize(originalViewport);
+    }
     await toggleFirst.tap();
     assert.equal(await subtotal.textContent(), '1 热身组');
     await toggleFirst.tap();
