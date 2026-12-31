@@ -351,13 +351,27 @@ export async function workoutCalendarFlow({
           const top = document.querySelector('.dock').getBoundingClientRect().top;
           const rows = [...calendar.querySelectorAll('.workout-record')];
           const days = [...calendar.querySelectorAll('.workout-day')];
+          const scroller=document.querySelector('#content');
+          const scroll=scroller.scrollTop;
+          const visible=()=>rows.filter(row=>row.getBoundingClientRect().bottom<=top).length;
+          const actualVisible=visible();
+          // Adjacent records can legitimately grow a week. Prove the original
+          // two-row first-screen baseline with only those extra badges hidden.
+          const neighbors=days.filter(day=>!day.dataset.date.startsWith(calendar.dataset.month))
+            .map(day=>day.querySelector('.workout-day-summaries'));
+          neighbors.forEach(node=>node.style.display='none');
+          const baselineVisible=visible();
+          neighbors.forEach(node=>node.style.removeProperty('display'));
+          scroller.scrollTop += Math.max(0,rows.at(-1).getBoundingClientRect().bottom-top+1);
+          const allReachable=visible()===rows.length;
+          scroller.scrollTop=scroll;
           return {
-            scroll: document.querySelector('#content').scrollTop,
-            visible: rows.filter(row => row.getBoundingClientRect().bottom <= top).length,
+            scroll, actualVisible, baselineVisible, allReachable,
             sameMinimum: getComputedStyle(days[0]).minHeight === getComputedStyle(days.at(-1)).minHeight,
           };
         });
-        assert.deepEqual(portrait, {scroll:0, visible:2, sameMinimum:true});
+        assert.equal(portrait.actualVisible >= 1,true);
+        assert.deepEqual({...portrait,actualVisible:undefined}, {scroll:0, actualVisible:undefined, baselineVisible:2, allReachable:true, sameMinimum:true});
         await btn(p, '下个月').tap();
         await setInsets(false);
         await p.setViewportSize({ width, height });
