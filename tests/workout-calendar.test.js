@@ -19,11 +19,26 @@ test('calendar weeks run Monday to Sunday, including six-row and ancient months'
   assert.equal(may.length, 6);
   assert.deepEqual(may[0].map(({ day }) => day), [25, 26, 27, 28, 29, 30, 1]);
   assert.equal(may[5][1].date, '2022-05-31');
-  assert.equal(may[5][2].date, undefined);
-  assert.equal(weeks('2028-02-01').flat().filter((item) => item.date).length, 29);
+  assert.equal(may[5][2].date, '2022-06-01');
+  assert.equal(weeks('2028-02-01').flat().filter((item) => item.date.startsWith('2028-02')).length, 29);
   assert.equal(weeks('2028-02-01')[0][1].date, '2028-02-01');
   assert.equal(weeks('0001-01-02')[0][0].date, '0001-01-01');
   assert(weeks('9999-12-01').at(-1).some(({ day, date }) => !day && !date));
+});
+
+test('each visible neighboring date has its own exact civil date across month and year boundaries', () => {
+  for (const date of ['2027-01-01','2027-12-31','2028-01-01','2028-02-01','2028-03-01','2027-11-01']) {
+    const dates = workoutMonthWeeks(date).flat().map(cell=>cell.date);
+    assert.equal(dates.length, new Set(dates).size);
+    for(let i=1;i<dates.length;i++) {
+      const next = new Date(dates[i-1]+'T00:00:00Z');
+      next.setUTCDate(next.getUTCDate()+1);
+      assert.equal(dates[i],next.toISOString().slice(0,10));
+    }
+  }
+  assert.equal(workoutMonthWeeks('2028-01-01')[0][0].date,'2027-12-27');
+  assert.equal(workoutMonthWeeks('2028-03-01')[0][1].date,'2028-02-29');
+  assert.equal(workoutMonthWeeks('2027-12-01').at(-1).at(-1).date,'2028-01-02');
 });
 
 test('calendar groups use the existing created-at order and stable id tie-breaker without mutating originals', () => {
