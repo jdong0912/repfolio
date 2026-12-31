@@ -16,6 +16,36 @@ function state(p) {
     return {data,revision,media:[...media.keys()].sort()};
   });
 }
+// Inspect rendered grouping rather than screenshots alone. Both the border
+// and generated contents must belong to their owning action at every width.
+async function assertBackupLayout(p, generation, shot) {
+  const layout = await p.locator('dialog.backup-sheet[open]').evaluate(dialog => {
+    const [full, analysis] = dialog.querySelectorAll('.backup-export-group');
+    const imports = dialog.querySelector('.backup-import-group');
+    const [fullButton, analysisButton] = [full, analysis].map(group=>group.querySelector('button'));
+    const explanation = analysis.querySelector('.hint');
+    const importField = imports.querySelector('.field');
+    const box = node => node.getBoundingClientRect();
+    const link = dialog.querySelector('.backup-result a[download]');
+    return {
+      borders:[full,analysis,fullButton,analysisButton].map(node=>getComputedStyle(node).borderBottomWidth),
+      explanationGap:box(explanation).top-box(analysisButton).bottom,
+      explanationInside:box(explanation).bottom<box(analysis).bottom,
+      importFollows:box(importField).top-box(analysis).bottom,
+      resultOwner:link ? (full.contains(link)?'zip':analysis.contains(link)?'json':'none') : null,
+      explanationLinked:analysisButton.getAttribute('aria-describedby')===explanation.id,
+      fits:dialog.scrollWidth<=dialog.clientWidth+1,
+    };
+  });
+  assert.deepEqual(layout.borders,['1px','1px','0px','0px']);
+  assert(layout.explanationGap>=0 && layout.explanationGap<=8);
+  assert(layout.explanationInside && layout.importFollows>=10);
+  assert.equal(layout.resultOwner,generation);
+  assert(layout.explanationLinked && layout.fits);
+  if (process.env.REPFOLIO_BACKUP_LAYOUT_SHOTS && shot)
+    await p.screenshot({path:process.env.REPFOLIO_BACKUP_LAYOUT_SHOTS + '/' + shot + '.png'});
+}
+
 async function readDownload(p, generate = true) {
   if (generate) await button(p,'生成完整备份').tap();
   await link(p).waitFor();
@@ -94,7 +124,9 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     const earlier = await open(context);
     const idle = await open(context);
     const writer = await open(context);
+    await earlier.setViewportSize({width:440,height:956});
     await openBackup(earlier); // Open before anything is written in this origin.
+    await assertBackupLayout(earlier,null,'440-initial');
     const seeded = fixtureGymShape();
     seeded.media.set('media/gym.png',new Blob([await readFile('dist/icon-512.png')],{type:'image/png'}));
     await restore(writer,openBackup,pick,saved,Buffer.from(await (await pack(seeded)).arrayBuffer()));
@@ -104,8 +136,11 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     assert.equal(latest.media.length,2);
     assert.equal((await state(earlier)).revision,latest.revision);
     await assertExportMatches(await readDownload(earlier),latest);
+    await assertBackupLayout(earlier,'zip','440-complete');
+    await idle.setViewportSize({width:320,height:740});
     await openBackup(idle); // Open after the write, but this tab booted stale.
     await assertExportMatches(await readDownload(idle),latest);
+    await assertBackupLayout(idle,'zip','320-complete');
     await summary(idle).filter({hasText:'2 家健身房 · 3 次训练 · 2 张图片'}).waitFor();
     assert.equal((await state(earlier)).revision,latest.revision,'export never writes');
 
@@ -123,6 +158,7 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     await button(earlier,'导出训练数据').tap();
     const analysisLink = earlier.getByRole('link',{name:'保存训练数据文件',exact:true});
     await analysisLink.waitFor();
+    await assertBackupLayout(earlier,'json','440-analysis');
     const analysisDownload = earlier.waitForEvent('download');
     await analysisLink.click();
     const analysisFile = await analysisDownload;
@@ -209,6 +245,7 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     await frames(idle).getByRole('alert').getByText('无法打开本机资料，请检查版本和存储权限',{exact:true}).waitFor();
     assert.equal(await link(idle).count(),0);
     assert.equal(await summary(idle).isVisible(),false);
+    await assertBackupLayout(idle,null,'320-export-error');
     assert.equal((await state(writer)).revision,deleted.revision);
     await assertExportMatches(await readDownload(idle),deleted);
 
@@ -222,6 +259,7 @@ export async function backupFreshnessFlow({browser, options, open, openBackup, p
     await frames(receiver).getByRole('alert').getByText(
       '备份无效、版本不兼容或图片损坏。未更改本机资料。',{exact:true}).waitFor();
     assert.equal((await state(receiver)).revision,0);
+    await assertBackupLayout(receiver,null,'390-import-error');
     await pick(receiver,beforeDeletion.bytes);
     await button(receiver,'确认导入').tap();
     await saved(receiver);

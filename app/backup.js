@@ -6,12 +6,19 @@ import { canImport, check, importUnavailable } from './model.js';
 
 export function backups({ current, captureBackup, captureAnalysis, importInitial, capacity }) {
   const p = sheet('备份与恢复', '关闭');
+  p.dialog.classList.add('backup-sheet');
   const state = current();
   const status = el('p', 'hint');
   status.setAttribute('role', 'status');
+  status.classList.add('backup-status');
   const summaryLine = hint('');
   summaryLine.hidden = true;
-  const ready = el('div', '');
+  const ready = el('div', 'backup-download');
+  const result = el('div', 'backup-result', status, summaryLine, ready);
+  const fullGroup = el('div', 'backup-export-group');
+  const analysisGroup = el('div', 'backup-export-group');
+  const importStatus = el('p', 'hint backup-status');
+  importStatus.setAttribute('role', 'status');
   const picker = el('input');
   picker.type = 'file';
   picker.accept = '.zip,application/zip,application/x-zip-compressed';
@@ -45,6 +52,7 @@ export function backups({ current, captureBackup, captureAnalysis, importInitial
         // An older verified download must not masquerade as the result of
         // this generation attempt if the new read or ZIP verification fails.
         clearDownload();
+        fullGroup.append(result);
         status.textContent = '正在读取已保存的资料…';
         try {
           const snapshot = await captureBackup();
@@ -76,6 +84,7 @@ export function backups({ current, captureBackup, captureAnalysis, importInitial
   );
   const generateAnalysis = button('导出训练数据', () => p.run(async () => {
     clearDownload();
+    analysisGroup.append(result);
     status.textContent = '正在读取已保存的训练资料…';
     try {
       const snapshot = await captureAnalysis();
@@ -102,30 +111,34 @@ export function backups({ current, captureBackup, captureAnalysis, importInitial
       if (!file) return;
       picker.value = '';
       check(canImport(current()), importUnavailable);
-      status.textContent = '正在逐项验证资料和图片…';
+      importStatus.textContent = '正在逐项验证资料和图片…';
       let next;
       try {
         next = await unpack(file);
       } catch {
         throw new Error('备份无效、版本不兼容或图片损坏。未更改本机资料。');
       } finally {
-        status.textContent = '';
+        importStatus.textContent = '';
       }
       if (!p.dialog.open) return;
       check(canImport(current()), importUnavailable);
       confirmChange(summary(next) + '。只保存在此设备。', '确认导入', () => importInitial(next));
     });
+  const analysisHint = hint('仅导出用于分析的训练、计划及动作等 JSON 数据，不含图片和视频，不可用于恢复');
+  const importHint = hint(picker.disabled ? importUnavailable : '仅在空白库导入。请使用自己的 Repfolio 初始包或备份 ZIP。');
+  analysisHint.id = 'backup-analysis-hint-' + crypto.randomUUID();
+  importHint.id = 'backup-import-hint-' + crypto.randomUUID();
+  generateAnalysis.setAttribute('aria-describedby', analysisHint.id);
+  picker.setAttribute('aria-describedby', importHint.id);
+  fullGroup.append(generate);
+  analysisGroup.append(generateAnalysis, analysisHint);
+  const importGroup = el('div', 'backup-import-group', field('导入 ZIP', picker), importHint, importStatus);
   p.body.append(
     hint('资料仅保存在本机，清理浏览器数据可能导致丢失。请定期将完整 ZIP 保存到私人云盘。'),
     capacitySection(p,capacity),
-    generate,
-    generateAnalysis,
-    hint('仅导出用于分析的训练、计划及动作等 JSON 数据，不含图片和视频，不可用于恢复'),
-    status,
-    summaryLine,
-    ready,
-    field('导入 ZIP', picker),
-    hint(picker.disabled ? importUnavailable : '仅在空白库导入。请使用自己的 Repfolio 初始包或备份 ZIP。'),
+    fullGroup,
+    analysisGroup,
+    importGroup,
     hint(
       document.body.dataset.offline === 'ready'
         ? '离线启动已就绪'
