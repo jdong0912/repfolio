@@ -7,6 +7,7 @@ import { mountCatalog, catalogSearch, catalogTools } from './list.js';
 import { catalogRow, catalogDisplayRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { historyDate as showDate, historyList, workoutNotePanels } from './action-history.js';
+import { editCalendarPlan } from './calendar-plan.js';
 import { calendarSessions, workoutCalendar } from './workout-calendar.js';
 import { forgetSessionPosition, saveDayOrder, deleteSessionRecord } from './day-order.js';
 import { orderGesture, sortIcon } from './list-order.js';
@@ -1194,7 +1195,10 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
         initialSaving:pendingCalendarWrite,
         savedCardioId: root.hidden ? undefined : savedCardioId,
         today, selected: selectedDate ?? today, workouts: calendarSessions(data), rules: data.calendar_color_rules,
-        dayOrder: data.session_day_order,
+        dayOrder: data.session_day_order, plans: data.calendar_plans,
+        onPlan:(date, previous)=>editCalendarPlan({date, previous, data:current().data,
+          persist:mutate=>enqueue(mutate,{sheetError:true,after:()=>{ if (!root.hidden && !here() && !cardio.active()) render(); }}),
+        }),
         onOrder:(date,expected,order)=>persistCalendar(draft=>saveDayOrder(draft,date,expected,order)),
         onDelete:session=>persistCalendar(draft=>deleteSessionRecord(draft,session,session.cardio===true)),
         onSelect: (date) => { selectedDate = date; },

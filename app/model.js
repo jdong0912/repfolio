@@ -44,7 +44,8 @@ export function canImport({ data, media }) {
     (!Object.hasOwn(data, 'session_day_order') || (isDayOrderMap(data.session_day_order) &&
       Object.entries(data.session_day_order).every(([date, refs]) => date.length === 10 && validWorkoutDate(date) && Array.isArray(refs) && refs.length === 0))) &&
     Object.keys(data).every((key) => metadata.has(key) || collections.includes(key) || emptyPlanPreference(key,data[key]) ||
-      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules' || key === 'session_day_order' || key === 'training_ideas' || key === 'training_plans' || key === 'hiit_wods') &&
+      key === 'cable_definitions' || key === 'cable_metadata' || key === 'cable_station_notes' || key === 'workouts' || key === 'cardio' || key === 'gym_order' || key === 'calendar_color_rules' || key === 'session_day_order' || key === 'calendar_plans' || key === 'training_ideas' || key === 'training_plans' || key === 'hiit_wods') &&
+    (!Object.hasOwn(data, 'calendar_plans') || (Array.isArray(data.calendar_plans) && data.calendar_plans.length === 0)) &&
     (!Object.hasOwn(data, 'training_ideas') || (Array.isArray(data.training_ideas) && data.training_ideas.length === 0)) &&
     (!Object.hasOwn(data, 'training_plans') || (Array.isArray(data.training_plans) && data.training_plans.length === 0)) &&
     (data.cardio?.length ?? 0) === 0 &&
@@ -201,6 +202,15 @@ export function validate(data, media) {
   check(
     isRecord(data) && data.version === version && collections.every((k) => Array.isArray(data[k]))
   );
+  if (Object.hasOwn(data, 'calendar_plans')) {
+    check(Array.isArray(data.calendar_plans), '日历计划格式无效');
+    const dates = new Set();
+    for (const plan of data.calendar_plans) {
+      check(isRecord(plan) && validWorkoutDate(plan.date) && plan.date.length === 10 && !dates.has(plan.date) &&
+        required(plan.theme) && plan.theme.length <= 120 && validId(plan.gym_id) && required(plan.gym_name), '日历计划格式无效');
+      dates.add(plan.date);
+    }
+  }
   if (Object.hasOwn(data, 'calendar_color_rules')) {
     const rules = data.calendar_color_rules;
     check(Array.isArray(rules), '日历颜色规则格式无效');

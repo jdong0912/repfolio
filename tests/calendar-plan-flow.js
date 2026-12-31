@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+
+export async function calendarPlanFlow(page, selectDate, today, future, past, onShown) {
+  const button = name => page.getByRole('button', { name, exact:true });
+  const notes = page.locator('.calendar-plan-row');
+  await selectDate(page, past);
+  assert.equal(await button('＋ 计划').count(), 0);
+  await selectDate(page, today);
+  assert.equal(await button('＋ 计划').isVisible(), true);
+  await selectDate(page, future);
+  const actual = await page.locator('.workout-record-name').allTextContents();
+  await button('＋ 计划').click();
+  const sheet=page.getByRole('dialog', {name:'新建计划'});
+  await sheet.getByLabel('健身房').selectOption('g');
+  await sheet.getByLabel('训练主题').fill('UPPER');
+  await sheet.getByRole('button',{name:'保存'}).click();
+  await sheet.waitFor({state:'detached'});
+  assert.match(await notes.innerText(),/UPPER/);
+  assert.deepEqual(await page.locator('.workout-record-name').allTextContents(),actual);
+  assert.equal(await button('＋ 计划').count(),0);
+  const badge=page.locator('[data-date="'+future+'"] .calendar-plan-badge');
+  assert.equal(await badge.evaluate(n=>getComputedStyle(n).borderTopStyle),'dashed');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await onShown?.();
+  await button('编辑计划').click();
+  await page.getByLabel('训练主题').fill('PULL');
+  await button('保存').click();
+  await page.getByRole('dialog').waitFor({state:'detached'});
+  await page.reload();
+  await page.locator('.workout-calendar').waitFor();
+  await selectDate(page,future);
+  assert.equal(await badge.textContent(),'PULL');
+  await button('编辑计划').click();
+  await button('删除计划').click();
+  const confirm=page.getByRole('dialog',{name:'确认删除计划'});
+  await confirm.getByRole('button',{name:'取消'}).click();
+  await page.getByRole('dialog',{name:'编辑计划'}).getByRole('button',{name:'删除计划'}).click();
+  await confirm.getByRole('button',{name:'删除计划'}).click();
+  await button('＋ 计划').waitFor();
+  assert.equal(await notes.count(),0);
+  assert.deepEqual(await page.locator('.workout-record-name').allTextContents(),actual);
+}

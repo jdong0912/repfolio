@@ -80,6 +80,7 @@ const app = [
   'action-history.js',
   'day-order.js',
   'day-order-sheet.js',
+  'calendar-plan.js',
   'workout-calendar.js',
   'workout-calendar.css',
   'workout-dial.svg',
