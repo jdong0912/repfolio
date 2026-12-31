@@ -121,6 +121,20 @@ export function workoutAction(row, action) {
   };
 }
 
+// Change only the selected entry's movement snapshot. A replacement is not a
+// new plan or a new set; even recorded loads, units and completion stay put.
+export function replaceWorkoutAction(workout, id, replacement) {
+  const entry = workout.actions.find(a => a.id === id);
+  check(entry && !isHistoricalOrphan(entry), '该训练动作不可替换');
+  const key = workoutActionKey(replacement);
+  if (key === workoutActionKey(entry)) return false;
+  check(!workout.actions.some(a => a.id !== id && workoutActionKey(a) === key), '动作已在本次训练');
+  check(entry.sets.every(s => !s.done || canCompleteSet(replacement, s)), '请先为已完成组填写有效重量');
+  Object.assign(entry, { ...replacement, id, unit: entry.unit, sets: entry.sets });
+  if (!Object.hasOwn(replacement, 'illustration_key')) delete entry.illustration_key;
+  return true;
+}
+
 // Older snapshots do not identify whether their image came from a use or the
 // equipment. Only suppress a provable legacy use image; preserve all original
 // snapshot bytes and keep displaying snapshots with an ambiguous origin.

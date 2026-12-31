@@ -513,7 +513,8 @@ button.workout-swipe-delete {
   color: white;
   stroke: currentColor;
 }
-.workout-add-set { font-size: .875rem; min-height: 44px; padding-inline: 6px; }
+.workout-movement-footer { display: flex; justify-content: space-between; align-items: center; }
+.workout-add-set, .workout-replace-action { font-size: .875rem; min-height: 44px; padding-inline: 6px; }
 .workout-footer {
   position: sticky;
   bottom: 0;

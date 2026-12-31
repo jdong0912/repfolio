@@ -188,6 +188,63 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
     assert(first.actions.every(a=>a.sets.every(s=>!s.done&&s.weight===null&&s.reps===null)));
     await tap('开始训练计时',editor());
     await btn('停止训练计时',editor()).waitFor();
+    // Replace one item in the real plan-launched training, with a partial
+    // session, a duplicate original use, and a candidate outside the gym.
+    const target=editor().locator('[data-workout-action="'+first.actions[0].id+'"]');
+    if(await target.locator('.workout-action-header .row').getAttribute('aria-expanded')!=='true')
+      await target.locator('.workout-action-header .row').tap();
+    await target.getByRole('radio',{name:'lb',exact:true}).check();
+    const idle=()=>editor().locator('.workout-save-mark[data-state=idle]').waitFor({state:'attached'});
+    await idle();
+    await target.getByLabel('第 1 组重量',{exact:true}).fill('42.5');
+    await target.getByLabel('第 1 组次数',{exact:true}).fill('10');
+    await idle();await tap('第 1 组完成',target);await idle();
+    const beforeReplace=await read(),beforeWorkout=beforeReplace.data.workouts.at(-1);
+    const replace=()=>page.locator('dialog.workout-picker[open]');
+    const candidate=id=>replace().locator('.row[data-equipment-id="'+id+'"]');
+    const submitReplace=()=>replace().locator('.workout-picker-footer .primary');
+    const openReplace=async()=>{await tap('替换动作',target);await replace().waitFor();};
+    for(const width of [440,320]){
+      await page.setViewportSize({width,height:width===440?956:568});
+      assert(await target.locator('.workout-movement-footer').evaluate(footer=>{
+        const [add,replace]=[...footer.children].map(n=>n.getBoundingClientRect());
+        return add.height>=44&&replace.height>=44&&add.right<=replace.left&&
+          Math.abs(add.top-replace.top)<=1&&replace.right<=footer.getBoundingClientRect().right+1;
+      }),'replacement and add controls retain separate targets at '+width);
+      await openReplace();
+      assert(await submitReplace().isDisabled());
+      assert(await replace().getByRole('button',{name:'清除健身房'}).isVisible());
+      assert.equal(await candidate('e2').count(),0,'initial gym filters unlinked equipment');
+      await candidate('e0').tap();
+      assert(await replace().getByRole('checkbox',{name:'正握 已在本次训练',exact:true}).isDisabled());
+      await candidate('e1').tap();
+      assert(await candidate('e1').locator('xpath=..').getByRole('checkbox').isDisabled());
+      await candidate('e3').tap();
+      await candidate('e3').locator('xpath=..').getByRole('checkbox').check();
+      assert(await submitReplace().isEnabled());
+      await tap('清除健身房',replace());
+      await candidate('e2').tap();
+      await candidate('e2').locator('xpath=..').getByRole('checkbox').check();
+      assert.equal(await replace().locator('.workout-use-option.is-selected').count(),1);
+      if(width===440){
+        await tap('取消',replace());await replace().waitFor({state:'hidden'});
+        assert.deepEqual(await read(),beforeReplace,'cancel never writes');
+      }else{
+        await submitReplace().tap();await replace().waitFor({state:'hidden'});
+        await idle();
+      }
+    }
+    const afterReplace=await read();
+    const expected=structuredClone(beforeReplace.data);
+    Object.assign(expected.workouts.at(-1).actions[0],{
+      equipment_id:'e2',action_id:'a2',name:'A 测试器械2',use:'正握',image:'media/sample.png',
+    });
+    assert.deepEqual(afterReplace.data,expected,'only the targeted movement snapshot changes');
+    assert.equal(await target.locator('.workout-action-header .row').getAttribute('aria-expanded'),'true');
+    assert.equal(await target.getByLabel('第 1 组重量',{exact:true}).inputValue(),'42.5');
+    assert.equal(await btn('第 1 组完成',target).getAttribute('aria-pressed'),'true');
+    await page.setViewportSize(initialSize);
+    console.log('Plan-launched workout replacement: gym filter, single selection, exact sets, cancellation and 320/440 layout passed');
     await tap('返回训练记录',editor());
     await page.locator('#open-plans:enabled').tap();await tap('方案',page.locator('#plans-view'));
     await page.locator('#plans-view [data-id=any]').tap();await shot('plan-detail');
