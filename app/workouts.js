@@ -4,6 +4,7 @@ import { workoutFromPlan } from './plan-training-model.js';
 import { mountCardio } from './cardio.js';
 import { button, primaryCreate, removeButton, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
 import { mountCatalog, catalogSearch, catalogTools } from './list.js';
+import { query } from './query.js';
 import { catalogRow, catalogDisplayRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { historyDate as showDate, historyList, workoutNotePanels } from './action-history.js';
@@ -16,7 +17,7 @@ import { gymDisplayOrder } from './gym-order.js';
 import { normalizeCableName } from './cable-catalog.js';
 import {
   calendarPalette, setCalendarColor, workoutBadgeColor,
-  actionTarget, workoutActionKey, workoutAction, workoutDisplayImage, workoutDisplayIllustrationKey, createWorkout, createWorkoutSet,
+  actionTarget, workoutActionKey, workoutAction, replaceWorkoutAction, workoutDisplayImage, workoutDisplayIllustrationKey, createWorkout, createWorkoutSet,
   localWorkoutDate, workoutHistory, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
   validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
 } from './workout-model.js';
@@ -200,7 +201,7 @@ function workoutTypePicker(choose, createCardio, startPlan, startWod) {
   return { host, trigger, dispose() { close(); controller.abort(); } };
 }
 
-export function chooseMovements({ current, add, existing, title = '添加动作', noun = '动作', existingLabel = '已在本次训练', scope = null, gymContext = '', showGymFilter = true }) {
+export function chooseMovements({ current, add, existing, title = '添加动作', noun = '动作', existingLabel = '已在本次训练', scope = null, gymContext = '', showGymFilter = true, single = false, initialGym = '' }) {
   const panel = sheet(title, '取消', 'picker');
   panel.dialog.classList.add('workout-picker');
   const { search, erase, view } = catalogSearch();
@@ -215,10 +216,17 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
   }), 'primary');
   const count = el('span', 'picker-number');
   function updateApply() {
-    if (!selected.size) apply.textContent = title;
+    if (single || !selected.size) apply.textContent = title;
     else if (!apply.contains(count)) apply.replaceChildren('添加 ', count, ' 个' + noun);
     updatePickerNumber(count, selected.size);
     apply.disabled = !selected.size;
+  }
+  function select(key, row, action, checked) {
+    if (checked) {
+      if (single) selected.clear();
+      selected.set(key, { row, action });
+    } else selected.delete(key);
+    updateApply();
   }
   updateApply();
   panel.body.append(
@@ -226,7 +234,7 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
     el('div', 'workout-picker-footer', apply)
   );
   const catalog = mountCatalog({
-    current, search, erase, filters: panelFilters, rows, summary, content, groupHeadingTag: 'h3', scope, showGymFilter,
+    current, search, erase, filters: panelFilters, rows, summary, content, groupHeadingTag: 'h3', scope, showGymFilter, initialGym,
     selectOptions: (label, choices, selectedId, pick) => {
       const menu = el('div', 'workout-picker-options');
       const action = el('span');
@@ -251,9 +259,7 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
         const action = row.actions[0];
         const key = workoutActionKey(actionTarget(row, action));
         const control = catalogDisplayRow(row, media, urls, () => {
-          if (selected.has(key)) selected.delete(key);
-          else selected.set(key, { row, action });
-          updateApply();
+          select(key, row, action, !selected.has(key));
           catalog.redraw();
           [...rows.querySelectorAll('[data-picker-action]')]
             .find((item) => item.dataset.pickerAction === key)?.focus({ preventScroll: true });
@@ -285,6 +291,7 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
           toggle.type = 'checkbox';
           toggle.checked = selected.has(key) || existing.has(key);
           toggle.disabled = existing.has(key);
+          if (single) toggle.dataset.pickerAction = key;
           const description = el('span', '', label);
           if (stockCableNames && !action.isPreset && stockCableNames.has(normalizeCableName(label))) {
             description.append(el('small', 'workout-muted', ' 自建'));
@@ -294,10 +301,14 @@ export function chooseMovements({ current, add, existing, title = '添加动作'
           if (toggle.disabled && noun === '候选') option.classList.add('venue-existing-candidate');
           function update() { option.classList.toggle('is-selected', toggle.checked && !toggle.disabled); }
           toggle.onchange = () => {
-            if (toggle.checked) selected.set(key, { row, action });
-            else selected.delete(key);
+            select(key, row, action, toggle.checked);
+            if (single) {
+              catalog.redraw();
+              [...rows.querySelectorAll('[data-picker-action]')]
+                .find(item => item.dataset.pickerAction === key)?.focus({ preventScroll: true });
+              return;
+            }
             update();
-            updateApply();
             const visibleCount = row.actions.filter((a) => selected.has(workoutActionKey(actionTarget(row, a)))).length;
             header.querySelector('.workout-picked')?.remove();
             if (visibleCount) header.querySelector('.caption').append(el('span', 'workout-picked', '已选 ' + visibleCount + ' 个'));
@@ -553,7 +564,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       const w = (data.workouts ?? []).find((row) => row.id === id);
       if (!w) throw new Error('这次训练已不存在');
       const date = w.date;
-      mutate(w);
+      mutate(w, data);
       if (date !== w.date) {
         forgetSessionPosition(data, date, 'strength:' + w.id);
         forgetSessionPosition(data, w.date, 'strength:' + w.id);
@@ -752,6 +763,24 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
             render();
           },
         });
+      },
+    });
+  }
+
+  function replaceMovement(entry) {
+    const w = here();
+    if (!w || failure || isHistoricalOrphan(entry)) return;
+    chooseMovements({
+      current, title: '替换动作', single: true, initialGym: w.gym_id ?? '',
+      existing: new Set(w.actions.map(workoutActionKey)),
+      add: async ([{ row, action }]) => {
+        const key = workoutActionKey(actionTarget(row, action));
+        return edit((next, data) => {
+          const [live] = query(data, { scope: (equipment, candidate) =>
+            workoutActionKey(actionTarget({ equipment }, candidate)) === key });
+          if (!live) throw new Error('动作已更新，请重新选择');
+          replaceWorkoutAction(next, entry.id, workoutAction(live, live.actions[0]));
+        }, { sheetError: true });
       },
     });
   }
@@ -1184,7 +1213,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     const setList = el('div', 'workout-sets', labels);
     let rank = 0;
     entry.sets.forEach((s, i) => { if (!s.warmup) rank++; setList.append(buildSet(entry, { ...s }, i, rank)); });
-    frame.append(setList, button('＋ 新增一组', () => {
+    frame.append(setList, el('div', 'workout-movement-footer', button('＋ 新增一组', () => {
       const workoutId = opened;
       let id;
       edit((w) => mutateAction(w, entry.id, (item) => {
@@ -1192,7 +1221,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
         item.sets.push(set);
         id = set.id;
       }), { after: () => renderSet(workoutId, entry.id, id, true) });
-    }, 'workout-add-set accent'));
+    }, 'workout-add-set accent'), button('替换动作', () => replaceMovement(entry), 'workout-replace-action accent')));
     return frame;
   }
 

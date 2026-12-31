@@ -26,10 +26,10 @@ export function catalogFilterIcon(name) {
 // One catalog browser drives both library inspection and workout selection.
 export function mountCatalog({
   current, search, filters, content, rows, summary, erase, showRow, selectOptions,
-  groupHeadingTag = 'h2', equipmentPartHeadings = false, rowCounts = false, scope = null, showGymFilter = true, equipmentPicker = false,
+  groupHeadingTag = 'h2', equipmentPartHeadings = false, rowCounts = false, scope = null, showGymFilter = true, equipmentPicker = false, initialGym = '',
 }) {
   const urls = photoURLs();
-  let value = {};
+  let value = { gym: initialGym };
   const matchingRows = (data, filters = value) => query(data, { ...filters, scope, equipmentPicker });
 
   function clear() {

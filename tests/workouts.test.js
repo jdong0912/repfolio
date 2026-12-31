@@ -6,7 +6,7 @@ import { pack, unpack } from '../app/archive.js';
 import { canImport, empty, references, remove, validate } from '../app/model.js';
 import { query } from '../app/query.js';
 import {
-  workoutAction, workoutDisplayImage, workoutDisplayIllustrationKey, workoutHistory, catalogHistory, workoutNotes, workoutNoteFields, saveWorkoutNote, createWorkout, createWorkoutSet, elapsedWorkout,
+  workoutAction, replaceWorkoutAction, workoutDisplayImage, workoutDisplayIllustrationKey, workoutHistory, catalogHistory, workoutNotes, workoutNoteFields, saveWorkoutNote, createWorkout, createWorkoutSet, elapsedWorkout,
   toggleWorkoutTimer, validWorkoutDate, workoutOrder, switchDraftSetUnit,
 } from '../app/workout-model.js';
 
@@ -38,6 +38,43 @@ const build = (dt, actions) => ({ ...createWorkout(new Date(dt + 'T12:00:00')), 
 function filled(a, weight, reps, done = true) {
   return { ...createWorkoutSet(a), weight, reps, done };
 }
+
+test('replacement changes only movement identity and snapshot, preserving the exact entry, sets and units', () => {
+  const { data, media, movement } = scenario();
+  const original = movement('e0', '正握'), sibling = movement('e2', '面拉');
+  original.unit = 'lb';
+  original.sets = [
+    { ...filled(original, 45, 10), warmup: true, extension: { keep: true } },
+    { ...filled(original, 25, 8), unit: 'kg' },
+    { ...filled(original, null, null, false), unit: 'lb' },
+  ];
+  original.future = 42;
+  const workout = build('2026-12-24', [sibling, original]);
+  data.workouts = [workout];
+  const before = structuredClone(workout);
+  assert.equal(replaceWorkoutAction(workout, original.id, movement('e0', '正握')), false);
+  assert.deepEqual(workout, before);
+  assert.throws(() => replaceWorkoutAction(workout, original.id, movement('e2', '面拉')), /动作已在本次训练/);
+  assert.deepEqual(workout, before);
+  const cable = movement('e1', '面拉');
+  assert.equal(replaceWorkoutAction(workout, original.id, cable), true);
+  assert.deepEqual(workout.actions, [before.actions[0], {
+    ...cable, id: original.id, unit: 'lb', sets: before.actions[1].sets, future: 42,
+  }]);
+  const standalone = movement('a2', '俯卧撑');
+  standalone.illustration_key = 'standalone-preview';
+  assert(replaceWorkoutAction(workout, original.id, standalone));
+  assert.equal(original.illustration_key, 'standalone-preview');
+  original.sets[0].weight = null;
+  const missingWeight = structuredClone(workout);
+  assert.throws(() => replaceWorkoutAction(workout, original.id, movement('e0', '对握')), /填写有效重量/);
+  assert.deepEqual(workout, missingWeight);
+  original.sets[0].weight = 0;
+  assert(replaceWorkoutAction(workout, original.id, movement('e0', '对握')));
+  assert.equal(Object.hasOwn(original, 'illustration_key'), false);
+  assert.equal(original.sets[0].weight, 0);
+  validate(data, media);
+});
 
 test('floating local dates and manual timer remain independent of tab edits or recreation', () => {
   const w = createWorkout(new Date(2026, 11, 20, 23, 55));
