@@ -269,10 +269,10 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     assert.deepEqual(await editorOrder(),['正握','对握','面拉']);
     await fit();await shot('candidate-sort');
     // The candidate list uses the same trusted-touch primitive as the gym-group manager.
-    async function dragCandidate(from,to,after=false){
+    async function dragCandidate(from,to,offset=0){
       const a=await candidateGrip(from).boundingBox(),b=await candidateGrip(to).boundingBox();
       const start={x:Math.round(a.x+a.width/2),y:Math.round(a.y+a.height/2)};
-      const end={x:start.x,y:Math.round(b.y+b.height/2+(after?6:-10))};
+      const end={x:start.x,y:Math.round(b.y+b.height/2+offset)};
       const engine=browser.browserType().name();
       const client=engine==='chromium'?await context.newCDPSession(page):page._connection.toImpl(page).delegate._pageProxySession;
       let last=[];
@@ -285,7 +285,15 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
       for(let i=1;i<=7;i++)await touch('touchMove',{x:start.x,y:Math.round(start.y+i*(end.y-start.y)/7)});
       await touch('touchEnd');if(engine==='chromium')await client.detach();
     }
-    await dragCandidate(2,0);assert.deepEqual(await editorOrder(),['面拉','正握','对握']);
+    // Center-to-center, then normal finger imprecision in both directions.
+    await dragCandidate(1,0);assert.deepEqual(await editorOrder(),['对握','正握','面拉'],'second candidate drops onto the first grip center');
+    await dragCandidate(0,1);assert.deepEqual(await editorOrder(),['正握','对握','面拉'],'first candidate drops onto the second grip center');
+    await dragCandidate(1,0,3);assert.deepEqual(await editorOrder(),['对握','正握','面拉'],'second candidate moves first with a slightly low release');
+    await dragCandidate(0,1,-3);assert.deepEqual(await editorOrder(),['正握','对握','面拉'],'first candidate moves second with a slightly high release');
+    await dragCandidate(2,1);assert.deepEqual(await editorOrder(),['正握','面拉','对握'],'third candidate drops onto the second grip center');
+    await dragCandidate(1,0,-3);assert.deepEqual(await editorOrder(),['面拉','正握','对握'],'second candidate can move first again after reordering');
+    await dragCandidate(0,2);assert.deepEqual(await editorOrder(),['正握','对握','面拉'],'first candidate can skip the second and move last');
+    await dragCandidate(2,0);assert.deepEqual(await editorOrder(),['面拉','正握','对握'],'last candidate can skip the second and move first');
     assert.deepEqual((await byName(longName)).items,[item],'drag must not save before confirmation');
     assert.equal(await panel().locator('.venue-candidate-order .venue-or:visible').count(),2);
     await tap('保存',panel());await saved(page);

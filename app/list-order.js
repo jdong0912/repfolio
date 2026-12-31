@@ -37,7 +37,7 @@ export function listEditIcon() {
 
 // Drag by the grip only. The host's content track remains normally scrollable
 // from every other part of the row. A preview never changes DOM/storage order.
-export function orderGesture({ list, header, scroller, place, announce, grip, enabled = () => true, singleTouch = false, headerScrolls = false }) {
+export function orderGesture({ list, header, scroller, place, announce, grip, enabled = () => true, singleTouch = false, headerScrolls = false, gripDropTargets = false }) {
   let drag = null, raf = 0, suppressClick = false;
   const listens = new AbortController();
   const options = { signal: listens.signal };
@@ -89,10 +89,17 @@ export function orderGesture({ list, header, scroller, place, announce, grip, en
     const { row, y, y0, scroll0 } = drag;
     const [top, bottom] = verticalEdges();
     const position = Math.max(top, Math.min(bottom, y));
-    const remaining = [...list.children].filter((item) => item !== row);
-    const next = remaining.find((item) => {
-      const box = item.getBoundingClientRect();
-      return position < box.top + box.height / 2;
+    const rows = [...list.children];
+    const remaining = rows.filter((item) => item !== row);
+    const sourceIndex = rows.indexOf(row);
+    const next = remaining.find((item, index) => {
+      const box = (gripDropTargets ? item.querySelector(grip) : item).getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      if (!gripDropTargets) return position < middle;
+      // Candidate rows include a leading OR separator except the first.
+      // Target their actual grip centers with a small symmetric tolerance so
+      // a normal finger release at the destination grip works both ways.
+      return index < sourceIndex ? position <= middle + 8 : position < middle - 8;
     }) ?? null;
     drag.next = next;
     const offset = y - y0 + scroller.scrollTop - scroll0;
