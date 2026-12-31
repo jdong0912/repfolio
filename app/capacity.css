@@ -35,3 +35,36 @@
 .backup-capacity-label {display:inline-flex;align-items:center;gap:7px}
 .backup-capacity-dot {width:6px;height:6px;border-radius:50%;flex:none}
 .backup-capacity-warning {margin:7px 0 0;font-size:.73rem;color:#87591e;line-height:1.4}
+
+/* A separator belongs to the whole backup action, including its explanation
+   and any generated download, not to the bare menu button. */
+.backup-sheet .backup-export-group {
+  border-block-end: 1px solid var(--line);
+}
+.backup-export-group > .menu {
+  border: 0;
+}
+.backup-export-group > .menu + .hint {
+  margin: 0 2px 12px;
+}
+.backup-result {
+  margin-inline: 2px;
+}
+.backup-result .hint {
+  margin: 0 0 6px;
+}
+.backup-result .primary {
+  margin-block: 10px 12px;
+}
+.backup-status:empty, .backup-download:empty {
+  display: none;
+}
+.backup-import-group {
+  padding-block: 12px 2px;
+}
+.backup-import-group > .field {
+  margin-block-start: 0;
+}
+.backup-import-group > .hint {
+  margin: 6px 0 0;
+}
