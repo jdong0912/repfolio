@@ -355,7 +355,8 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, pl
     addPlan.disabled = saving;
     if (plan && !managing) {
       const title = el('span', 'calendar-plan-theme', el('span', '', plan.theme), el('small', '', '计划'));
-      const copy = el('span', 'calendar-plan-copy', title, el('span', 'calendar-plan-gym', plan.gym_name));
+      const copy = el('span', 'calendar-plan-copy', title);
+      if (plan.gym_name) copy.append(el('span', 'calendar-plan-gym', plan.gym_name));
       const edit = button(planGlyph('edit'), () => onPlan(selected, plan), 'calendar-plan-edit');
       edit.setAttribute('aria-label', '编辑计划'); edit.disabled = saving;
       planDetail = el('article', 'calendar-plan-row', el('span', 'calendar-plan-icon', planGlyph('calendar')), copy, edit);
@@ -448,7 +449,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, pl
         const control = button(number, () => select(date, false, control), 'workout-day');
         control.append(summary);
         control.dataset.date = date;
-        control.setAttribute('aria-label', [dateLabel(date), ...(sessions.length ? [sessions.length + ' 次训练', ...shown.map(session => session.name)] : []), ...(plan ? ['计划 ' + plan.theme, plan.gym_name] : [])].join('，'));
+        control.setAttribute('aria-label', [dateLabel(date), ...(sessions.length ? [sessions.length + ' 次训练', ...shown.map(session => session.name)] : []), ...(plan ? ['计划 ' + plan.theme, ...(plan.gym_name ? [plan.gym_name] : [])] : [])].join('，'));
         control.setAttribute('aria-pressed', String(date === selected));
         if (date === today) control.setAttribute('aria-current', 'date');
         if (date === selected) selectedControl = control;

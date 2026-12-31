@@ -19,10 +19,11 @@ export function writeCalendarPlan(data, date, previous, change, today = localWor
   }
   const theme = change.theme.trim();
   if (!theme || theme.length > 120) throw new Error('请填写 1 至 120 字的训练主题');
-  const gym = data.gyms.find(g => g.id === change.gym_id);
-  if (!gym && (!row || change.gym_id !== row.gym_id)) throw new Error('请选择已有健身房');
-  const gym_name = row && row.gym_id === change.gym_id ? row.gym_name : gym.name;
-  const values = { theme, gym_id: change.gym_id, gym_name };
+  const gym_id = change.gym_id ?? null;
+  const gym = data.gyms.find(g => g.id === gym_id);
+  if (gym_id !== null && !gym && (!row || gym_id !== row.gym_id)) throw new Error('请选择已有健身房');
+  const gym_name = gym_id === null ? '' : row?.gym_id === gym_id ? row.gym_name : gym.name;
+  const values = { theme, gym_id, gym_name };
   if (row) Object.assign(row, values);
   else (data.calendar_plans ??= []).push({ date, ...values });
 }
@@ -31,20 +32,18 @@ export function editCalendarPlan({ date, previous, data, persist }) {
   const panel = sheet(previous ? '编辑计划' : '新建计划');
   const theme = input('训练主题', previous?.theme);
   theme.required = true; theme.maxLength = 120;
-  const gym = input('健身房', '', 'select');
-  gym.required = true;
+  const gym = input('健身房（可选）', '', 'select');
   const option = (value, label) => Object.assign(el('option', '', label), { value });
-  gym.append(option('', '选择健身房'));
+  gym.append(option('', '不选择健身房'));
   const gyms = gymDisplayOrder(data);
-  if (previous && !gyms.some(g => g.id === previous.gym_id))
+  if (previous?.gym_id && !gyms.some(g => g.id === previous.gym_id))
     gym.append(option(previous.gym_id, previous.gym_name + '（已删除）'));
   for (const g of gyms) gym.append(option(g.id, gymTitle(g)));
   gym.value = previous?.gym_id ?? '';
   panel.body.append(hint(date));
-  const fields = [field('健身房', gym), field('训练主题', theme)];
-  if (!gyms.length && !previous) fields.push(hint('先在「健身房」添加场馆，再来标记计划'));
+  const fields = [field('健身房（可选）', gym), field('训练主题', theme)];
   submit(panel, fields, async () => {
-    await persist(draft => writeCalendarPlan(draft, date, previous, {theme:theme.value, gym_id:gym.value}));
+    await persist(draft => writeCalendarPlan(draft, date, previous, {theme:theme.value, gym_id:gym.value || null}));
     panel.dialog.close();
   });
   if (previous) panel.body.append(button('删除计划', () => confirmChange('仅删除这天的计划，不影响实际训练记录', '删除计划', async () => {
