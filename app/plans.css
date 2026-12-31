@@ -277,6 +277,12 @@
 .venue-item-editor .plan-section { margin-top:0; }
 .venue-item-editor .venue-candidate-editor { padding-top:7px; }
 .venue-item-editor .venue-candidate { display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:5px;align-items:center; }
+.venue-candidate-order { position:relative; }
+.venue-item-editor .venue-candidate-order .venue-candidate { gap:0 5px;scroll-margin-block:0; }
+.venue-item-editor .venue-candidate-order.can-sort .venue-candidate { grid-template-columns:minmax(0,1fr) 44px 44px; }
+.venue-candidate-order .venue-or { grid-column:1/-1; }
+.venue-candidate-order .venue-candidate:first-child > .venue-or { display:none; }
+
 .venue-candidate-remove { width:44px;height:48px;display:grid;place-items:center;color:#78818e; }
 .venue-candidate-remove svg { width:19px;height:19px;border:1px solid #b7bfcb;border-radius:50%;padding:2px; }
 .venue-counts { border-top:1px solid var(--line); }

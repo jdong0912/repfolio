@@ -274,19 +274,6 @@ export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkou
     if(status)copy.append(el('small','venue-unavailable',status));
     return copy;
   }
-  function candidateList(data,plan,candidates,directory,onRemove) {
-    const wrap=el('div','venue-candidates');
-    candidates.forEach((candidate,i)=>{
-      if(i)wrap.append(el('span','venue-or','或'));
-      const row=el('div','venue-candidate',candidateCopy(data,plan,candidate,directory));
-      if(onRemove){
-        const control=button(glyph('M5 12h14'),()=>onRemove(i),'venue-candidate-remove');
-        control.setAttribute('aria-label','移除候选动作 '+(i+1));
-        row.append(control);
-      }
-      wrap.append(row);
-    });return wrap;
-  }
   // Plans keep text snapshots, not pictures. Resolve today's exact catalog
   // identity for imagery; stale candidates still display their saved label and
   // their type icon, never a same-name machine or someone else's photo.
@@ -362,9 +349,70 @@ export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkou
     const title=el('div','plan-section',el('h3','','候选动作'));
     const warning=hint('至少保留一个候选动作');warning.hidden=true;
     const add=addRow('添加候选动作',()=>selectCandidates(plan,draft,added=>{draft.push(...added);renderCandidates();}));
+    const live=el('span','gym-order-live');live.role='status';
+    const announce=text=>{live.textContent=text;};
+    const scope=new AbortController();
+    const armTap=postDragTap(p.dialog,{signal:scope.signal,oneShot:true});
+    let gesture;
+    p.dialog.addEventListener('close',()=>{gesture?.dispose();scope.abort();},{once:true});
     function renderCandidates(){
-      const data=current().data;
-      candidates.replaceChildren(candidateList(data,plan,draft,venuePlanCandidates(data,null),index=>{draft.splice(index,1);renderCandidates();}),warning,add);
+      gesture?.dispose();gesture=null;
+      const data=current().data,directory=venuePlanCandidates(data,null);
+      const sortable=draft.length>1;
+      const list=el('div','venue-candidates gym-locations venue-candidate-order'+(sortable?' can-sort':''));
+      const rows=new Map();
+      let touchGrip=false;
+      const active=()=>p.dialog.open&&p.dialog.ariaBusy!=='true'&&p.dialog===[...document.querySelectorAll('dialog[open]')].at(-1);
+      function relabel(){
+        [...list.children].forEach((row,index)=>{
+          row.querySelector('.venue-candidate-remove').setAttribute('aria-label','移除候选动作 '+(index+1));
+          const grip=row.querySelector('.gym-sort-grip');
+          if(grip)grip.setAttribute('aria-label','调整候选动作 '+(index+1)+' '+row.dataset.sortLabel+' 的顺序');
+        });
+      }
+      function place(row,next,handle,focus){
+        if(!active()||row.nextElementSibling===next)return;
+        // The existing editor is a draft; do not write to the database until Save.
+        if(typeof list.moveBefore==='function')list.moveBefore(row,next);
+        else list.insertBefore(row,next);
+        draft.splice(0,draft.length,...[...list.children].map(node=>rows.get(node)));
+        relabel();announce('移至第 '+(draft.indexOf(rows.get(row))+1)+' 个候选动作');
+        if(focus){row.scrollIntoView({block:'nearest'});handle.focus({preventScroll:true});}
+      }
+      for(const candidate of draft){
+        const row=el('div','venue-candidate gym-sort-item',el('span','venue-or','或'),candidateCopy(data,plan,candidate,directory));
+        rows.set(row,candidate);
+        const {name,use}=venueCandidateState(data,plan,candidate,directory);
+        row.dataset.sortLabel=[use,name].filter(Boolean).join('，');
+        const remove=button(glyph('M5 12h14'),()=>{
+          const index=draft.indexOf(candidate);
+          if(index!==-1){draft.splice(index,1);renderCandidates();}
+        },'venue-candidate-remove');
+        row.append(remove);
+        if(sortable){
+          const move=delta=>{
+            const sibling=delta<0?row.previousElementSibling:row.nextElementSibling;
+            if(sibling)place(row,delta<0?sibling:sibling.nextElementSibling,grip,true);
+          };
+          const grip=button(gripIcon(),()=>{
+            if(gesture.takeClick())return;
+            const menu=sheet('移动候选动作','取消','menu');
+            for(const [delta,label,sibling] of [[-1,'向上移',row.previousElementSibling],[1,'向下移',row.nextElementSibling]]){
+              const choice=button(label,()=>{menu.dialog.close();move(delta);},'menu');choice.disabled=!sibling;menu.body.append(choice);
+            }
+          },'gym-sort-grip');
+          grip.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();move(e.key==='ArrowUp'?-1:1);}};
+          row.append(grip);
+        }
+        list.append(row);
+      }
+      relabel();
+      candidates.replaceChildren(list,warning,add,live);
+      if(sortable){
+        list.addEventListener('pointerdown',e=>{if(e.isPrimary)touchGrip=e.pointerType==='touch';});
+        gesture=orderGesture({list,header:p.heading.closest('.bar'),scroller:p.dialog,announce,
+          place:(...args)=>{if(touchGrip)armTap();place(...args);},grip:'.gym-sort-grip',singleTouch:true,enabled:active});
+      }
       warning.hidden=draft.length!==0;
     }
     renderCandidates();

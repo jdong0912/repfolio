@@ -259,6 +259,49 @@ export async function venuePlanFlow({browser,options,open,openBackup,pick,saved,
     for(const candidate of await cards(detailRows().first()).all())await assertPhoto(candidate,'media/portrait.png');
     await photoFit();
     await shot('photo-or-detail');
+    // Reorder candidate priority inside the draft, not the saved item. Exercise
+    // three identities, actual touch, the first Save tap, and deletion after a move.
+    await detailRows().first().tap();
+    await tap('＋ 添加候选动作',panel());await choose('cs',['面拉']);await tap('添加 1 个候选',panel());
+    const editorCandidates=()=>panel().locator('.venue-candidate-order .venue-candidate');
+    const editorOrder=()=>editorCandidates().locator('.venue-candidate-copy > strong').allTextContents();
+    const candidateGrip=i=>editorCandidates().nth(i).locator('.gym-sort-grip');
+    assert.deepEqual(await editorOrder(),['正握','对握','面拉']);
+    await fit();await shot('candidate-sort');
+    // The candidate list uses the same trusted-touch primitive as the gym-group manager.
+    async function dragCandidate(from,to,after=false){
+      const a=await candidateGrip(from).boundingBox(),b=await candidateGrip(to).boundingBox();
+      const start={x:Math.round(a.x+a.width/2),y:Math.round(a.y+a.height/2)};
+      const end={x:start.x,y:Math.round(b.y+b.height/2+(after?6:-10))};
+      const engine=browser.browserType().name();
+      const client=engine==='chromium'?await context.newCDPSession(page):page._connection.toImpl(page).delegate._pageProxySession;
+      let last=[];
+      const touch=async(type,point)=>{
+        const points=point?[{...point,id:1}]:[];
+        const actual=engine==='webkit'&&type==='touchEnd'&&!points.length?last:points;
+        last=points;await client.send('Input.dispatchTouchEvent',{type,touchPoints:actual});
+      };
+      await touch('touchStart',start);
+      for(let i=1;i<=7;i++)await touch('touchMove',{x:start.x,y:Math.round(start.y+i*(end.y-start.y)/7)});
+      await touch('touchEnd');if(engine==='chromium')await client.detach();
+    }
+    await dragCandidate(2,0);assert.deepEqual(await editorOrder(),['面拉','正握','对握']);
+    assert.deepEqual((await byName(longName)).items,[item],'drag must not save before confirmation');
+    assert.equal(await panel().locator('.venue-candidate-order .venue-or:visible').count(),2);
+    await tap('保存',panel());await saved(page);
+    const reordered=(await byName(longName)).items[0];
+    assert.equal(reordered.id,itemId);assert.equal(reordered.candidates[0].equipment_id,'cs');
+    assert.deepEqual(reordered.candidates.slice(1),[first,second]);
+    assert.deepEqual([reordered.warmup_sets,reordered.work_sets],[2,3]);
+    await detailRows().first().tap();assert.deepEqual(await editorOrder(),['面拉','正握','对握']);
+    await candidateGrip(0).press('ArrowDown');assert.deepEqual(await editorOrder(),['正握','面拉','对握']);
+    await tap('移除候选动作 2',panel());assert.deepEqual(await editorOrder(),['正握','对握']);
+    await tap('保存',panel());await saved(page);assert.deepEqual((await byName(longName)).items,[item]);
+    // Order-only changes are dirty; discarding them restores the original priority.
+    await detailRows().first().tap();await candidateGrip(0).press('ArrowDown');
+    assert.deepEqual(await editorOrder(),['对握','正握']);
+    await tap('取消',panel());await tap('放弃修改',panel());await saved(page);
+    assert.deepEqual((await byName(longName)).items,[item]);
     await detailRows().first().tap();assert.match(await panel().innerText(),/编辑第 1 项/);
     await tap('＋ 添加候选动作',panel());
     await panel().locator('.row[data-equipment-id=e0]').tap();
