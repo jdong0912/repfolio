@@ -1,20 +1,20 @@
 import { button, el, sheet } from './ui.js';
 import { check } from './model.js';
 import { gymDisplayOrder } from './gym-order.js';
-import { gymCover } from './gyms.js';
+import { gymCover } from './catalog-row.js';
 import { venuePlanTotals } from './venue-plan-model.js';
 import { workoutBadgeColor } from './workout-model.js';
 import { gripIcon, listEditIcon, orderGesture } from './list-order.js';
 import { postDragTap } from './day-order-sheet.js';
 
-const groupFor = (data,id) => (data.training_plans??[]).filter(plan=>plan.gym_id===id);
+export const venuePlansForGym = (data,id) => (data.training_plans??[]).filter(plan=>plan.gym_id===id);
 const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
 const outdated = '训练方案已更新，请重新打开';
 
 // Replace only the slots occupied by this group's members; the positions and
 // relative order of every other group, including missing gyms, are untouched.
 export function reorderVenueGroup(data,id,before,order) {
-  const current=groupFor(data,id);
+  const current=venuePlansForGym(data,id);
   check(same(current,before),outdated);
   const byId=new Map(current.map(p=>[p.id,p]));
   check(order.length===current.length&&new Set(order).size===order.length&&order.every(key=>byId.has(key)),outdated);
@@ -22,7 +22,7 @@ export function reorderVenueGroup(data,id,before,order) {
   data.training_plans=data.training_plans.map(p=>p.gym_id===id?byId.get(order[index++]):p);
 }
 function removePlan(data,id,before) {
-  check(same(groupFor(data,id).find(p=>p.id===before.id),before),outdated);
+  check(same(venuePlansForGym(data,id).find(p=>p.id===before.id),before),outdated);
   const plans=data.training_plans;
   plans.splice(plans.findIndex(p=>p.id===before.id),1);
   if(!plans.length)delete data.training_plans;
@@ -39,6 +39,26 @@ function planName(plan,rules) {
   mark.dataset.workoutColor=workoutBadgeColor({name:plan.name},rules);
   return el('strong','plan-day-name',mark,el('span','',plan.name));
 }
+export function venueGroupHeading(name,src,toggle) {
+  const avatar=el('span','venue-group-avatar',gymCover(src));
+  avatar.setAttribute('aria-hidden','true');
+  return el('div','venue-group-heading',avatar,el('strong','venue-group-label',name),...(toggle?[toggle]:[]));
+}
+
+export function appendVenuePlanRows(section,group,rules,openPlan) {
+  // A short pair or trio can share a line. Longer directories, titles
+  // and counts get a full row each, with no clamping or abbreviation.
+  let compact=group.length===2 || group.length===3;
+  for(const p of group){
+    const {working}=venuePlanTotals(p);
+    if(p.name.length>12 || p.items.length>=100 || working>=1000)compact=false;
+    const content=el('div','plan-row-content',planName(p,rules),planStats(p,working),el('span','plan-chevron','›'));
+    const row=button(content,()=>openPlan(p.id),'plan-row venue-plan-row');
+    row.dataset.id=p.id;section.append(row);
+  }
+  if(compact)section.classList.add('venue-options');
+}
+
 function removeIcon() {
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
@@ -85,14 +105,12 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
       // gym uses the same neutral avatar as the gym library, not a snapshot
       // or similarly named venue's photo. The view owns these photo URLs.
       const gym=data.gyms.find(g=>g.id===id);
-      const avatar=el('span','venue-group-avatar',gymCover(urls.get(media.get(gym?.cover_image))));
-      avatar.setAttribute('aria-hidden','true');
-      const groupLabel=el('strong','venue-group-label',labelGym(data,group[0]));
+      const heading=venueGroupHeading(labelGym(data,group[0]),urls.get(media.get(gym?.cover_image)),toggle);
+      const groupLabel=heading.querySelector('.venue-group-label');
       groupLabel.id='venue-group-label-'+(id===null?'unbound':'gym-'+id);
       toggle.setAttribute('aria-describedby',groupLabel.id);
-      const heading=el('div','venue-group-heading',avatar,groupLabel,toggle);
       section.append(heading);root.append(section);
-      function renderRows(group=groupFor(current().data,id)) {
+      function renderRows(group=venuePlansForGym(current().data,id)) {
         const {data}=current();
         const managing=active&&groupId===id;
         toggle.replaceChildren(managing?'完成':listEditIcon());
@@ -103,17 +121,7 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
         // Leave the existing heading and its image connected throughout.
         while(section.lastChild!==heading)section.lastChild.remove();
         if(!managing) {
-          // A short pair or trio can share a line. Longer directories, titles
-          // and counts get a full row each, with no clamping or abbreviation.
-          let compact=group.length===2 || group.length===3;
-          for(const p of group){
-            const {working}=venuePlanTotals(p);
-            if(p.name.length>12 || p.items.length>=100 || working>=1000)compact=false;
-            const content=el('div','plan-row-content',planName(p,data.calendar_color_rules??[]),planStats(p,working),el('span','plan-chevron','›'));
-            const row=button(content,()=>{if(!saving){reset();openPlan(p.id);}},'plan-row venue-plan-row');
-            row.dataset.id=p.id;section.append(row);
-          }
-          if(compact)section.classList.add('venue-options');
+          appendVenuePlanRows(section,group,data.calendar_color_rules??[],id=>{if(!saving){reset();openPlan(id);}});
           return;
         }
         section.classList.add('is-managing');
@@ -138,7 +146,7 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
           try{
             const nextOrder=order();
             await commit(draft=>reorderVenueGroup(draft,id,before,nextOrder));
-            before=structuredClone(groupFor(current().data,id));
+            before=structuredClone(venuePlansForGym(current().data,id));
             if(section.isConnected)announce('第 '+(nextOrder.indexOf(row.dataset.id)+1)+' 项');
           }catch(error){
             if(section.isConnected){moveNode(row,previous);problem.textContent='排序未保存，原顺序已保留。'+error.message;problem.hidden=false;}
@@ -169,7 +177,7 @@ export function mountVenueGroupList({root,current,commit,refresh,openPlan,labelG
               button('删除方案',()=>confirm.run(async()=>{
                 await commit(draft=>removePlan(draft,id,plan));
                 confirm.dialog.close();
-                if(!groupFor(current().data,id).length)reset();
+                if(!venuePlansForGym(current().data,id).length)reset();
                 refresh();
               }),'danger primary'));
           },'venue-group-delete');

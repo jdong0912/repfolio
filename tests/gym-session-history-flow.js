@@ -11,6 +11,9 @@ export async function gymSessionHistoryFlow({browser, options, open, openBackup,
     const p = await open(ctx);
     const seed = fixture();
     seed.data.gyms.push({id:'b',name:'测试馆',city:'另一座城市'},{id:'empty',name:'没有记录'});
+    // Same names and stale snapshots deliberately disagree with the actual gym IDs.
+    seed.data.training_plans = [['p2','g'], ['other','b'], ['p1','g'], ['unbound',null], ['deleted','former']]
+      .map(([id,gym_id]) => ({id,gym_id,name:id,gym_name:gym_id===null?'':'测试馆',items:[]}));
     const base = {gym_id:'g',gym_name:'旧馆名'};
     const d = '2028-01-13';
     const strength = (name, date, extra) => ({...createWorkout(new Date(100)),...base,name,date,...extra});
@@ -36,6 +39,29 @@ export async function gymSessionHistoryFlow({browser, options, open, openBackup,
       await btn('训练历史 · ' + count).tap(); await history.waitFor();
       assert.equal(await history.locator('.workout-record').count(),count);
     };
+    const openGym = id => p.locator('.gym-row[data-gym-id="'+id+'"]').tap();
+    const planRows = detail.locator('.venue-plan-row');
+    const planIds = () => planRows.evaluateAll(rows=>rows.map(r=>r.dataset.id));
+    await openGym('empty'); await btn('训练方案 · 0').tap();
+    await detail.getByText('还没有绑定到这家健身房的训练方案').waitFor();
+    await btn('返回').tap(); await btn('关闭').tap();
+    await openGym('g'); await btn('训练方案 · 2').tap();
+    assert.deepEqual(await planIds(), ['p2','p1']);
+    await planRows.last().tap();
+    await p.getByRole('heading',{name:'p1',exact:true}).waitFor();
+    await btn('方案操作').tap(); await btn('编辑方案').tap(); await p.locator('[name=plan-name]').fill('改名的方案');
+    await btn('保存').tap(); await p.getByRole('heading',{name:'改名的方案',exact:true}).waitFor();
+    await btn('‹ 场馆方案').tap();
+    assert.deepEqual(await planIds(), ['p2','p1']);
+    assert(await planRows.last().getByText('改名的方案').isVisible());
+    assert(await planRows.last().evaluate(row=>row===document.activeElement));
+    await btn('返回').tap(); await btn('训练方案 · 2').waitFor(); await btn('关闭').tap();
+    await openGym('b'); await btn('训练方案 · 1').tap(); assert.deepEqual(await planIds(), ['other']);
+    await planRows.first().tap();
+    await btn('方案操作').tap(); await btn('删除训练方案').tap();
+    await p.locator('dialog[open]').last().getByRole('button',{name:'删除训练方案',exact:true}).tap();
+    await detail.getByText('还没有绑定到这家健身房的训练方案').waitFor();
+    await btn('返回').tap(); await btn('训练方案 · 0').waitFor(); await btn('关闭').tap();
     await enter('empty',0);
     await history.getByText('还没有关联到这家健身房的训练记录。').waitFor();
     await btn('返回').tap(); await btn('关闭').tap();

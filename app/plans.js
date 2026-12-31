@@ -437,5 +437,8 @@ export function mountPlans(root, current, commit, openPlanWorkout) {
     }
   }
   render();
-  return {refresh(){if(mode==='venues'){if(root.hidden)venues.suspend();else render();}},reset(){venues.reset();mode='ideas';dayId=null;render();}};
+  return {openFromGym(id,restore){
+    mode='venues';venues.openFromGym(id,restore);
+    root.querySelector('#plans-heading')?.focus({preventScroll:true});
+  },refresh(){if(mode==='venues'){if(root.hidden)venues.suspend();else render();}},reset(){venues.reset();mode='ideas';dayId=null;render();}};
 }

@@ -11,6 +11,7 @@ import { gymDisplayOrder } from './gym-order.js';
 import { calendarSessions, dateLabel, groupWorkoutDates, workoutRecordRow } from './workout-calendar.js';
 import { mountGymFilters } from './gym-filters.js';
 import { catalogFilterIcon } from './list.js';
+import { venuePlansForGym, venueGroupHeading, appendVenuePlanRows } from './venue-group-list.js';
 import { momentTimeline } from './moments.js';
 
 export function moveGymBefore(data, id, beforeId) {
@@ -232,7 +233,7 @@ function gymDetail(id, options, resume) {
     () => commit((draft) => remove(draft, 'gyms', id))
   ), 'menu danger');
   const historyLabel = el('span');
-  const history = button(historyLabel, () => showHistory(), 'menu gym-history-entry');
+  const history = button(historyLabel, () => showHistory(), 'menu gym-detail-entry gym-history-entry');
   // One projection for both the number and its rows. Refresh on entry if a
   // new snapshot arrived while the sheet was open.
   let historyData, sessions;
@@ -274,8 +275,34 @@ function gymDetail(id, options, resume) {
       p.dialog.scrollTop = position.historyScroll;
     }
   }
+  const plansLabel = el('span');
+  const plansEntry = button(plansLabel, () => showPlans(), 'menu gym-detail-entry gym-plans-entry');
+  plansEntry.append(el('i', 'arrow'));
+  function boundPlans() {
+    const plans = venuePlansForGym(current().data, id);
+    plansLabel.textContent = '训练方案 · ' + plans.length;
+    return plans;
+  }
+  boundPlans();
+  function showPlans(position) {
+    const detailScroll = p.dialog.scrollTop;
+    const plans = boundPlans();
+    const body = el('section', 'venue-gym-group', venueGroupHeading(gym.name, src));
+    if (plans.length) {
+      appendVenuePlanRows(body, plans, current().data.calendar_color_rules ?? [], planId => {
+        const state = { view: 'plans', detailScroll, listScroll: p.dialog.scrollTop, focus: planId };
+        p.dialog.close();
+        options.openPlan(planId, () => gymDetail(id, options, state));
+      });
+    } else body.append(hint('还没有绑定到这家健身房的训练方案'));
+    p.replace('训练方案', body, null, plansEntry, { backLabel: '返回', backdrop: 'view' });
+    if (position) {
+      [...body.querySelectorAll('.venue-plan-row')].find(row => row.dataset.id === position.focus)?.focus({preventScroll:true});
+      p.dialog.scrollTop = position.listScroll;
+    }
+  }
   const momentsLabel = el('span');
-  const momentsEntry = button(momentsLabel, showMoments, 'menu gym-moments-entry');
+  const momentsEntry = button(momentsLabel, showMoments, 'menu gym-detail-entry gym-moments-entry');
   momentsEntry.append(el('i', 'arrow'));
   function gymMoments() {
     const latest = current().data;
@@ -294,7 +321,7 @@ function gymDetail(id, options, resume) {
       backLabel: '返回', backdrop: 'view', onLeave: timeline?.destroy,
     });
   }
-  const management = el('div', '', history, momentsEntry,
+  const management = el('div', '', history, plansEntry, momentsEntry,
     el('div', 'gym-detail-heading', equipmentHeading, manage), equipmentBody,
     el('div', 'gym-detail-danger', deleteGym));
   const close = p.dialog.querySelector('.bar-tools button');
@@ -315,7 +342,8 @@ function gymDetail(id, options, resume) {
   p.body.append(identity, gymNotes(p, { id, current, commit, setEditing }), management);
   if (resume) {
     p.dialog.scrollTop = resume.detailScroll;
-    showHistory(resume);
+    if (resume.view === 'plans') showPlans(resume);
+    else showHistory(resume);
   }
 }
 

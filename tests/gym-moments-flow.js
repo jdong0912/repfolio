@@ -160,14 +160,14 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
         await p.setViewportSize({width,height:720});
         await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
         const geometry=await detail.evaluate(d=>{
-          const h=d.querySelector('.gym-history-entry'),m=d.querySelector('.gym-moments-entry'),e=d.querySelector('.gym-detail-heading');
+          const h=d.querySelector('.gym-history-entry'),m=d.querySelector('.gym-moments-entry'),plans=d.querySelector('.gym-plans-entry'),e=d.querySelector('.gym-detail-heading');
           const r=n=>n.getBoundingClientRect(),a=r(h),b=r(m),c=r(h.querySelector('.arrow')),z=r(m.querySelector('.arrow')),
             ht=r(h.querySelector('span')),mt=r(m.querySelector('span')),hs=getComputedStyle(h),ms=getComputedStyle(m);
           const row=(n,s)=>({top:parseFloat(s.borderBlockStartWidth),bottom:parseFloat(s.borderBlockEndWidth),
             topColor:s.borderBlockStartColor,bottomColor:s.borderBlockEndColor,topStyle:s.borderBlockStartStyle,bottomStyle:s.borderBlockEndStyle,
             minHeight:parseFloat(s.minHeight),text:n.textContent.trim(),paddingStart:parseFloat(s.paddingInlineStart),paddingEnd:parseFloat(s.paddingInlineEnd)});
-          return {history:row(h,hs),moments:row(m,ms),adjacent:h.nextElementSibling===m&&m.nextElementSibling===e,
-            gap:b.top-a.bottom,heights:[a.height,b.height],rail:[a.left,b.left,ht.left,mt.left],
+          return {history:row(h,hs),moments:row(m,ms),plans:row(plans,getComputedStyle(plans)),adjacent:h.nextElementSibling===plans&&plans.nextElementSibling===m&&m.nextElementSibling===e,
+            gap:Math.max(Math.abs(r(plans).top-a.bottom),Math.abs(b.top-r(plans).bottom)),heights:[a.height,b.height],rail:[a.left,b.left,ht.left,mt.left],
             widths:[a.width,b.width],arrowRail:[c.left,z.left],arrowCenters:[(c.top+c.bottom-a.top-a.bottom)/2,(z.top+z.bottom-b.top-b.bottom)/2],
             textCenters:[(ht.top+ht.bottom-a.top-a.bottom)/2,(mt.top+mt.bottom-b.top-b.bottom)/2],
             fits:d.scrollWidth<=d.clientWidth+1,cover:!!d.querySelector('.gym-cover img'),notes:!!d.querySelector('.gym-note-text')};
@@ -177,7 +177,7 @@ export async function gymMomentsFlow({ browser, options, open, openBackup, pick,
           await detail.locator('.gym-moments-entry').scrollIntoViewIfNeeded();
           await detail.screenshot({path:process.env.GYM_MOMENT_SCREENSHOTS+'/'+engine+'-divider-'+id+'-'+width+'.png'});
         }
-        assert.deepEqual([geometry.history.top,geometry.history.bottom,geometry.moments.top,geometry.moments.bottom],[1,1,0,1],
+        assert.deepEqual([geometry.history.top,geometry.history.bottom,geometry.plans.top,geometry.plans.bottom,geometry.moments.top,geometry.moments.bottom],[1,1,0,1,0,1],
           'single divider thickness '+id+' '+width+': '+JSON.stringify(geometry));
         assert.equal(geometry.history.topColor,geometry.history.bottomColor);
         assert.equal(geometry.history.bottomColor,geometry.moments.bottomColor);
