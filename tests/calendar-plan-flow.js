@@ -21,6 +21,8 @@ export async function calendarPlanFlow(page, selectDate, today, future, past, on
   assert.match(await notes.innerText(),/UPPER/);
   assert.equal(await notes.locator('.calendar-plan-gym').count(),0);
   assert.deepEqual(await page.locator('.workout-record-name').allTextContents(),actual);
+  assert.equal(await page.locator('.workout-day-results .hint').count(),0);
+  assert.equal(await page.locator('.workout-day-results .workout-month-track').count(),actual.length ? 0 : 1);
   assert.equal(await button('＋ 计划').count(),0);
   const badge=page.locator('[data-date="'+future+'"] .calendar-plan-badge');
   assert.equal(await badge.evaluate(n=>getComputedStyle(n).borderTopStyle),'dashed');
@@ -54,5 +56,6 @@ export async function calendarPlanFlow(page, selectDate, today, future, past, on
   await confirm.getByRole('button',{name:'删除计划'}).click();
   await button('＋ 计划').waitFor();
   assert.equal(await notes.count(),0);
+  assert.equal(await page.getByText('这天没有训练记录。',{exact:true}).isVisible(),actual.length === 0);
   assert.deepEqual(await page.locator('.workout-record-name').allTextContents(),actual);
 }

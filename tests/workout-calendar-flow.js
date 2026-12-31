@@ -670,6 +670,19 @@ export async function workoutCalendarFlow({
       assert.equal(await selected(p).getAttribute('data-date'), today);
       assert.deepEqual(await rowNames(p), width === 390 ? ['训练', '今天训练'] : ['训练']);
       if (width === 320) await calendarPlanFlow(p, selectWorkoutDate, today, '2028-02-18', '2028-01-29');
+      else {
+        await selectWorkoutDate(p, '2028-02-03');
+        await btn(p, '＋ 计划').click();
+        await p.getByLabel('训练主题').fill('LOWER');
+        await btn(p, '保存').click();
+        await p.locator('.calendar-plan-row').waitFor();
+        assert.equal(await p.locator('.workout-day-results .hint').count(), 0);
+        assert.equal(await p.locator('.workout-day-results .workout-month-track').count(), 1);
+        await btn(p, '编辑计划').click();
+        await btn(p, '删除计划').click();
+        await btn(p, '删除计划').click();
+        await p.getByText('这天没有训练记录。', { exact:true }).waitFor();
+      }
       const final = await exportBackup(p);
       assert.equal(final.snapshot.data.workouts.filter(({ name }) => name === '训练').at(0).date, today);
       assert.equal(final.snapshot.data.workouts.some(({ name }) => name === '闰日训练'), false);

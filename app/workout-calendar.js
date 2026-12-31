@@ -370,9 +370,13 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, pl
     manage.replaceChildren(managing?'完成':listEditIcon());
     rows.replaceChildren();
     if (!sessions.length) {
-      const empty = hint(plan ? '暂无实际训练记录' : '这天没有训练记录。');
-      empty.append(track.cloneNode(true));
-      rows.append(empty);
+      const artwork = track.cloneNode(true);
+      if (plan) rows.append(artwork);
+      else {
+        const empty = hint('这天没有训练记录。');
+        empty.append(artwork);
+        rows.append(empty);
+      }
       return;
     }
     if(!managing){
