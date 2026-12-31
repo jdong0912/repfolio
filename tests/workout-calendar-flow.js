@@ -37,7 +37,7 @@ export async function workoutCalendarFlow({
   const stamp = new Date('2028-02-01T10:30:00.000Z');
   const snapshot = fixture();
   const descriptions = [
-    ['2028-01-30', '单次训练', 10], ['2028-01-29', '训练一', 20], ['2028-01-29', '训练二', 30],
+    ['2028-01-01', '新年力量', 5], ['2028-01-30', '单次训练', 10], ['2028-01-29', '训练一', 20], ['2028-01-29', '训练二', 30],
     ['2028-01-29', '训练三', 40], ['2028-01-29', '训练四', 50], ['2028-01-29', longTitle, 60],
     ['2028-01-18', '上午训练', 61], ['2028-01-18', '下午训练', 62],
     ['2028-02-29', '闰日训练', 70], ['2028-02-02', '今天训练', 80],
@@ -72,7 +72,9 @@ export async function workoutCalendarFlow({
     }]});
     snapshot.data.workouts.push(workout);
   }
+  snapshot.data.calendar_plans = [{date:'2027-12-31',theme:'LOWER',gym_id:null,gym_name:''}];
   snapshot.data.cardio = [
+    {type:'incline', id:'year-end-cardio', date:'2027-12-30', duration_s:1800, created_at:90},
     {type:'stairs', id:'sample-stairs', date:mixedDate, duration_s:24 * 60, floors:68, created_at:120},
     {type:'run', id:'sample-run', date:mixedDate, duration_s:15 * 60, distance_km:2.4, created_at:110},
   ];
@@ -349,13 +351,27 @@ export async function workoutCalendarFlow({
           const top = document.querySelector('.dock').getBoundingClientRect().top;
           const rows = [...calendar.querySelectorAll('.workout-record')];
           const days = [...calendar.querySelectorAll('.workout-day')];
+          const scroller=document.querySelector('#content');
+          const scroll=scroller.scrollTop;
+          const visible=()=>rows.filter(row=>row.getBoundingClientRect().bottom<=top).length;
+          const actualVisible=visible();
+          // Adjacent records can legitimately grow a week. Prove the original
+          // two-row first-screen baseline with only those extra badges hidden.
+          const neighbors=days.filter(day=>!day.dataset.date.startsWith(calendar.dataset.month))
+            .map(day=>day.querySelector('.workout-day-summaries'));
+          neighbors.forEach(node=>node.style.display='none');
+          const baselineVisible=visible();
+          neighbors.forEach(node=>node.style.removeProperty('display'));
+          scroller.scrollTop += Math.max(0,rows.at(-1).getBoundingClientRect().bottom-top+1);
+          const allReachable=visible()===rows.length;
+          scroller.scrollTop=scroll;
           return {
-            scroll: document.querySelector('#content').scrollTop,
-            visible: rows.filter(row => row.getBoundingClientRect().bottom <= top).length,
+            scroll, actualVisible, baselineVisible, allReachable,
             sameMinimum: getComputedStyle(days[0]).minHeight === getComputedStyle(days.at(-1)).minHeight,
           };
         });
-        assert.deepEqual(portrait, {scroll:0, visible:2, sameMinimum:true});
+        assert.equal(portrait.actualVisible >= 1,true);
+        assert.deepEqual({...portrait,actualVisible:undefined}, {scroll:0, actualVisible:undefined, baselineVisible:2, allReachable:true, sameMinimum:true});
         await btn(p, '下个月').tap();
         await setInsets(false);
         await p.setViewportSize({ width, height });
@@ -395,7 +411,6 @@ export async function workoutCalendarFlow({
       await btn(p, '回到本月').tap();
 
       await selectWorkoutDate(p, '2027-12-31');
-      const revisionBeforeSwipe = await catalogRevision(p);
       const gesture = (x, y, dx, dy, cancel = false) => p.locator('.workout-month-grid').evaluate((grid, v) => {
         const fire = (type, x, y) => grid.dispatchEvent(new PointerEvent(type, {bubbles:true,
           pointerType:'touch', isPrimary:true, pointerId:7, clientX:x, clientY:y}));
@@ -403,6 +418,53 @@ export async function workoutCalendarFlow({
         fire('pointermove',v.x + v.dx,v.y + v.dy);
         fire(v.cancel?'pointercancel':'pointerup',v.x + v.dx,v.y + v.dy);
       }, {x,y,dx,dy,cancel});
+      if (width === 320) {
+        const displayed = () => cal(p).getAttribute('data-month');
+        const monthName = () => selected(p).getAttribute('data-date');
+        await day(p,'2028-01-01').tap();
+        assert.equal(await displayed(),'2027-12');
+        assert.equal(await monthName(),'2028-01-01');
+        assert.deepEqual(await rowNames(p),['新年力量']);
+        await btn(p,'下个月').tap();
+        assert.equal(await displayed(),'2028-01');
+        assert.equal(await monthName(),'2028-01-01','arrow navigates the visible month, not the selected neighbor');
+        const cardio=day(p,'2027-12-30');
+        assert.deepEqual(await cardio.locator('.workout-day-session').allTextContents(),['爬坡']);
+        // Adjacent cells use the same painted number as ordinary (non-selected) days.
+        const paint=cell=>cell.locator('.workout-day-number').evaluate(n=>getComputedStyle(n).color);
+        assert.equal(await paint(cardio),await paint(day(p,'2028-01-15')));
+        await cardio.tap();
+        assert.deepEqual(await rowNames(p),['爬坡']);
+        await p.locator('.workout-record').tap();
+        await btn(p,'编辑').tap();
+        await p.locator('input[type=date]').fill('2027-12-29');
+        await btn(p,'保存').tap();
+        await cal(p).waitFor();
+        assert.equal(await displayed(),'2028-01','saving a record within visible neighboring dates keeps the view');
+        assert.equal(await monthName(),'2027-12-29');
+        assert.deepEqual(await rowNames(p),['爬坡']);
+        assert.equal(await cardio.locator('.workout-day-session').count(),0,'moving a session does not duplicate its badge');
+        await day(p,'2027-12-31').tap();
+        assert.equal(await displayed(),'2028-01');
+        assert.equal(await monthName(),'2027-12-31');
+        assert.equal(await day(p,'2027-12-31').locator('.calendar-plan-badge').textContent(),'LOWER');
+        assert.match(await p.locator('.calendar-plan-row').innerText(),/LOWER/);
+        await btn(p,'编辑计划').click();
+        await p.getByLabel('训练主题').fill('UPPER');
+        await btn(p,'保存').click();
+        await p.getByRole('dialog').waitFor({state:'detached'});
+        assert.equal(await displayed(),'2028-01','saving an adjacent plan preserves the visible month');
+        assert.equal(await monthName(),'2027-12-31');
+        assert.equal(await day(p,'2027-12-31').locator('.calendar-plan-badge').textContent(),'UPPER');
+        await btn(p,'动作').tap();
+        await btn(p,'训练').tap();
+        assert.equal(await displayed(),'2028-01','tab remount preserves the visible month');
+        assert.equal(await monthName(),'2027-12-31');
+        await btn(p,'上个月').tap();
+        assert.equal(await displayed(),'2027-12');
+        assert.equal(await monthName(),'2027-12-31');
+      }
+      const revisionAfterAdjacent = await catalogRevision(p);
       await gesture(220,200,-130,5);
       assert.equal(await selected(p).getAttribute('data-date'), '2028-01-31');
       await day(p,'2028-01-15').dispatchEvent('click', {detail:1});
@@ -417,7 +479,7 @@ export async function workoutCalendarFlow({
       }
       await day(p,'2028-01-28').tap();
       assert.equal(await selected(p).getAttribute('data-date'), '2028-01-28', 'a fresh real tap still selects a date');
-      assert.equal(await catalogRevision(p), revisionBeforeSwipe);
+      assert.equal(await catalogRevision(p), revisionAfterAdjacent);
 
       // A native month sheet must preview the current view, never write data,
       // and preserve the same anchor day and overflow rules as the arrows.
@@ -526,7 +588,7 @@ export async function workoutCalendarFlow({
       assert.equal(await p.locator('.workout-month-grid tbody tr').count(), 6);
       await verifyCalendarDay('2028-01-29',5);
       assert.equal(await selected(p).getAttribute('data-date'), '2028-01-29');
-      assert.equal(await currentDay(p).count(), width === 320 ? 1 : 0);
+      assert.equal(await currentDay(p).count(), 1, 'adjacent today remains highlighted in a full calendar week');
       const geometry = await p.evaluate(() => {
         const root = document.querySelector('#content');
         const label = document.querySelector('[data-date="2028-01-29"] .workout-day-session');

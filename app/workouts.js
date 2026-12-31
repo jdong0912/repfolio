@@ -8,7 +8,7 @@ import { catalogRow, catalogDisplayRow } from './catalog-row.js';
 import { photoURLs } from './photos.js';
 import { historyDate as showDate, historyList, workoutNotePanels } from './action-history.js';
 import { editCalendarPlan } from './calendar-plan.js';
-import { calendarSessions, workoutCalendar } from './workout-calendar.js';
+import { calendarSessions, workoutCalendar, workoutMonthWeeks } from './workout-calendar.js';
 import { forgetSessionPosition, saveDayOrder, deleteSessionRecord } from './day-order.js';
 import { orderGesture, sortIcon } from './list-order.js';
 import { catalogTypes, gymTitle } from './model.js';
@@ -316,7 +316,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   const urls = photoURLs();
   let opened = null, tick = null, reordering = false;
   let returnToGym = null, gymBack = null;
-  let selectedDate = null, landingScroll = 0;
+  let selectedDate = null, displayedMonth, calendarAnchor, landingScroll = 0;
   const expanded = new Set();
   const resumeViews = new Map();
   let recentRunning = null;
@@ -368,11 +368,19 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   problem.append(status, retry);
   const here = () => (current().data.workouts ?? []).find((w) => w.id === opened);
 
+  // A saved session can target a different date. Keep the visible month if
+  // that exact date is already a cell in its week grid.
+  function selectSavedDate(date) {
+    if (selectedDate !== date) calendarAnchor = Number(date.slice(-2));
+    const visible = displayedMonth ?? selectedDate ?? localWorkoutDate();
+    displayedMonth = workoutMonthWeeks(visible).some(week=>week.some(cell=>cell.date === date)) ? visible : date;
+    selectedDate = date;
+  }
   const cardio = mountCardio(root, {
     current,
     write: (mutate) => enqueue(mutate, { sheetError: true }),
     returnCalendar: saved => {
-      if (saved && !returnToGym) selectedDate = saved.date;
+      if (saved && !returnToGym) selectSavedDate(saved.date);
       finishRecord(saved?.id);
     },
   });
@@ -1194,14 +1202,14 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       const calendar = workoutCalendar({
         initialSaving:pendingCalendarWrite,
         savedCardioId: root.hidden ? undefined : savedCardioId,
-        today, selected: selectedDate ?? today, workouts: calendarSessions(data), rules: data.calendar_color_rules,
+        today, selected: selectedDate ?? today, displayed: displayedMonth, anchorDay: calendarAnchor, workouts: calendarSessions(data), rules: data.calendar_color_rules,
         dayOrder: data.session_day_order, plans: data.calendar_plans,
         onPlan:(date, previous)=>editCalendarPlan({date, previous, data:current().data,
           persist:mutate=>enqueue(mutate,{sheetError:true,after:()=>{ if (!root.hidden && !here() && !cardio.active()) render(); }}),
         }),
         onOrder:(date,expected,order)=>persistCalendar(draft=>saveDayOrder(draft,date,expected,order)),
         onDelete:session=>persistCalendar(draft=>deleteSessionRecord(draft,session,session.cardio===true)),
-        onSelect: (date) => { selectedDate = date; },
+        onSelect: (date, displayed, anchor) => { selectedDate = date; displayedMonth = displayed; calendarAnchor = anchor; },
         onOpen: (session) => session.cardio === true ? enterCardio(() => cardio.detail(session)) : enter(session),
       });
       disposeCalendar=calendar.disposeManagement;
@@ -1276,7 +1284,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     acceptSavedHiit(date, savedCardioId) {
       if (root.hidden || opened || cardio.active()) return;
       const changed = selectedDate !== date;
-      selectedDate = date;
+      selectSavedDate(date);
       render({top:changed,focus:true,savedCardioId});
     },
     refresh: () => { if (!root.hidden) render(); },
@@ -1295,6 +1303,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       returnToGym = null;
       cardio.reset();
       opened = selectedDate = null;
+      displayedMonth = calendarAnchor = undefined;
       landingScroll = 0;
       expanded.clear();
       recentRunning = null;

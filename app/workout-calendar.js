@@ -40,8 +40,8 @@ export function workoutMonthWeeks(date) {
   return Array.from({ length: Math.ceil((offset + last) / 7) }, (_, week) =>
     Array.from({ length: 7 }, (_, slot) => {
       const day = week * 7 + slot - offset + 1;
-      if (day < 1) return { day: priorLength ? priorLength + day : null };
-      if (day > last) return { day: ahead ? day - last : null };
+      if (day < 1) return prior ? { day: priorLength + day, date: iso(...parts(prior).slice(0, 2), priorLength + day) } : { day: null };
+      if (day > last) return ahead ? { day: day - last, date: iso(...parts(ahead).slice(0, 2), day - last) } : { day: null };
       return { day, date: iso(year, month, day) };
     }));
 }
@@ -204,10 +204,9 @@ function planGlyph(type) {
   return svg;
 }
 
-export function workoutCalendar({ selected, today, workouts, rules, dayOrder, plans = [], onPlan, onOrder, onDelete, initialSaving=false, onSelect, onOpen, savedCardioId }) {
+export function workoutCalendar({ selected, displayed = selected, anchorDay = parts(selected)[2], today, workouts, rules, dayOrder, plans = [], onPlan, onOrder, onDelete, initialSaving=false, onSelect, onOpen, savedCardioId }) {
   const entries = groupWorkoutDates(workouts, dayOrder);
   const planned = new Map(plans.map(plan => [plan.date, plan]));
-  let anchorDay = parts(selected)[2];
   const monthTitle = el('h2', 'workout-month-title');
   monthTitle.id = 'workout-month-title';
   const monthLabel = el('span');
@@ -216,7 +215,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, pl
   monthButton.setAttribute('aria-haspopup', 'dialog');
   monthTitle.append(monthButton);
   const changeMonth = delta => {
-    const next = shiftWorkoutMonth(selected, delta, anchorDay);
+    const next = shiftWorkoutMonth(displayed, delta, anchorDay);
     if (next) select(next, true);
   };
   const step = (delta, name) => {
@@ -271,7 +270,8 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, pl
     selectedControl?.setAttribute('aria-pressed', 'false');
     selected = date;
     if (!monthChange) anchorDay = parts(date)[2];
-    onSelect(date);
+    if (monthChange) displayed = date;
+    onSelect(date, displayed, anchorDay);
     if (monthChange) renderMonth();
     else {
       selectedControl = control;
@@ -300,7 +300,7 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, pl
 
   function chooseMonth() {
     if(saving)return;
-    const [currentYear, currentMonth] = parts(selected);
+    const [currentYear, currentMonth] = parts(displayed);
     const [todayYear] = parts(today);
     const yearSelect = input('年份', '', 'select');
     const monthSelect = input('月份', '', 'select');
@@ -336,9 +336,9 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, pl
     ], () => {
       const delta = (Number(yearSelect.value) - currentYear) * 12 +
         Number(monthSelect.value) - currentMonth;
-      const date = shiftWorkoutMonth(selected, delta, anchorDay);
+      const date = shiftWorkoutMonth(displayed, delta, anchorDay);
       panel.dialog.close();
-      if (date && date !== selected) select(date, true);
+      if (date && delta) select(date, true);
     }, '跳转');
     form.classList.add('workout-month-form');
   }
@@ -413,16 +413,16 @@ export function workoutCalendar({ selected, today, workouts, rules, dayOrder, pl
   }
 
   function renderMonth() {
-    const [year, month] = parts(selected);
+    const [year, month] = parts(displayed);
     monthLabel.replaceChildren(el('span', 'workout-year', year + ' 年 '),
       el('span', 'workout-month-value', month), ' 月');
     monthButton.setAttribute('aria-label', monthLabel.textContent + '，选择年月');
-    cal.dataset.month = selected.slice(0, 7);
-    prev.disabled = shiftWorkoutMonth(selected, -1) === null;
-    next.disabled = shiftWorkoutMonth(selected, 1) === null;
+    cal.dataset.month = displayed.slice(0, 7);
+    prev.disabled = shiftWorkoutMonth(displayed, -1) === null;
+    next.disabled = shiftWorkoutMonth(displayed, 1) === null;
     days.replaceChildren();
     selectedControl = null;
-    for (const week of workoutMonthWeeks(selected)) {
+    for (const week of workoutMonthWeeks(displayed)) {
       const weekRow = el('tr');
       for (const { day, date } of week) {
         if (!date) {
