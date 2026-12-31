@@ -38,14 +38,21 @@ const location = label => el('div','venue-location',glyph('M12 22C9 19 4.5 14 4.
 const keyOf = workoutActionKey;
 
 export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkout}) {
-  let planId=null;
+  let planId=null,returnToGym=null;
   const plans=()=>current().data.training_plans??[];
   const scroller=root.closest('main');
   const viewURLs=photoURLs();
   const groups=mountVenueGroupList({root,current,commit,refresh,openPlan:go,labelGym,urls:viewURLs,
     onEmpty:()=>root.append(el('div','plan-empty',el('strong','','还没有训练方案')))});
-  function go(id) {groups.reset();planId=id;refresh();scroller.scrollTop=0;}
-  function suspend(){groups.reset();viewURLs.release();}
+  function go(id,restore=null) {groups.reset();planId=id;returnToGym=restore;refresh();scroller.scrollTop=0;}
+  function suspend(){
+    groups.reset();viewURLs.release();
+    if(returnToGym){planId=null;returnToGym=null;}
+  }
+  function back(){
+    if(!returnToGym){go(null);return;}
+    const restore=returnToGym;planId=null;returnToGym=null;restore();
+  }
   async function change(before, apply, next) {
     await commit(data=>{
       const all=data.training_plans??=[];
@@ -57,10 +64,10 @@ export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkou
     next?.();refresh();
   }
   const savePlan=(before,mutate,next)=>change(before,(all,index,data)=>mutate(all[index],data),next);
-  function closeConfirm(p,message,label,fn) {
+  function closeConfirm(p,message,label,fn,after) {
     const confirm=sheet('确认'+label);
     confirm.body.append(el('p','copy',message),button(label,()=>confirm.run(async()=>{
-      await fn();confirm.dialog.close();p.dialog.close();
+      await fn();confirm.dialog.close();p.dialog.close();after?.();
     }),'danger primary'));
   }
   function protectDraft(p,dirty) {
@@ -264,8 +271,11 @@ export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkou
 
   function planMenu(plan) {
     const p=sheet('方案操作','关闭','menu');
+    const remove=()=>closeConfirm(p,'将删除「'+plan.name+'」及其中的全部训练项，不会更改动作库或训练记录','删除训练方案',
+      ()=>change(plan,(all,i)=>all.splice(i,1),()=>{planId=null;scroller.scrollTop=0;}),
+      ()=>{if(returnToGym)back();});
     p.body.append(button('编辑方案',()=>{p.dialog.close();metadataEditor(plan);},'menu'),
-      button('删除训练方案',()=>closeConfirm(p,'将删除「'+plan.name+'」及其中的全部训练项，不会更改动作库或训练记录','删除训练方案',()=>change(plan,(all,i)=>all.splice(i,1),()=>{planId=null;scroller.scrollTop=0;})),'menu danger'));
+      button('删除训练方案',remove,'menu danger'));
   }
   function candidateCopy(data,plan,c,directory) {
     const {name,use,status}=venueCandidateState(data,plan,c,directory);
@@ -506,7 +516,7 @@ export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkou
       root.replaceChildren(header);
       groups.render();return;
     }
-    header.append(button('‹ 方案',()=>go(null),'plan-back'));
+    header.append(button(returnToGym?'‹ 场馆方案':'‹ 方案',back,'plan-back'));
     root.replaceChildren(header);
     const more=button('⋯',()=>planMenu(plan),'plan-more');more.setAttribute('aria-label','方案操作');more.setAttribute('aria-haspopup','dialog');
     root.append(el('div','plan-day-intro',el('div','heading',title,more),overview(plan,data)));
@@ -520,5 +530,5 @@ export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkou
     plan.items.forEach((item,i)=>root.append(itemRow(data,media,plan,item,i,directory,()=>itemEditor(plan,item))));
     root.append(addRow('添加训练项',()=>addItem(plan)));
   }
-  return {render,suspend,reset(){suspend();planId=null;}};
+  return {render,suspend,openFromGym:go,reset(){suspend();planId=null;}};
 }

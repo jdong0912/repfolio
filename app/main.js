@@ -208,6 +208,7 @@ function views(onChange) {
     showSettings: () => show('settings'),
     showLibrary: () => show('library'),
     showRecords: () => show('records'),
+    showPlans: () => show('plans'),
     showGyms: () => show('gyms'),
     showHiit: () => show('hiit'),
     resetScroll: () => {
@@ -280,6 +281,10 @@ async function start() {
   const list = library({ current, detail, add: createForm });
   const gyms = mountGyms(document.getElementById('gyms-view'), {
     current, commit, commitLinks, openEquipment: inspectEquipment,
+    openPlan: (id, restore) => {
+      view.showPlans();
+      plans.openFromGym(id, () => { view.showGyms(); restore(); });
+    },
     openWorkout: (session, close, restore) => workouts.openFromGym(session, close, () => {
       view.showGyms();
       restore();

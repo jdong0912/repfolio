@@ -74,7 +74,11 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
     }
     // First entry, multiple phone widths, short/long/empty plans; exact
     // ordinary scroll position, no duplicate and no writes until launch.
-    await page.locator('#open-plans:enabled').tap();await tap('方案',planScreen);
+    await page.locator('#open-gyms').tap();await page.locator('.gym-row[data-gym-id="g"]').tap();
+    await tap('训练方案 · 4',panel());await panel().locator('.venue-plan-row[data-id="bound"]').tap();
+    await start().tap();await preview().waitFor();await tap('取消',preview());
+    await tap('‹ 场馆方案',planScreen);await tap('返回',panel());await tap('关闭',panel());await unchanged();
+    await page.locator('#open-plans:enabled').tap();
     for(const id of ['any','long-list','empty']){
       await planScreen.locator('[data-id="'+id+'"]').tap();
       for(const [width,height] of [[320,568],[320,844],[390,844],[430,932]]){
