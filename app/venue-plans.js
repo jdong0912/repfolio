@@ -411,7 +411,7 @@ export function mountVenuePlans(root,current,commit,{refresh,tabs,openPlanWorkou
       if(sortable){
         list.addEventListener('pointerdown',e=>{if(e.isPrimary)touchGrip=e.pointerType==='touch';});
         gesture=orderGesture({list,header:p.heading.closest('.bar'),scroller:p.dialog,announce,
-          place:(...args)=>{if(touchGrip)armTap();place(...args);},grip:'.gym-sort-grip',singleTouch:true,enabled:active});
+          place:(...args)=>{if(touchGrip)armTap();place(...args);},grip:'.gym-sort-grip',singleTouch:true,enabled:active,gripDropTargets:true});
       }
       warning.hidden=draft.length!==0;
     }
