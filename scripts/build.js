@@ -68,6 +68,7 @@ const app = [
   'cable-detail.js',
   'link-picker.js',
   'backup.js',
+  'analysis-export.js',
   'capacity-overview.js',
   'capacity.css',
   'cardio-model.js',

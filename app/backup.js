@@ -1,9 +1,10 @@
+import { buildAnalysisExport } from './analysis-export.js';
 import { capacitySection } from './capacity-overview.js';
 import { pack, unpack } from './archive.js';
 import { el, field, button, hint, sheet, confirmChange } from './ui.js';
 import { canImport, check, importUnavailable } from './model.js';
 
-export function backups({ current, captureBackup, importInitial, capacity }) {
+export function backups({ current, captureBackup, captureAnalysis, importInitial, capacity }) {
   const p = sheet('备份与恢复', '关闭');
   const state = current();
   const status = el('p', 'hint');
@@ -73,6 +74,27 @@ export function backups({ current, captureBackup, importInitial, capacity }) {
       }),
     'menu accent'
   );
+  const generateAnalysis = button('导出训练数据', () => p.run(async () => {
+    clearDownload();
+    status.textContent = '正在读取已保存的训练资料…';
+    try {
+      const snapshot = await captureAnalysis();
+      const result = buildAnalysisExport(snapshot);
+      if (!p.dialog.open) return;
+      const file = new Blob([JSON.stringify(result)], {type: 'application/json;charset=utf-8'});
+      url = URL.createObjectURL(file);
+      const link = el('a', 'primary', '保存训练数据文件');
+      link.download = 'Repfolio-Training-' + result.exported_at_utc.replaceAll(':', '-') + '.json';
+      link.href = url;
+      ready.replaceChildren(link);
+      summaryLine.textContent = '本次导出：' + (result.history.workouts.length + result.history.cardio.length) + ' 次训练 · ' +
+        (file.size / 1024).toFixed(1) + ' KB';
+      summaryLine.hidden = false;
+      status.textContent = '分析资料已生成，包含私人训练记录和备注';
+    } finally {
+      if (!ready.childElementCount) status.textContent = '';
+    }
+  }), 'menu accent');
   p.dialog.addEventListener('close', clearDownload, { once: true });
   picker.onchange = () =>
     p.run(async () => {
@@ -97,6 +119,8 @@ export function backups({ current, captureBackup, importInitial, capacity }) {
     hint('资料仅保存在本机，清理浏览器数据可能导致丢失。请定期将完整 ZIP 保存到私人云盘。'),
     capacitySection(p,capacity),
     generate,
+    generateAnalysis,
+    hint('仅导出用于分析的训练、计划及动作等 JSON 数据，不含图片和视频，不可用于恢复'),
     status,
     summaryLine,
     ready,
