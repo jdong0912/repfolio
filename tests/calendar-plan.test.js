@@ -52,3 +52,28 @@ test('calendar-plan validation rejects malformed rows, duplicates and impossible
   validate({...data,calendar_plans:[row]},media);
   assert.throws(()=>writeCalendarPlan(data,date,null,{...change,gym_id:'former'},before));
 });
+
+test('unassigned gym is explicit null with an empty snapshot; users can assign or clear it', async () => {
+  const initial={data:empty(),media:new Map()};
+  const {data,media}=initial;
+  const stats=journeySnapshot(data, date);
+  writeCalendarPlan(data,date,undefined,{theme:'UPPER'},before);
+  const [plan]=data.calendar_plans;
+  assert.deepEqual(plan,{date,theme:'UPPER',gym_id:null,gym_name:''});
+  assert.equal(canImport(initial),false,'theme alone is private library data');
+  validate(data,media);
+  assert.deepEqual((await unpack(await pack(initial))).data,data);
+  assert.deepEqual(buildAnalysisExport({...initial,revision:0}).planning.calendar_plans,[plan]);
+  assert.deepEqual(journeySnapshot(data,date),stats);
+  data.gyms.push({id:'g',name:'合成馆',city:'示例市'});
+  writeCalendarPlan(data,date,{...plan},{...change,theme:'PULL'},before);
+  assert.equal(plan.gym_name,'合成馆');
+  writeCalendarPlan(data,date,{...plan},{theme:'PULL',gym_id:null},before);
+  assert.deepEqual(plan,{date,theme:'PULL',gym_id:null,gym_name:''});
+  assert.deepEqual((await unpack(await pack(initial))).data,data);
+  validate(data,media);
+  assert.throws(()=>writeCalendarPlan(data,date,{...plan},{theme:' ',gym_id:null},before));
+  assert.throws(()=>validate({...data,calendar_plans:[{...plan,gym_id:undefined}]},media));
+  assert.throws(()=>validate({...data,calendar_plans:[{...plan,gym_name:'stale name'}]},media));
+  assert.throws(()=>validate({...data,calendar_plans:[{...plan,gym_id:'g'}]},media));
+});

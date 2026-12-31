@@ -190,7 +190,7 @@
 .workout-day-results .workout-record-name { font-weight: 650; }
 .workout-day-results .workout-record-facts { color: #556174; }
 .workout-day-heading { margin: 13px 0 2px; font-size: 1rem; font-weight: 680; }
-.workout-day-results:has(.hint) { position: relative; isolation: isolate; overflow: hidden; }
+.workout-day-results:has(.workout-month-track) { position: relative; isolation: isolate; overflow: hidden; }
 .workout-day-results .workout-month-track {
   stroke: #889dbb; opacity: .55; mask-image: linear-gradient(90deg, transparent 51%, black);
   transform: scaleY(-1);
@@ -291,4 +291,3 @@
 .calendar-plan-gym { display: block; color: #556174; font-size: .78rem; line-height: 1.35; margin-top: 3px; }
 .calendar-plan-edit { display: grid; place-items: center; min-height: 44px; color: #657a99; }
 .calendar-plan-edit svg { width: 17px; height: 17px; }
-.calendar-plan-row + .workout-records > .hint { padding-top: 5px; margin-bottom: 5px; }

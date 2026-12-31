@@ -207,7 +207,8 @@ export function validate(data, media) {
     const dates = new Set();
     for (const plan of data.calendar_plans) {
       check(isRecord(plan) && validWorkoutDate(plan.date) && plan.date.length === 10 && !dates.has(plan.date) &&
-        required(plan.theme) && plan.theme.length <= 120 && validId(plan.gym_id) && required(plan.gym_name), '日历计划格式无效');
+        required(plan.theme) && plan.theme.length <= 120 &&
+        (plan.gym_id === null ? plan.gym_name === '' : validId(plan.gym_id) && required(plan.gym_name)), '日历计划格式无效');
       dates.add(plan.date);
     }
   }
