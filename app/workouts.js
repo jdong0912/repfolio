@@ -78,15 +78,22 @@ function movementLabels(entry) {
 
 function movementRow(entry, { data, media }, urls, onOpen, mode = null) {
   const orphan = isHistoricalOrphan(entry);
-  const { label, secondary } = movementLabels(entry);
+  const { label } = movementLabels(entry);
   const item = catalogRow({
     label, equipment: entry.equipment_id ? { id: entry.equipment_id } : null,
     type: orphan ? 'other' : entry.type, snapshotImage: workoutDisplayImage(data, entry),
     snapshotIllustrationKey: workoutDisplayIllustrationKey(data, entry),
     actions: orphan ? [] : [{ id: entry.action_id ?? entry.id }],
   }, media, urls, onOpen, mode);
+  updateMovementSubtitle(item, entry, mode?.expanded === false);
+  return item;
+}
+
+function updateMovementSubtitle(item, entry, collapsed) {
+  const { secondary } = movementLabels(entry);
+  item.querySelector('.workout-movement-subtitle')?.remove();
   let count = '', mixed = false;
-  if (mode?.expanded === false) {
+  if (collapsed) {
     // Keep this movement subtotal inclusive of unfinished sets.
     const warmups = entry.sets.filter(set => set.warmup).length;
     const work = entry.sets.length - warmups;
@@ -98,7 +105,6 @@ function movementRow(entry, { data, media }, urls, onOpen, mode = null) {
       secondary ? el('span', 'workout-movement-reference', secondary) : '',
       secondary && count ? el('span', 'workout-movement-dot', ' · ') : '',
       count ? el('span', 'workout-movement-count', count) : ''));
-  return item;
 }
 
 const movementDescription = entry => {
@@ -1160,16 +1166,44 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   function movement(entry) {
     const frame = el('article', 'workout-movement');
     frame.dataset.workoutAction = entry.id;
-    const open = expanded.has(entry.id);
+    let open = expanded.has(entry.id);
+    let pendingBody = [];
     const row = movementRow(entry, current(), urls, () => {
+      const latest = here()?.actions.find(item => item.id === entry.id);
+      if (!latest) return;
+      closeRevealedSwipe();
+      const scroller = document.getElementById('content');
+      const scroll = scroller.scrollTop;
       const height = !open && supportsAnimation() ? frame.offsetHeight : 0;
-      if (open) expanded.delete(entry.id); else expanded.add(entry.id);
-      render();
-      const next = root.querySelector('[data-workout-action="' + CSS.escape(entry.id) + '"]');
-      next?.querySelector('.row')?.focus({ preventScroll: true });
-      if (next && height) {
-        revealRows(next, height, 310);
-        animate(next.querySelector('.row-expanded > span'), { transform: ['rotate(-180deg)', 'none'] }, 250);
+      // Expansion changes view state only. Keep the existing header, photo
+      // node and object URL (and all other rows) mounted across this change.
+      open = !open;
+      row.setAttribute('aria-expanded', String(open));
+      updateMovementSubtitle(row, latest, !open);
+      const arrow = row.querySelector('.arrow');
+      arrow.classList.toggle('row-expanded', open);
+      arrow.classList.toggle('row-collapsed', !open);
+      arrow.replaceChildren(...(open ? [el('span')] : []));
+      const saving = writing || jobs.length || failure;
+      if (open) {
+        expanded.add(entry.id);
+        // A rapid close/reopen during a numeric write must keep the same
+        // controls that own its pending completion callback. Otherwise
+        // reconstruct from the latest committed values, as before.
+        if (saving && pendingBody.length) frame.append(...pendingBody);
+        else appendMovementBody(frame, latest);
+        pendingBody = [];
+      } else {
+        expanded.delete(entry.id);
+        const body = [...frame.children].slice(1);
+        pendingBody = saving ? body : [];
+        for (const node of body) node.remove();
+      }
+      row.focus({ preventScroll: true });
+      scroller.scrollTop = scroll;
+      if (height) {
+        revealRows(frame, height, 310);
+        animate(arrow.firstElementChild, { transform: ['rotate(-180deg)', 'none'] }, 250);
       }
     }, { expanded: open });
     // Rotate only the ink. The arrow column stays aligned at fractional widths.
@@ -1184,14 +1218,17 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       closeRevealedSwipe();
       details(entry);
     }, 'accent'));
-    const remove = () => removeMovement(entry);
-    const deleteButton = button('删除动作', remove, 'workout-delete-action danger');
-    frame.append(deletionSwipe(head, 'workout-action-swipe', '删除动作：' + label, remove));
-    if (!open) return frame;
-    if (orphan) {
+    frame.append(deletionSwipe(head, 'workout-action-swipe', '删除动作：' + label, () => removeMovement(entry)));
+    if (open) appendMovementBody(frame, entry);
+    return frame;
+  }
+
+  function appendMovementBody(frame, entry) {
+    const deleteButton = button('删除动作', () => removeMovement(entry), 'workout-delete-action danger');
+    if (isHistoricalOrphan(entry)) {
       frame.append(historicalSets(entry), el('div', 'workout-movement-footer',
         el('div', 'workout-movement-footer-right', deleteButton)));
-      return frame;
+      return;
     }
     const units = el('span', 'workout-unit-picker');
     units.setAttribute('role', 'radiogroup');
@@ -1234,7 +1271,6 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       }), { after: () => renderSet(workoutId, entry.id, id, true) });
     }, 'workout-add-set accent'), el('div', 'workout-movement-footer-right',
       button('替换动作', () => replaceMovement(entry), 'workout-replace-action accent'), deleteButton)));
-    return frame;
   }
 
   function render({ top = false, focus = false, restoreLanding = false, savedCardioId } = {}) {

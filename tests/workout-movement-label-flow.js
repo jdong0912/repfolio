@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { pack } from '../app/archive.js';
 import { query } from '../app/query.js';
 import { createWorkout, createWorkoutSet, workoutAction } from '../app/workout-model.js';
@@ -17,7 +18,8 @@ const lat = '正握宽距高位下拉', row = '窄距对握坐姿划船';
 export async function workoutMovementLabelFlow({browser,options,open,openBackup,exportBackup,saved,pick,disconnect,connect}) {
   const source = fixture(2), data = source.data;
   Object.assign(data.equipment[0], { brand:'PRIME', name:longMachine.substring('PRIME '.length) });
-  Object.assign(data.equipment[1], { brand:'Panatta', name:'Hack Squat' });
+  Object.assign(data.equipment[1], { brand:'Panatta', name:'Hack Squat', image:'media/second.png' });
+  source.media.set('media/second.png', new Blob([readFileSync('dist/icon-512.png')], {type:'image/png'}));
   Object.assign(data.actions.find(a => a.id === 'a0'), { variant:'双手对握划船' });
   delete data.actions.find(a => a.id === 'a1').variant;
   data.equipment.push({ id:'a-cable', type:'cable', brand:'Atlantis', name:'Cable Station' },
@@ -127,6 +129,34 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       assert.deepEqual(overview,{sameCard:true,ordered:true,fits:true,hitTargets:true,hasSharedSilver:true,
         hasDial:true,transparentTimer:true,compact:true,noGym:true,running:true,firstActionGap:3},
         'active workout with no gym keeps the shared card, controls and list geometry');
+      // Track already decoded photos, illustrations/type icons, URL allocations,
+      // and load events, not just geometry after the new images have loaded.
+      // Before the fix all 11 image nodes were replaced and both blob URLs
+      // revoked/recreated on every click.
+      await p.evaluate(async () => {
+        const images=[...document.querySelectorAll('.workout-action-header .thumb img')];
+        await Promise.all(images.map(img=>img.decode()));
+        const originalCreate=URL.createObjectURL, originalRevoke=URL.revokeObjectURL;
+        const src=images.map(img=>img.src);
+        const counts={created:0,revoked:0,loads:0,removed:0,srcChanges:0};
+        URL.createObjectURL=function(...args){counts.created++;return originalCreate.apply(this,args);};
+        URL.revokeObjectURL=function(...args){counts.revoked++;return originalRevoke.apply(this,args);};
+        const list=document.querySelector('.workout-movements');
+        const load=e=>{if(e.target.matches('.workout-action-header .thumb img'))counts.loads++;};
+        document.addEventListener('load',load,true);
+        const observer=new MutationObserver(records=>{
+          for(const record of records){
+            if(record.type==='attributes' && images.includes(record.target))counts.srcChanges++;
+            for(const node of record.removedNodes)
+              if(images.some(img=>node===img||node.contains(img)))counts.removed++;
+          }
+        });
+        observer.observe(list.parentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
+        window.movementImageProbe={images,src,counts,stop(){
+          observer.disconnect();document.removeEventListener('load',load,true);
+          URL.createObjectURL=originalCreate;URL.revokeObjectURL=originalRevoke;
+        }};
+      });
       const longRow=headers.nth(7).locator('button.row');
       const shortRow=headers.nth(2).locator('button.row');
       const titleGeometry=locator=>locator.locator('.title').evaluate(n=>{
@@ -150,19 +180,34 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       assert.equal(await longRow.getAttribute('aria-expanded'),'true');
       const expandedTitle=await titleGeometry(longRow);
       assert.deepEqual(expandedTitle,collapsed,'expanded long title retains the exact one-line ellipsis and complete DOM text');
-      await headers.nth(7).getByRole('button',{name:/^查看.*的详情$/}).tap();
-      const fullDetail=p.locator('.workout-details[open] .title');
-      assert.equal(await fullDetail.textContent(),longMachine);
-      await button(p,'关闭').tap();
+      // Both open at once (independent candidates); collapse A and B in turn.
+      await shortRow.tap();
+      assert.equal(await longRow.getAttribute('aria-expanded'),'true');
+      assert.equal(await shortRow.getAttribute('aria-expanded'),'true');
       await longRow.tap();
       assert.equal(await longRow.getAttribute('aria-expanded'),'false');
       assert.deepEqual(await titleGeometry(longRow),collapsed);
       assert.deepEqual(await titleGeometry(shortRow),short);
-      await shortRow.tap();
-      assert.equal(await shortRow.getAttribute('aria-expanded'),'true');
       assert.deepEqual(await titleGeometry(shortRow),short,'short titles keep the same natural single line when expanded');
       await shortRow.tap();
       assert.equal(await shortRow.getAttribute('aria-expanded'),'false');
+      const imageEvidence=await p.evaluate(async()=>{
+        await new Promise(requestAnimationFrame);
+        const probe=window.movementImageProbe;
+        const current=[...document.querySelectorAll('.workout-action-header .thumb img')];
+        const result={count:current.length,same:current.every((img,i)=>img===probe.images[i]),
+          sources:current.every((img,i)=>img.src===probe.src[i]),
+          decoded:current.every(img=>img.complete&&img.naturalWidth>0),...probe.counts};
+        probe.stop();delete window.movementImageProbe;
+        return result;
+      });
+      console.log('Workout expansion image evidence '+p.viewportSize().width+'px: '+JSON.stringify(imageEvidence));
+      assert.deepEqual(imageEvidence,{count:11,same:true,sources:true,decoded:true,created:0,revoked:0,loads:0,removed:0,srcChanges:0},
+        'expansion/collapse never reattaches, reloads or recreates the thumbnail sources');
+      await headers.nth(7).getByRole('button',{name:/^查看.*的详情$/}).tap();
+      const fullDetail=p.locator('.workout-details[open] .title');
+      assert.equal(await fullDetail.textContent(),longMachine);
+      await button(p,'关闭').tap();
       if (width===390) await p.setViewportSize({width,height:865});
       if (width===320) await connect(ctx);
       assert.equal(await headers.nth(9).locator('.thumb img').getAttribute('src'),'./icon-other.svg');
@@ -206,6 +251,44 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
         await dialog.getByRole('heading',{name:'历史与备注',exact:true}).waitFor();
       };
       const expected = structuredClone(data);
+      if(width===320){
+        const first=headers.nth(0).locator('button.row'), second=headers.nth(1).locator('button.row');
+        const frame=p.locator('.workout-movement').first();
+        const input=frame.getByLabel('第 1 组次数',{exact:true});
+        await first.tap();
+        // Hold the actual native IDB open before its transaction begins.
+        // Forward its successful result only after collapse/reopen, so the
+        // editor's own queued numeric commit (not a mocked write) resolves.
+        await p.evaluate(()=>{
+          const open=IDBFactory.prototype.open;
+          IDBFactory.prototype.open=function(...args){
+            if(args[0]!=='repfolio')return open.apply(this,args);
+            IDBFactory.prototype.open=open;
+            const request=open.apply(this,args), facade={};
+            request.onsuccess=()=>{
+              facade.result=request.result;
+              window.finishNumericWrite=()=>facade.onsuccess();
+            };
+            request.onerror=()=>{facade.error=request.error;facade.onerror();};
+            return facade;
+          };
+        });
+        await input.fill('9');
+        await p.waitForFunction(()=>typeof window.finishNumericWrite==='function');
+        await second.tap();
+        assert.equal(await first.getAttribute('aria-expanded'),'true');
+        assert.equal(await input.inputValue(),'9','blur to another action keeps pending value');
+        await first.tap();
+        assert.equal(await frame.locator('.workout-sets').count(),0);
+        await first.tap();
+        assert.equal(await input.inputValue(),'9','rapid reopen cannot revert a pending edit');
+        await p.evaluate(()=>{window.finishNumericWrite();delete window.finishNumericWrite;});
+        await p.locator('.workout-save-mark[data-state=idle]').waitFor({state:'attached'});
+        assert.equal(await input.inputValue(),'9');
+        assert.equal(await frame.getByRole('button',{name:'第 1 组完成'}).getAttribute('aria-pressed'),'true');
+        await first.tap();await second.tap();
+        expected.workouts[1].actions[0].sets[0].reps=9;
+      }
       const active = headers.nth(7).locator('button.row');
       await active.tap();
       await info(7);
@@ -280,7 +363,21 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
         await tap('取消');
         await tap('关闭');
       }
+      await p.evaluate(()=>{
+        const revoke=URL.revokeObjectURL;
+        const sources=[...document.querySelectorAll('.workout-action-header .thumb img')]
+          .map(img=>img.src).filter(src=>src.startsWith('blob:'));
+        const revoked=new Set();
+        URL.revokeObjectURL=function(src){revoked.add(src);return revoke.call(this,src);};
+        window.exitPhotoProbe={sources,revoked,stop(){URL.revokeObjectURL=revoke;}};
+      });
       await button(p,'返回训练记录').tap();
+      assert(await p.evaluate(()=>{
+        const probe=window.exitPhotoProbe;
+        const released=probe.sources.length===2&&probe.sources.every(src=>probe.revoked.has(src));
+        probe.stop();delete window.exitPhotoProbe;
+        return released;
+      }),'leaving the workout still releases its live photo URLs');
       const backup = await exportBackup(p);
       assert.deepEqual(backup.snapshot.data,expected,'only explicitly edited notes changed, not sets/timer/snapshots');
       if (width===390) {
