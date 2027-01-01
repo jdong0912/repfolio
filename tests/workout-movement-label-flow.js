@@ -102,6 +102,31 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       // portrait width and a narrow phone. The rest of this existing flow
       // continues to verify counts, history, notes and backup equivalence.
       if (width===390) await p.setViewportSize({width:440,height:956});
+      const card = p.locator('.workout-overview');
+      assert.equal(await card.count(),1,'one shared identity and timer surface');
+      const overview = await card.evaluate(node=>{
+        const box=n=>n.getBoundingClientRect();
+        const bounds=box(node), title=node.querySelector('.workout-title'),
+          meta=node.querySelector('.workout-meta'), tools=node.querySelector('.workout-session-tools');
+        const children=[title,meta,tools], positions=children.map(box);
+        return {
+          sameCard:children.every(child=>child.parentElement===node),
+          ordered:positions[0].bottom<=positions[1].top && positions[1].bottom<=positions[2].top,
+          fits:[...positions,...[...node.querySelectorAll('button')].map(box)].every(r=>r.left>=bounds.left-1 && r.right<=bounds.right+1),
+          hitTargets:[...node.querySelectorAll('.workout-tool, .workout-timer-toggle, .workout-order-trigger')].every(n=>box(n).height>=44),
+          hasSharedSilver:getComputedStyle(node).backgroundImage.includes('linear-gradient'),
+          hasDial:getComputedStyle(node,'::before').backgroundImage.includes('workout-dial.svg'),
+          transparentTimer:getComputedStyle(tools).backgroundImage==='none' &&
+            getComputedStyle(tools).boxShadow==='none',
+          compact:Math.abs(bounds.height-positions.reduce((sum,r)=>sum+r.height,8))<=1,
+          noGym:meta.querySelectorAll(':scope > span').length===1,
+          running:!!tools.querySelector('[aria-label="停止训练计时"]'),
+          firstActionGap:box(document.querySelector('.workout-action-header')).top-bounds.bottom,
+        };
+      });
+      assert.deepEqual(overview,{sameCard:true,ordered:true,fits:true,hitTargets:true,hasSharedSilver:true,
+        hasDial:true,transparentTimer:true,compact:true,noGym:true,running:true,firstActionGap:3},
+        'active workout with no gym keeps the shared card, controls and list geometry');
       const longRow=headers.nth(7).locator('button.row');
       const shortRow=headers.nth(2).locator('button.row');
       const titleGeometry=locator=>locator.locator('.title').evaluate(n=>{

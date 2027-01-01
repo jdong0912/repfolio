@@ -1338,11 +1338,11 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       }
       const controls = el('div', 'workout-top', back, menu);
       const toolbar = running ? el('div', 'workout-running-toolbar', controls) : null;
-      const head = el('div', 'workout-page-head',
-        running ? '' : controls,
+      const overview = el('div', 'workout-overview',
         el('div', 'workout-title', title, editName),
         meta,
         el('div', 'workout-session-tools', el('span', 'workout-timer', icon('time'), time, timer), sessionEnd));
+      const head = el('div', 'workout-page-head', running ? '' : controls, overview);
       const items = el('div', 'workout-movements');
       if (!w.actions.length) {
         items.append(el('section', 'empty', el('h2', '', '还没有动作'), hint('从动作库选择这次训练的动作。')));

@@ -63,6 +63,26 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 .workout-back span { display: flex; align-items: center; gap: 2px; }
 .workout-back svg { width: 17px; height: 17px; stroke-width: 2.2; }
 .workout-top .workout-tool svg { width: 21px; height: 21px; color: #495971; }
+/* The workout identity and session tools share one quiet silver surface.
+   Use the existing row heights, not a fixed card height, for long metadata. */
+.workout-overview {
+  position: relative;
+  isolation: isolate;
+  padding: 5px 13px 3px;
+  border-radius: 20px;
+  background: var(--silver);
+  box-shadow: var(--silver-rim);
+}
+.workout-overview::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: inherit;
+  background: url('./workout-dial.svg') right 39px bottom -5px / min(195px, 49%) 64px no-repeat;
+  opacity: .7;
+}
 .workout-title { gap: 2px; }
 .workout-title h1 {
   position: relative;
@@ -86,7 +106,7 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 }
 .workout-title .workout-tool svg { width: 18px; height: 18px; color: #566479; }
 .workout-meta {
-  padding-inline: 2px;
+  padding-inline: 0;
   gap: 14px;
   color: #525f72;
   font-size: .855rem;
@@ -99,15 +119,7 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 .workout-meta > span { gap: 5px; overflow-wrap: anywhere; }
 .workout-meta > span:first-child { flex: none; }
 .workout-meta svg { flex: none; width: 15px; height: 15px; stroke-width: 1.75; }
-.workout-session-tools {
-  margin-block-start: 5px;
-  padding: 2px 10px 2px 14px;
-  border-radius: 18px;
-  background: #edf1f7;
-  background: url('./workout-dial.svg') 68% center / 44% 100% no-repeat,
-    linear-gradient(125deg in oklab, #f6f7fa, #ebeff5 30%, #f5f7fa 40%, #c8d5e6 56%, #edf2f8 77%, #e3e9f2);
-  box-shadow: inset 0 0 0 1px #44557712, inset 0 2px 2px #fff9, 0 2px 3px #37436106;
-}
+.workout-session-tools { min-height: 44px; }
 .workout-timer { gap: 7px; }
 .workout-timer > svg { width: 18px; height: 18px; color: #505f78; }
 .workout-time {
@@ -152,7 +164,7 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   border-radius: 5px;
 }
 @media (max-width: 365px) {
-  .workout-session-tools { padding-inline: 7px; }
+  .workout-overview { padding-inline: 7px; }
   .workout-timer, .workout-session-end { gap: 3px; }
   .workout-timer-toggle { margin-inline-start: 0; }
   .workout-time { font-size: 1rem; }
