@@ -168,6 +168,10 @@ export async function horizontalFitFlow({ browser, options, open, openBackup, pi
         '.workout-page-head, .workout-overview, .workout-title, .workout-title h1, .workout-meta, .workout-meta span, .workout-session-tools, .workout-timer, .workout-timer-toggle');
       const card = p.locator('.workout-overview');
       assert.equal(await card.count(),1);
+      assert.deepEqual(await card.locator('.workout-progress-number').allTextContents(),['0/0','0/0']);
+      assert(await card.locator('.workout-title').evaluate(n=>Math.abs(
+        n.getBoundingClientRect().height-n.querySelector('button').getBoundingClientRect().height)<1),
+      'ordinary title keeps its original 44px row height');
       assert.equal(await card.locator('.workout-meta > span').count(),2,'long gym metadata stays available');
       assert.equal(await card.getByRole('button',{name:'开始训练计时',exact:true}).count(),1);
       assert.equal(await card.locator('.workout-order-trigger').count(),0,'empty workout has no sort control');

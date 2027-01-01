@@ -7,7 +7,7 @@ import { canImport, empty, references, remove, validate } from '../app/model.js'
 import { query } from '../app/query.js';
 import {
   workoutAction, replaceWorkoutAction, workoutDisplayImage, workoutDisplayIllustrationKey, workoutHistory, catalogHistory, workoutNotes, workoutNoteFields, saveWorkoutNote, createWorkout, createWorkoutSet, elapsedWorkout,
-  toggleWorkoutTimer, validWorkoutDate, workoutOrder, switchDraftSetUnit,
+  toggleWorkoutTimer, validWorkoutDate, workoutOrder, switchDraftSetUnit, workoutSetProgress,
 } from '../app/workout-model.js';
 
 function scenario() {
@@ -38,6 +38,25 @@ const build = (dt, actions) => ({ ...createWorkout(new Date(dt + 'T12:00:00')), 
 function filled(a, weight, reps, done = true) {
   return { ...createWorkoutSet(a), weight, reps, done };
 }
+
+test('workout progress counts recorded warmup and formal rows, including completed zero and archived sets', () => {
+  const emptyProgress = { warmup:{done:0,total:0}, formal:{done:0,total:0} };
+  assert.deepEqual(workoutSetProgress({actions:[]}), emptyProgress);
+  const w = {actions:[{sets:[]},{sets:[
+    {warmup:true,done:true,weight:0,reps:8},
+    {warmup:true,done:false,weight:null,reps:null},
+    {warmup:false,done:true,weight:0,reps:10}
+  ]},{kind:'historical_orphan',sets:[
+    {warmup:false,done:true,weight:null,reps:8},
+    {warmup:false,done:false,weight:null,reps:null}
+  ]}]};
+  const before = structuredClone(w);
+  assert.deepEqual(workoutSetProgress(w), {warmup:{done:1,total:2},formal:{done:2,total:3}});
+  assert.deepEqual(w,before);
+  w.actions[1].sets[0].warmup=false;
+  w.actions[1].sets[2].done=false;
+  assert.deepEqual(workoutSetProgress(w), {warmup:{done:0,total:1},formal:{done:2,total:4}});
+});
 
 test('replacement changes only movement identity and snapshot, preserving the exact entry, sets and units', () => {
   const { data, media, movement } = scenario();

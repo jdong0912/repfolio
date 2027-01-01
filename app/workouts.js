@@ -19,7 +19,7 @@ import {
   calendarPalette, setCalendarColor, workoutBadgeColor,
   actionTarget, workoutActionKey, workoutAction, replaceWorkoutAction, workoutDisplayImage, workoutDisplayIllustrationKey, createWorkout, createWorkoutSet,
   localWorkoutDate, workoutHistory, elapsedWorkout, toggleWorkoutTimer, validWorkoutDate,
-  validWeight, validReps, canCompleteSet, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
+  validWeight, validReps, canCompleteSet, workoutSetProgress, workoutUnits, switchDraftSetUnit, isHistoricalOrphan,
 } from './workout-model.js';
 
 const icons = {
@@ -495,6 +495,19 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     syncMini();
   }
 
+  function syncSetProgress() {
+    const panel = root.querySelector('.workout-set-progress');
+    const workout = here();
+    if (!panel || !workout) return;
+    for (const [kind, counts] of Object.entries(workoutSetProgress(workout))) {
+      const column = panel.querySelector('[data-progress="' + kind + '"]');
+      const done = column.querySelector('.workout-progress-done');
+      const total = column.querySelector('.workout-progress-total');
+      if (done.textContent !== String(counts.done)) done.textContent = counts.done;
+      if (total.textContent !== '/' + counts.total) total.textContent = '/' + counts.total;
+    }
+  }
+
   function updateSaveState() {
     const state = failure ? 'failed' : writing || jobs.length ? 'saving' : 'idle';
     if (saveMark.dataset.state !== state) {
@@ -556,7 +569,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       }
       jobs.shift();
       // A render failure after a successful transaction is never a retryable write.
-      try { job.after?.(); }
+      try { job.after?.(); syncSetProgress(); }
       catch (error) { console.error('Workout render failed after saving', error); }
       finally { job.resolve?.(true); }
     }
@@ -1374,8 +1387,17 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       }
       const controls = el('div', 'workout-top', back, menu);
       const toolbar = running ? el('div', 'workout-running-toolbar', controls) : null;
+      const progress = el('div', 'workout-set-progress');
+      for (const [kind, label] of [['warmup', '热身组'], ['formal', '正式组']]) {
+        const column = el('div', 'workout-progress-column',
+          el('span', 'workout-progress-label', label),
+          el('span', 'workout-progress-number',
+            el('span', 'workout-progress-done'), el('span', 'workout-progress-total')));
+        column.dataset.progress = kind;
+        progress.append(column);
+      }
       const overview = el('div', 'workout-overview',
-        el('div', 'workout-title', title, editName),
+        el('div', 'workout-title', title, editName, progress),
         meta,
         el('div', 'workout-session-tools', el('span', 'workout-timer', icon('time'), time, timer), sessionEnd));
       const head = el('div', 'workout-page-head', running ? '' : controls, overview);
@@ -1388,6 +1410,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       add.setAttribute('aria-label', '添加动作');
       root.replaceChildren(...(toolbar ? [toolbar] : []), head, items, el('div', 'workout-footer', add, problem));
       syncTitleColor();
+      syncSetProgress();
     }
     title.id = 'records-heading';
     title.tabIndex = -1;
