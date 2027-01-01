@@ -1,3 +1,4 @@
+import { manualUpdateFlow } from './manual-update-flow.js';
 import { openSettings } from './settings-navigation.js';
 import { frozenCatalog, catalogZIP } from './frozen-catalog.js';
 import { testDevice, cleanupDevices } from './test-device.js';
@@ -595,7 +596,7 @@ async function currentLibraryTab() {
   assert.equal(navigations, 0);
   await toMore(p);
   assert.equal(await p.locator('#settings-view h1').innerText(), '设置');
-  assert.deepEqual(await p.locator('#settings-view li button').allTextContents(), ['日历颜色规则','备份与恢复','抹掉全部数据']);
+  assert.deepEqual(await p.locator('#settings-view li button').allTextContents(), ['日历颜色规则','备份与恢复','抹掉全部数据','检查更新']);
   const geometry = await p.locator('#settings-view li').evaluateAll(nodes => nodes.map(li => {
     const button = li.querySelector('button'), label = button.querySelector('span');
     const icon = button.querySelector('svg').getBoundingClientRect();
@@ -605,8 +606,11 @@ async function currentLibraryTab() {
       icon.bottom <= bottom && label.scrollWidth <= label.clientWidth && text.right <= innerWidth];
   }));
   assert(geometry.every(row => row[4]), 'settings icon tiles leave room for the complete action label');
-  assert(geometry.every((r,i) => r[2] >= 44 && r[2] === geometry[0][2] &&
-    r[3] === geometry[0][3] && (!i || r[0] === geometry[i - 1][1])), 'three continuous aligned settings rows');
+  assert(geometry.every(r => r[2] >= 44 && r[2] === geometry[0][2] &&
+    r[3] === geometry[0][3]), 'four equally sized and aligned settings rows');
+  assert(geometry.slice(0,3).every((r,i) => !i || r[0] === geometry[i - 1][1]),
+    'three continuous original settings rows');
+  assert(geometry[3][0] > geometry[2][1], 'check update is a separate settings group');
   await toLibrary(p);
   assert.deepEqual(await snapshot(), { ...before, focus: 'H1' });
 
@@ -2161,6 +2165,7 @@ const scenarios = {
   },
   async lifecycle() {
     await lifecycle();
+    await manualUpdateFlow(browser, options);
   },
   async mobileViewportFlow() {
     await mobileViewportFlow(browser, options, open);

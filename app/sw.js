@@ -1,6 +1,14 @@
 const CACHE = 'repfolio-library-__REV__';
 const ASSETS = __ASSETS__;
 
+// Read-only acknowledgement from the exact installed/active worker. Never
+// change activation policy in response to an update check.
+self.addEventListener('message', event => {
+  if (event.data === 'repfolio:release' && event.ports[0]) {
+    event.ports[0].postMessage(CACHE.slice('repfolio-library-'.length));
+  }
+});
+
 // Keep one coherent asset set while old tabs are open. Activate on next cold start.
 self.addEventListener('install', (event) => {
   event.waitUntil(
