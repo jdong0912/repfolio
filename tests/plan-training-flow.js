@@ -200,6 +200,13 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
     await target.getByLabel('第 1 组次数',{exact:true}).fill('10');
     await idle();await tap('第 1 组完成',target);await idle();
     const beforeReplace=await read(),beforeWorkout=beforeReplace.data.workouts.at(-1);
+    const oldThumb=await target.locator('.thumb img').evaluate(async img=>{await img.decode();return {src:img.src,width:img.naturalWidth};});
+    assert.equal(oldThumb.width,24);
+    await page.evaluate(()=>{
+      const revoke=URL.revokeObjectURL, revoked=[];
+      URL.revokeObjectURL=function(value){revoked.push(value);return revoke.call(this,value);};
+      window.replacementURLProbe={revoked,stop(){URL.revokeObjectURL=revoke;}};
+    });
     const replace=()=>page.locator('dialog.workout-picker[open]');
     const candidate=id=>replace().locator('.row[data-equipment-id="'+id+'"]');
     const submitReplace=()=>replace().locator('.workout-picker-footer .primary');
@@ -240,6 +247,17 @@ export async function planTrainingFlow({browser,options,open,openBackup,pick,sav
       equipment_id:'e2',action_id:'a2',name:'A 测试器械2',use:'正握',image:'media/sample.png',
     });
     assert.deepEqual(afterReplace.data,expected,'only the targeted movement snapshot changes');
+    const newThumb=await target.locator('.thumb img').evaluate(async (img, old)=>{
+      await img.decode();
+      const probe=window.replacementURLProbe;
+      const released=probe.revoked.includes(old);
+      probe.stop();delete window.replacementURLProbe;
+      return {src:img.src,width:img.naturalWidth,released};
+    },oldThumb.src);
+    assert.equal(newThumb.width,192,'replacement must render the new photo bytes, not a cached old image');
+    assert.notEqual(newThumb.src,oldThumb.src);
+    assert(newThumb.released,'genuine replacement releases the old URL');
+
     assert.equal(await target.locator('.workout-action-header .row').getAttribute('aria-expanded'),'true');
     assert.equal(await target.getByLabel('第 1 组重量',{exact:true}).inputValue(),'42.5');
     assert.equal(await btn('第 1 组完成',target).getAttribute('aria-pressed'),'true');
