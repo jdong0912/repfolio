@@ -212,6 +212,56 @@ export async function workoutFlow({
         const middle=swipes.nth(1), last=swipes.nth(2);
         assert.equal(await swipes.count(),3);
         await awaitOffset(middle,false);
+        const header=first.locator('.workout-action-swipe');
+        const headerRow=header.locator('.row');
+        assert.equal(await headerRow.getAttribute('aria-expanded'),'true');
+        assert.equal(await header.locator('.workout-action-header > button').count(),2,'no persistent delete button in the header');
+        assert(await first.locator('.workout-movement-footer').evaluate(footer=>{
+          const [add,replace,remove]=footer.querySelectorAll('button');
+          const boxes=[add,replace,remove].map(n=>n.getBoundingClientRect());
+          return boxes.every(b=>b.width>=44 && b.height>=44 && b.left>=0 && b.right<=innerWidth) &&
+            boxes[0].right<=boxes[1].left && boxes[1].right<=boxes[2].left;
+        }), 'footer keeps three non-overlapping targets at '+width+'px');
+        await awaitOffset(header,false);
+        if(cdp) {
+          await swipeSet(header,-1,'.workout-tool.accent',true);
+          await awaitOffset(header,false);
+        }
+        await swipeSet(header,-1,'.workout-tool.accent');
+        await awaitOffset(header,true);
+        assert.equal(await headerRow.getAttribute('aria-expanded'),'true');
+        assert.equal(await p.locator('dialog[open]').count(),0,'header swipe alone does not trigger a destructive action or info');
+        assert.equal(await swipes.count(),3);
+        await swipeSet(header,1,'.workout-tool.accent');
+        await awaitOffset(header,false);
+        await swipeSet(header,-1,'.workout-tool.accent');
+        await awaitOffset(header,true);
+        // Header and set reveal surfaces are siblings. Opening a set closes
+        // the action strip; it must never reveal or delete the whole action.
+        await swipeSet(middle,-1);
+        await awaitOffset(middle,true);
+        await awaitOffset(header,false);
+        await swipeSet(header,-1,'.workout-tool.accent');
+        await awaitOffset(header,true);
+        await awaitOffset(middle,false);
+        await header.locator('.workout-swipe-delete').tap();
+        await p.getByRole('heading',{name:'确认移除动作',exact:true}).waitFor();
+        await click(p,'取消');
+        await noDialog(p);
+        await awaitOffset(header,false);
+        assert.equal(await swipes.count(),3,'cancel preserves completed and unfinished sets');
+        await headerRow.tap();
+        assert.equal(await headerRow.getAttribute('aria-expanded'),'false');
+        await swipeSet(header,-1,'.workout-tool.accent');
+        await awaitOffset(header,true);
+        assert.equal(await headerRow.getAttribute('aria-expanded'),'false','collapsed header stays collapsed while swiping');
+        await header.locator('.workout-swipe-delete').tap();
+        await p.getByRole('heading',{name:'确认移除动作',exact:true}).waitFor();
+        await click(p,'取消');
+        await noDialog(p);
+        assert.equal(await headerRow.getAttribute('aria-expanded'),'false');
+        await headerRow.tap();
+        assert.equal(await swipes.count(),3);
         // Input-start horizontal movement must not reveal a destructive control.
         if(cdp) {
           await swipeSet(middle,-1,'.workout-number input[name^=weight]');
@@ -434,14 +484,15 @@ export async function workoutFlow({
     assert.equal(await p.locator('.workout-history-set').count(), 1);
     await p.getByText('45 lb × 8', { exact: true }).waitFor();
     await click(p, '关闭');
-    await click(p, '移除A 测试器械0 · 对握');
+    if(await actions.first().locator('.workout-action-header .row').getAttribute('aria-expanded')!=='true') await actions.first().locator('.workout-action-header .row').tap();
+    await click(actions.first(), '删除动作');
     await p.getByRole('heading', { name: '确认移除动作', exact: true }).waitFor();
     await p.getByText(/「A 测试器械0 · 对握」及其所有组，不影响动作库或其他训练/).waitFor();
     assert.equal(await actions.count(), 1, 'opening the confirmation must not mutate the workout');
     await click(p, '取消');
     await noDialog(p);
     assert.equal(await actions.count(), 1, 'cancel leaves the action and its sets unchanged');
-    await click(p, '移除A 测试器械0 · 对握');
+    await click(actions.first(), '删除动作');
     await click(p, '移除动作');
     await editor(p).getByText('还没有动作', { exact: true }).waitFor();
     await noDialog(p);

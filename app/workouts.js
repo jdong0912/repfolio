@@ -2,7 +2,7 @@ import { animate, supportsAnimation, updatePickerNumber } from './motion.js';
 import { openPlanTraining } from './plan-training.js';
 import { workoutFromPlan } from './plan-training-model.js';
 import { mountCardio } from './cardio.js';
-import { button, primaryCreate, removeButton, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
+import { button, primaryCreate, el, field, hint, input, sheet, submit, confirmChange, outsideTap } from './ui.js';
 import { mountCatalog, catalogSearch, catalogTools } from './list.js';
 import { query } from './query.js';
 import { catalogRow, catalogDisplayRow } from './catalog-row.js';
@@ -338,25 +338,25 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   let disposeOrder = null, disposeCalendar = null, pendingCalendarWrite=false;
   let menuButton = null, cardioHistoryButton = null, disposeTypeMenu = null;
   let editorScroll = 0;
-  let revealedSet = null;
+  let revealedSwipe = null;
   // The native horizontal snap scroller owns touch direction, inertia and
   // click cancellation. Only its transient revealed state is coordinated here.
-  function closeRevealedSet() {
-    const row = revealedSet;
-    revealedSet = null;
+  function closeRevealedSwipe() {
+    const row = revealedSwipe;
+    revealedSwipe = null;
     if (!row) return;
     row.querySelector('.workout-swipe-delete').inert = true;
     row.scrollTo({left: 0, behavior: 'instant'});
   }
   document.addEventListener('pointerdown', event => {
-    if (revealedSet && !revealedSet.contains(event.target)) closeRevealedSet();
+    if (revealedSwipe && !revealedSwipe.contains(event.target)) closeRevealedSwipe();
   }, {capture: true, passive: true});
   document.addEventListener('focusin', event => {
-    if (revealedSet && (!revealedSet.contains(event.target) ||
-        event.target.matches('.workout-number input'))) closeRevealedSet();
+    if (revealedSwipe && (!revealedSwipe.contains(event.target) ||
+        event.target.matches('.workout-number input'))) closeRevealedSwipe();
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && revealedSet) closeRevealedSet();
+    if (event.key === 'Escape' && revealedSwipe) closeRevealedSwipe();
   });
   let revealedField = null, revealedHeight = 0;
   // The shell owns the keyboard geometry. Only reveal the active field on
@@ -840,6 +840,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   }
 
   function removeMovement(entry) {
+    closeRevealedSwipe();
     const label = movementDescription(entry);
     confirmChange('将从本次训练移除「' + label + '」及其所有组，不影响动作库或其他训练。', '移除动作', async () => {
       await edit((w) => { w.actions = w.actions.filter((item) => item.id !== entry.id); }, { sheetError: true });
@@ -996,13 +997,13 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
   function buildSet(entry, set, index, normalRank) {
     const line = setLine(set);
     const deleteSet = () => {
-      closeRevealedSet();
+      closeRevealedSwipe();
       edit((w) => mutateAction(w, entry.id, (item) => {
         item.sets = item.sets.filter((row) => row.id !== set.id);
       }));
     };
     const rank = button(rankChip(set, normalRank, true), () => {
-      closeRevealedSet();
+      closeRevealedSwipe();
       const menu = sheet('第 ' + (index + 1) + ' 组选项', '取消', 'menu');
       if (!set.done && set.unit !== entry.unit) {
         menu.body.append(button('改用 ' + entry.unit + '（清空重量）', () => {
@@ -1026,7 +1027,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     }), options);
     const changeLine = (fn) => update(fn);
     const mark = tool('check', '第 ' + (index + 1) + ' 组完成', () => {
-      closeRevealedSet();
+      closeRevealedSwipe();
       const weight = parse(load.value), times = parse(reps.value);
       if (!set.done && (!validWeight(weight) || !validReps(times) || !canCompleteSet(entry, { weight, reps: times }))) {
         const first = !validWeight(weight) || (entry.equipment_id !== null && weight === null) ? load : reps;
@@ -1099,19 +1100,23 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     const reps = numeric('reps', '次数', validReps);
     line.append(rank, el('div', 'workout-load', el('div', 'workout-number', load),
       recordedUnit), el('div', 'workout-number', reps), mark);
-    const remove = button('删除', deleteSet, 'workout-swipe-delete');
-    remove.setAttribute('aria-label', '删除第 ' + (index + 1) + ' 组');
+    return deletionSwipe(line, 'workout-set-swipe', '删除第 ' + (index + 1) + ' 组', deleteSet);
+  }
+
+  function deletionSwipe(content, className, label, onDelete) {
+    const remove = button('删除', onDelete, 'workout-swipe-delete');
+    remove.setAttribute('aria-label', label);
     // Keep the action unavailable to focus/activation while offscreen or
-    // only partially revealed. The existing rank menu remains an alternative.
+    // only partially revealed. Each row also has a visible non-swipe route.
     remove.inert = true;
-    const swipe = el('div', 'workout-set-swipe', line, remove);
+    const swipe = el('div', className, content, remove);
     swipe.addEventListener('scroll', () => {
       if (!swipe.isConnected || root.hidden) return;
       const offset = Math.max(0, swipe.scrollLeft);
       if (offset > 1) {
-        if (revealedSet && revealedSet !== swipe) closeRevealedSet();
-        revealedSet = swipe;
-      } else if (revealedSet === swipe) revealedSet = null;
+        if (revealedSwipe && revealedSwipe !== swipe) closeRevealedSwipe();
+        revealedSwipe = swipe;
+      } else if (revealedSwipe === swipe) revealedSwipe = null;
       remove.inert = offset < swipe.scrollWidth - swipe.clientWidth - 1;
     }, {passive: true});
     return swipe;
@@ -1172,14 +1177,20 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     const orphan = isHistoricalOrphan(entry);
     const label = movementDescription(entry);
     const head = el('div', 'workout-action-header', row);
-    // Preserve the existing grid and avoid implying this archive entry has any shared history or notes.
+    // Keep the same info column for archived entries without implying they
+    // have shared history or notes. The delete action no longer occupies it.
     if (orphan) head.append(Object.assign(el('span'), { ariaHidden: 'true' }));
-    else head.append(tool('info', '查看' + label + '的详情', () => details(entry), 'accent'));
-    head.append(removeButton('移除' + label, () => removeMovement(entry)));
-    frame.append(head);
+    else head.append(tool('info', '查看' + label + '的详情', () => {
+      closeRevealedSwipe();
+      details(entry);
+    }, 'accent'));
+    const remove = () => removeMovement(entry);
+    const deleteButton = button('删除动作', remove, 'workout-delete-action danger');
+    frame.append(deletionSwipe(head, 'workout-action-swipe', '删除动作：' + label, remove));
     if (!open) return frame;
     if (orphan) {
-      frame.append(historicalSets(entry));
+      frame.append(historicalSets(entry), el('div', 'workout-movement-footer',
+        el('div', 'workout-movement-footer-right', deleteButton)));
       return frame;
     }
     const units = el('span', 'workout-unit-picker');
@@ -1221,12 +1232,13 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
         item.sets.push(set);
         id = set.id;
       }), { after: () => renderSet(workoutId, entry.id, id, true) });
-    }, 'workout-add-set accent'), button('替换动作', () => replaceMovement(entry), 'workout-replace-action accent')));
+    }, 'workout-add-set accent'), el('div', 'workout-movement-footer-right',
+      button('替换动作', () => replaceMovement(entry), 'workout-replace-action accent'), deleteButton)));
     return frame;
   }
 
   function render({ top = false, focus = false, restoreLanding = false, savedCardioId } = {}) {
-    closeRevealedSet();
+    closeRevealedSwipe();
     disposeTypeMenu?.();
     gymBack = menuButton = cardioHistoryButton = disposeTypeMenu = null;
     if (tick !== null) clearInterval(tick);
@@ -1362,7 +1374,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     transition: () => {
       if (!root.hidden) render();
       else {
-        closeRevealedSet();
+        closeRevealedSwipe();
         if (tick !== null) { clearInterval(tick); tick = null; }
         disposeTypeMenu?.();
         disposeOrder?.();
@@ -1372,7 +1384,7 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     },
     ready: () => jobs.length === 0 && !failure,
     reset: () => {
-      closeRevealedSet();
+      closeRevealedSwipe();
       returnToGym = null;
       cardio.reset();
       opened = selectedDate = null;
