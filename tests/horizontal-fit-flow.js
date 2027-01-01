@@ -164,7 +164,13 @@ export async function horizontalFitFlow({ browser, options, open, openBackup, pi
       await fit(p, width + ' strength date and gym sheet', 'dialog[open] .body', '.field, .field input, .field select');
       await click(p, '保存');
       await saved(p);
-      await fit(p, width + ' strength editor with long gym metadata', '#records-view', '.workout-page-head, .workout-meta, .workout-meta span');
+      await fit(p, width + ' strength editor with long gym metadata', '#records-view',
+        '.workout-page-head, .workout-overview, .workout-title, .workout-title h1, .workout-meta, .workout-meta span, .workout-session-tools, .workout-timer, .workout-timer-toggle');
+      const card = p.locator('.workout-overview');
+      assert.equal(await card.count(),1);
+      assert.equal(await card.locator('.workout-meta > span').count(),2,'long gym metadata stays available');
+      assert.equal(await card.getByRole('button',{name:'开始训练计时',exact:true}).count(),1);
+      assert.equal(await card.locator('.workout-order-trigger').count(),0,'empty workout has no sort control');
       if (width === 320 || width === 393) {
         await click(p, '添加动作');
         await p.locator('dialog[open] [data-picker-group="machine:e0"]').click();
