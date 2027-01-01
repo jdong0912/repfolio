@@ -105,7 +105,25 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       // continues to verify counts, history, notes and backup equivalence.
       if (width===390) await p.setViewportSize({width:440,height:956});
       const card = p.locator('.workout-overview');
+      assert.deepEqual(await card.locator('.workout-progress-number').allTextContents(),['4/6','6/24']);
+      assert.deepEqual(await card.locator('.workout-progress-label').allTextContents(),['热身组','正式组']);
+      const progressLayout=await card.evaluate(n=>{
+        const box=e=>e.getBoundingClientRect();
+        const title=n.querySelector('.workout-title'),h=box(title);
+        const columns=[...n.querySelectorAll('.workout-progress-column')];
+        const boxes=columns.map(box),nums=columns.map(c=>box(c.querySelector('.workout-progress-done')));
+        return {equal:Math.abs(boxes[0].width-boxes[1].width)<1,
+          aligned:Math.abs(nums[0].bottom-nums[1].bottom)<1,
+          fit:boxes[1].right<=h.right+1&&boxes[0].left>=box(title.querySelector('button')).right,
+          center:Math.abs((boxes[0].top+boxes[0].bottom-h.top-h.bottom)/2)<1,
+          titleVisible:box(title.querySelector('h1')).width>50,
+          hierarchy:getComputedStyle(columns[0].querySelector('.workout-progress-done')).color!==
+            getComputedStyle(columns[1].querySelector('.workout-progress-done')).color};
+      });
+      assert.deepEqual(progressLayout,{equal:true,aligned:true,fit:true,center:true,titleVisible:true,hierarchy:true});
       assert.equal(await card.count(),1,'one shared identity and timer surface');
+      if(process.env.REPFOLIO_PROGRESS_SHOTS) await card.screenshot({path:process.env.REPFOLIO_PROGRESS_SHOTS+
+        '/' + browser.browserType().name() + '-' + p.viewportSize().width + '.png'});
       const overview = await card.evaluate(node=>{
         const box=n=>n.getBoundingClientRect();
         const bounds=box(node), title=node.querySelector('.workout-title'),

@@ -247,6 +247,20 @@ export function switchDraftSetUnit(set, unit) {
   set.unit = unit;
 }
 
+// A workout's progress describes actual recorded rows, not a plan or
+// estimated volume. A completed zero-load set counts; a blank draft does not.
+export function workoutSetProgress(workout) {
+  const warmup = { done: 0, total: 0 }, formal = { done: 0, total: 0 };
+  for (const action of workout.actions) {
+    for (const set of action.sets) {
+      const group = set.warmup ? warmup : formal;
+      group.total++;
+      if (set.done) group.done++;
+    }
+  }
+  return { warmup, formal };
+}
+
 export const validWeight = (value) =>
   value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 99999);
 export const validReps = (value) =>

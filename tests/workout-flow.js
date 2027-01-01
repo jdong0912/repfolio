@@ -40,6 +40,9 @@ export async function workoutFlow({
   };
   const editor = (p) => p.locator('#records-view.workout-open');
   const ready = (p) => p.locator('.workout-save-mark[data-state="idle"]').waitFor({ state: 'attached' });
+  const progress = async (p, warmup, formal) => {
+    assert.deepEqual(await p.locator('.workout-progress-number').allTextContents(), [warmup, formal]);
+  };
   const noDialog = async (p) => {
     try {
       await p.locator('dialog[open]').first().waitFor({ state: 'hidden' });
@@ -68,6 +71,7 @@ export async function workoutFlow({
     await editor(p).waitFor();
     await ready(p);
     assert.equal(await editor(p).locator('.workout-time').textContent(), '00:00');
+    await progress(p,'0/0','0/0');
     await click(p, '编辑训练名称');
     await field(p, '训练名称').fill('上肢记录');
     await click(p, '保存');
@@ -111,6 +115,7 @@ export async function workoutFlow({
     await noDialog(p);
     let actions = editor(p).locator('.workout-movement');
     assert.equal(await actions.count(), 3);
+    await progress(p,'0/0','0/3');
     assert.equal(await actions.locator(noteMarker).count(), 0);
     let first = actions.first();
     await first.getByRole('radio', { name: 'lb', exact: true }).check();
@@ -143,15 +148,18 @@ export async function workoutFlow({
     await p.locator('.workout-save-mark[data-state="failed"]').waitFor({ state: 'attached' });
     assert.equal(await button(first, '第 1 组完成').getAttribute('aria-pressed'), 'false');
     assert.deepEqual(await feedback(), []);
+    await progress(p,'0/0','0/3');
     await click(p, '重试保存');
     await ready(p);
     assert.deepEqual(await feedback(), [await lines.first().getAttribute('data-set-id')]);
+    await progress(p,'0/0','1/3');
     assert.equal(await button(first, '第 1 组完成').getAttribute('aria-pressed'), 'true');
     await click(first, '第 1 组选项');
     await click(p, '标为热身组');
     await ready(p);
     await click(first, '＋ 新增一组');
     await ready(p);
+    await progress(p,'1/1','0/3');
     assert.deepEqual(await feedback(), [await lines.nth(1).getAttribute('data-set-id')]);
     await p.evaluate(() => window.restoreAnimate());
     assert.equal(await first.getByLabel('第 2 组重量', { exact: true }).inputValue(), '45');
@@ -166,6 +174,36 @@ export async function workoutFlow({
     await click(p, '删除这组');
     await ready(p);
     assert.equal(await first.locator('.workout-set[data-set-id]').count(), 1);
+    await progress(p,'1/1','0/2');
+    const load = first.getByLabel('第 1 组重量', {exact:true});
+    const times = first.getByLabel('第 1 组次数', {exact:true});
+    const done = () => button(first,'第 1 组完成');
+    await p.evaluate(()=>{
+      window.progressPhotos=[...document.querySelectorAll('.workout-action-header .thumb img')];
+    });
+    await times.fill('');
+    await ready(p);
+    await progress(p,'0/1','0/2');
+    assert.equal(await done().getAttribute('aria-pressed'),'false');
+    assert(await times.evaluate(n=>document.activeElement===n),'clearing reps keeps the numeric input focused');
+    assert(await p.evaluate(()=>window.progressPhotos.every((img,i)=>img===document.querySelectorAll('.workout-action-header .thumb img')[i])),
+      'numeric progress update preserves all thumbnail nodes');
+    await times.fill('8');await ready(p);
+    await click(first,'第 1 组完成');await ready(p);
+    await progress(p,'1/1','0/2');
+    await load.fill('');await ready(p);
+    await progress(p,'0/1','0/2');
+    assert(await load.evaluate(n=>document.activeElement===n));
+    await load.fill('0');await ready(p);
+    await click(first,'第 1 组完成');await ready(p);
+    await progress(p,'1/1','0/2');
+    await click(first,'第 1 组完成');await ready(p);
+    await progress(p,'0/1','0/2');
+    await load.fill('45');await ready(p);
+    await click(first,'第 1 组完成');await ready(p);
+    await progress(p,'1/1','0/2');
+    await p.evaluate(()=>delete window.progressPhotos);
+
 
     // The original rank-menu route also remains available. Now exercise the
     // same removal on disposable extra rows using the real mobile editor.
