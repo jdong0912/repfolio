@@ -124,13 +124,7 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       await longRow.tap();
       assert.equal(await longRow.getAttribute('aria-expanded'),'true');
       const expandedTitle=await titleGeometry(longRow);
-      assert.equal(expandedTitle.text,longMachine);
-      assert.equal(expandedTitle.whitespace,'normal');
-      assert.equal(expandedTitle.overflow,'visible');
-      assert.equal(expandedTitle.clamp,'none');
-      assert(expandedTitle.height>expandedTitle.line*2 && expandedTitle.scrollHeight<=expandedTitle.height+1);
-      assert.equal(expandedTitle.font,collapsed.font);
-      assert.equal(expandedTitle.weight,collapsed.weight);
+      assert.deepEqual(expandedTitle,collapsed,'expanded long title retains the exact one-line ellipsis and complete DOM text');
       await headers.nth(7).getByRole('button',{name:/^查看.*的详情$/}).tap();
       const fullDetail=p.locator('.workout-details[open] .title');
       assert.equal(await fullDetail.textContent(),longMachine);
@@ -139,6 +133,11 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
       assert.equal(await longRow.getAttribute('aria-expanded'),'false');
       assert.deepEqual(await titleGeometry(longRow),collapsed);
       assert.deepEqual(await titleGeometry(shortRow),short);
+      await shortRow.tap();
+      assert.equal(await shortRow.getAttribute('aria-expanded'),'true');
+      assert.deepEqual(await titleGeometry(shortRow),short,'short titles keep the same natural single line when expanded');
+      await shortRow.tap();
+      assert.equal(await shortRow.getAttribute('aria-expanded'),'false');
       if (width===390) await p.setViewportSize({width,height:865});
       if (width===320) await connect(ctx);
       assert.equal(await headers.nth(9).locator('.thumb img').getAttribute('src'),'./icon-other.svg');

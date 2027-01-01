@@ -658,8 +658,10 @@ async function workoutScrollAndAlignment(runtime) {
         titleLines: box(title).height / parseFloat(getComputedStyle(title).lineHeight),
         gapIncrease: gap - gapWithoutOffsets,
         rowHeight, rowHeightWithoutOffsets,
-        fullTitle: title.scrollHeight <= title.clientHeight + 1 &&
-          title.scrollWidth <= title.clientWidth + 1 && getComputedStyle(title).webkitLineClamp === 'none',
+        titleText: title.textContent,
+        titleEllipsized: title.scrollHeight <= title.clientHeight + 1 &&
+          title.scrollWidth > title.clientWidth && getComputedStyle(title).whiteSpace === 'nowrap' &&
+          getComputedStyle(title).overflow === 'hidden' && getComputedStyle(title).textOverflow === 'ellipsis',
         setEdges: sets.map((s) => {
           const { borderBottomColor, borderBottomWidth } = getComputedStyle(s);
           return [borderBottomColor, borderBottomWidth];
@@ -679,10 +681,11 @@ async function workoutScrollAndAlignment(runtime) {
         imageBorder: getComputedStyle(document.querySelector('.workout-movement .thumb img')).borderTopWidth,
       };
     });
-    assert(state.icons.length > 1 && new Set(state.icons).size === 1, 'info buttons align even on wrapped and thumbnail-less rows');
+    assert(state.icons.length > 1 && new Set(state.icons).size === 1, 'info buttons align even on long-title and thumbnail-less rows');
     assert(state.contentWidth <= width && state.contentHeight > 1300, 'no overflow and more than a screen of movements');
-    assert(state.titleLines >= 1.95 && state.fullTitle, 'expanded long titles wrap in full');
-    assert(Math.abs(state.gapIncrease - 2) < 0.1, 'wrapped labels gain 2 CSS pixels of separation');
+    assert(state.titleLines <= 1.05 && state.titleEllipsized, 'expanded long titles remain on one ellipsized line');
+    assert.equal(state.titleText,workout.actions[0].name,'the complete historical title remains in the DOM');
+    assert(Math.abs(state.gapIncrease - 2) < 0.1, 'title and subtitle gain 2 CSS pixels of separation');
     assert.equal(state.rowHeight, state.rowHeightWithoutOffsets,
       'the title/subtitle offsets do not grow the expanded row');
     assert.deepEqual(state.setEdges, [
