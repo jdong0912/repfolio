@@ -64,7 +64,7 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
     const positions = async (selector) => selector.evaluateAll(ns => ns.map(n => {
       const b = n.getBoundingClientRect(); return Math.round(b.left + b.width / 2);
     }));
-    for (const selector of ['.thumb','.title','.arrow','.workout-action-header > button:last-child',
+    for (const selector of ['.thumb','.title','.arrow','.workout-action-header > :last-child',
       '[data-set-id] .workout-number','[data-set-id] .workout-set-check']) {
       const a = await positions(regular.locator(selector)), b = await positions(movement.locator(selector));
       assert(a.length > 0);
@@ -76,7 +76,7 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
       await p.locator('#message:empty').waitFor({ state:'attached' });
       await p.screenshot({path:process.env.REPFOLIO_ORPHAN_SHOTS+'/orphan-strength-'+browser.browserType().name()+'-'+width+'.png'});
     }
-    await movement.getByRole('button',{name:'移除把手式蝴蝶机飞鸟',exact:true}).tap();
+    await movement.getByRole('button',{name:'删除动作',exact:true}).tap();
     await p.getByRole('heading',{name:'确认移除动作'}).waitFor();
     await button(p,'取消').tap();
     assert.equal(await movement.count(),1);
@@ -114,6 +114,19 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
       await restore(p, exported.bytes);
       await openWorkout(p, '2026-12-01', '导入的历史训练');
       await checkOrphanRow(p,width);
+      // This restored profile is disposable. Confirm the swipe route on an
+      // entry that contains completed historical sets; no sibling is removed.
+      const swipe=p.locator('[data-workout-action="archive-only"] .workout-action-swipe');
+      await swipe.evaluate(n=>n.scrollTo({left:n.scrollWidth}));
+      await p.waitForFunction(()=>!document.querySelector('[data-workout-action="archive-only"] .workout-swipe-delete')?.inert);
+      await swipe.locator('.workout-swipe-delete').tap();
+      await p.getByRole('heading',{name:'确认移除动作'}).waitFor();
+      await button(p,'移除动作').tap();
+      await p.locator('[data-workout-action="archive-only"]').waitFor({state:'detached'});
+      const data=await p.evaluate(async()=> (await (await import('/storage.js')).load()).data);
+      const expected=structuredClone(archives.data.workouts);
+      expected[0].actions=expected[0].actions.filter(a=>a.id!=='archive-only');
+      assert.deepEqual(data.workouts,expected);
     } finally {
       await second.close();
     }

@@ -200,7 +200,7 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 }
 .workout-movement:last-child { border-image: none; border-bottom-color: transparent; }
 .workout-action-header .row[aria-expanded="true"] :is(.title, .arrow) { color: #2050be; }
-.workout-action-header { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; align-items: center; }
+.workout-action-header { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
 .workout-action-header .workout-tool { color: #788499; }
 .workout-action-header .workout-tool.accent { color: #4265a3; }
 .workout-action-header .workout-tool.accent svg { width: 19px; height: 19px; }
@@ -352,7 +352,7 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 .workout-sets > .workout-set:last-child { border-radius: 0 0 11px 11px; }
 /* The editable row remains the same grid. Native scroll snap reveals
    exactly one explicit action; reaching either end never deletes anything. */
-.workout-set-swipe {
+:is(.workout-set-swipe, .workout-action-swipe) {
   display: grid;
   grid-template-columns: 100% 76px;
   overflow-x: auto;
@@ -362,8 +362,8 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   overscroll-behavior-x: auto;
   overscroll-behavior-x: chain;
 }
-.workout-set-swipe::-webkit-scrollbar { display: none; }
-.workout-set-swipe > .workout-set { scroll-snap-align: start; min-width: 0; }
+.workout-set-swipe::-webkit-scrollbar, .workout-action-swipe::-webkit-scrollbar { display: none; }
+.workout-set-swipe > .workout-set, .workout-action-swipe > .workout-action-header { scroll-snap-align: start; min-width: 0; }
 .workout-set-swipe:not(:last-child) > .workout-set { border-bottom-color: transparent; }
 .workout-set-swipe:last-child { border-radius: 0 0 11px 11px; }
 .workout-set-swipe .workout-number input {
@@ -522,7 +522,8 @@ button.workout-swipe-delete {
   stroke: currentColor;
 }
 .workout-movement-footer { display: flex; justify-content: space-between; align-items: center; }
-.workout-add-set, .workout-replace-action { font-size: .875rem; min-height: 44px; padding-inline: 6px; }
+.workout-movement-footer-right { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.workout-add-set, .workout-replace-action, .workout-delete-action { font-size: .875rem; min-height: 44px; min-width: 44px; padding-inline: 6px; white-space: nowrap; }
 .workout-footer {
   position: sticky;
   bottom: 0;
