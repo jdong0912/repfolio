@@ -13,6 +13,7 @@ import { capacityMonitor } from './capacity-overview.js';
 import { backups } from './backup.js';
 import { canImport, check, importUnavailable } from './model.js';
 import { button, closeAll, sheet, hint, el, field } from './ui.js';
+import { mountUpdateCheck } from './manual-update.js';
 
 // Only the two full-device erases use typed confirmation. The first warning,
 // revision guard and atomic storage transaction remain separate safeguards.
@@ -342,6 +343,7 @@ async function start() {
     );
   };
   eraseButton.disabled = false;
+  mountUpdateCheck(document.getElementById('check-update'));
 }
 fitVisualViewport();
 install();

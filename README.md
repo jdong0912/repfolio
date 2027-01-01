@@ -17,6 +17,10 @@ Import initializes an empty library only. No merge, partial recovery, conflict c
 
 Read the [engineering agreement](docs/engineering-agreement.md) and the [portable ZIP and migration contract](docs/action-library.md#portable-zip-contract) before changing storage, export, import or schemas.
 
+## Checking for an app update
+
+Open **训练 → 设置 → 检查更新** while online. The app checks the published build and waits for the browser to finish installing it. Once it says the update is ready, finish any edits, close all Repfolio windows, then reopen the app. Checking never reloads a window, forces activation, or clears app caches or local data. The first release containing this button still arrives through the normal update lifecycle.
+
 ## Development and review
 
 For UI work, follow the [雾银 design and review guidance](docs/engineering-agreement.md#project-wide-ui-scope-personal-use). The primary target is **iPhone 18 Pro Max in portrait**. See [strength training](docs/workout-logging.md), [cardio](docs/cardio-logging.md), [HIIT Timer](docs/hiit-timer.md), [the action library](docs/action-library.md#library-entry-points) and [gyms](docs/gyms.md) for behavior to preserve.

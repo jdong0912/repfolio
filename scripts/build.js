@@ -18,7 +18,7 @@ if (artworkFiles.size !== illustrations.length) throw new Error('Duplicate illus
 const app = [
   'index.html',
   'style.css',
-  'main.js',
+  'main.js', 'manual-update.js',
   'hiit.js', 'hiit-model.js', 'wod.js', 'wod-model.js', 'hiit.css', 'icon-hiit.svg',
   'hiit-heart-rate.js', 'hiit-timer.js', 'hiit-timer-model.js', 'hiit-timer-audio.js', 'hiit-timer-samples.js', 'hiit-audio-probe.js', 'hiit-timer.css',
   'illustration-registry.js', 'illustration-field.js',
@@ -118,6 +118,10 @@ const revision = hash
   .update(readFileSync('scripts/icons.py'))
   .digest('hex')
   .slice(0, 16);
+// Same build ID in the document, network-only marker and service worker.
+// The marker is intentionally outside ASSETS: an offline cache cannot assert freshness.
+writeFileSync('dist/index.html', readFileSync('dist/index.html', 'utf8').replace('__REV__', revision));
+writeFileSync('dist/app-version.json', JSON.stringify({release:revision}));
 writeFileSync(
   'dist/sw.js',
   worker.replace('__ASSETS__', JSON.stringify(assets)).replace('__REV__', revision)

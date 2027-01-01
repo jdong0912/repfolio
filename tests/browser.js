@@ -1,3 +1,4 @@
+import { manualUpdateFlow } from './manual-update-flow.js';
 import { openSettings } from './settings-navigation.js';
 import { frozenCatalog, catalogZIP } from './frozen-catalog.js';
 import { testDevice, cleanupDevices } from './test-device.js';
@@ -2161,6 +2162,7 @@ const scenarios = {
   },
   async lifecycle() {
     await lifecycle();
+    await manualUpdateFlow(browser, options);
   },
   async mobileViewportFlow() {
     await mobileViewportFlow(browser, options, open);
