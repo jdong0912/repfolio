@@ -116,7 +116,7 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   padding-inline-start: 4px;
   text-align: center;
 }
-.workout-progress-column { display: grid; gap: 2px; justify-items: center; }
+.workout-progress-column { display: grid; gap: 4px; justify-items: center; }
 .workout-progress-label {
   color: #52637c;
   font-size: .7rem;
