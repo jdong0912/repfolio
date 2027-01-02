@@ -125,16 +125,14 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
   white-space: nowrap;
 }
 .workout-progress-number {
-  color: #1b2538;
-  font-size: 1.1rem;
-  font-weight: 720;
+  color: #617087;
+  font-size: .9rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
   text-box: trim-both cap alphabetic;
   white-space: nowrap;
 }
-.workout-progress-column[data-progress="formal"] .workout-progress-done { color: var(--blue); }
-.workout-progress-total { color: #617087; font-size: .9rem; font-weight: 500; }
 .workout-meta {
   padding-inline: 0;
   gap: 14px;

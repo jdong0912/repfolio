@@ -119,10 +119,13 @@ export async function workoutMovementLabelFlow({browser,options,open,openBackup,
           fit:boxes[1].right<=h.right+1&&boxes[0].left>=box(title.querySelector('button')).right,
           center:Math.abs((boxes[0].top+boxes[0].bottom-h.top-h.bottom)/2)<1,
           titleVisible:box(title.querySelector('h1')).width>50,
-          hierarchy:getComputedStyle(columns[0].querySelector('.workout-progress-done')).color!==
-            getComputedStyle(columns[1].querySelector('.workout-progress-done')).color};
+          plainTypography:columns.every(c=>['.workout-progress-number','.workout-progress-done','.workout-progress-total'].every(sel=>{
+            const style=getComputedStyle(c.querySelector(sel));
+            return Math.abs(parseFloat(style.fontSize)-.9*parseFloat(getComputedStyle(document.documentElement).fontSize))<.01 &&
+              style.fontWeight==='500' && style.color==='rgb(97, 112, 135)';
+          }))};
       });
-      assert.deepEqual(progressLayout,{gap:true,equal:true,aligned:true,fit:true,center:true,titleVisible:true,hierarchy:true});
+      assert.deepEqual(progressLayout,{gap:true,equal:true,aligned:true,fit:true,center:true,titleVisible:true,plainTypography:true});
       assert.equal(await card.count(),1,'one shared identity and timer surface');
       if(process.env.REPFOLIO_PROGRESS_SHOTS) await card.screenshot({path:process.env.REPFOLIO_PROGRESS_SHOTS+
         '/' + browser.browserType().name() + '-' + p.viewportSize().width + '.png'});
