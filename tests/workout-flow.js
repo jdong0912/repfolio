@@ -230,8 +230,19 @@ export async function workoutFlow({
       } else {
         const target=row.locator(startSelector);
         await target.scrollIntoViewIfNeeded();
-        const {x,y,width,height}=await target.boundingBox();
-        const point={x:Math.round(x+width/2),y:Math.round(y+height/2)};
+        // A newly expanded set can have a DOM rect while its reveal animation
+        // still clips that region. Touch the actual visible control, not a
+        // following movement occupying the same screen point in that frame.
+        const point=await target.evaluate(async node=>{
+          const deadline=performance.now()+2500;
+          while(performance.now()<deadline){
+            const r=node.getBoundingClientRect();
+            const point={x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)};
+            if(node.contains(document.elementFromPoint(point.x,point.y))) return point;
+            await new Promise(requestAnimationFrame);
+          }
+          throw new Error('Touch target is not hit-testable');
+        });
         await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
         for (let step=1;step<=8;step++) {
           await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[
@@ -709,8 +720,15 @@ async function workoutScrollAndAlignment(runtime) {
         contentWidth: document.getElementById('content').scrollWidth,
         contentHeight: document.getElementById('content').scrollHeight,
         weightHeader: box(document.querySelector('.workout-unit-picker')),
+        rankHeader: box(first.querySelector('.workout-set-labels').firstElementChild),
+        checkHeader: box(first.querySelector('.workout-set-labels').lastElementChild),
+        radioTargets:[...first.querySelectorAll('.workout-unit-picker input')].map(box),
         repsHeader: box(document.querySelector('.workout-reps-label')),
-        weight: sets.map((s) => box(s.querySelector('input[name^="weight-"]'))),
+        weight: sets.map((s) => box(s.querySelector('input[name^="weight-"]').closest('.workout-number'))),
+        weightInput: sets.map((s) => box(s.querySelector('input[name^="weight-"]'))),
+        tracks: sets.map(s=>getComputedStyle(s).gridTemplateColumns.split(' ').map(parseFloat)),
+        rank: sets.map(s=>box(s.querySelector('.workout-set-rank'))),
+        check: sets.map(s=>box(s.querySelector('.workout-set-check'))),
         reps: sets.map((s) => box(s.querySelector('input[name^="reps-"]'))),
         unit: sets.map((s) => ({ ...box(s.querySelector('.workout-recorded-unit')), value: s.querySelector('.workout-recorded-unit').textContent })),
         alignment: sets.map((s) => getComputedStyle(s.querySelector('input[name^="reps-"]')).textAlign),
@@ -735,11 +753,23 @@ async function workoutScrollAndAlignment(runtime) {
     const center = (q) => (q.left + q.right) / 2;
     for (let i = 0; i < state.weight.length; i++) {
       const { weight, reps, unit, weightHeader, repsHeader } = state;
-      assert(Math.abs(center(weightHeader) - center(weight[i])) <= 1, 'unit toggle must center over weight value, not the outside unit slot');
+      assert(Math.abs(center(weightHeader) - center(weight[i])) <= 1, 'unit toggle centers over the whole weight field, including a rare inline suffix');
       assert(Math.abs(center(repsHeader) - center(reps[i])) <= 1, 'reps header and inputs share a vertical centerline');
-      assert(Math.abs(weight[i].width - reps[i].width) <= 1 && weight[i].height === reps[i].height);
+      assert.equal(state.tracks[i].length,4,'four primary columns, no dedicated unit gutter');
+      assert([state.rank[i],state.check[i],state.weightInput[i],...state.radioTargets].every(b=>b.width>=44&&b.height>=44));
+      assert(Math.abs(center(state.rankHeader)-center(state.rank[i]))<=1);
+      assert(Math.abs(center(state.checkHeader)-center(state.check[i]))<=1);
+      if(width===440) assert(Math.max(...state.tracks[i])-Math.min(...state.tracks[i])<=1);
+      if(width===440) assert(Math.abs(weight[i].width - reps[i].width)<=1);
+      assert.equal(weight[i].height,reps[i].height);
       assert.equal(weight[i].top, reps[i].top);
-      assert(unit[i].left >= weight[i].right && unit[i].right < reps[i].left, 'unit must not overlap either numeric input');
+      if(unit[i].value) {
+        assert(unit[i].left>=state.weightInput[i].right && unit[i].right<=weight[i].right+1,
+          'mixed unit sits inside its own weight field without overlapping its input');
+      } else {
+        assert.equal(unit[i].width,0,'ordinary row allocates no suffix space');
+        assert.equal(weight[i].width,state.weightInput[i].width);
+      }
     }
     assert.deepEqual(state.unit.map(({ value }) => value), ['lb', '', '']);
     assert(state.alignment.every((x) => x === 'center'));
@@ -984,7 +1014,7 @@ async function workoutScrollAndAlignment(runtime) {
       const article=p.locator('[data-workout-action="'+entry.id+'"]');
       await article.locator('.workout-action-header .row').click();
       const badge=article.locator('.workout-per-dumbbell');
-      assert.equal(await badge.count(), type==='dumbbell'?1:0);
+      assert.equal(await badge.count(),0,'no per-dumbbell hint in the set header');
       if(type==='dumbbell') {
         const field=article.locator('input[name^="weight-"]');
         const originalValue=await field.inputValue();
@@ -992,12 +1022,7 @@ async function workoutScrollAndAlignment(runtime) {
           await article.getByRole('radio',{name:unit,exact:true}).check();
           await ready();
           assert.equal(await field.inputValue(),originalValue);
-          assert.equal(await badge.textContent(),'单只');
-          assert(await badge.evaluate(b=>{const box=b.getBoundingClientRect();
-            const labels=b.closest('.workout-set-labels');
-            return box.left>=labels.querySelector('.workout-unit-picker').getBoundingClientRect().right-1 &&
-            box.right<=labels.querySelector('.workout-reps-label').getBoundingClientRect().left+1 &&
-            box.right<=document.documentElement.clientWidth;}), 'no overlap or overflow at 320px');
+          assert.equal(await badge.count(),0);
         }
       }
       await article.locator('.workout-action-header .row').click();
@@ -1006,7 +1031,7 @@ async function workoutScrollAndAlignment(runtime) {
     await p.locator('#content').evaluate(n=>n.scrollTop=0);
     if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
       await p.getByText('资料已导入', { exact: true }).waitFor({ state: 'hidden' });
-    for (const width of [390, 320]) {
+    for (const width of [440, 390, 320]) {
       await bounds(width);
       await keyboardLayout(width);
       if (process.env.REPFOLIO_POLISH_SCREENSHOTS)
@@ -1026,6 +1051,16 @@ async function workoutScrollAndAlignment(runtime) {
     assert.equal(await first.getByLabel('第 2 组次数').getAttribute('placeholder'), '填次数');
     const picker = first.getByRole('radiogroup', { name: '重量单位', exact: true });
     assert.equal(await picker.getByRole('radio', { name: 'kg', exact: true }).isChecked(), true);
+    const mixed=first.getByLabel('第 1 组重量',{exact:true});
+    const originalMixed=await mixed.inputValue();
+    await mixed.fill('99998.12345');await ready();
+    await mixed.press('End');
+    assert.equal(await mixed.evaluate(i=>i.selectionEnd),11,'long mixed-unit value can reach the last digit');
+    await mixed.press('Home');
+    assert.equal(await mixed.evaluate(i=>i.selectionStart),0,'native caret can reach the first digit');
+    assert.equal(await mixed.inputValue(),'99998.12345');
+    assert.equal(await first.locator('.workout-recorded-unit').first().textContent(),'lb');
+    await mixed.fill(originalMixed);await ready();
     await picker.getByRole('radio', { name: 'lb', exact: true }).check();
     await ready();
     assert.equal(await picker.getByRole('radio', { name: 'lb', exact: true }).isChecked(), true);

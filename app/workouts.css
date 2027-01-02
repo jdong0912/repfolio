@@ -383,7 +383,9 @@ body:has(#records-view.workout-open:not([hidden])) .dock { display: none; }
 }
 .workout-set {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) 23px minmax(0, 1fr) 52px;
+  /* Equal four tracks on the target phone; the unit picker keeps both
+     44px radio targets even when the other three tracks must shrink. */
+  grid-template-columns: minmax(44px, 1fr) minmax(88px, 1fr) minmax(44px, 1fr) minmax(44px, 1fr);
   align-items: center;
   justify-items: center;
   gap: clamp(3px, 1.2vw, 7px);
@@ -428,7 +430,7 @@ button.workout-swipe-delete {
 .workout-set:focus-within:not(.workout-set-labels) { box-shadow: inset 2px 0 #a9bcff; }
 .workout-set-labels { color: #546278; font-size: .82rem; font-weight: 560; min-height: 45px; border: 0; white-space: nowrap; }
 .workout-unit-label { grid-column: 2; display: grid; place-items: center; }
-.workout-reps-label { grid-column: 4; }
+.workout-reps-label { grid-column: 3; }
 .workout-unit-picker {
   position: relative;
   display: inline-flex;
@@ -472,21 +474,6 @@ button.workout-swipe-delete {
 }
 .workout-unit-picker :checked + span { color: #2255cd; background: white; box-shadow: 0 1px 3px #213c6b22, 0 2px 6px #213c6b08; }
 .workout-unit-picker :focus-visible + span { outline: 1px solid #a6b9ec; }
-.workout-load {
-  grid-column: 2 / 4;
-  display: grid;
-  width: 100%;
-  grid-template-columns: minmax(0,1fr) 23px;
-  gap: clamp(3px, 1.2vw, 7px);
-  justify-items: center;
-  align-items: center;
-}
-.workout-recorded-unit {
-  justify-self: start;
-  font-size: .75rem;
-  color: var(--gray);
-  white-space: nowrap;
-}
 .workout-number {
   position: relative;
   display: grid;
@@ -494,6 +481,21 @@ button.workout-swipe-delete {
   min-width: 0;
   width: min(80px, 100%);
 }
+/* Only mixed-unit rows use an inline suffix. The outer field, including
+   its rim, retains the weight-column center and width in all rows. */
+.workout-number:has(.workout-recorded-unit:not(:empty)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px;
+  padding-inline-end: 3px;
+  box-sizing: border-box;
+}
+.workout-recorded-unit {
+  position: relative;
+  font-size: .7rem;
+  color: var(--gray);
+  white-space: nowrap;
+}
+.workout-recorded-unit:empty { display: none; }
 .workout-number::before {
   content: '';
   position: absolute;
@@ -520,7 +522,7 @@ button.workout-swipe-delete {
   letter-spacing: -.02em;
   outline: none;
 }
-.workout-number-value { display:grid; align-items:center; pointer-events:none; }
+.workout-number-value { display:grid; align-items:center; pointer-events:none; height:auto; min-height:44px; overflow-wrap:anywhere; }
 .workout-number-value.is-missing { color:var(--gray); font-weight:500; }
 .workout-number input::placeholder { color: #627089; font-size: .76rem; font-weight: 500; opacity: 1; }
 .workout-number input:focus-visible { outline: none; }
@@ -782,13 +784,7 @@ dialog.workout-picker:modal {
 @media (max-width: 365px) {
   .workout-choice + .workout-choice::before { inset-inline-start: 78px; }
   .workout-use-option { margin-inline-start: 76px; }
-  .workout-set { grid-template-columns: 48px minmax(0,1fr) 20px minmax(0,1fr) 44px; }
-  .workout-load { grid-template-columns: minmax(0,1fr) 20px; }
 }
-
-/* Reuse the recorded-unit gutter; the toggle and numeric inputs retain one centerline. */
-.workout-unit-label { position: relative; }
-.workout-per-dumbbell { position: absolute; inset-inline-start: calc(100% + 3px); font-size: .63rem; font-weight: 500; color: var(--gray); }
 
 .workout-archive-sets { padding-block-end:8px; }
 .workout-archive-rank, .workout-archive-status { display:grid; place-items:center; }

@@ -1117,8 +1117,8 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
     }
     const load = numeric('weight', '重量', validWeight);
     const reps = numeric('reps', '次数', validReps);
-    line.append(rank, el('div', 'workout-load', el('div', 'workout-number', load),
-      recordedUnit), el('div', 'workout-number', reps), mark);
+    line.append(rank, el('div', 'workout-number', load, recordedUnit),
+      el('div', 'workout-number', reps), mark);
     return deletionSwipe(line, 'workout-set-swipe', '删除第 ' + (index + 1) + ' 组', deleteSet);
   }
 
@@ -1154,18 +1154,22 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       region.append(hint('没有组记录。'));
       return region;
     }
-    const list = el('div', 'workout-sets', setLabels('重量'));
-    const number = (value, label) => el('div', 'workout-number',
+    // Null weights carry no measurement; explicit zero does. Only a
+    // single recorded unit may be promoted to the read-only header.
+    const units = new Set(entry.sets.filter(set => set.weight !== null).map(set => set.unit));
+    const commonUnit = units.size === 1 ? [...units][0] : null;
+    const list = el('div', 'workout-sets', setLabels(commonUnit ? '重量（' + commonUnit + '）' : '重量'));
+    const number = (value, label, unit) => el('div', 'workout-number',
       el('span', 'workout-sr', label + (value === null ? '未记录' : '：')),
-      el('span', 'workout-number-value' + (value === null ? ' is-missing' : ''), value === null ? '—' : String(value)));
+      el('span', 'workout-number-value' + (value === null ? ' is-missing' : ''), value === null ? '—' : String(value)),
+      ...(unit === undefined ? [] : [el('small', 'workout-recorded-unit', unit)]));
     let rank = 0;
     for (const set of entry.sets) {
       if (!set.warmup) rank++;
       const line = setLine(set);
       line.append(
         el('span', 'workout-archive-rank', rankChip(set, rank)),
-        el('div', 'workout-load', number(set.weight, '重量'),
-          el('small', 'workout-recorded-unit', set.weight === null ? '' : set.unit)),
+        number(set.weight, '重量', commonUnit || set.weight === null ? '' : set.unit),
         number(set.reps, '次数'),
         el('span', 'workout-set-check workout-archive-status',
           set.done ? icon('check') : el('span','workout-archive-incomplete','未完成'),
@@ -1270,7 +1274,6 @@ export function mountWorkouts(root, { current, commit, showRecords, showSettings
       units.append(el('label', '', choice, el('span', '', unit)));
     }
     const labels = setLabels(units);
-    if (entry.type === 'dumbbell') labels.querySelector('.workout-unit-label').append(el('small', 'workout-per-dumbbell', '单只'));
     const setList = el('div', 'workout-sets', labels);
     let rank = 0;
     entry.sets.forEach((s, i) => { if (!s.warmup) rank++; setList.append(buildSet(entry, { ...s }, i, rank)); });
