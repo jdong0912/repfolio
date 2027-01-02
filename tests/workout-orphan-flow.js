@@ -20,9 +20,14 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
     ],
   };
   const recent = workoutAction(row, row.actions[0]);
+  const commonArchives = ['lb','kg',null].map((unit,i)=>({
+    ...structuredClone(orphan), id:'uniform-'+i, name:'历史单位检查'+i,
+    sets: orphan.sets.map(set=>({...set, weight:unit===null?null:set.weight,
+      done:unit===null?false:set.done, unit:set.weight===null?(unit==='lb'?'kg':'lb'):(unit??set.unit)}))
+  }));
   archives.data.workouts = [
     { ...createWorkout(new Date(2026, 11, 1)), name: '导入的历史训练', actions: [older, orphan] },
-    { ...createWorkout(new Date(2026, 11, 2)), name: '较新的训练', actions: [recent] },
+    { ...createWorkout(new Date(2026, 11, 2)), name: '较新的训练', actions: [recent,...commonArchives] },
   ];
   const input = Buffer.from(await (await pack(archives)).arrayBuffer());
   const button = (p, name) => p.getByRole('button', { name, exact: true }).last();
@@ -51,6 +56,12 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
     const readonly = movement.getByRole('region', { name:'组记录（只读）' });
     assert.deepEqual(await readonly.locator('.workout-number-value').allTextContents(), ['35.5','13','—','6','0','—']);
     assert.deepEqual(await readonly.locator('.workout-recorded-unit').allTextContents(), ['lb','','kg']);
+    assert.equal(await readonly.locator('.workout-unit-label').textContent(),'重量');
+    assert(await readonly.locator('[data-set-id]').evaluateAll(rows=>rows.every(row=>{
+      const cell=row.querySelector('.workout-number'), unit=cell.querySelector('.workout-recorded-unit');
+      return getComputedStyle(row).gridTemplateColumns.split(' ').length===4&&
+        (!unit.textContent||unit.getBoundingClientRect().right<=cell.getBoundingClientRect().right+1);
+    })));
     assert.deepEqual(await readonly.locator('.workout-rank-chip').allTextContents(), ['热身','01','02']);
     assert.deepEqual(await readonly.locator('.workout-archive-status').allTextContents(), ['已完成','未完成','未完成']);
     const staticFill = await readonly.locator('.workout-set:not(.is-done) .workout-number').first()
@@ -82,7 +93,7 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
     assert.equal(await movement.count(),1);
     assert.equal(await theHeader.getAttribute('aria-expanded'),'true');
   }
-  for (const width of [320,390]) {
+  for (const width of [320,440]) {
     const device = { ...options,viewport:{width,height:844} };
     const context = await browser.newContext(device);
     let exported;
@@ -102,6 +113,16 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
       await details.getByText('45 kg × 10', { exact: true }).waitFor();
       assert.equal(await details.getByText(/35 lb|把手式蝴蝶机飞鸟/).count(), 0);
       await button(p, '关闭').click();
+      for(const [i,unit] of ['lb','kg',null].entries()){
+        const article=p.locator('[data-workout-action="uniform-'+i+'"]');
+        await article.locator('button.row').tap();
+        const read=article.getByRole('region',{name:'组记录（只读）'});
+        assert.equal(await read.locator('.workout-unit-label').textContent(), unit?'重量（'+unit+'）':'重量');
+        assert.deepEqual(await read.locator('.workout-recorded-unit').allTextContents(),['','','']);
+        assert.deepEqual(await read.locator('.workout-number-value').allTextContents(),
+          unit?['35.5','13','—','6','0','—']:['—','13','—','6','—','—']);
+        await article.locator('button.row').tap();
+      }
       await button(p, '返回训练记录').click();
       exported = await exportBackup(p);
       assert.deepEqual(exported.snapshot.data.workouts, archives.data.workouts);
@@ -131,5 +152,5 @@ export async function workoutOrphanFlow({ browser, options, open, openBackup, ex
       await second.close();
     }
   }
-  console.log('orphan workout rows: aligned at 320/390, keyboard disclosure, read-only values, cancel removal, no visible source and unchanged backup round trip');
+  console.log('orphan workout rows: aligned at 320/440, keyboard disclosure, read-only values, cancel removal, no visible source and unchanged backup round trip');
 }
